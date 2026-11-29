@@ -9,6 +9,8 @@ export interface UserRecord {
   role: Role;
   userCode: string;
   active: boolean;
+  /** ATT-08: "HH:MM", this person's own latest time in, or null for the store's. */
+  ownClockIn?: string | null;
 }
 
 export interface DeviceRecord {
@@ -48,6 +50,7 @@ const toUser = (row: Row): UserRecord => ({
   role: row.role as Role,
   userCode: String(row.user_code ?? ''),
   active: row.active === true,
+  ownClockIn: typeof row.clock_in_override === 'string' ? row.clock_in_override.slice(0, 5) : null,
 });
 
 const toDevice = (row: Row): DeviceRecord => ({
@@ -78,7 +81,7 @@ export function useUsers(branchId: string) {
     load: () =>
       supabase
         .from('profiles')
-        .select('id, display_name, email, role, user_code, active')
+        .select('id, display_name, email, role, user_code, active, clock_in_override')
         .eq('branch_id', branchId)
         .limit(100),
     map: toUser,

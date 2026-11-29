@@ -24,6 +24,7 @@ import { api, describeApiError } from '@/lib/api';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { describeLastSeen, useDevices, useUsers, type DeviceRecord, type UserRecord } from './data';
+import { OwnClockIn } from './OwnClockIn';
 import { ResetLinkPanel } from './ResetLinkPanel';
 import { editUserSchema, STAFF_ROLE_OPTIONS, type EditUserValues } from './schemas';
 import { RoleTag, StatusTag } from './UsersPage';
@@ -248,6 +249,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               </Button>
             )}
           </form>
+          <OwnClockIn key={`${user.uid}-${user.ownClockIn ?? ''}`} user={user} />
         </>
       )}
 
