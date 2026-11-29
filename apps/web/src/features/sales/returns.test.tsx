@@ -224,6 +224,8 @@ describe('returning items', () => {
       p_defective: false,
     });
     expect(await screen.findByText(/You asked for a return/)).toBeInTheDocument();
+    // One message, the one with the amount (the Tester, Nov 29, 2026).
+    expect(screen.queryByText(/Request sent/)).toBeNull();
   });
 
   it('past the window, only a defective item, marked so', async () => {

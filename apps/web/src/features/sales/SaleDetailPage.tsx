@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -115,7 +116,7 @@ export function SaleDetailPage() {
             sale={state.sale}
             isOwner={isOwner}
             onDone={(message) => {
-              setNotice(message);
+              setNotice(message || null);
               setReloads((n) => n + 1);
             }}
           />
@@ -145,8 +146,20 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
 
       <section
         aria-label="Items"
-        className="flex flex-col rounded-[12px] bg-surface px-[16px] py-[12px] [font-variant-numeric:tabular-nums]"
+        className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)] [font-variant-numeric:tabular-nums]"
       >
+        {/* Round 3, set 6: the total is the big number, then the items. */}
+        <div className="flex items-baseline justify-between gap-[12px] border-b border-divider pb-[10px]">
+          <span className="text-[14px] text-neutral-700">
+            Total ·{' '}
+            {sale.payments
+              .map((payment) => METHOD_LABELS[payment.method])
+              .filter((name, index, all) => all.indexOf(name) === index)
+              .join(' + ')}
+          </span>
+          <span className="font-heading text-[30px] leading-none">{formatPeso(sale.total)}</span>
+        </div>
+        <div className="h-[6px]" aria-hidden />
         {sale.lines.map((line) => (
           <div key={line.lineNo} className="flex flex-col py-[4px] text-[14px]">
             <div className="flex justify-between gap-[12px]">
@@ -169,7 +182,7 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
         {sale.discountTotal > 0 && (
           <Row label="Discount" value={`−${formatPeso(sale.discountTotal)}`} muted />
         )}
-        <Row label="Total" value={formatPeso(sale.total)} strong top={sale.discountTotal === 0} />
+        {sale.discountTotal > 0 && <Row label="Total" value={formatPeso(sale.total)} strong />}
         {sale.vatRate !== null && sale.vatAmount !== null && (
           <Row label={`VAT ${sale.vatRate}% included`} value={formatPeso(sale.vatAmount)} muted />
         )}
@@ -244,7 +257,7 @@ function FixSection({
     <>
       <ReturnsMade sale={sale} />
       {sale.pendingVoid && (
-        <Alert variant="info">
+        <Alert variant="warn">
           <span>
             {sale.pendingVoid.mine ? (
               <>
@@ -261,7 +274,7 @@ function FixSection({
         </Alert>
       )}
       {sale.pendingReturn && (
-        <Alert variant="info">
+        <Alert variant="warn">
           <span>
             {sale.pendingReturn.mine ? (
               <>
@@ -279,9 +292,19 @@ function FixSection({
         </Alert>
       )}
       {(showVoid || showReturn) && (
-        <section aria-labelledby="sale-wrong" className="flex flex-col gap-[10px]">
-          <h2 id="sale-wrong" className="font-body text-[15px] font-bold">
+        <section aria-labelledby="sale-wrong" className="flex flex-col">
+          <h2
+            id="sale-wrong"
+            className="flex items-center gap-[6px] font-body text-[15px] font-bold"
+          >
             Something wrong with this sale?
+            {anyEnabled && (
+              <InfoTip label="About voids and returns">
+                {isOwner
+                  ? 'You do these straight away, with a reason; each is audit-logged.'
+                  : 'Each one goes to the Owner with your reason. Nothing changes until it is approved; you’ll see the answer under My requests.'}
+              </InfoTip>
+            )}
           </h2>
           {showVoid && (
             <ActionRow
@@ -302,13 +325,6 @@ function FixSection({
               disabled={false}
               onClick={() => setSheet('return')}
             />
-          )}
-          {anyEnabled && (
-            <p className="m-0 text-[13px] leading-[1.45] text-neutral-700">
-              {isOwner
-                ? 'You do these straight away, with a reason; each is audit-logged.'
-                : 'Each one goes to the Owner with your reason. Nothing changes until it is approved; you’ll see the answer under My requests.'}
-            </p>
           )}
         </section>
       )}
@@ -349,7 +365,7 @@ function ActionRow({
       needsInternet
       disabled={disabled}
       onClick={onClick}
-      className="min-h-[60px] w-full justify-start gap-[12px] rounded-[12px] bg-surface px-[14px] text-left text-[15.5px] font-bold"
+      className="min-h-[64px] w-full justify-start gap-[12px] rounded-none border-b border-divider bg-transparent px-0 text-left text-[15px] font-bold hover:bg-text/4"
     >
       <span className="flex flex-1 flex-col gap-[2px]">
         <span>{label}</span>
@@ -494,7 +510,8 @@ function ReturnSheet({
         onDone('Return done. The items are recorded and the refund noted.');
       } else {
         await requestSaleReturn(sale.id, picks, method, reason, defective);
-        onDone('Request sent. The Owner will decide; you can follow it in My requests.');
+        // The waiting line under the sale says it, with the amount (the Tester, Nov 29).
+        onDone('');
       }
     } catch (caught) {
       setError(describeReturnError(caught));
@@ -565,8 +582,8 @@ function ReturnSheet({
             onChange={setMethod}
           />
         )}
-        <div className="flex flex-col rounded-[12px] bg-surface px-[16px] py-[10px] [font-variant-numeric:tabular-nums]">
-          <Row label="Refund" value={formatPeso(plan.refund)} strong />
+        <div className="flex flex-col rounded-[14px] bg-neutral-200 px-[16px] py-[12px] [font-variant-numeric:tabular-nums]">
+          <Row label="Refund" value={formatPeso(plan.refund)} big />
           {method === 'cash' ? (
             <Row
               label={
@@ -681,7 +698,8 @@ function VoidSheet({
         onDone('Sale voided. Its items are back in stock.');
       } else {
         await requestSaleVoid(sale.id, reason);
-        onDone('Request sent. The Owner will decide; you can follow it in My requests.');
+        // The waiting line under the sale says it (one message, the Tester, Nov 29).
+        onDone('');
       }
       setReason('');
       setReference('');
@@ -701,16 +719,12 @@ function VoidSheet({
             ? 'The sale is voided now and its items go back to stock.'
             : 'If the Owner approves, the sale is voided and its items go back to stock.'}
         </SheetDescription>
-        <div className="flex flex-col rounded-[12px] bg-surface px-[16px] py-[10px] [font-variant-numeric:tabular-nums]">
-          <Row
-            label={`Back to stock: ${formatQty(items)} ${items === 1 ? 'item' : 'items'}`}
-            value=""
-          />
+        <div className="flex flex-col rounded-[14px] bg-neutral-200 px-[16px] py-[12px] [font-variant-numeric:tabular-nums]">
           {cash > 0 && (
             <Row
               label="Cash back to the customer, from today’s drawer"
               value={formatPeso(cash)}
-              strong
+              big
             />
           )}
           {ewallet > 0 && (
@@ -721,9 +735,12 @@ function VoidSheet({
                   : `${ewalletName}: the Owner sends it back`
               }
               value={formatPeso(ewallet)}
-              strong
+              big
             />
           )}
+          <span className="pt-[2px] text-[13px] text-neutral-700">
+            Back to stock: {formatQty(items)} {items === 1 ? 'item' : 'items'}
+          </span>
         </div>
         <div className="flex flex-col gap-[6px]">
           <Label htmlFor="void-reason" className="text-[13px]">
@@ -771,12 +788,15 @@ function Row({
   label,
   value,
   strong = false,
+  big = false,
   muted = false,
   top = false,
 }: {
   label: string;
   value: string;
   strong?: boolean;
+  /** The money going back, in a void or return sheet: the big number. */
+  big?: boolean;
   muted?: boolean;
   top?: boolean;
 }) {
@@ -785,12 +805,19 @@ function Row({
       className={[
         'flex justify-between gap-[12px] py-[4px] text-[14px]',
         strong ? 'font-extrabold' : '',
+        big ? 'items-baseline font-semibold' : '',
         muted ? 'text-neutral-700' : '',
         top ? 'mt-[6px] border-t border-divider pt-[8px]' : '',
       ].join(' ')}
     >
       <span>{label}</span>
-      <span className="whitespace-nowrap">{value}</span>
+      <span
+        className={
+          big ? 'font-heading text-[24px] leading-none whitespace-nowrap' : 'whitespace-nowrap'
+        }
+      >
+        {value}
+      </span>
     </div>
   );
 }
