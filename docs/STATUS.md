@@ -16,6 +16,9 @@ Last updated: Nov 29, 2026.
   app to them; dates after the demo may move.
 - **Claude** builds in small pull requests into `dev` and, since Nov 23, 2026, merges its own
   and Dependabot's into `dev` (CLAUDE.md, "Autonomous mode"). Never `main`, tags or releases.
+- **The Tester session** (since Nov 29, 2026) runs Claude's "FOR TESTER" blocks on staging in a
+  browser and reports pass or fail; the **hand-off chat** is the owner's reviewer (CLAUDE.md,
+  "Two labelled blocks").
 
 ## Places
 
