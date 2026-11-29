@@ -107,3 +107,7 @@ owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also 
 
 Sale corrections, then the archive of old sales (by the end of January 2027), then build steps
 12 to 15 (SRS 8).
+
+**Every week (the developer):** the Supabase Auth sign-in logs of production, for repeated failed
+sign-ins (SEC-14: they are not on the Owner's "Needs a look" card, the owner's decision of Nov 29,
+2026), with the backup and heartbeat checks.

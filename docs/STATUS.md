@@ -184,8 +184,8 @@ setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 
 - **SEC-14 "Needs a look"** (the owner's yes of Nov 29, 2026): a card on the Owner home from the
   last 7 days (role changes, an Owner's new device, 3+ void or return requests by one person in a
-  day). Failed sign-ins can't be read on the Free plan: the owner decides whether to add what a
-  device can report.
+  day). Failed sign-ins stay off the card (the owner, Nov 29): the developer looks at the Supabase
+  sign-in logs in the weekly checks.
 - **Money-flow tests** (the owner's request of Nov 29, 2026): `supabase/tests/390_money_flows.sql`
   and `apps/web/src/features/sales/moneyFlows.test.ts` replay the hand-tested money checks
   (cart with a deal, a preset and cash rounding; the blind count with expected and short; an
