@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   products: [] as Product[],
   categories: [] as Category[],
   drawer: null as DrawerToday | null,
+  waitingIn: null as Date | null,
 }));
 
 vi.mock('@/features/attendance/clock', async (importOriginal) => ({
@@ -24,7 +25,7 @@ vi.mock('@/features/attendance/clock', async (importOriginal) => ({
     record: null,
     rules: null,
     storeLocationSet: true,
-    waitingIn: null,
+    waitingIn: state.waitingIn,
     waitingOut: null,
     refused: null,
     clockedIn: true,
@@ -138,6 +139,7 @@ beforeEach(() => {
   sessionStorage.clear();
   useCart.setState({ uid: null, lines: [] });
   state.products = [CHIPS, RICE, COLA, OLD];
+  state.waitingIn = null;
   state.categories = [
     { id: 'c1', name: 'Snacks', active: true },
     { id: 'c2', name: 'Rice & oil', active: true },
@@ -187,6 +189,16 @@ describe('finding products (POS-01)', () => {
     renderSell();
     expect(screen.getByText('20 pack left')).toBeInTheDocument();
     expect(screen.getByText('Out of stock')).toBeInTheDocument();
+  });
+});
+
+describe('an offline time in (the #145 test, Nov 29)', () => {
+  test('selling goes on, and one line says the time in is waiting to send', async () => {
+    state.waitingIn = new Date('2026-11-29T08:50:00Z');
+    renderSell();
+    expect(await screen.findByText('Time in 4:50 PM')).toBeInTheDocument();
+    expect(screen.getByText('Waiting to send')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search name or SKU' })).toBeInTheDocument();
   });
 });
 

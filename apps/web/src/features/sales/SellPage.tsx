@@ -47,7 +47,8 @@ import { SaleSlip } from './SaleSlip';
 import { itemCount, lineWarning, sellResults, stockState, type StockState } from './sell';
 import { lineTotalCents } from './totals';
 import { ClockPanel } from '@/features/attendance/AttendancePage';
-import { useClockState } from '@/features/attendance/clock';
+import { timeText, useClockState } from '@/features/attendance/clock';
+import { StatusBadge } from '@/components/ui/status-badge';
 
 // Products drawn at a time; the rest come with "Load more" (SRS 7.2).
 const PAGE = 60;
@@ -82,10 +83,13 @@ export function SellPage() {
       </div>
     );
   }
-  return <SellScreen />;
+  // A time in saved offline: selling goes on, and one line says it is still on this phone (the
+  // #145 test, Nov 29, 2026).
+  const waitingIn = clockState.waitingIn && !clockState.record?.inAt ? clockState.waitingIn : null;
+  return <SellScreen waitingIn={waitingIn} />;
 }
 
-function SellScreen() {
+function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
   const user = useSession((s) => s.user);
   const products = useProducts({ live: true });
   const categories = useCategories();
@@ -204,6 +208,7 @@ function SellScreen() {
             />
           </div>
         </div>
+        {waitingIn && <ClockWaiting at={waitingIn} />}
         <DrawerBanner />
         {chips.length > 0 && (
           <FilterChips label="Categories">
@@ -897,6 +902,21 @@ const STRIP_LINK =
  * (the Nov 24, 2026 test: it disappeared offline). An earlier drawer still open is counted
  * first by those who can count (SHIFT-01): opening today's would close it uncounted.
  */
+/** "Time in 4:50 PM · Waiting to send": an offline clock-in, until it reaches the store. */
+function ClockWaiting({ at }: { at: Date }) {
+  return (
+    <Alert variant="info">
+      <span className="inline-flex flex-wrap items-center gap-[8px]">
+        <b>Time in {timeText(at)}</b>
+        <StatusBadge tone="pending">Waiting to send</StatusBadge>
+        <InfoTip label="About the time in">
+          Saved on this phone. It’s sent when you’re back online.
+        </InfoTip>
+      </span>
+    </Alert>
+  );
+}
+
 function DrawerBanner() {
   const online = useOnline();
   const drawer = useDrawerToday();

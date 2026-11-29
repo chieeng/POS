@@ -62,7 +62,7 @@ export function AttendancePage() {
   const isOwner = user?.role === 'owner';
   const state = useClockState(user?.uid, isOwner);
   // "Fix ›" on a day, or "Fix another day ›", opens the request form for that day.
-  const [ask, setAsk] = useState<{ day: string; n: number } | null>(null);
+  const [ask, setAsk] = useState<{ day: string; n: number; anyDay: boolean } | null>(null);
   return (
     <div
       className={cn(
@@ -83,14 +83,6 @@ export function AttendancePage() {
               <ClockPanel state={state} />
             </div>
           )}
-          {state.canClock && !isOwner && (
-            <FixRequestForm
-              key={ask?.n ?? 0}
-              initialDay={ask?.day}
-              initiallyOpen={!!ask}
-              trigger={false}
-            />
-          )}
           {!isOwner && user && (
             <RecentDays
               uid={user.uid}
@@ -99,8 +91,22 @@ export function AttendancePage() {
               person={state.person}
               onAskFix={
                 state.canClock
-                  ? (day) => setAsk((before) => ({ day, n: (before?.n ?? 0) + 1 }))
+                  ? (day, anyDay = false) =>
+                      setAsk((before) => ({ day, anyDay, n: (before?.n ?? 0) + 1 }))
                   : undefined
+              }
+              asking={ask}
+              // The form opens where it was asked for: under the row, or under the list.
+              fixForm={
+                ask && (
+                  <FixRequestForm
+                    key={ask.n}
+                    initialDay={ask.day}
+                    initiallyOpen
+                    trigger={false}
+                    onCancel={() => setAsk(null)}
+                  />
+                )
               }
             />
           )}
@@ -247,7 +253,13 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         <div className="flex items-center gap-[6px]">
           <h2 className="m-0 font-body text-[16px] font-bold">{heading}</h2>
           {showTip && (
-            <InfoTip label={compact ? 'About clocking in' : 'How days count'}>{tip}</InfoTip>
+            <InfoTip
+              label={compact ? 'About clocking in' : 'How days count'}
+              // On Sell the bubble opens upward, so the time and Clock in stay seen (#145 test).
+              side={compact ? 'top' : 'bottom'}
+            >
+              {tip}
+            </InfoTip>
           )}
         </div>
 

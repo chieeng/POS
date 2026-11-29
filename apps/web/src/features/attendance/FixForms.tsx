@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
@@ -52,11 +53,14 @@ export function FixRequestForm({
   initialDay,
   initiallyOpen = false,
   trigger = true,
+  onCancel,
 }: {
   initialDay?: string;
   initiallyOpen?: boolean;
   /** False: no button of its own; the page opens it ("Fix ›", "Fix another day ›"). */
   trigger?: boolean;
+  /** Cancel closes the form; the page may take it off the screen. */
+  onCancel?: () => void;
 } = {}) {
   const [open, setOpen] = useState(initiallyOpen);
   const [day, setDay] = useState(initialDay ?? daysAgo(0));
@@ -129,12 +133,15 @@ export function FixRequestForm({
 
   return (
     <section aria-labelledby="fix-heading" className={panelClass}>
-      <h2 id="fix-heading" className="font-body text-[16px] font-bold">
-        Ask the Owner to fix a day
-      </h2>
-      <p className="m-0 text-[13.5px] text-neutral-700">
-        For a forgotten or wrong time in or out. Leave a time empty to keep what is recorded.
-      </p>
+      <div className="flex items-center gap-[6px]">
+        <h2 id="fix-heading" className="font-body text-[16px] font-bold">
+          Ask the Owner to fix a day
+        </h2>
+        {/* Help behind (i) (the #145 test, Nov 29). */}
+        <InfoTip label="About fixing a day">
+          For a forgotten or wrong time in or out. Leave a time empty to keep what is recorded.
+        </InfoTip>
+      </div>
       <div className={fieldClass}>
         <Label htmlFor="fix-day" className="text-[13px]">
           Day
@@ -189,7 +196,15 @@ export function FixRequestForm({
         <Button needsInternet size="md" disabled={busy} onClick={() => void submit()}>
           {busy ? 'Sending…' : 'Send to the Owner'}
         </Button>
-        <Button variant="secondary" size="md" disabled={busy} onClick={() => setOpen(false)}>
+        <Button
+          variant="secondary"
+          size="md"
+          disabled={busy}
+          onClick={() => {
+            setOpen(false);
+            onCancel?.();
+          }}
+        >
           Cancel
         </Button>
       </div>

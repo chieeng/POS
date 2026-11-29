@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -10,17 +10,35 @@ export function InfoTip({
   label,
   children,
   align = 'start',
+  side = 'bottom',
   className,
 }: {
   /** What the help is about, read out with the button ("About deals"). */
   label: string;
   children: ReactNode;
   align?: 'start' | 'end';
+  /** "top" opens the bubble above the (i), when what is under it must stay seen. */
+  side?: 'bottom' | 'top';
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
   const id = useId();
+
+  // Keep the bubble on screen: an (i) near the right edge pushes it left (the #145 test, Nov 29).
+  useLayoutEffect(() => {
+    if (!open || !bubble.current) {
+      setShift(0);
+      return;
+    }
+    const EDGE = 12;
+    const box = bubble.current.getBoundingClientRect();
+    const room = document.documentElement.clientWidth || window.innerWidth;
+    if (box.right > room - EDGE) setShift(room - EDGE - box.right);
+    else if (box.left < EDGE) setShift(EDGE - box.left);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -57,11 +75,14 @@ export function InfoTip({
       </button>
       {open && (
         <span
+          ref={bubble}
           id={id}
           role="note"
+          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
           className={cn(
-            'absolute top-full z-40 mt-[8px] w-[min(270px,calc(100vw-40px))] rounded-[12px] bg-text px-[14px] py-[12px] text-left font-body text-[13.5px] leading-[1.45] font-normal tracking-normal text-bg normal-case shadow-[var(--shadow-lg)]',
+            'absolute z-40 w-[min(270px,calc(100vw-40px))] rounded-[12px] bg-text px-[14px] py-[12px] text-left font-body text-[13.5px] leading-[1.45] font-normal tracking-normal text-bg normal-case shadow-[var(--shadow-lg)]',
             align === 'end' ? 'right-[-10px]' : 'left-[-10px]',
+            side === 'top' ? 'bottom-full mb-[8px]' : 'top-full mt-[8px]',
           )}
         >
           {children}
