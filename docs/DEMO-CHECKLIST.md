@@ -5,8 +5,8 @@ right after "Round 3 done", and to bring back their answers. Use the test data a
 staging; don't reset it (the restore rehearsal comes later, on Wed Dec 9). No passwords or
 private links belong in this file (the repository is public).
 
-Bring: a laptop signed in as the Owner, and a phone signed in as a staff member (Test Special 5
-or Test Two). Write each answer down as it is given; send them all to Claude in one message
+Bring: a phone signed in as the Owner (the app is now made for phones only; a laptop shows the
+same phone layout), and a second phone signed in as a staff member (Test Special 5 or Test Two). Write each answer down as it is given; send them all to Claude in one message
 afterwards.
 
 ## 1. What to show (about 30 minutes)
@@ -15,7 +15,8 @@ Show it as a normal day, in this order:
 
 1. **Morning, staff phone:** clock in at the store (the location check). Sell shows "Clock in
    first" until then.
-2. **Open the drawer:** the opening cash is pre-filled from the last count.
+2. **Open the drawer:** a blind count by denomination, starting empty; a difference from the last
+   count shows only after the count is entered, and then needs a reason.
 3. **Sell:** find items by name, by category and by SKU; change a quantity; apply a package deal
    or a preset discount (staff never type a discount); pay by cash (change and peso rounding),
    then one by GCash with its reference; show the on-screen slip ("This is not an official
@@ -27,7 +28,7 @@ Show it as a normal day, in this order:
 7. **Stock-in** of a delivery, and the low-stock list.
 8. **Closing, staff phone (Special Sales):** the blind count by denomination; the expected cash
    shows only after the count, with over or short.
-9. **Owner laptop:** Today (sales, drawer, who clocked in, who is late), the drawer report, the
+9. **Owner phone:** Today (sales, drawer, who clocked in, who is late), the drawer report, the
    attendance board and its Summary CSV, the audit log, Store settings.
 10. **Staff phone:** clock out (My attendance), and ask to fix a day.
 
@@ -59,6 +60,9 @@ Write the answer next to each one.
    two products, each with its own price and stock. Is that OK?
 8. **Switch date:** Mon Dec 21 (the week before Christmas, a busy week) or Mon Jan 4, 2027?
    The trial week (Mon Dec 14 - Sun Dec 20) runs beside the current method either way.
+9. **Phone or laptop:** does the store owner use a phone or a laptop for the Owner work
+   (products, settings, reports)? The app is now made for phones; on a laptop it shows the same
+   phone layout, centred.
 
 If there is time:
 

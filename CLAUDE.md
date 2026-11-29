@@ -21,8 +21,8 @@ before continuing.
 
 ## The project
 
-POS and inventory web app for one retail store, about 20 users on their own phones and
-laptops. Roles: owner, special_sales, sales.
+POS and inventory web app for one retail store, about 20 users on their own phones
+(phone only since Nov 29, 2026: a laptop shows the same phone layout, centred; SRS 7.2). Roles: owner, special_sales, sales.
 
 - apps/web: React 18 + Vite, TypeScript 6, Tailwind v4, shadcn/ui-style Radix components in
   `components/ui`, Zustand, Vitest + jsdom, Dexie.
@@ -81,7 +81,8 @@ laptops. Roles: owner, special_sales, sales.
   each step, and whenever a PR needs a check on staging before the next one, write ONE
   copy-paste block titled "Test hand-off: <step / PRs>" for the owner to send to the
   reviewer. Don't walk the owner through the test. The block covers every role (including
-  Special Sales), phone and laptop, light and dark. It must stand on its own (the reviewer
+  Special Sales), phone size first with one quick laptop check per PR (the app is phone only
+  since Nov 29, 2026), light and dark. It must stand on its own (the reviewer
   can't see the repo or the chat) and contain:
   1. What was built, in plain words, and which PRs (merged or not).
   2. Where to test: the staging URL (https://dev.pos-duz.pages.dev), and which data on staging

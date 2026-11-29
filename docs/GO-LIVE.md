@@ -66,7 +66,13 @@ database (README, "Release order").
 
 ## Production setup (in this order)
 
-1. [ ] The Owner's account, and its authenticator code.
+Done on the Owner's **phone**, in the installed app (the app is made for phones only since the
+owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also works).
+
+1. [ ] The Owner's account, and its authenticator code. On a phone, set up the authenticator
+       on the same phone with "Copy key" (paste it into the authenticator app) or "Open
+       authenticator app on this device"; no QR scan is needed. Sign out and sign in once with
+       the 6-digit code before going on.
 2. [ ] Settings > Store: details, VAT, cash rounding, return window, GCash/Maya accounts,
        discounts and deals.
 3. [ ] Settings > Attendance: times, grace and deductions. The late deduction starts at
@@ -79,7 +85,8 @@ database (README, "Release order").
          **200 m or more away** is refused ("You're N m from the store..."), and nothing is
          recorded.
 5. [ ] Staff accounts (each gets a one-time link to set a password), and their usual rest days.
-6. [ ] Products, then the opening stock as a stock-in with costs.
+6. [ ] Products (with photos taken on the phone), then the opening stock as a stock-in with
+       costs. Download the products CSV once and check it opens from the phone's Downloads.
 7. [ ] **Each staff phone:** open the app, add it to the home screen, sign in, and on the first
        clock-in allow location **"Precise"** and **"Allow always / forever"** in the browser
        (Brave or Chrome asks once). Without precise location, clock-ins are flagged "location
