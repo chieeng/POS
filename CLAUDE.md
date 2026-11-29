@@ -129,11 +129,29 @@ laptops. Roles: owner, special_sales, sales.
   background, the PRs, the steps in order, the checks with expected results, what is known
   and expected, and what to report back (pass or fail per check, plus a short message for the
   developer). One prompt may carry both the reviewer and the test parts.
-- Two Claude sessions work on this repo: the "POS project continuation" session builds the
+- Two labelled blocks (the owner's rule of Nov 29, 2026), so the owner knows where to paste
+  each:
+  - `=== FOR TESTER ===`, only when something on staging needs testing. It holds the Test or
+    Re-test hand-off content above: what was built (PR numbers, merged and deployed), setup,
+    numbered checks with expected results, the money worked out, offline and GPS checks, and
+    what to leave as it is. Each check is marked **[Tester]** (can be done in a browser:
+    staging, test users, simulated offline or GPS, phone and laptop sizes) or **[Ritchie]**
+    (needs the Owner's 2-step sign-in, a real phone with Airplane mode or real GPS, or a real
+    look on the owner's Android/Brave; the owner signs in as Owner in the Tester's browser
+    when needed).
+  - `=== FOR HAND-OFF CHAT ===`, always. It holds the Reviewer hand-off content above: what was
+    done, open PRs and what to merge and when, questions with Claude's recommendation, dates,
+    what Claude does next, and the [Ritchie] checks again in simple steps.
+    Claude writes the test block without waiting for approval, still runs its own checks (CI,
+    tests) first, and the owner still merges every PR or approves Claude's merge as in
+    "Autonomous mode". The Tester's report reaches Claude through the hand-off chat.
+- Four sessions (the owner, Nov 29, 2026): the "POS project continuation" session builds the
   system (the build order, features, database, behaviour); the design session does design
   changes and design fixes only (tokens, components' look, restyling screens to their canvas
-  boards). Each keeps to its own part, works in its own git worktree, and branches from
-  `origin/dev`. The main folder stays on an old branch; leave it. One local Supabase (Docker) is
+  boards); the Tester session runs the FOR TESTER blocks on staging in a browser and reports
+  pass or fail, and never changes code or PRs; the hand-off chat is the owner's reviewer
+  (decisions, questions, Owner-only and real-phone checks). The two building sessions keep to
+  their own part, each works in its own git worktree, and branches from `origin/dev`. The main folder stays on an old branch; leave it. One local Supabase (Docker) is
   shared by the worktrees: if `db reset` fails or tables are missing, the other session may be
   resetting; wait and retry.
 - One small PR at a time. Pace: don't start a new PR while 2 or more of Claude's PRs (from
