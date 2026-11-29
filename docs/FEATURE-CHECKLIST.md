@@ -1,0 +1,255 @@
+# Feature checklist: every SRS requirement against what is built
+
+Draft of Sun Nov 29, 2026 (the owner asked for it before "Round 3 done"). Claude updates it on
+Thu Dec 3, after the design session says "Round 3 done". The owner tests every **Built, not
+tested** item before the release (Thu Dec 10), together with the step 11 re-test.
+
+**How to read it**
+
+- **P** is the SRS priority: M = Must, S = Should, C = Could. The non-functional and security
+  requirements (NFR, SEC) have no letter in the SRS; they are all treated as Must.
+- **Status:** **Tested** = built and tested by the owner (on staging or in production);
+  **Not tested** = built, not tested by the owner yet; **Partly** = part of it is built;
+  **Not built**; **After go-live (step N)** = moved, with its build step.
+- **Where to test:** the screen and the user. Owner = the Owner account (2-step sign-in);
+  Special = Test Special 5; Sales = Test Two. Every screen is tested on a phone first (the app
+  is phone only since Nov 29, 2026).
+- **Round 3** (the design session, until Wed Dec 2) redoes the look of every screen. Behaviour
+  marked Tested stays tested; the look is checked again with each design pull request.
+
+## 1. Accounts and sign-in (AUTH)
+
+| ID      | Name                                       | P   | Status | Where to test                                                  |
+| ------- | ------------------------------------------ | --- | ------ | -------------------------------------------------------------- |
+| AUTH-01 | Sign in with email and password            | M   | Tested | Sign-in; every user                                            |
+| AUTH-02 | Owner manages users and roles              | M   | Tested | Settings > Users; Owner                                        |
+| AUTH-03 | Role changes only through the Owner        | M   | Tested | Settings > Users > a user; Owner (a staff user can't reach it) |
+| AUTH-04 | Several devices; sign out everywhere       | M   | Tested | Settings > Users > a user > Sign out everywhere; Owner         |
+| AUTH-05 | Idle lock, password to resume, offline too | S   | Tested | Any screen, wait the idle time; Sales (offline: Airplane mode) |
+
+## 2. Products (PROD)
+
+| ID      | Name                                         | P   | Status | Where to test                                                                                       |
+| ------- | -------------------------------------------- | --- | ------ | --------------------------------------------------------------------------------------------------- |
+| PROD-01 | Product fields, units, decimals              | M   | Tested | Products > Add product; Special                                                                     |
+| PROD-02 | SKU typed by hand                            | M   | Tested | Products > Add product; Special                                                                     |
+| PROD-03 | Add products, categories, suppliers directly | M   | Tested | Products, Categories, Suppliers; Special and Owner                                                  |
+| PROD-04 | Edits by Special Sales go to approval        | M   | Tested | Products > a product > Edit; Special, then Approvals; Owner                                         |
+| PROD-05 | Price history (cost Owner only), date filter | M   | Partly | Products > a product > History; Owner and Special. Data built (#139); the pop-up comes with Round 3 |
+| PROD-06 | Product list CSV                             | S   | Tested | Products > Export CSV; Owner (phone check passed Nov 29)                                            |
+| PROD-07 | One photo per product                        | S   | Tested | Products > a product > Photo; Special                                                               |
+
+## 3. Selling (POS)
+
+| ID     | Name                                         | P   | Status                      | Where to test                                                                       |
+| ------ | -------------------------------------------- | --- | --------------------------- | ----------------------------------------------------------------------------------- |
+| POS-01 | Find items by name, category, SKU            | M   | Tested                      | Sell; Sales                                                                         |
+| POS-02 | Change quantity, remove lines                | M   | Tested                      | Sell > cart; Sales                                                                  |
+| POS-03 | Preset discounts and package deals only      | M   | Tested                      | Sell > cart > Discount / Apply deal; Sales. Presets and deals: Settings; Owner      |
+| POS-04 | Cash, GCash, Maya, split; cash rounding      | M   | Partly                      | Sell > Pay; Sales. Credit (utang) is step 12                                        |
+| POS-05 | Hold a sale and resume it                    | S   | After go-live (step 15)     | -                                                                                   |
+| POS-06 | One-transaction sale                         | M   | Tested                      | Sell > Pay; Sales (stock and drawer move together)                                  |
+| POS-07 | On-screen slip                               | M   | Tested                      | After Pay; Sales ("This is not an official receipt")                                |
+| POS-08 | Receipt numbers without a central counter    | M   | Tested                      | Slip and Sales history; Sales                                                       |
+| POS-09 | Warn below zero stock, allow, flag           | M   | Tested                      | Sell an item with 0 stock; Sales; flag on the drawer report; Owner                  |
+| POS-10 | Void and return through approval             | M   | Tested                      | Sales history > a sale > Void / Return; Sales, then Approvals; Owner                |
+| POS-11 | Sale correction request                      | M   | After go-live (right after) | -                                                                                   |
+| POS-12 | Corrected sale linked to the new one         | M   | After go-live (right after) | -                                                                                   |
+| POS-13 | Duplicate GCash/Maya reference check         | M   | Tested                      | Sell > Pay > GCash with a used reference; Sales                                     |
+| POS-14 | Offline sale never refused for later changes | M   | Tested                      | Sell offline (Airplane mode), back online; Sales; flags on the drawer report; Owner |
+
+## 4. Cash drawer (SHIFT)
+
+| ID       | Name                                         | P   | Status     | Where to test                                                                                                                                      |
+| -------- | -------------------------------------------- | --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SHIFT-01 | Opening count: blind, by denomination, empty | M   | Not tested | Drawer > Open; Special. Changed in #140 (Nov 27): starts empty, the difference shows only after the count                                          |
+| SHIFT-02 | Cash in and cash out with a reason           | M   | Tested     | Drawer > Cash in / Cash out; Sales                                                                                                                 |
+| SHIFT-03 | Closing blind count by denomination          | M   | Tested     | Drawer > Count; Special (expected, over or short only after the count)                                                                             |
+| SHIFT-04 | Daily drawer report                          | M   | Partly     | Drawer > Report; Owner. Deals and Discount apart: data built (#154), the screen comes with Round 3; corrections and utang lines come after go-live |
+
+## 5. Stock (INV)
+
+| ID     | Name                                                                      | P   | Status                  | Where to test                                                                                       |
+| ------ | ------------------------------------------------------------------------- | --- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| INV-01 | Every quantity change is a movement                                       | M   | Tested                  | Products > a product > History; Owner                                                               |
+| INV-02 | Stock-in                                                                  | M   | Tested                  | Stock-in > New; Special                                                                             |
+| INV-03 | New product during stock-in                                               | M   | Tested                  | Stock-in > New > Add product; Special                                                               |
+| INV-04 | Adjustments and stock-in corrections                                      | M   | Tested                  | Products > a product > Adjust; Special, then Approvals; Owner                                       |
+| INV-05 | Low-stock list                                                            | M   | Tested                  | Owner home card and Products filter; Owner                                                          |
+| INV-06 | Movement history with receipt numbers, reasons, damaged rows, date filter | M   | Partly                  | Products > a product > History; Owner and Special. Data built (#139); the pop-up comes with Round 3 |
+| INV-07 | Physical count                                                            | S   | After go-live (step 15) | -                                                                                                   |
+| INV-08 | Weighted average cost on stock-in                                         | S   | Tested                  | Stock-in, then the products CSV (average cost); Owner                                               |
+
+## 6. Customer credit, utang (CRED)
+
+| ID      | Name                         | P   | Status                  | Where to test |
+| ------- | ---------------------------- | --- | ----------------------- | ------------- |
+| CRED-01 | Credit customers             | M   | After go-live (step 12) | -             |
+| CRED-02 | Credit sale and credit limit | M   | After go-live (step 12) | -             |
+| CRED-03 | Utang payments               | M   | After go-live (step 12) | -             |
+| CRED-04 | Customer ledger              | M   | After go-live (step 12) | -             |
+| CRED-05 | Aging report                 | S   | After go-live (step 12) | -             |
+
+## 7. Reports (REP)
+
+| ID     | Name                                      | P   | Status                  | Where to test                                                                                                   |
+| ------ | ----------------------------------------- | --- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| REP-01 | Dashboard                                 | M   | Partly                  | Owner home (Today): today's sales, count, drawer, low stock; Owner. Top items and outstanding utang are step 13 |
+| REP-02 | Sales by day, week, month, person, method | M   | After go-live (step 13) | Today: the drawer report per day covers method and person                                                       |
+| REP-03 | Gross profit (Owner only)                 | M   | After go-live (step 13) | -                                                                                                               |
+| REP-04 | Best and slow sellers                     | S   | After go-live (step 13) | -                                                                                                               |
+| REP-05 | Inventory valuation                       | S   | After go-live (step 13) | Today: the products CSV has stock and average cost                                                              |
+| REP-06 | Any report to CSV                         | S   | After go-live (step 13) | Today: products, drawer and attendance CSVs                                                                     |
+
+## 8. System (SYS)
+
+| ID     | Name              | P   | Status | Where to test                                                                                        |
+| ------ | ----------------- | --- | ------ | ---------------------------------------------------------------------------------------------------- |
+| SYS-01 | Store settings    | M   | Tested | Settings > Store; Owner                                                                              |
+| SYS-02 | Device tags       | M   | Tested | Settings > Users > a user (devices); Owner                                                           |
+| SYS-03 | Audit log         | M   | Tested | Settings > Audit log; Owner                                                                          |
+| SYS-04 | Encrypted backups | M   | Partly | Tested: the first production backup opened with the key (Nov 29). The restore rehearsal is Wed Dec 9 |
+
+## 9. Approvals (APPR)
+
+| ID      | Name                                 | P   | Status | Where to test                                          |
+| ------- | ------------------------------------ | --- | ------ | ------------------------------------------------------ |
+| APPR-01 | Staff changes become requests        | M   | Tested | Any edit, adjustment, void or return; Special or Sales |
+| APPR-02 | A request keeps what changes and why | M   | Tested | Approvals > a request; Owner                           |
+| APPR-03 | Live Approvals list with a badge     | M   | Tested | Approvals; Owner                                       |
+| APPR-04 | Approval applies exactly as asked    | M   | Tested | Approvals > Approve; Owner                             |
+| APPR-05 | Requester sees the status            | M   | Tested | My requests; Special or Sales                          |
+
+## 10. Attendance (ATT)
+
+| ID     | Name                                           | P   | Status                  | Where to test                                                                                                                                                     |
+| ------ | ---------------------------------------------- | --- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ATT-01 | Clock in and out once a day                    | M   | Tested                  | Attendance; Sales                                                                                                                                                 |
+| ATT-02 | Location read at clock-in                      | M   | Tested                  | Attendance; Sales (on staging, the store location set in Settings)                                                                                                |
+| ATT-03 | Inside allowed, far away refused               | M   | Partly                  | Attendance; Sales. The check at the shop itself is at production setup (GO-LIVE step 4)                                                                           |
+| ATT-04 | No location: allowed and flagged               | M   | Tested                  | Attendance with location blocked; Sales; Owner > Attendance > Today                                                                                               |
+| ATT-05 | Location only at the tap; offline waits 30 s   | M   | Not tested              | Attendance offline (Airplane mode); Sales and Special. #148, tests on Mon Nov 30 (D1-D5)                                                                          |
+| ATT-06 | Late rule and late deduction                   | M   | Tested                  | Attendance; Sales; Owner > Attendance > Summary                                                                                                                   |
+| ATT-07 | Attendance settings                            | M   | Tested                  | Settings > Attendance; Owner                                                                                                                                      |
+| ATT-08 | A person's own clock-in time                   | S   | Partly                  | Not settable yet: the database has the field and My attendance would show "(your own time)", but no screen sets it. After go-live unless the store owner needs it |
+| ATT-09 | Settings apply from the next clock-in          | M   | Tested                  | Settings > Attendance, then a new clock-in; Owner and Sales                                                                                                       |
+| ATT-10 | Pay for a day                                  | M   | After go-live (step 14) | Today: day credit and the flat deduction show in Summary                                                                                                          |
+| ATT-11 | Fix requests and the Owner's fixes             | M   | Partly                  | Attendance > a day > Fix; Sales, then Approvals; Owner. Re-test #132 checks 5-7 (Dec 5-7)                                                                         |
+| ATT-12 | Clock taps work offline                        | M   | Tested                  | Attendance offline; Sales (sync count re-check on Mon Nov 30, check C)                                                                                            |
+| ATT-13 | Server computes distance, lateness, day credit | M   | Tested                  | Owner > Attendance > Days; Owner                                                                                                                                  |
+| ATT-14 | Owner's board and Summary                      | M   | Tested                  | Owner > Attendance > Today and Summary (CSV passed Nov 29); Owner                                                                                                 |
+| ATT-15 | Staff see their own days                       | S   | Tested                  | My attendance; Sales                                                                                                                                              |
+| ATT-16 | Clock in before the first sale                 | S   | Tested                  | Sell before clocking in; Sales (offline too, #146)                                                                                                                |
+
+## 11. Payroll (PAY)
+
+| ID     | Name                           | P   | Status                  | Where to test |
+| ------ | ------------------------------ | --- | ----------------------- | ------------- |
+| PAY-01 | Pick the pay period            | M   | After go-live (step 14) | -             |
+| PAY-02 | Draft payslips from attendance | M   | After go-live (step 14) | -             |
+| PAY-03 | Additions and deductions       | M   | After go-live (step 14) | -             |
+| PAY-04 | Cash advances (vale)           | S   | After go-live (step 14) | -             |
+| PAY-05 | Warnings before finalizing     | M   | After go-live (step 14) | -             |
+| PAY-06 | Finalize and lock              | M   | After go-live (step 14) | -             |
+| PAY-07 | Mark paid                      | M   | After go-live (step 14) | -             |
+| PAY-08 | Payslip                        | M   | After go-live (step 14) | -             |
+| PAY-09 | Payroll history and CSV        | M   | After go-live (step 14) | -             |
+
+## 12. Quality (NFR)
+
+| ID     | Name                                  | P   | Status                  | Where to test                                                                     |
+| ------ | ------------------------------------- | --- | ----------------------- | --------------------------------------------------------------------------------- |
+| NFR-01 | Fast search, fast sale                | M   | Not tested              | Sell search; Sales. Never measured with 10,000 products (the store has about 100) |
+| NFR-02 | Offline selling and clock-in          | M   | Tested                  | Sell and Attendance offline; Sales (the #146 re-test passed Nov 29)               |
+| NFR-03 | App opens from its cache              | M   | Tested                  | Open the installed app with no internet; Sales                                    |
+| NFR-04 | Security on the server only           | M   | Tested                  | pgTAP tests in CI (every pull request)                                            |
+| NFR-05 | Sales and stock append-only           | M   | Tested                  | pgTAP tests in CI                                                                 |
+| NFR-06 | Every sensitive action traced         | M   | Tested                  | Settings > Audit log; Owner                                                       |
+| NFR-07 | Backup and restore                    | M   | Partly                  | Restore rehearsal on staging, Wed Dec 9                                           |
+| NFR-08 | Phone first, 360 px, 44 px targets    | M   | Partly                  | Every screen on a phone; Round 3 (phone only) until Wed Dec 2                     |
+| NFR-09 | 20 users, 30 devices, 10,000 products | M   | Not tested              | Not load tested; the design was checked against the Free plan                     |
+| NFR-10 | No running costs                      | M   | Tested                  | Free plans only; nothing that can bill                                            |
+| NFR-11 | Customer data limited                 | M   | After go-live (step 12) | Customers come with utang                                                         |
+| NFR-12 | TypeScript, lint, pgTAP in CI         | M   | Tested                  | CI on every pull request                                                          |
+
+## 13. Security (SEC)
+
+| ID     | Name                                 | P   | Status    | Where to test                                                                                                                                                  |
+| ------ | ------------------------------------ | --- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-01 | Sign-up off                          | M   | Tested    | Supabase Auth settings (production setup check)                                                                                                                |
+| SEC-02 | No profile or inactive: no access    | M   | Tested    | pgTAP tests in CI                                                                                                                                              |
+| SEC-03 | First Owner by a one-time script     | M   | Tested    | Done for production (v1.3.0); the script is deleted after use (README)                                                                                         |
+| SEC-04 | Deactivation ends access at once     | M   | Tested    | Settings > Users > Deactivate; Owner                                                                                                                           |
+| SEC-05 | Owner 2-step; strong staff passwords | M   | Tested    | Sign-in as Owner (phone check passed Nov 29); new password for a staff user                                                                                    |
+| SEC-06 | CAPTCHA and rate limits              | M   | Tested    | Sign-in and password reset (Turnstile)                                                                                                                         |
+| SEC-07 | Column privileges and checks         | M   | Tested    | pgTAP tests in CI                                                                                                                                              |
+| SEC-08 | Every function checks the caller     | M   | Tested    | pgTAP tests in CI                                                                                                                                              |
+| SEC-09 | Product photo storage rules          | M   | Tested    | Products > Photo; Special                                                                                                                                      |
+| SEC-10 | Keys only in secrets                 | M   | Tested    | Supabase and GitHub secrets (no keys in the repository)                                                                                                        |
+| SEC-11 | Public repository rules              | M   | Tested    | Secret scanning, Dependabot and `npm audit` in CI                                                                                                              |
+| SEC-12 | Web security headers                 | M   | Tested    | Release check: `curl -I` on the site (README, release step 9)                                                                                                  |
+| SEC-13 | Lost device                          | M   | Tested    | Sign out everywhere and the idle lock; Owner                                                                                                                   |
+| SEC-14 | Alerts to the Owner                  | M   | Not built | -                                                                                                                                                              |
+| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly    | Backup opened with the key (Nov 29); restore rehearsal Wed Dec 9                                                                                               |
+| SEC-16 | Security verification before go-live | M   | Partly    | pgTAP covers every table and role (CI); the Security Advisor and the anon-key read are release checks (README step 9); the OWASP Top 10 review is not done yet |
+
+## Must haves not fully done before go-live
+
+Not counting the ones moved after go-live by the owner's decisions (utang step 12, reports step
+13, payroll step 14, sale corrections POS-11 and POS-12 right after go-live):
+
+1. **SEC-14, alerts to the Owner: not built.** Nothing tells the Owner about role changes, a new
+   device on the Owner account, many voids by one person, repeated failed sign-ins, function
+   errors or usage spikes. The audit log records most of these, but nobody is alerted.
+   Push notifications were dropped (Oct 31), so an alert would be a notice on the Owner's
+   home screen (from the audit log) or an email through the existing GitHub Actions job. It does
+   not touch the screens Round 3 is redoing if it is a new card. **Waits for the owner's
+   decision** (see the hand-off).
+2. **SEC-16, the OWASP Top 10 review: not done.** Claude can do it as a written review in the
+   repository (docs only) before the release.
+3. **SYS-04, NFR-07, SEC-15: the restore rehearsal** on staging, Wed Dec 9 (planned).
+4. **ATT-03: the location check at the shop** (one inside, one 200 m away), at production setup
+   (planned).
+5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), Dec 5-7 (planned).
+6. **SHIFT-01 and ATT-05: built, not tested yet** (see the next list).
+7. **Partly by design, waiting for Round 3 screens:** PROD-05 and INV-06 (the History pop-up),
+   SHIFT-04 (Deals and Discount apart on the drawer report), NFR-08 (phone only).
+8. **REP-01 dashboard and POS-04 credit:** the parts that need utang or reports (top items,
+   outstanding utang, credit sales) come with steps 12 and 13.
+
+## Built, not tested yet (the owner tests these before the release)
+
+- **SHIFT-01:** the opening count from empty by denomination; a difference from the last count
+  shows only after the count is entered and then needs a reason (#140).
+- **ATT-05:** offline clock taps wait up to 30 seconds for the location (#148; tests D1-D5 on
+  Mon Nov 30).
+- **NFR-01, NFR-09:** never measured at 10,000 products or 20 people at once; the store has about
+  100 products and fewer staff, so Claude recommends leaving these unmeasured.
+
+## Features in the app that are not in the SRS
+
+None found that change what the app does: every screen maps to a requirement, and the extras the
+design lacks are listed in SRS 7.2 ("What the app has and the design lacks is kept"). Small
+helpers that are in the SRS only by a note: the "backup overdue" notice on the Owner home and
+the heartbeat email (SYS-04), the "Open authenticator app on this device" link (SRS 7.2, phone
+only).
+
+## Open questions for the store owner (demo, Dec 5-6) and the accountant
+
+From [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) and SRS 8:
+
+1. Shift times and grace minutes.
+2. The late rule and amount (none, minutes, or flat).
+3. P1: is overtime paid, and at what rate?
+4. P7: overtime only on a whole day?
+5. P8: is work on a rest day late, or extra work?
+6. Who approves when the Owner is away?
+7. Items sold in two units.
+8. The switch date: Mon Dec 21 or Mon Jan 4, 2027.
+9. Does the store owner use a phone or a laptop for the Owner work?
+10. Daily rates and holiday pay (payroll, step 14).
+11. Utang terms U1-U6 (step 12).
+12. The product list: who types the about 100 products, and when.
+13. **Accountant:** Senior citizen and PWD discounts; VAT; whether unofficial slips are enough.
+14. **SRS 8, still open:** customers shared across future branches or per branch; how paper
+    sales (a dead phone) are entered later.

@@ -25,19 +25,20 @@ Last updated: Nov 29, 2026.
 
 ## Places
 
-| What                  | Where                                                                            |
-| --------------------- | -------------------------------------------------------------------------------- |
-| Repository            | `chieeng/POS` (public). `dev` = staging, `main` = production                     |
-| Staging               | https://dev.pos-duz.pages.dev (Supabase project `pos-staging`)                   |
-| Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)   |
-| Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                             |
-| Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                         |
-| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, release Thu Dec 10)                |
-| Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)  |
-| Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions) |
-| Backups, restore      | [RESTORE.md](RESTORE.md)                                                         |
-| Polish list           | [POLISH.md](POLISH.md) (build step 15)                                           |
-| Design (HOW it looks) | The approved canvas; its link is only in the private CLAUDE.local.md             |
+| What                  | Where                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| Repository            | `chieeng/POS` (public). `dev` = staging, `main` = production                               |
+| Staging               | https://dev.pos-duz.pages.dev (Supabase project `pos-staging`)                             |
+| Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)             |
+| Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                                       |
+| Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                                   |
+| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, release Thu Dec 10)                          |
+| Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)            |
+| Feature checklist     | [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md) (every SRS requirement against what is built) |
+| Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions)           |
+| Backups, restore      | [RESTORE.md](RESTORE.md)                                                                   |
+| Polish list           | [POLISH.md](POLISH.md) (build step 15)                                                     |
+| Design (HOW it looks) | The approved canvas; its link is only in the private CLAUDE.local.md                       |
 
 ## Build steps (SRS 8, "Build order")
 
@@ -127,7 +128,8 @@ yet**.
    it too: Claude's pull request makes the opening a blind count by denomination, from empty,
    compared with the last count only after it is entered; then the design session's drawer pull
    request builds the new look on it.
-2. **Thu Dec 3: feature checklist.** After "Round 3 done", Claude gives the owner every SRS
+2. **Thu Dec 3: feature checklist.** Draft of Nov 29 in [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md),
+   updated on Dec 3. After "Round 3 done", Claude gives the owner every SRS
    requirement against what is built: ID, short name, priority (Must / Should / Could), status
    (Built + tested by the owner / Built, not tested yet / Partly built / Not built / Moved to
    after go-live, with its step), and where to test it (screen and user). Then: the Must haves
