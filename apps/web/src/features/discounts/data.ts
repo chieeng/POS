@@ -31,8 +31,9 @@ export const sortRules = (rules: DiscountRule[]) =>
  * The branch's preset discounts, live: a handful of rows that change rarely, so watching them
  * costs few Realtime messages. Everyone in the branch reads them (staff pick one).
  */
-export function useDiscounts() {
+export function useDiscounts({ live = true }: { live?: boolean } = {}) {
   return useLiveRows({
+    live,
     table: 'discounts',
     queryKey: 'all',
     load: () =>

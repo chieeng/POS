@@ -16,6 +16,7 @@ vi.mock('@/features/approvals/data', () => ({
 vi.mock('@/features/store/data', () => ({
   useBranch: () => ({ branch: null, loading: false, error: false }),
 }));
+vi.mock('@/features/sales/KeepSellReady', () => ({ KeepSellReady: () => null }));
 const outbox = vi.hoisted(() => ({ waiting: 0, needsAttention: 0 }));
 vi.mock('@/lib/outbox', () => ({
   countWaiting: () => Promise.resolve(outbox.waiting),

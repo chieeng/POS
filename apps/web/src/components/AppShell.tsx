@@ -5,6 +5,7 @@ import { useApprovalRequests } from '@/features/approvals/data';
 import { ROLE_LABELS } from '@/features/auth/roles';
 import { requestSignOut } from '@/features/outbox/signOut';
 import { useOutboxCounts } from '@/features/outbox/useOutboxCounts';
+import { KeepSellReady } from '@/features/sales/KeepSellReady';
 import { useBranch } from '@/features/store/data';
 import { env } from '@/lib/supabase';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -246,6 +247,7 @@ export function AppShell() {
           </Alert>
         )}
         <Outlet />
+        <KeepSellReady />
       </div>
 
       {/* Phone: bottom tabs, once there is more than one place to go */}

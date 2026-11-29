@@ -49,12 +49,15 @@ Write the answer next to each one.
    normal rate, or more)?
 4. **Overtime only on a whole day (P7):** should overtime count only when the person worked a
    whole day (recommended), and not on a short or half day?
-5. **Who approves when the Owner is away:** voids, returns and stock changes wait for the
+5. **Work on a rest day (P8):** when someone works on their usual rest day, is it late (as the
+   app counts it now, with the late deduction), or extra work? If extra, is it paid more
+   (recommended: not late; ask the accountant about the rest-day rate)?
+6. **Who approves when the Owner is away:** voids, returns and stock changes wait for the
    Owner. Is that OK, or should someone else be able to approve (for example a Special Sales
    staff member)?
-6. **Items sold in two units** (for example per piece and per pack): which ones? For now each is
+7. **Items sold in two units** (for example per piece and per pack): which ones? For now each is
    two products, each with its own price and stock. Is that OK?
-7. **Switch date:** Mon Dec 21 (the week before Christmas, a busy week) or Mon Jan 4, 2027?
+8. **Switch date:** Mon Dec 21 (the week before Christmas, a busy week) or Mon Jan 4, 2027?
    The trial week (Mon Dec 14 - Sun Dec 20) runs beside the current method either way.
 
 If there is time:

@@ -297,8 +297,10 @@ describe('totals and CSV', () => {
       whole: 1,
       morningHalf: 1,
       afternoonHalf: 1,
-      lateCount: 3,
-      lateMinutes: 52,
+      lateCount: 2, // closed days only (P6)
+      lateMinutes: 32,
+      openLateCount: 1, // Nov 20, no time out: shown apart
+      openLateMinutes: 20,
       earlyCount: 1,
       earlyMinutes: 30,
       overtimeMinutes: 20,
@@ -308,6 +310,29 @@ describe('totals and CSV', () => {
       toReview: 1, // "edited" is the Owner's own change
       flatDeductions: 100.2, // two finished late days, not the open one
       minutesToPrice: 0,
+    });
+  });
+
+  it('keeps late minutes of open days apart (P6: the Nov 29 test)', () => {
+    // 20 min on a closed day, 168 on a day with no time out, 230 today and still in.
+    const all = [
+      worked('two', '2026-11-20', '08:20', '18:00', { late_minutes: 20, rules: flat }),
+      worked('two', '2026-11-21', '10:48', null, { late_minutes: 168, rules: flat }),
+      worked('two', TODAY, '11:50', null, { late_minutes: 230, rules: flat }),
+    ].map(toDayRow);
+    const range = personDays(
+      [person()],
+      all,
+      { from: '2026-11-20', to: TODAY },
+      TODAY,
+      new Map([[person().id, '2026-11-20']]),
+    );
+    expect(totalsFor(person(), range)).toMatchObject({
+      lateCount: 1,
+      lateMinutes: 20,
+      openLateCount: 2,
+      openLateMinutes: 398,
+      flatDeductions: 50.1,
     });
   });
 
@@ -347,7 +372,7 @@ describe('totals and CSV', () => {
   it('writes one summary line per person', () => {
     const text = summaryCsv([totalsFor(person(), days())], { from: '2026-11-17', to: TODAY });
     expect(text.trim().split('\r\n')[1]).toBe(
-      'Test Two,2026-11-17,2026-11-23,2,1,1,1,3,52,1,30,20,1,1,1,1,100.2,0',
+      'Test Two,2026-11-17,2026-11-23,2,1,1,1,2,32,20,1,30,20,1,1,1,1,100.2,0',
     );
   });
 

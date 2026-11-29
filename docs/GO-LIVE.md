@@ -69,7 +69,8 @@ database (README, "Release order").
 1. [ ] The Owner's account, and its authenticator code.
 2. [ ] Settings > Store: details, VAT, cash rounding, return window, GCash/Maya accounts,
        discounts and deals.
-3. [ ] Settings > Attendance: times, grace and deductions.
+3. [ ] Settings > Attendance: times, grace and deductions. The late deduction starts at
+       **None** until the accountant answers (staging uses a flat ₱50 for tests only).
 4. [ ] **Store location, set from a phone standing inside the store** with GPS on (Settings >
        Store, "Use my current location"). A laptop's location comes from Wi-Fi and can be far
        off. Radius 100 m unless the store needs more.

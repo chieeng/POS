@@ -621,6 +621,9 @@ function PeriodLine({ from, to }: { from: string; to: string }) {
 const minutesText = (count: number, minutes: number) =>
   count > 0 ? `${count}× · ${minutes} min` : '0';
 
+/** P6 (SRS PAY-02): late minutes of days not closed yet, shown apart and never priced. */
+const openLateText = (t: Totals) => `+${t.openLateMinutes} min, no time out yet`;
+
 function Summary({ staff, firstIns, today, from, to }: RangeProps) {
   const [, setParams] = useSearchParams();
   const rows = useDays(from, to);
@@ -714,6 +717,11 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                   </Num>
                   <Num tone={t.lateCount > 0 ? 'warn' : undefined}>
                     {minutesText(t.lateCount, t.lateMinutes)}
+                    {t.openLateMinutes > 0 && (
+                      <span className="block text-[12px] font-normal text-neutral-700">
+                        {openLateText(t)}
+                      </span>
+                    )}
                   </Num>
                   <Num tone={t.earlyCount > 0 ? 'warn' : undefined}>
                     {minutesText(t.earlyCount, t.earlyMinutes)}
@@ -760,6 +768,7 @@ function phoneLine(t: Totals): string {
   const parts = [
     `${t.whole} whole · ${t.morningHalf + t.afternoonHalf} half`,
     t.lateCount > 0 ? `late ${minutesText(t.lateCount, t.lateMinutes)}` : null,
+    t.openLateMinutes > 0 ? `late ${openLateText(t)}` : null,
     t.earlyCount > 0 ? `early out ${minutesText(t.earlyCount, t.earlyMinutes)}` : null,
     t.overtimeMinutes > 0 ? `overtime ${t.overtimeMinutes} min` : null,
     t.absent > 0 ? `absent ${t.absent}` : null,
@@ -865,6 +874,9 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
   const lines: [label: string, value: string | number, tone?: 'warn' | 'danger'][] = [
     ['Whole · half', `${t.whole} · ${t.morningHalf + t.afternoonHalf}`],
     ['Late', minutesText(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
+    ...(t.openLateMinutes > 0
+      ? [['Late, no time out yet', `${t.openLateMinutes} min`] as [string, string]]
+      : []),
     ['Early out', minutesText(t.earlyCount, t.earlyMinutes), t.earlyCount > 0 ? 'warn' : undefined],
     ['Overtime', `${t.overtimeMinutes} min`],
     ['Absent', t.absent, t.absent > 0 ? 'danger' : undefined],

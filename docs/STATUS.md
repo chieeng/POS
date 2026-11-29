@@ -75,8 +75,7 @@ The design session's Round 3 pull requests (every page: navigation, then Sell, c
 slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
 a time; the owner tests the Owner screens. The design session says "Round 3 done" when all are
 merged. Merged so far: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
-(#142), the slip's Deals and Discount lines (#143). Open: attendance (the first clock-in, My
-attendance, the Owner's Today and Days with the Summary; waits for the owner's test). Next: the
+(#142), the slip's Deals and Discount lines (#143). , attendance (#145). Next: the
 rest (Sales history, Products and the History pop-up, Approvals, Dashboard and Settings, sign-in
 and shared states).
 
@@ -161,14 +160,20 @@ setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 - The switch date: Mon Dec 21 or Mon Jan 4, 2027.
 - Shift times and the late rule (latest time in, grace, late deduction: none, minutes or flat).
 - Who approves requests when the Owner can't be reached.
-- Payroll: P1 overtime pay (paid or not, at what rate) and P7 overtime only on a whole day
-  (recommended); daily rates; holiday pay ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md), step 14).
+- Payroll: P1 overtime pay (paid or not, at what rate), P7 overtime only on a whole day
+  (recommended) and P8 work on a rest day (late or extra work; the owner's #145 test); daily rates; holiday pay ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md), step 14).
 - Items sold in two units (per piece and per pack): two products for now.
 - Utang terms U1 to U6 ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md), step 12).
 - With the accountant: Senior citizen and PWD discounts, VAT, and whether unofficial slips are
   enough.
 
 ## Other open items
+
+- **Fixes from the owner's #145 test (Nov 29, 2026), pull request after #145:** the product
+  list, categories and checkout settings are saved on the device when the app opens, so a phone
+  that clocks in offline can still sell (NFR-02); attendance Summary and the person card count
+  late minutes of closed days only and show those of open days apart (P6, SRS PAY-02).
+  Production's late deduction starts at None until the accountant answers ([GO-LIVE.md](GO-LIVE.md)).
 
 - **Production backups on before the release** (the owner's yes of Nov 29, 2026): the first
   manual production backup ran Nov 29 and `BACKUP_ENABLED` is `true`, so the nightly

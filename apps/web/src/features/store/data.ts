@@ -202,8 +202,9 @@ export const sortAccounts = (accounts: PaymentAccount[]) =>
   );
 
 /** The branch's payment accounts, live. Everyone in the branch reads them (they pick one). */
-export function usePaymentAccounts() {
+export function usePaymentAccounts({ live = true }: { live?: boolean } = {}) {
   return useLiveRows({
+    live,
     table: 'payment_accounts',
     queryKey: 'all',
     load: () =>

@@ -300,8 +300,12 @@ export interface Totals {
   whole: number;
   morningHalf: number;
   afternoonHalf: number;
+  /** Late on closed days only (P6, SRS PAY-02). */
   lateCount: number;
   lateMinutes: number;
+  /** Late on days still open (in, or no time out): shown apart, never priced (P6). */
+  openLateCount: number;
+  openLateMinutes: number;
   earlyCount: number;
   earlyMinutes: number;
   overtimeMinutes: number;
@@ -323,6 +327,8 @@ export function totalsFor(person: Person, days: readonly PersonDay[]): Totals {
     afternoonHalf: 0,
     lateCount: 0,
     lateMinutes: 0,
+    openLateCount: 0,
+    openLateMinutes: 0,
     earlyCount: 0,
     earlyMinutes: 0,
     overtimeMinutes: 0,
@@ -341,12 +347,19 @@ export function totalsFor(person: Person, days: readonly PersonDay[]): Totals {
     if (state === 'no_out') totals.noOut++;
     if (!row || row.kind !== 'worked') continue;
     if (toReview(row).length > 0) totals.toReview++;
+    // A day with no time out counts for nothing until it is fixed (ATT-01); its late minutes
+    // are kept apart (P6, the owner's decision of Nov 27, 2026).
+    if (state !== 'done') {
+      if (row.lateMinutes > 0) {
+        totals.openLateCount++;
+        totals.openLateMinutes += row.lateMinutes;
+      }
+      continue;
+    }
     if (row.lateMinutes > 0) {
       totals.lateCount++;
       totals.lateMinutes += row.lateMinutes;
     }
-    // A day with no time out counts for nothing until it is fixed (ATT-01).
-    if (state !== 'done') continue;
     totals.credit += row.dayCredit ?? 0;
     if (row.dayType === 'whole') totals.whole++;
     if (row.dayType === 'morning_half') totals.morningHalf++;
@@ -427,6 +440,7 @@ export const SUMMARY_HEADERS = [
   'Afternoon half days',
   'Times late',
   'Late (min)',
+  'Late (min) on days with no time out',
   'Times early out',
   'Early out (min)',
   'Overtime (min)',
@@ -451,6 +465,7 @@ export function summaryCsv(totals: readonly Totals[], range: { from: string; to:
       t.afternoonHalf,
       t.lateCount,
       t.lateMinutes,
+      t.openLateMinutes,
       t.earlyCount,
       t.earlyMinutes,
       t.overtimeMinutes,

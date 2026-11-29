@@ -28,8 +28,9 @@ export const sortDeals = (deals: DealRule[]) =>
  * The branch's package deals, live: a few rows that change rarely. Everyone in the branch reads
  * them (the cart offers them).
  */
-export function useDeals() {
+export function useDeals({ live = true }: { live?: boolean } = {}) {
   return useLiveRows({
+    live,
     table: 'deals',
     queryKey: 'all',
     load: () =>

@@ -9,7 +9,7 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -30,10 +30,7 @@ import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure, MAX_QTY, minQty, parseQty, qtyWithUnit } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
-import { useBranch, usePaymentAccounts } from '@/features/store/data';
-import { useDeals } from '@/features/deals/data';
 import { dealSummary, inDeal, type DealRule } from '@/features/deals/rules';
-import { useDiscounts } from '@/features/discounts/data';
 import {
   discountCents,
   lineDiscount,
@@ -42,13 +39,8 @@ import {
   type DiscountRule,
 } from '@/features/discounts/rules';
 import { cartLinesFor, useCart, type CartLine } from './cart';
-import {
-  rememberedSettings,
-  rememberSettings,
-  settingsFrom,
-  type Slip,
-  type SoldLine,
-} from './checkout';
+import type { Slip, SoldLine } from './checkout';
+import { useCheckoutSettings } from './useCheckoutSettings';
 import { PaymentSheet } from './PaymentSheet';
 import { cartSummary, priceCart, type Pricing } from './pricing';
 import { SaleSlip } from './SaleSlip';
@@ -108,11 +100,6 @@ function SellScreen() {
   const [cartOpen, setCartOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const [slip, setSlip] = useState<Slip | null>(null);
-  const { branch } = useBranch();
-  const accounts = usePaymentAccounts();
-  const discounts = useDiscounts();
-  const deals = useDeals();
-
   // A new search or category starts again from the top.
   const changeSearch = (value: string) => {
     setSearch(value);
@@ -155,22 +142,7 @@ function SellScreen() {
 
   // POS-03, POS-04, POS-07: the store's settings, accounts, preset discounts and deals, live
   // while online and remembered on the device for offline sales.
-  const live =
-    branch &&
-    !accounts.loading &&
-    !accounts.error &&
-    !discounts.loading &&
-    !discounts.error &&
-    !deals.loading &&
-    !deals.error;
-  const settings = useMemo(
-    () =>
-      live ? settingsFrom(branch, accounts.data, discounts.data, deals.data) : rememberedSettings(),
-    [live, branch, accounts.data, discounts.data, deals.data],
-  );
-  useEffect(() => {
-    if (live) rememberSettings(settings);
-  }, [live, settings]);
+  const settings = useCheckoutSettings();
 
   const pricing = priceCart(lines, byId, settings.discounts, settings.deals);
   const sold: SoldLine[] = lines.flatMap((line) => {

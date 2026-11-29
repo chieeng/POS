@@ -129,7 +129,7 @@ function useSavedCopy<T extends { id: string }>(list: CachedList) {
 
 const itemId = (item: { id: string }) => item.id;
 
-export function useCategories() {
+export function useCategories({ live = true }: { live?: boolean } = {}) {
   const saved = useSavedCopy<Category>('categories');
   return useLiveRows({
     table: 'categories',
@@ -138,6 +138,7 @@ export function useCategories() {
     map: toCategory,
     apply: { key: byId, itemKey: itemId },
     cache: saved.cache,
+    live,
   });
 }
 
