@@ -74,7 +74,10 @@ the v1.4.0 release (fixes, docs, Dependabot on its dates). The design's Round 3 
 The design session's Round 3 pull requests (every page: navigation, then Sell, cart, Pay and
 slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
 a time; the owner tests the Owner screens. The design session says "Round 3 done" when all are
-merged.
+merged. Merged so far: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
+(#142); then the slip's Deals and Discount lines. Next: attendance (after the owner's OK of the
+drawings for the first clock-in and My attendance), then the rest (Sales history, Products and
+the History pop-up, Approvals, Dashboard and Settings, sign-in and shared states).
 
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 
