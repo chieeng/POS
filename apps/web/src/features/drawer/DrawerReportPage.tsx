@@ -52,6 +52,7 @@ import {
   movementDay,
   movements,
   paidBy,
+  discountLines,
   refundWords,
   refundedBy,
   reopenDrawer,
@@ -541,9 +542,9 @@ function SalesSection({ sales }: { sales: DrawerSales }) {
             value={formatPeso(m.amount)}
           />
         ))}
-        {sales.discounts > 0 && (
-          <Line label="Discounts given" value={`−${formatPeso(sales.discounts)}`} />
-        )}
+        {discountLines(sales).map((line) => (
+          <Line key={line.label} label={line.label} value={`−${formatPeso(line.amount)}`} />
+        ))}
         {sales.methods.length > 1 && (
           <p className="text-[12.5px] text-neutral-700">
             A sale paid two ways counts under each. Cash is what stayed in the drawer.

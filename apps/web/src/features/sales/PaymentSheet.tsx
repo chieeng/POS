@@ -245,11 +245,12 @@ export function PaymentSheet({
           >
             <ArrowLeft size={18} strokeWidth={ICON_STROKE} aria-hidden />
           </Button>
-          <SheetTitle className="flex-1 font-body text-[15px] text-neutral-700">
+          {/* One line at 375 px (the owner, Nov 29, 2026): the words never wrap. */}
+          <SheetTitle className="min-w-0 flex-1 font-body text-[15px] whitespace-nowrap text-neutral-700">
             Total to pay
           </SheetTitle>
           <span
-            className="font-heading text-[30px]"
+            className="font-heading text-[28px] leading-none whitespace-nowrap"
             aria-label={`Total to pay ${formatPeso(toPay)}`}
           >
             {formatPeso(toPay)}

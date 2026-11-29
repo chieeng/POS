@@ -230,17 +230,29 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     expect(screen.getAllByText('₱1,950.00').length).toBeGreaterThan(0);
   });
 
-  it('shows the discounts given, and lists them in the CSV (POS-03)', () => {
+  it('shows Deals and Discount apart, and lists them in the CSV (POS-03; Nov 29)', () => {
+    state.record = OPEN;
+    state.entries = [];
+    const split = { ...SALES, discounts: 13.2, dealDiscounts: 2, presetDiscounts: 11.2 };
+    state.sales = split;
+    renderReport();
+    const sales = within(screen.getByRole('region', { name: 'Sales' }));
+    expect(sales.getByText('Deals').nextSibling).toHaveTextContent('−₱2.00');
+    expect(sales.getByText('Discount').nextSibling).toHaveTextContent('−₱11.20');
+    expect(sales.queryByText('Discounts given')).toBeNull();
+    const csv = drawerCsv(OPEN, [], [], split);
+    expect(csv).toContain('2026-11-08,,Deals,Package deals,,2.00');
+    expect(csv).toContain('2026-11-08,,Discount,Preset discounts,,11.20');
+    expect(drawerCsv(OPEN, [], [], SALES)).not.toMatch(/Deals|Discount/);
+  });
+
+  it('a report without the split keeps the one total', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = { ...SALES, discounts: 13.5 };
     renderReport();
     const sales = within(screen.getByRole('region', { name: 'Sales' }));
     expect(sales.getByText('Discounts given').nextSibling).toHaveTextContent('−₱13.50');
-    expect(drawerCsv(OPEN, [], [], { ...SALES, discounts: 13.5 })).toContain(
-      '2026-11-08,,Discounts given,Preset discounts and deals,,13.50',
-    );
-    expect(drawerCsv(OPEN, [], [], SALES)).not.toContain('Discounts given');
   });
 
   it('puts the sales in the CSV', () => {
