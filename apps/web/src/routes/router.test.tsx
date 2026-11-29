@@ -33,6 +33,10 @@ vi.mock('@/features/users/data', async (importOriginal) => ({
   useDevices: () => ({ data: [], loading: false, error: false }),
   useAuditLogs: () => ({ data: [], loading: false, error: false }),
 }));
+vi.mock('@/features/needsLook/data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/needsLook/data')>()),
+  useNeedsALook: () => ({ data: [], loading: false, error: false }),
+}));
 vi.mock('@/features/stock/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/stock/data')>()),
   useStockReceipts: () => ({ data: [], loading: false, error: false }),

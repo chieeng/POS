@@ -174,37 +174,35 @@ tested** item before the release (Thu Dec 10), together with the step 11 re-test
 
 ## 13. Security (SEC)
 
-| ID     | Name                                 | P   | Status    | Where to test                                                                                                                                                  |
-| ------ | ------------------------------------ | --- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SEC-01 | Sign-up off                          | M   | Tested    | Supabase Auth settings (production setup check)                                                                                                                |
-| SEC-02 | No profile or inactive: no access    | M   | Tested    | pgTAP tests in CI                                                                                                                                              |
-| SEC-03 | First Owner by a one-time script     | M   | Tested    | Done for production (v1.3.0); the script is deleted after use (README)                                                                                         |
-| SEC-04 | Deactivation ends access at once     | M   | Tested    | Settings > Users > Deactivate; Owner                                                                                                                           |
-| SEC-05 | Owner 2-step; strong staff passwords | M   | Tested    | Sign-in as Owner (phone check passed Nov 29); new password for a staff user                                                                                    |
-| SEC-06 | CAPTCHA and rate limits              | M   | Tested    | Sign-in and password reset (Turnstile)                                                                                                                         |
-| SEC-07 | Column privileges and checks         | M   | Tested    | pgTAP tests in CI                                                                                                                                              |
-| SEC-08 | Every function checks the caller     | M   | Tested    | pgTAP tests in CI                                                                                                                                              |
-| SEC-09 | Product photo storage rules          | M   | Tested    | Products > Photo; Special                                                                                                                                      |
-| SEC-10 | Keys only in secrets                 | M   | Tested    | Supabase and GitHub secrets (no keys in the repository)                                                                                                        |
-| SEC-11 | Public repository rules              | M   | Tested    | Secret scanning, Dependabot and `npm audit` in CI                                                                                                              |
-| SEC-12 | Web security headers                 | M   | Tested    | Release check: `curl -I` on the site (README, release step 9)                                                                                                  |
-| SEC-13 | Lost device                          | M   | Tested    | Sign out everywhere and the idle lock; Owner                                                                                                                   |
-| SEC-14 | Alerts to the Owner                  | M   | Not built | -                                                                                                                                                              |
-| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly    | Backup opened with the key (Nov 29); restore rehearsal Wed Dec 9                                                                                               |
-| SEC-16 | Security verification before go-live | M   | Partly    | pgTAP covers every table and role (CI); the Security Advisor and the anon-key read are release checks (README step 9); the OWASP Top 10 review is not done yet |
+| ID     | Name                                 | P   | Status | Where to test                                                                                                                                                  |
+| ------ | ------------------------------------ | --- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-01 | Sign-up off                          | M   | Tested | Supabase Auth settings (production setup check)                                                                                                                |
+| SEC-02 | No profile or inactive: no access    | M   | Tested | pgTAP tests in CI                                                                                                                                              |
+| SEC-03 | First Owner by a one-time script     | M   | Tested | Done for production (v1.3.0); the script is deleted after use (README)                                                                                         |
+| SEC-04 | Deactivation ends access at once     | M   | Tested | Settings > Users > Deactivate; Owner                                                                                                                           |
+| SEC-05 | Owner 2-step; strong staff passwords | M   | Tested | Sign-in as Owner (phone check passed Nov 29); new password for a staff user                                                                                    |
+| SEC-06 | CAPTCHA and rate limits              | M   | Tested | Sign-in and password reset (Turnstile)                                                                                                                         |
+| SEC-07 | Column privileges and checks         | M   | Tested | pgTAP tests in CI                                                                                                                                              |
+| SEC-08 | Every function checks the caller     | M   | Tested | pgTAP tests in CI                                                                                                                                              |
+| SEC-09 | Product photo storage rules          | M   | Tested | Products > Photo; Special                                                                                                                                      |
+| SEC-10 | Keys only in secrets                 | M   | Tested | Supabase and GitHub secrets (no keys in the repository)                                                                                                        |
+| SEC-11 | Public repository rules              | M   | Tested | Secret scanning, Dependabot and `npm audit` in CI                                                                                                              |
+| SEC-12 | Web security headers                 | M   | Tested | Release check: `curl -I` on the site (README, release step 9)                                                                                                  |
+| SEC-13 | Lost device                          | M   | Tested | Sign out everywhere and the idle lock; Owner                                                                                                                   |
+| SEC-14 | Alerts to the Owner                  | M   | Partly | Owner home > "Needs a look"; Owner (built Nov 29, not tested yet). Failed sign-ins can't be read on the Free plan                                              |
+| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal Wed Dec 9                                                                                               |
+| SEC-16 | Security verification before go-live | M   | Partly | pgTAP covers every table and role (CI); the Security Advisor and the anon-key read are release checks (README step 9); the OWASP Top 10 review is not done yet |
 
 ## Must haves not fully done before go-live
 
 Not counting the ones moved after go-live by the owner's decisions (utang step 12, reports step
 13, payroll step 14, sale corrections POS-11 and POS-12 right after go-live):
 
-1. **SEC-14, alerts to the Owner: not built.** Nothing tells the Owner about role changes, a new
-   device on the Owner account, many voids by one person, repeated failed sign-ins, function
-   errors or usage spikes. The audit log records most of these, but nobody is alerted.
-   Push notifications were dropped (Oct 31), so an alert would be a notice on the Owner's
-   home screen (from the audit log) or an email through the existing GitHub Actions job. It does
-   not touch the screens Round 3 is redoing if it is a new card. **Waits for the owner's
-   decision** (see the hand-off).
+1. **SEC-14, alerts to the Owner: partly built (Nov 29).** The "Needs a look" card on the Owner
+   home lists role changes, an Owner's new device, and 3 or more void or return requests by one
+   person in a day (the owner's decision of Nov 29). Not covered: **repeated failed sign-ins**
+   (Supabase keeps them only in its own logs, which the app can't read on the Free plan),
+   function errors and usage spikes (the developer's checks). Not tested yet.
 2. **SEC-16, the OWASP Top 10 review: not done.** Claude can do it as a written review in the
    repository (docs only) before the release.
 3. **SYS-04, NFR-07, SEC-15: the restore rehearsal** on staging, Wed Dec 9 (planned).
@@ -219,6 +217,7 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
 
 ## Built, not tested yet (the owner tests these before the release)
 
+- **SEC-14:** the "Needs a look" card on the Owner home (Nov 29).
 - **SHIFT-01:** the opening count from empty by denomination; a difference from the last count
   shows only after the count is entered and then needs a reason (#140).
 - **ATT-05:** offline clock taps wait up to 30 seconds for the location (#148; tests D1-D5 on
