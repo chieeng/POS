@@ -267,8 +267,12 @@ export interface DrawerReturn {
 export interface DrawerSales {
   count: number;
   total: number;
-  /** What the preset discounts took off (POS-03). */
+  /** What the package deals and the preset discounts took off together (POS-03). */
   discounts: number;
+  /** The package deals' part of it, shown apart as on the cart and the slip. */
+  dealDiscounts: number;
+  /** The Owner's preset discounts' part of it. */
+  presetDiscounts: number;
   /** Cash handed back from this drawer for returns (POS-10). */
   cashRefunds: number;
   voids: DrawerVoid[];
@@ -285,6 +289,8 @@ const toDrawerSales = (row: Row): DrawerSales => ({
   count: Number(row.count ?? 0),
   total: Number(row.total ?? 0),
   discounts: Number(row.discounts ?? 0),
+  dealDiscounts: Number(row.dealDiscounts ?? 0),
+  presetDiscounts: Number(row.presetDiscounts ?? 0),
   cashRefunds: Number(row.cashRefunds ?? 0),
   voids: ((row.voids ?? []) as Row[]).map((v) => ({
     id: String(v.id),
