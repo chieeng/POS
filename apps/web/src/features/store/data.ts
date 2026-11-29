@@ -3,6 +3,7 @@ import type { QueryState } from '@/hooks/useLiveRows';
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
 import { supabase } from '@/lib/supabase';
+import { toFeatures, type FeatureKey } from '@/features/switches/keys';
 
 export type LateDeduction = 'none' | 'minutes' | 'flat';
 
@@ -45,6 +46,8 @@ export interface BranchSettings {
   /** ATT-10: 0.5 (half day) or 1 (full day) for a day starting with the afternoon shift. */
   afternoonDayCredit: 0.5 | 1;
   ownerClocksIn: boolean;
+  /** The parts built early, each OFF until the Owner turns it on (Nov 29, 2026). */
+  features: Partial<Record<FeatureKey, boolean>>;
 }
 
 type Row = Record<string, unknown>;
@@ -87,11 +90,12 @@ export const toBranch = (row: Row): BranchSettings => ({
   paidMinutesPerDay: num(row.paid_minutes_per_day) ?? 480,
   afternoonDayCredit: num(row.afternoon_day_credit) === 1 ? 1 : 0.5,
   ownerClocksIn: row.owner_clocks_in === true,
+  features: toFeatures(row.features),
 });
 
 // One string literal, so supabase-js can type the row it returns.
 const COLUMNS =
-  'id, name, address, contact, tin, receipt_footer, vat_registered, vat_rate, round_cash, return_window_days, idle_lock_minutes, store_lat, store_lng, radius_m, morning_clock_in, afternoon_clock_in, afternoon_line, morning_out_line, earliest_out, grace_minutes, late_deduction, late_penalty, paid_minutes_per_day, afternoon_day_credit, owner_clocks_in';
+  'id, name, address, contact, tin, receipt_footer, vat_registered, vat_rate, round_cash, return_window_days, idle_lock_minutes, store_lat, store_lng, radius_m, morning_clock_in, afternoon_clock_in, afternoon_line, morning_out_line, earliest_out, grace_minutes, late_deduction, late_penalty, paid_minutes_per_day, afternoon_day_credit, owner_clocks_in, features';
 
 /**
  * The signed-in user's branch, live. Row Level Security returns it only to the branch's own
