@@ -38,7 +38,7 @@ export function Alert({ className, variant, icon, action, children, ...props }: 
     <div role={role} className={cn(alertVariants({ variant }), className)} {...props}>
       <Icon size={18} strokeWidth={ICON_STROKE} className="mt-px flex-none" aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-[10px]">
-        <span>{children}</span>
+        <span className="w-full">{children}</span>
         {action}
       </div>
     </div>

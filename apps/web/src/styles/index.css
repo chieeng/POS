@@ -12,6 +12,17 @@
 @import 'tailwindcss';
 
 @theme static {
+  /*
+   * Phone only (the owner, Nov 29, 2026; SRS 7.2): every screen uses its phone layout, also on a
+   * tablet or laptop, where it sits in a centred column. The width breakpoints never apply, so
+   * no sm/md/lg/xl layout shows.
+   */
+  --breakpoint-sm: 200rem;
+  --breakpoint-md: 200rem;
+  --breakpoint-lg: 200rem;
+  --breakpoint-xl: 200rem;
+  --breakpoint-2xl: 200rem;
+
   /* Only this palette exists; Tailwind's default colors are removed. */
   --color-*: initial;
 
@@ -243,6 +254,26 @@
   body,
   #root {
     height: 100%;
+  }
+  /*
+   * Phone only (the owner, Nov 29, 2026): the whole app is one phone-width column, centred on a
+   * tablet or laptop, with a hairline edge where there is room around it.
+   */
+  #root {
+    width: 100%;
+    max-width: 480px;
+    margin-inline: auto;
+    background: var(--color-bg);
+  }
+  @media (min-width: 481px) {
+    body {
+      background: var(--color-neutral-200);
+    }
+    #root {
+      box-shadow:
+        1px 0 0 var(--color-divider),
+        -1px 0 0 var(--color-divider);
+    }
   }
   body {
     margin: 0;

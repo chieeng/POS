@@ -170,7 +170,8 @@ export function AppShell() {
   const bottom = items.filter((item) => item.key === 'settings');
 
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    // Phone only (the owner, Nov 29, 2026): one phone layout; #root centres it on wide screens.
+    <div className="flex min-h-dvh flex-col">
       {/* Phone: top bar */}
       <header className="flex h-[56px] flex-none items-center gap-[10px] px-[16px] md:hidden">
         <div className="mr-auto font-heading text-[24px] leading-none">POS</div>

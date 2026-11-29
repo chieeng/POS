@@ -8,8 +8,11 @@ const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
 const SheetClose = DialogPrimitive.Close;
 
-/** Tailwind's `md` breakpoint, where the phone layout ends. */
-export const WIDE_QUERY = '(min-width: 48rem)';
+/**
+ * The wide layout's query. Phone only (the owner, Nov 29, 2026): it never matches, like the
+ * width breakpoints in the theme, so every screen keeps its phone layout.
+ */
+export const WIDE_QUERY = '(min-width: 200rem)';
 
 /**
  * A bottom sheet on phones and a centered dialog from tablet width up, so one component
@@ -33,7 +36,7 @@ const SheetContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-24px)] flex-col gap-[14px] overflow-y-auto rounded-t-[20px] border border-b-0 border-overlay-edge bg-bg px-[18px] pb-[22px] shadow-[var(--shadow-lg)]',
+          'fixed inset-x-0 bottom-0 z-50 mx-auto flex w-full max-w-[480px] max-h-[calc(100dvh-24px)] flex-col gap-[14px] overflow-y-auto rounded-t-[20px] border border-b-0 border-overlay-edge bg-bg px-[18px] pb-[22px] shadow-[var(--shadow-lg)]',
           className,
         )}
         {...props}
