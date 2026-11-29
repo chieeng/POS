@@ -51,7 +51,13 @@ const panelClass = 'flex flex-col gap-[12px] rounded-[12px] bg-surface px-[16px]
 export function FixRequestForm({
   initialDay,
   initiallyOpen = false,
-}: { initialDay?: string; initiallyOpen?: boolean } = {}) {
+  trigger = true,
+}: {
+  initialDay?: string;
+  initiallyOpen?: boolean;
+  /** False: no button of its own; the page opens it ("Fix ›", "Fix another day ›"). */
+  trigger?: boolean;
+} = {}) {
   const [open, setOpen] = useState(initiallyOpen);
   const [day, setDay] = useState(initialDay ?? daysAgo(0));
   useEffect(() => {
@@ -67,6 +73,7 @@ export function FixRequestForm({
   const [notice, setNotice] = useState<string | null>(null);
 
   if (!open) {
+    if (!trigger && !notice) return null;
     return (
       <div className="flex flex-col gap-[6px]">
         {notice && (
@@ -74,9 +81,16 @@ export function FixRequestForm({
             {notice}
           </p>
         )}
-        <Button variant="secondary" size="md" className="self-start" onClick={() => setOpen(true)}>
-          Ask the Owner to fix a day
-        </Button>
+        {trigger && (
+          <Button
+            variant="secondary"
+            size="md"
+            className="self-start"
+            onClick={() => setOpen(true)}
+          >
+            Ask the Owner to fix a day
+          </Button>
+        )}
       </div>
     );
   }

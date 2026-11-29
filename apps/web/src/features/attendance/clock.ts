@@ -294,7 +294,7 @@ export function describeClockError(error: unknown): string {
     switch (error.message) {
       case 'outside_radius':
         return error.distance !== null
-          ? `You’re ${error.distance.toLocaleString('en-PH')} m from the store. Clock-in and clock-out work only at the store. Move closer and try again.`
+          ? `You’re ${error.distance.toLocaleString('en-PH')} m from the store. Move closer and try again.`
           : 'You’re too far from the store. Move closer and try again.';
       case 'already_clocked_in':
         return 'You already clocked in today. One time in a day counts.';

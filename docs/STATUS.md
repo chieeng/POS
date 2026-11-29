@@ -5,7 +5,7 @@ history. **Update this file in every PR that changes the state** (a step done, a
 made, a date moved). Confirm it against `git log origin/dev` and `gh pr list` before acting:
 those win when they disagree with this file.
 
-Last updated: Nov 27, 2026.
+Last updated: Nov 29, 2026.
 
 ## Who does what
 
@@ -75,9 +75,10 @@ The design session's Round 3 pull requests (every page: navigation, then Sell, c
 slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
 a time; the owner tests the Owner screens. The design session says "Round 3 done" when all are
 merged. Merged so far: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
-(#142); then the slip's Deals and Discount lines. Next: attendance (after the owner's OK of the
-drawings for the first clock-in and My attendance), then the rest (Sales history, Products and
-the History pop-up, Approvals, Dashboard and Settings, sign-in and shared states).
+(#142), the slip's Deals and Discount lines (#143). Open: attendance (the first clock-in, My
+attendance, the Owner's Today and Days with the Summary; waits for the owner's test). Next: the
+rest (Sales history, Products and the History pop-up, Approvals, Dashboard and Settings, sign-in
+and shared states).
 
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 
