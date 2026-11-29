@@ -180,10 +180,18 @@ Claude goes from task to task by itself and merges into `dev` (never `main`):
 - **Dependabot** is merged by Claude on the dates in docs/STATUS.md, one at a time, green
   before the next. Claude checks what it can after each; the reviewer checks what needs the
   owner's sign-in.
-- **Release freeze:** the release takes all of `dev`. Until the switch (Mon Dec 21, 2026, or Mon Jan 4, 2027, decided at the Dec 5-6 demo), `dev` only
-  takes work meant for that release (fixes, docs, Dependabot on its dates). Post-go-live
-  features are built on their own branches and their PRs stay open until after the switch, so
-  a trial-week fix can still be released alone.
+- **Build everything now, behind switches (the owner's decision of Nov 29, 2026; it replaces the
+  release freeze).** The after-go-live parts (sale corrections, held sales, physical count,
+  reports, utang, payroll, a person's own clock-in time) are built now and merged into `dev`,
+  so they go to production with the release. Each part has its own Owner switch in Settings,
+  OFF by default on staging and production: with a switch OFF the app looks and behaves exactly
+  as before (no new menu items, slip or report lines, or changed totals), and pgTAP tests prove
+  it. Database changes are additive only and safe on an empty production. Rules the store
+  owner hasn't answered are settings with the safest default, never a guess in code, and are
+  listed in docs/FEATURE-CHECKLIST.md under "Guessed, confirm at the demo". Each of these PRs
+  touches money, stock, the drawer, sales or attendance, so it waits for the owner's OK before
+  merging. A part not ready by Mon Dec 7 waits: the owner decides then whether it waits until
+  after the release or the release moves. The release takes all of `dev`.
 - **Always stop and ask** (collect every question into ONE Reviewer hand-off, never one by one):
   - anything on `main` or production: merging `dev` to `main`, tags, approving the production
     Deploy, `GO_LIVE`, production data or settings;

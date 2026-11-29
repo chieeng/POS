@@ -228,6 +228,14 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
 - **NFR-01, NFR-09:** never measured at 10,000 products or 20 people at once; the store has about
   100 products and fewer staff, so Claude recommends leaving these unmeasured.
 
+## Guessed, confirm at the demo
+
+The parts built early behind switches (the owner's decision of Nov 29, 2026) use a setting
+with the safest default wherever the store owner or the accountant hasn't answered. Each is
+listed here as it is built:
+
+- (none yet)
+
 ## Features in the app that are not in the SRS
 
 None found that change what the app does: every screen maps to a requirement, and the extras the
