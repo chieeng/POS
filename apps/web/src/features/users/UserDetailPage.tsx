@@ -89,7 +89,8 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const firstName = user.displayName.split(/\s+/)[0] || user.displayName;
+  // The full name everywhere a button or dialog names the person: two staff may share a first
+  // name (the Nov 29, 2026 test: a role change went to the wrong "Test").
 
   const {
     register,
@@ -180,7 +181,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               onClick={() => setPending({ kind: 'reactivate' })}
             >
               <UserCheck size={16} strokeWidth={ICON_STROKE} aria-hidden />
-              Reactivate {firstName}
+              Reactivate {user.displayName}
             </Button>
           )}
         </>
@@ -312,7 +313,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               }}
             >
               <UserX size={16} strokeWidth={ICON_STROKE} aria-hidden />
-              Deactivate {firstName}
+              Deactivate {user.displayName}
             </Button>
           )}
         </div>
@@ -321,9 +322,11 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
       <Dialog open={pending !== null} onOpenChange={(open) => !open && !busy && setPending(null)}>
         {pending?.kind === 'role' && (
           <DialogContent>
-            <DialogTitle>Change role to {ROLE_LABELS[pending.role]}?</DialogTitle>
+            <DialogTitle>
+              Change {user.displayName}'s role to {ROLE_LABELS[pending.role]}?
+            </DialogTitle>
             <DialogDescription>
-              {firstName} will be signed out of every device and must sign in again.
+              {user.displayName} will be signed out of every device and must sign in again.
             </DialogDescription>
             <DialogActions>
               <DialogClose asChild>
@@ -350,10 +353,11 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
 
         {pending?.kind === 'signOut' && (
           <DialogContent>
-            <DialogTitle>Sign {firstName} out of all devices?</DialogTitle>
+            <DialogTitle>Sign {user.displayName} out of all devices?</DialogTitle>
             <DialogDescription>
-              Use this for a lost phone. The account stays on; {firstName} can sign in again with
-              their password. A device that is open right now may keep working for up to an hour.
+              Use this for a lost phone. The account stays on; {user.displayName} can sign in again
+              with their password. A device that is open right now may keep working for up to an
+              hour.
             </DialogDescription>
             <DialogActions>
               <DialogClose asChild>
@@ -380,10 +384,10 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
 
         {pending?.kind === 'deactivate' && (
           <DialogContent>
-            <DialogTitle>Deactivate {firstName}?</DialogTitle>
+            <DialogTitle>Deactivate {user.displayName}?</DialogTitle>
             <DialogDescription>
-              {firstName} will be signed out everywhere and can no longer sign in. Their sales and
-              history are kept. You can reactivate {firstName} later.
+              {user.displayName} will be signed out everywhere and can no longer sign in. Their
+              sales and history are kept. You can reactivate {user.displayName} later.
             </DialogDescription>
             <div>
               <Label htmlFor="deactivate-reason">Reason (optional)</Label>
@@ -425,10 +429,10 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
 
         {pending?.kind === 'reactivate' && (
           <DialogContent>
-            <DialogTitle>Reactivate {firstName}?</DialogTitle>
+            <DialogTitle>Reactivate {user.displayName}?</DialogTitle>
             <DialogDescription>
-              {firstName} can sign in again with the same role, user code and password. Their sales
-              and history are as they were.
+              {user.displayName} can sign in again with the same role, user code and password. Their
+              sales and history are as they were.
             </DialogDescription>
             <DialogActions>
               <DialogClose asChild>

@@ -168,16 +168,20 @@ describe('UserDetailPage', () => {
     const user = renderAt('/settings/users/s1');
     await user.click(screen.getByRole('radio', { name: 'Special Sales' }));
     expect(mocked.setUserRole).not.toHaveBeenCalled();
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Change role' }),
-    );
+    // The full name, never the first name only (the Nov 29, 2026 test).
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText("Change Jun Reyes's role to Special Sales?")).toBeInTheDocument();
+    expect(
+      dialog.getByText('Jun Reyes will be signed out of every device and must sign in again.'),
+    ).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Change role' }));
     expect(mocked.setUserRole).toHaveBeenCalledWith({ uid: 's1', role: 'special_sales' });
   });
 
   test('deactivates with a reason after confirmation (SEC-04)', async () => {
     mocked.deactivateUser.mockResolvedValue({ uid: 's1' });
     const user = renderAt('/settings/users/s1');
-    await user.click(screen.getByRole('button', { name: 'Deactivate Jun' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate Jun Reyes' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Reason (optional)'), 'Left the store');
     await user.click(dialog.getByRole('button', { name: 'Deactivate' }));
@@ -217,7 +221,7 @@ describe('UserDetailPage', () => {
   test('a deactivated user can only be reactivated', () => {
     renderAt('/settings/users/s2');
     expect(screen.getByText(/turned off/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reactivate Ricky' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reactivate Ricky Flores' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Deactivate|Sign out|reset/i })).toBeNull();
   });
 
@@ -232,7 +236,7 @@ describe('UserDetailPage', () => {
       return { uid };
     });
     const user = renderAt('/settings/users/s2');
-    await user.click(screen.getByRole('button', { name: 'Reactivate Ricky' }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate Ricky Flores' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/same role, user code and password/)).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Reactivate' }));
@@ -249,12 +253,12 @@ describe('UserDetailPage', () => {
   test('a failed reactivation shows the error and keeps the account off', async () => {
     mocked.reactivateUser.mockRejectedValue(new Error('Only the Owner can do this.'));
     const user = renderAt('/settings/users/s2');
-    await user.click(screen.getByRole('button', { name: 'Reactivate Ricky' }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate Ricky Flores' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }),
     );
     expect(await screen.findByText('Only the Owner can do this.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reactivate Ricky' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reactivate Ricky Flores' })).toBeInTheDocument();
   });
 
   test('an unknown user id shows a message', () => {

@@ -3,7 +3,8 @@ import { env } from '@/lib/supabase';
 import { APP_ERROR } from './authErrors';
 
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-// A token is waited for this long before the attempt is given up as "no connection".
+// A token is waited for this long before the attempt is given up ("the security check didn't
+// finish").
 const TOKEN_TIMEOUT_MS = 30_000;
 
 interface TurnstileApi {
@@ -27,6 +28,13 @@ interface TurnstileApi {
 function captchaUnavailable(): Error {
   return Object.assign(new Error('The CAPTCHA could not be loaded.'), {
     code: APP_ERROR.captchaUnavailable,
+  });
+}
+
+/** The script loaded, but the check failed, expired or timed out (not a connection problem). */
+function captchaFailed(): Error {
+  return Object.assign(new Error('The CAPTCHA check did not finish.'), {
+    code: APP_ERROR.captchaFailed,
   });
 }
 
@@ -96,7 +104,7 @@ export function useTurnstile(): Turnstile {
       waiting.current = null;
       if (!pending) return;
       if (action === 'resolve') pending.resolve(token);
-      else pending.reject(captchaUnavailable());
+      else pending.reject(captchaFailed());
     };
 
     if (!widget.current) {

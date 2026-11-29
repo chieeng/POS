@@ -82,6 +82,7 @@ describe('SignInPage', () => {
     ['user_banned', 'This account is turned off.'],
     ['over_request_rate_limit', 'Too many tries.'],
     ['captcha_unavailable', 'No internet connection.'],
+    ['captcha_failed', "The security check didn't finish."],
   ])('shows the error for %s', async (code, message) => {
     signInMock.mockRejectedValue({ code });
     renderPage();
