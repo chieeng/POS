@@ -182,6 +182,10 @@ setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 
 ## Other open items
 
+- **Money-flow tests** (the owner's request of Nov 29, 2026): `supabase/tests/390_money_flows.sql`
+  and `apps/web/src/features/sales/moneyFlows.test.ts` replay the hand-tested money checks
+  (cart with a deal, a preset and cash rounding; the blind count with expected and short; an
+  offline sale joining a drawer; late deductions) in CI on every pull request.
 - **Fixes from the owner's #145 test (Nov 29, 2026), #146 (re-test passed):** the product
   list, categories and checkout settings are saved on the device when the app opens, so a phone
   that clocks in offline can still sell (NFR-02); attendance Summary and the person card count
