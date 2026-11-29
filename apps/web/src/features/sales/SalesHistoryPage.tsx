@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useUsers } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
@@ -12,7 +11,6 @@ import { watchOutboxSales, type OutboxItem } from '@/lib/outbox';
 import { useSession } from '@/stores/session';
 import {
   dayHeading,
-  daysBefore,
   manilaDay,
   METHOD_LABELS,
   rangeFor,
@@ -66,7 +64,7 @@ function toLocalSale(item: OutboxItem): LocalSale {
 
 /**
  * Sales history (SRS 6.1, the owner's decisions of Nov 13, 2026). Staff: "My sales", their own
- * sales of the last 30 days, with chips for Today, Yesterday, This week and All 30 days, and
+ * sales of the last 30 days, with one picker for Today, Yesterday, This week and All 30 days, and
  * the sales still waiting on this phone. The Owner: every sale, any day, any salesperson. Built
  * to the new look's "My sales" board; the laptop has no board, so it uses the same list wider.
  */
@@ -104,17 +102,38 @@ export function SalesHistoryPage() {
 
   const empty =
     !history.loading && !history.error && history.sales.length === 0 && localShown.length === 0;
+  // The raised card: the range's sales and total, from the server's day totals.
+  const count = history.days.reduce((sum, day) => sum + day.count, 0);
+  const total = history.days.reduce((sum, day) => sum + day.total, 0);
+  const rangeLabel = isOwner
+    ? dayHeading(ownerDay, today)
+    : (RANGES.find((each) => each.key === range)?.label ?? '');
+  const several = groups.length > 1;
 
   return (
-    <div className="flex w-full max-w-[960px] flex-col gap-[8px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[20px]">
+    <div className="flex w-full flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <header className="flex min-h-[56px] items-center gap-[12px]">
-        <h1 className="font-heading text-[22px] tracking-[-0.02em] md:text-[28px]">
+        <h1 className="flex-1 font-heading text-[22px] tracking-[-0.02em]">
           {isOwner ? 'Sales history' : 'My sales'}
         </h1>
-        {!isOwner && <span className="ml-auto text-[13px] text-neutral-700">Last 30 days</span>}
+        {!isOwner && (
+          // Round 3, set 6: one picker instead of four chips.
+          <select
+            aria-label="Days"
+            value={range}
+            onChange={(event) => setRange(event.target.value as RangeKey)}
+            className={PICKER}
+          >
+            {RANGES.map((each) => (
+              <option key={each.key} value={each.key}>
+                {each.label}
+              </option>
+            ))}
+          </select>
+        )}
       </header>
 
-      {isOwner ? (
+      {isOwner && (
         <OwnerFilters
           day={ownerDay}
           today={today}
@@ -122,43 +141,44 @@ export function SalesHistoryPage() {
           salesperson={salesperson}
           onSalesperson={setSalesperson}
         />
-      ) : (
-        <FilterChips label="Days">
-          {RANGES.map((each) => (
-            <FilterChip
-              key={each.key}
-              selected={range === each.key}
-              onClick={() => setRange(each.key)}
-            >
-              {each.label}
-            </FilterChip>
-          ))}
-        </FilterChips>
+      )}
+
+      {!history.error && !history.loading && (
+        <section
+          aria-label="Total"
+          className="flex items-baseline justify-between gap-[12px] rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
+        >
+          <span className="text-[15px] text-neutral-700">
+            {rangeLabel} · {count} {count === 1 ? 'sale' : 'sales'}
+          </span>
+          <span className="font-heading text-[28px] leading-none tabular-nums">
+            {formatPeso(total)}
+          </span>
+        </section>
       )}
 
       {localShown.length > 0 && (
-        <section aria-label="Waiting on this phone">
-          <h2 className="pt-[14px] pb-[2px] text-[13px] font-bold text-neutral-700">
+        <section aria-label="Waiting on this phone" className="flex flex-col">
+          <h2 className="pb-[2px] text-[13.5px] font-bold text-neutral-700">
             On this phone · {localShown.length} not sent yet
           </h2>
           <ul className="flex flex-col">
             {localShown.map((sale) => (
-              <li
-                key={sale.id}
-                className="flex min-h-[68px] items-center gap-[10px] border-b border-divider"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                  <span className="text-[15px] font-bold">{time(sale.madeAt)}</span>
-                  <span className="flex flex-wrap items-center gap-[6px] text-[12.5px] text-neutral-700">
-                    {sale.receiptNo} · {methodsText(sale.methods)}
-                    {sale.refused ? (
-                      <StatusBadge tone="danger">Not saved: {sale.refused}</StatusBadge>
-                    ) : (
-                      <StatusBadge tone="warn">Waiting to sync</StatusBadge>
-                    )}
-                  </span>
+              <li key={sale.id} className={ROW}>
+                <SaleText
+                  title={time(sale.madeAt)}
+                  sub={`${sale.receiptNo} · ${methodsText(sale.methods)}`}
+                />
+                <Amount value={sale.total} />
+                <span className="col-start-1">
+                  {sale.refused ? (
+                    <StatusBadge tone="danger" className="max-w-full whitespace-normal">
+                      Not saved: {sale.refused}
+                    </StatusBadge>
+                  ) : (
+                    <StatusBadge tone="warn">Waiting to sync</StatusBadge>
+                  )}
                 </span>
-                <span className="font-heading text-[16px]">{formatPeso(sale.total)}</span>
               </li>
             ))}
           </ul>
@@ -184,35 +204,26 @@ export function SalesHistoryPage() {
         groups.map(([day, sales]) => {
           const totals = dayTotals.get(day);
           return (
-            <section key={day} aria-label={dayHeading(day, today)}>
-              <h2 className="pt-[14px] pb-[2px] text-[13px] font-bold text-neutral-700">
-                {dayHeading(day, today)}
-                {totals &&
-                  ` · ${totals.count} ${totals.count === 1 ? 'sale' : 'sales'} · ${formatPeso(totals.total)}`}
-              </h2>
+            <section key={day} aria-label={dayHeading(day, today)} className="flex flex-col">
+              {/* Several days keep each day's line; one day says it in the card above. */}
+              {(several || localShown.length > 0) && (
+                <h2 className="pb-[2px] text-[13.5px] font-bold text-neutral-700">
+                  {dayHeading(day, today)}
+                  {totals &&
+                    ` · ${totals.count} ${totals.count === 1 ? 'sale' : 'sales'} · ${formatPeso(totals.total)}`}
+                </h2>
+              )}
               <ul className="flex flex-col">
                 {sales.map((sale) => (
                   <li key={sale.id}>
-                    <Link
-                      to={`/sales/${sale.id}`}
-                      className="flex min-h-[68px] items-center gap-[10px] border-b border-divider text-text hover:bg-text/4"
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                        <span className="text-[15px] font-bold">
-                          {time(sale.madeAt)} · {itemsText(sale.items)}
-                          {isOwner && (
-                            <span className="font-normal text-neutral-700">
-                              {' '}
-                              · {sale.salesperson}
-                            </span>
-                          )}
-                        </span>
-                        <span className="flex flex-wrap items-center gap-[6px] text-[12.5px] text-neutral-700">
-                          {sale.receiptNo} · {methodsText(sale.methods)}
-                          <SaleBadge sale={sale} />
-                        </span>
-                      </span>
-                      <span className="font-heading text-[16px]">{formatPeso(sale.total)}</span>
+                    <Link to={`/sales/${sale.id}`} className={`${ROW} text-text hover:bg-text/4`}>
+                      <SaleText
+                        title={`${time(sale.madeAt)} · ${itemsText(sale.items)}`}
+                        who={isOwner ? sale.salesperson : null}
+                        sub={`${sale.receiptNo} · ${methodsText(sale.methods)}`}
+                      />
+                      <Amount value={sale.total} struck={sale.status === 'voided'} />
+                      <SaleBadge sale={sale} />
                     </Link>
                   </li>
                 ))}
@@ -226,7 +237,7 @@ export function SalesHistoryPage() {
         <Button
           variant="secondary"
           size="md"
-          className="mt-[10px] self-center"
+          className="mt-[4px] self-center"
           disabled={history.loadingMore}
           onClick={history.loadMore}
         >
@@ -237,13 +248,52 @@ export function SalesHistoryPage() {
   );
 }
 
+/** One sale per row (Round 3, set 6): the words left, the amount big right, one tag under. */
+const ROW =
+  'grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px] gap-y-[4px] border-b border-divider py-[8px]';
+
+const PICKER =
+  'h-[40px] min-w-0 rounded-[20px] border border-divider bg-surface px-[14px] text-[14px] font-semibold';
+
+function SaleText({ title, who = null, sub }: { title: string; who?: string | null; sub: string }) {
+  return (
+    <span className="flex min-w-0 flex-col gap-[2px]">
+      <span className="text-[15px] font-bold">
+        {title}
+        {who && <span className="font-normal text-neutral-700"> · {who}</span>}
+      </span>
+      <span className="text-[12.5px] break-words text-neutral-700">{sub}</span>
+    </span>
+  );
+}
+
+function Amount({ value, struck = false }: { value: number; struck?: boolean }) {
+  return (
+    <span
+      className={
+        struck
+          ? 'justify-self-end font-heading text-[17px] text-neutral-700 tabular-nums line-through'
+          : 'justify-self-end font-heading text-[17px] tabular-nums'
+      }
+    >
+      {formatPeso(value)}
+    </span>
+  );
+}
+
 /** A sale that isn't simply completed says so: voided, corrected, returned (POS-10). */
 function SaleBadge({ sale }: { sale: HistorySale }) {
-  if (sale.status === 'voided') return <StatusBadge tone="danger">Voided</StatusBadge>;
-  if (sale.status === 'corrected') return <StatusBadge tone="pending">Corrected</StatusBadge>;
-  if (sale.returned === 'all') return <StatusBadge tone="pending">Returned</StatusBadge>;
-  if (sale.returned === 'some') return <StatusBadge tone="pending">Part returned</StatusBadge>;
-  return null;
+  const badge =
+    sale.status === 'voided' ? (
+      <StatusBadge tone="danger">Voided</StatusBadge>
+    ) : sale.status === 'corrected' ? (
+      <StatusBadge tone="pending">Corrected</StatusBadge>
+    ) : sale.returned === 'all' ? (
+      <StatusBadge tone="pending">Returned</StatusBadge>
+    ) : sale.returned === 'some' ? (
+      <StatusBadge tone="pending">Part returned</StatusBadge>
+    ) : null;
+  return badge && <span className="col-start-1">{badge}</span>;
 }
 
 /** The Owner: one day at a time (any day), and everyone or one salesperson. */
@@ -266,34 +316,24 @@ function OwnerFilters({
   const staff = [...users.data].sort((a, b) =>
     a.displayName.localeCompare(b.displayName, 'en', { sensitivity: 'base' }),
   );
+  // Round 3, set 6: the day and the person on one line.
   return (
-    <div className="flex flex-wrap items-center gap-[8px]">
-      <FilterChips label="Days">
-        <FilterChip selected={day === today} onClick={() => onDay(today)}>
-          Today
-        </FilterChip>
-        <FilterChip
-          selected={day === daysBefore(today, 1)}
-          onClick={() => onDay(daysBefore(today, 1))}
-        >
-          Yesterday
-        </FilterChip>
-      </FilterChips>
+    <div className="grid grid-cols-2 gap-[8px]">
       <input
         type="date"
         aria-label="Day"
         value={day}
         max={today}
         onChange={(event) => event.target.value && onDay(event.target.value)}
-        className="h-10 rounded-[10px] border border-divider bg-surface px-[12px] text-[14px]"
+        className={`${PICKER} w-full`}
       />
       <select
         aria-label="Salesperson"
         value={salesperson ?? ''}
         onChange={(event) => onSalesperson(event.target.value || null)}
-        className="h-10 rounded-[10px] border border-divider bg-surface px-[12px] text-[14px]"
+        className={`${PICKER} w-full`}
       >
-        <option value="">All salespeople</option>
+        <option value="">Everyone</option>
         {staff.map((user) => (
           <option key={user.uid} value={user.uid}>
             {user.displayName}

@@ -159,8 +159,10 @@ describe('My sales (staff)', () => {
     ];
     renderAt('/sales');
     expect(screen.getByRole('heading', { name: 'My sales' })).toBeInTheDocument();
-    expect(screen.getByText('Last 30 days')).toBeInTheDocument();
-    expect(await screen.findByText('Today · 1 sale · ₱213.75')).toBeInTheDocument();
+    // Round 3, set 6: the range's count and total in the raised card.
+    const card = await screen.findByRole('region', { name: 'Total' });
+    expect(card).toHaveTextContent('Today · 1 sale');
+    expect(card).toHaveTextContent('₱213.75');
     const rows = screen.getAllByRole('link');
     expect(rows[1]).toHaveTextContent('9:00 AM · 3 items');
     expect(rows[1]).toHaveTextContent('TT-20261114-KY96-1 · Cash');
@@ -189,12 +191,12 @@ describe('My sales (staff)', () => {
     expect(within(rows[1]!).getByText('Part returned')).toBeInTheDocument();
   });
 
-  it('the chips ask for yesterday, the week or 30 days', async () => {
+  it('the one picker asks for yesterday, the week or 30 days (Round 3, set 6)', async () => {
     renderAt('/sales');
     const user = userEvent.setup();
     await screen.findByText('No sales');
-    await user.click(screen.getByRole('button', { name: 'Yesterday' }));
-    await user.click(screen.getByRole('button', { name: 'All 30 days' }));
+    await user.selectOptions(screen.getByLabelText('Days'), 'Yesterday');
+    await user.selectOptions(screen.getByLabelText('Days'), 'All 30 days');
     expect(historyCalls().map((call) => [call.args.p_from, call.args.p_to])).toEqual([
       [today, today],
       [daysBefore(today, 1), daysBefore(today, 1)],
@@ -317,7 +319,8 @@ describe('one sale', () => {
     expect(screen.getByText('TT-20261114-KY96-1')).toBeInTheDocument();
     expect(items.getByText('Test Chips × 2')).toBeInTheDocument();
     expect(items.getByText('Test Rice × 1.25 kg')).toBeInTheDocument();
-    expect(items.getByText('Total').nextSibling).toHaveTextContent('₱214.00');
+    // Round 3, set 6: the total is the big number at the top of the card.
+    expect(items.getByText(/^Total ·/).nextSibling).toHaveTextContent('₱214.00');
     expect(items.getByText('Cash ₱500.00 · change ₱286.00')).toBeInTheDocument();
     expect(items.getByText('rounding +₱0.25')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to my sales' })).toHaveAttribute(
