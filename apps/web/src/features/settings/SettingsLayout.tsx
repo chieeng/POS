@@ -4,6 +4,7 @@ import {
   DatabaseBackup,
   LogOut,
   ScrollText,
+  ToggleRight,
   Store,
   Users,
   type LucideIcon,
@@ -26,6 +27,13 @@ const SECTIONS: Section[] = [
   { to: 'users', label: 'Users', sub: 'Accounts, roles and devices', icon: Users },
   { to: 'audit-log', label: 'Audit log', sub: 'Every change, who and when', icon: ScrollText },
   { to: 'backups', label: 'Backups', sub: 'Last backup and how to make one', icon: DatabaseBackup },
+  // The parts built early, each off until the Owner turns it on (Nov 29, 2026).
+  {
+    to: 'features',
+    label: 'Features',
+    sub: 'Ready parts, off until you turn them on',
+    icon: ToggleRight,
+  },
 ];
 
 /**

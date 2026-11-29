@@ -128,6 +128,7 @@ const BRANCH: BranchSettings = {
   paidMinutesPerDay: 480,
   afternoonDayCredit: 0.5,
   ownerClocksIn: false,
+  features: {},
 };
 
 const GCASH: PaymentAccount = {

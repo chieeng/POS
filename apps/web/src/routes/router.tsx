@@ -11,6 +11,7 @@ import { ProductsPage } from '@/features/catalog/ProductsPage';
 import { SuppliersPage } from '@/features/catalog/SuppliersPage';
 import { BackupsPage } from '@/features/backups/BackupsPage';
 import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
+import { FeaturesPage } from '@/features/switches/FeaturesPage';
 import { NewStockInPage } from '@/features/stock/NewStockInPage';
 import { StockInListPage } from '@/features/stock/StockInListPage';
 import { StockReceiptPage } from '@/features/stock/StockReceiptPage';
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <SettingsIndex /> },
                   { path: 'store', element: <StoreSettingsPage /> },
                   { path: 'attendance', element: <AttendanceSettingsPage /> },
+                  { path: 'features', element: <FeaturesPage /> },
                   { path: 'users', element: <UsersPage /> },
                   { path: 'users/new', element: <AddUserPage /> },
                   { path: 'users/:uid', element: <UserDetailPage /> },
