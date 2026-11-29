@@ -4,6 +4,7 @@ export type AuthErrorKind =
   | 'no-access'
   | 'too-many-attempts'
   | 'offline'
+  | 'security-check'
   | 'wrong-code'
   | 'recent-sign-in-needed'
   | 'unknown';
@@ -35,6 +36,12 @@ const MESSAGES: Record<AuthErrorKind, Omit<AuthErrorMessage, 'kind'>> = {
     title: 'No internet connection.',
     detail: 'Connect to the internet, then try again.',
   },
+  // SEC-06: Cloudflare's check loaded but didn't finish (the Nov 29, 2026 test: it said "No
+  // internet" while the connection was fine).
+  'security-check': {
+    title: "The security check didn't finish.",
+    detail: 'Tap Sign in to try again.',
+  },
   'wrong-code': {
     title: 'That code is wrong.',
     detail: 'Enter the current 6-digit code from your authenticator app.',
@@ -53,6 +60,8 @@ const MESSAGES: Record<AuthErrorKind, Omit<AuthErrorMessage, 'kind'>> = {
 export const APP_ERROR = {
   noSession: 'no_session',
   captchaUnavailable: 'captcha_unavailable',
+  /** The check loaded but failed, expired or timed out; Supabase uses the same code. */
+  captchaFailed: 'captcha_failed',
 } as const;
 
 const CODE_TO_KIND: Record<string, AuthErrorKind> = {
@@ -74,6 +83,8 @@ const CODE_TO_KIND: Record<string, AuthErrorKind> = {
   [APP_ERROR.noSession]: 'recent-sign-in-needed',
   // The CAPTCHA script could not be reached: in practice, no connection.
   [APP_ERROR.captchaUnavailable]: 'offline',
+  // The script loaded but the check failed or timed out, or Supabase refused its token.
+  [APP_ERROR.captchaFailed]: 'security-check',
 };
 
 export function errorCodeOf(error: unknown): string | undefined {
