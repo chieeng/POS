@@ -160,7 +160,7 @@ laptops. Roles: owner, special_sales, sales.
 - Releases: Claude opens the release PR from `dev` to `main`; the owner merges it, creates the
   `v*` tag and approves the production deploy (docs/GO-LIVE.md, "Release").
 
-## Autonomous mode (the owner's rule of Nov 23, 2026)
+## Autonomous mode (the owner's rules of Nov 23 and Nov 29, 2026)
 
 Claude goes from task to task by itself and merges into `dev` (never `main`):
 
@@ -169,6 +169,12 @@ Claude goes from task to task by itself and merges into `dev` (never `main`):
   latest `dev` first. CI failing at "Start local Supabase" with "port 54322 already in use":
   re-run the failed jobs once. The design session also merges its look-only PRs; when both
   touch the same file, the build session's PR goes first and the design PR rebases.
+- **Except (the owner's rule of Nov 29, 2026):** a PR that changes money, stock, the cash
+  drawer, sales or returns, or attendance rules or data waits for the owner's OK before it is
+  merged. Every other PR, Owner screens included, Claude merges itself once CI is green. After
+  merging, Claude sends the FOR TESTER block; the Tester checks staging, and any fixes come as a
+  small follow-up PR. `dev` is staging only: the release to production (`dev` to `main`)
+  stays the owner's.
 - **A PR the owner said to hold** (for example "merge after part E") waits for their word.
 - **Dependabot** is merged by Claude on the dates in docs/STATUS.md, one at a time, green
   before the next. Claude checks what it can after each; the reviewer checks what needs the
