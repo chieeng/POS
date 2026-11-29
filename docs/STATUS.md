@@ -118,7 +118,7 @@ move about one week. The owner confirmed the dates below on Nov 27, with the dem
 after Round 3 ([GO-LIVE.md](GO-LIVE.md)). Staging keeps its test data; **no restore rehearsal
 yet**.
 
-1. **Round 3, Sat Nov 28 - Fri Dec 4:** the design session's small pull requests; the owner
+1. **Round 3, Sat Nov 28 - Wed Dec 2 (the owner, Nov 29):** the design session's small pull requests; the owner
    tests the Owner screens; the design session says "Round 3 done". The product History pop-up
    (the owner's request of Nov 27; SRS PROD-05, INV-06) is part of it: Claude's read-only data
    pull request first (receipt numbers, damaged rows, adjustment reasons, a date filter on price
@@ -127,7 +127,7 @@ yet**.
    it too: Claude's pull request makes the opening a blind count by denomination, from empty,
    compared with the last count only after it is entered; then the design session's drawer pull
    request builds the new look on it.
-2. **Fri Dec 4: feature checklist.** After "Round 3 done", Claude gives the owner every SRS
+2. **Thu Dec 3: feature checklist.** After "Round 3 done", Claude gives the owner every SRS
    requirement against what is built: ID, short name, priority (Must / Should / Could), status
    (Built + tested by the owner / Built, not tested yet / Partly built / Not built / Moved to
    after go-live, with its step), and where to test it (screen and user). Then: the Must haves
