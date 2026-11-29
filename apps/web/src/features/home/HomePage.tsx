@@ -1,5 +1,6 @@
 import { ROLE_LABELS } from '@/features/auth/roles';
 import { BackupReminder } from '@/features/backups/BackupReminder';
+import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
 import { useSession } from '@/stores/session';
 
@@ -21,6 +22,7 @@ export function HomePage() {
         The dashboard will appear here. Sell, approvals, products and stock-in are in the menu;
         users and the audit log under Settings.
       </p>
+      <NeedsALookCard />
       <BackupReminder />
       <LowStockCard />
     </main>
