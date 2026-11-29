@@ -96,7 +96,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="lock-title"
-      className="fixed inset-0 z-50 grid bg-surface md:place-items-center md:bg-bg/30 md:p-[24px]"
+      className="fixed inset-0 z-50 mx-auto grid max-w-[480px] bg-surface md:place-items-center md:bg-bg/30 md:p-[24px]"
     >
       <form
         onSubmit={onSubmit}

@@ -81,10 +81,12 @@ The design session's Round 3 pull requests (every page: navigation, then Sell, c
 slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
 a time; the owner tests the Owner screens. The design session says "Round 3 done" when all are
 merged. Merged so far: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
-(#142), the slip's Deals and Discount lines (#143), attendance (#145; the owner's test of Nov 29
-passed, and its six fixes are in the next pull request). Next: the
-rest (Sales history, Products and the History pop-up, Approvals, Dashboard and Settings, sign-in
-and shared states).
+(#142), the slip's Deals and Discount lines (#143), attendance (#145) and its test fixes (#147). Open: the Tester's
+Sell and drawer fixes (#152, waits for the owner: it shows money). **Phone only (the owner, Nov 29,
+2026; SRS 7.2):** one phone layout everywhere, centred on a laptop or tablet (this pull request);
+the rest of Round 3 is drawn and tested for phones only, and the Owner's wide tables become
+phone lists. Next: Sales history, Products and the History pop-up, Approvals, Dashboard and
+Settings, sign-in and shared states.
 
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 
