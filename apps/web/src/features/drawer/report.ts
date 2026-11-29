@@ -606,6 +606,28 @@ export function movements(
 
 export const DRAWER_CSV_HEADERS = ['Date', 'Time', 'Type', 'Reason / note', 'By', 'Amount'];
 
+/**
+ * What the sales took off, "Deals" and "Discount" apart as on the cart and the slip (the
+ * Tester, Nov 29, 2026). A report without the split shows the one total, as before.
+ */
+export function discountLines(
+  sales: DrawerSales,
+): { label: string; note: string; amount: number }[] {
+  if (sales.dealDiscounts > 0 || sales.presetDiscounts > 0) {
+    return [
+      ...(sales.dealDiscounts > 0
+        ? [{ label: 'Deals', note: 'Package deals', amount: sales.dealDiscounts }]
+        : []),
+      ...(sales.presetDiscounts > 0
+        ? [{ label: 'Discount', note: 'Preset discounts', amount: sales.presetDiscounts }]
+        : []),
+    ];
+  }
+  return sales.discounts > 0
+    ? [{ label: 'Discounts given', note: 'Preset discounts and deals', amount: sales.discounts }]
+    : [];
+}
+
 /** The CSV's closing lines: expected, counted and over/short, so the file reads on its own. */
 export function drawerSummary(
   record: DrawerRecord,
@@ -627,15 +649,7 @@ export function drawerSummary(
           note: `${sales.count} ${sales.count === 1 ? 'sale' : 'sales'}`,
           amount: sales.total,
         },
-        ...(sales.discounts > 0
-          ? [
-              {
-                type: 'Discounts given',
-                note: 'Preset discounts and deals',
-                amount: sales.discounts,
-              },
-            ]
-          : []),
+        ...discountLines(sales).map(({ label, note, amount }) => ({ type: label, note, amount })),
         {
           type: 'Cash sales',
           note:
