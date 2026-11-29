@@ -181,6 +181,18 @@ describe('the refund (POS-10)', () => {
 });
 
 describe('returning items', () => {
+  it('the big number is the cash handed back, rounded to the peso (Nov 29)', async () => {
+    server.details = [detail()];
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Return items/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.type(sheet.getByRole('textbox', { name: /Demo Rice/ }), '1.25');
+    expect(
+      sheet.getByText('Cash back to the customer, from today’s drawer').nextSibling,
+    ).toHaveTextContent('₱69.00');
+    expect(sheet.getByText('Refund ₱68.75, rounded to the peso')).toBeInTheDocument();
+  });
+
   it('Sales picks items and where they go, sees the refund, and asks the Owner', async () => {
     server.details = [
       detail(),
@@ -210,8 +222,10 @@ describe('returning items', () => {
 
     await user.clear(sheet.getByRole('textbox', { name: /Test Chips/ }));
     await user.type(sheet.getByRole('textbox', { name: /Test Chips/ }), '1');
-    expect(sheet.getByText('Refund').nextSibling).toHaveTextContent('₱40.00');
-    expect(sheet.getByText('Cash from today’s drawer').nextSibling).toHaveTextContent('₱40.00');
+    // The big number is the cash that goes back (the owner's check of Nov 29).
+    expect(
+      sheet.getByText('Cash back to the customer, from today’s drawer').nextSibling,
+    ).toHaveTextContent('₱40.00');
     await user.click(sheet.getByRole('radio', { name: 'Damaged' }));
     await user.type(sheet.getByLabelText('Reason'), 'Wrong flavour');
     await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));

@@ -583,16 +583,21 @@ function ReturnSheet({
           />
         )}
         <div className="flex flex-col rounded-[14px] bg-neutral-200 px-[16px] py-[12px] [font-variant-numeric:tabular-nums]">
-          <Row label="Refund" value={formatPeso(plan.refund)} big />
+          {/* The big number is the money that goes back: cash rounded to the peso, GCash or
+              Maya exact (the owner's check of Nov 29, 2026). */}
           {method === 'cash' ? (
-            <Row
-              label={
-                plan.handed !== plan.refund
-                  ? 'Cash from today’s drawer, rounded to the peso'
-                  : 'Cash from today’s drawer'
-              }
-              value={formatPeso(plan.handed)}
-            />
+            <>
+              <Row
+                label="Cash back to the customer, from today’s drawer"
+                value={formatPeso(plan.handed)}
+                big
+              />
+              {plan.handed !== plan.refund && (
+                <span className="pt-[2px] text-[13px] text-neutral-700">
+                  Refund {formatPeso(plan.refund)}, rounded to the peso
+                </span>
+              )}
+            </>
           ) : (
             <Row
               label={
@@ -601,6 +606,7 @@ function ReturnSheet({
                   : `${METHOD_LABELS[method]}: the Owner sends it back`
               }
               value={formatPeso(plan.refund)}
+              big
             />
           )}
         </div>
