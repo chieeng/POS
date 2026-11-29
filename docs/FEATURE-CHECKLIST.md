@@ -60,12 +60,12 @@ tested** item before the release (Thu Dec 10), together with the step 11 re-test
 
 ## 4. Cash drawer (SHIFT)
 
-| ID       | Name                                         | P   | Status     | Where to test                                                                                                                                      |
-| -------- | -------------------------------------------- | --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SHIFT-01 | Opening count: blind, by denomination, empty | M   | Not tested | Drawer > Open; Special. Changed in #140 (Nov 27): starts empty, the difference shows only after the count                                          |
-| SHIFT-02 | Cash in and cash out with a reason           | M   | Tested     | Drawer > Cash in / Cash out; Sales                                                                                                                 |
-| SHIFT-03 | Closing blind count by denomination          | M   | Tested     | Drawer > Count; Special (expected, over or short only after the count)                                                                             |
-| SHIFT-04 | Daily drawer report                          | M   | Partly     | Drawer > Report; Owner. Deals and Discount apart: data built (#154), the screen comes with Round 3; corrections and utang lines come after go-live |
+| ID       | Name                                         | P   | Status     | Where to test                                                                                                                                    |
+| -------- | -------------------------------------------- | --- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SHIFT-01 | Opening count: blind, by denomination, empty | M   | Not tested | Drawer > Open; Special. Changed in #140 (Nov 27): starts empty, the difference shows only after the count                                        |
+| SHIFT-02 | Cash in and cash out with a reason           | M   | Tested     | Drawer > Cash in / Cash out; Sales                                                                                                               |
+| SHIFT-03 | Closing blind count by denomination          | M   | Tested     | Drawer > Count; Special (expected, over or short only after the count)                                                                           |
+| SHIFT-04 | Daily drawer report                          | M   | Partly     | Drawer > Report; Owner. Deals and Discount apart: built (#154 data, #156 screen), not tested yet; corrections and utang lines come after go-live |
 
 ## 5. Stock (INV)
 
@@ -174,24 +174,24 @@ tested** item before the release (Thu Dec 10), together with the step 11 re-test
 
 ## 13. Security (SEC)
 
-| ID     | Name                                 | P   | Status | Where to test                                                                                                                                                  |
-| ------ | ------------------------------------ | --- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SEC-01 | Sign-up off                          | M   | Tested | Supabase Auth settings (production setup check)                                                                                                                |
-| SEC-02 | No profile or inactive: no access    | M   | Tested | pgTAP tests in CI                                                                                                                                              |
-| SEC-03 | First Owner by a one-time script     | M   | Tested | Done for production (v1.3.0); the script is deleted after use (README)                                                                                         |
-| SEC-04 | Deactivation ends access at once     | M   | Tested | Settings > Users > Deactivate; Owner                                                                                                                           |
-| SEC-05 | Owner 2-step; strong staff passwords | M   | Tested | Sign-in as Owner (phone check passed Nov 29); new password for a staff user                                                                                    |
-| SEC-06 | CAPTCHA and rate limits              | M   | Tested | Sign-in and password reset (Turnstile)                                                                                                                         |
-| SEC-07 | Column privileges and checks         | M   | Tested | pgTAP tests in CI                                                                                                                                              |
-| SEC-08 | Every function checks the caller     | M   | Tested | pgTAP tests in CI                                                                                                                                              |
-| SEC-09 | Product photo storage rules          | M   | Tested | Products > Photo; Special                                                                                                                                      |
-| SEC-10 | Keys only in secrets                 | M   | Tested | Supabase and GitHub secrets (no keys in the repository)                                                                                                        |
-| SEC-11 | Public repository rules              | M   | Tested | Secret scanning, Dependabot and `npm audit` in CI                                                                                                              |
-| SEC-12 | Web security headers                 | M   | Tested | Release check: `curl -I` on the site (README, release step 9)                                                                                                  |
-| SEC-13 | Lost device                          | M   | Tested | Sign out everywhere and the idle lock; Owner                                                                                                                   |
-| SEC-14 | Alerts to the Owner                  | M   | Partly | Owner home > "Needs a look"; Owner (built Nov 29, not tested yet). Failed sign-ins can't be read on the Free plan                                              |
-| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal Wed Dec 9                                                                                               |
-| SEC-16 | Security verification before go-live | M   | Partly | pgTAP covers every table and role (CI); the Security Advisor and the anon-key read are release checks (README step 9); the OWASP Top 10 review is not done yet |
+| ID     | Name                                 | P   | Status | Where to test                                                                                                                                                                  |
+| ------ | ------------------------------------ | --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SEC-01 | Sign-up off                          | M   | Tested | Supabase Auth settings (production setup check)                                                                                                                                |
+| SEC-02 | No profile or inactive: no access    | M   | Tested | pgTAP tests in CI                                                                                                                                                              |
+| SEC-03 | First Owner by a one-time script     | M   | Tested | Done for production (v1.3.0); the script is deleted after use (README)                                                                                                         |
+| SEC-04 | Deactivation ends access at once     | M   | Tested | Settings > Users > Deactivate; Owner                                                                                                                                           |
+| SEC-05 | Owner 2-step; strong staff passwords | M   | Tested | Sign-in as Owner (phone check passed Nov 29); new password for a staff user                                                                                                    |
+| SEC-06 | CAPTCHA and rate limits              | M   | Tested | Sign-in and password reset (Turnstile)                                                                                                                                         |
+| SEC-07 | Column privileges and checks         | M   | Tested | pgTAP tests in CI                                                                                                                                                              |
+| SEC-08 | Every function checks the caller     | M   | Tested | pgTAP tests in CI                                                                                                                                                              |
+| SEC-09 | Product photo storage rules          | M   | Tested | Products > Photo; Special                                                                                                                                                      |
+| SEC-10 | Keys only in secrets                 | M   | Tested | Supabase and GitHub secrets (no keys in the repository)                                                                                                                        |
+| SEC-11 | Public repository rules              | M   | Tested | Secret scanning, Dependabot and `npm audit` in CI                                                                                                                              |
+| SEC-12 | Web security headers                 | M   | Tested | Release check: `curl -I` on the site (README, release step 9)                                                                                                                  |
+| SEC-13 | Lost device                          | M   | Tested | Sign out everywhere and the idle lock; Owner                                                                                                                                   |
+| SEC-14 | Alerts to the Owner                  | M   | Partly | Owner home > "Needs a look"; Owner (built Nov 29, not tested yet). Failed sign-ins: the developer's weekly look at the Supabase sign-in logs, not the card (the owner, Nov 29) |
+| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal Wed Dec 9                                                                                                               |
+| SEC-16 | Security verification before go-live | M   | Partly | pgTAP covers every table and role (CI); the Security Advisor and the anon-key read are release checks (README step 9); the OWASP Top 10 review is not done yet                 |
 
 ## Must haves not fully done before go-live
 
@@ -201,7 +201,9 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
 1. **SEC-14, alerts to the Owner: partly built (Nov 29).** The "Needs a look" card on the Owner
    home lists role changes, an Owner's new device, and 3 or more void or return requests by one
    person in a day (the owner's decision of Nov 29). Not covered: **repeated failed sign-ins**
-   (Supabase keeps them only in its own logs, which the app can't read on the Free plan),
+   (Supabase keeps them only in its own logs, which the app can't read on the Free plan; the
+   owner decided on Nov 29 that they stay off the card and are covered by the developer's weekly
+   look at the Supabase sign-in logs, with Turnstile and Supabase's limits on repeated tries),
    function errors and usage spikes (the developer's checks). Not tested yet.
 2. **SEC-16, the OWASP Top 10 review: not done.** Claude can do it as a written review in the
    repository (docs only) before the release.
@@ -211,7 +213,8 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
 5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), Dec 5-7 (planned).
 6. **SHIFT-01 and ATT-05: built, not tested yet** (see the next list).
 7. **Partly by design, waiting for Round 3 screens:** PROD-05 and INV-06 (the History pop-up),
-   SHIFT-04 (Deals and Discount apart on the drawer report), NFR-08 (phone only).
+   the Sale detail page's own Deals and Discount lines, NFR-08 (phone only). The drawer report's
+   Deals and Discount lines are built (#154, #156) and only wait for the owner's test.
 8. **REP-01 dashboard and POS-04 credit:** the parts that need utang or reports (top items,
    outstanding utang, credit sales) come with steps 12 and 13.
 
