@@ -55,7 +55,9 @@ grant execute on all functions in schema pg_temp to authenticated;
 -- ---- 1. An offline sale made before the drawer opens joins it when it opens (POS-14) ---------
 select is(
   pg_temp.sale(1, jsonb_build_array(pg_temp.l('a2', 1, 14)), 14, 14,
-    jsonb_build_object('offline', true, 'made_at', now() - interval '10 minutes')),
+    -- 10 minutes ago, but never before today's Manila midnight (a CI run just after midnight).
+    jsonb_build_object('offline', true, 'made_at', greatest(now() - interval '10 minutes',
+      (private.manila_today()::timestamp at time zone 'Asia/Manila')))),
   'ok', 'a ₱14 coffee sold offline, with no drawer open yet');
 select is(pg_temp.row(1), '14.00 | 0.00 | 0.00 | 14.00 | 0.00 |  | waiting', 'it waits for a drawer');
 
