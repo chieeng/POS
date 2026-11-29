@@ -125,6 +125,11 @@ staff view; (5) history and CSV.
   and got 98 minutes of overtime, counted from the earliest time out (6:00 PM). Recommended:
   payroll pays overtime only on a whole day (a time in by the morning start and a time out after
   the earliest time out); the minutes stay recorded either way.
+- P8. **Asked at the store-owner demo (Dec 5 - 6).** (the owner's #145 test, Nov 29) Work on a
+  usual rest day: Test Two worked on her rest day (a Sunday) and the day counts as late, with the
+  flat deduction expected. Is rest-day work late, or extra work (and paid more)? Recommended: not
+  late; the rest-day rate is asked of the accountant. Until it is decided, the app counts it as
+  it does now.
 
 ## 6. Step 15: polish (SRS 8, Phase 5; docs/POLISH.md)
 
