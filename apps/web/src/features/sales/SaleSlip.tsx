@@ -32,6 +32,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
   // beside it on a tablet or laptop.
   const [showSlip, setShowSlip] = useState(false);
   const cash = slip.payments.find((payment) => payment.method === 'cash');
+  const deals = slip.lines.reduce(
+    (sum, line) =>
+      line.discount?.kind === 'deal' ? sum + Math.round(line.discount.amount * 100) : sum,
+    0,
+  );
+  const discounts = Math.round(slip.discountTotal * 100) - deals;
   return (
     <section
       aria-label="Sale complete"
@@ -146,9 +152,9 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
 
         <dl className="flex flex-col gap-[3px] text-[13.5px]">
           <Row label="Subtotal" value={formatPeso(slip.subtotal)} />
-          {slip.discountTotal > 0 && (
-            <Row label="Discount" value={`−${formatPeso(slip.discountTotal)}`} />
-          )}
+          {/* Deals and preset discounts on their own lines, as in the cart (the owner, Nov 27). */}
+          {deals > 0 && <Row label="Deals" value={`−${formatPeso(deals / 100)}`} />}
+          {discounts > 0 && <Row label="Discount" value={`−${formatPeso(discounts / 100)}`} />}
           {slip.rounding !== 0 && <Row label="Rounding" value={signed(slip.rounding)} />}
           <Row label="Total" value={formatPeso(slip.total)} strong />
           {slip.vatRate !== null && slip.vatAmount !== null && (

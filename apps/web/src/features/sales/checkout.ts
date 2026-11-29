@@ -181,7 +181,8 @@ export interface Slip {
     unitPrice: number;
     /** After its discount. */
     total: number;
-    discount?: { name: string; amount: number };
+    /** Kind since round 3 (Nov 2026); a slip saved before then has none (a preset). */
+    discount?: { name: string; amount: number; kind?: 'preset' | 'deal' };
   }[];
   /** Before discounts. */
   subtotal: number;
@@ -291,7 +292,13 @@ export async function checkout(input: {
         unitPrice: line.product.sellPrice,
         total: (gross - off) / 100,
         ...(line.discount && line.discount.amount > 0
-          ? { discount: { name: line.discount.name, amount: line.discount.amount } }
+          ? {
+              discount: {
+                name: line.discount.name,
+                amount: line.discount.amount,
+                kind: line.discount.kind,
+              },
+            }
           : {}),
       };
     }),

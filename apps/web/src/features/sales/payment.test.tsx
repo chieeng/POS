@@ -541,7 +541,9 @@ describe('package deals (POS-03)', () => {
     );
     const slip = within(await screen.findByRole('article', { name: /^Slip TT-/ }));
     expect(slip.getByText(/4 × ₱45.00 · Chips 3 for ₱100 −₱35.00/)).toBeInTheDocument();
-    expect(slip.getByText('Discount').nextSibling).toHaveTextContent('−₱35.00');
+    // The slip shows the deal as "Deals", apart from preset discounts (the owner, Nov 27).
+    expect(slip.getByText('Deals').nextSibling).toHaveTextContent('−₱35.00');
+    expect(slip.queryByText('Discount')).toBeNull();
   });
 
   test('Remove takes the deal off; a line in a deal offers no discount until then', async () => {
