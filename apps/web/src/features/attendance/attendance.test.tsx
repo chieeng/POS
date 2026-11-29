@@ -188,10 +188,10 @@ describe('the day’s rules', () => {
 describe('My attendance (ATT-01)', () => {
   it('shows today’s times and clocks in with the location', async () => {
     const user = renderPage();
-    // The day's rules are behind "How days count" (cleanup round 1).
-    expect(screen.queryByRole('region', { name: 'Today’s times' })).toBeNull();
+    // The day's rules are behind the today card's (i) (Round 3).
+    expect(screen.queryByRole('note')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'How days count' }));
-    const rules = within(await screen.findByRole('region', { name: 'Today’s times' }));
+    const rules = within(await screen.findByRole('note'));
     expect(rules.getByText(/in by 8:00 AM, 15-minute grace/)).toBeInTheDocument();
     expect(rules.getByText(/in from 12:00 PM, by 1:00 PM/)).toBeInTheDocument();
     expect(
@@ -212,10 +212,10 @@ describe('My attendance (ATT-01)', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
     expect(
-      await screen.findByText(
-        /You’re 340 m from the store. Clock-in and clock-out work only at the store./,
-      ),
+      await screen.findByText('You’re 340 m from the store. Move closer and try again.'),
     ).toBeInTheDocument();
+    // The red line stays, and the button says what to do next (Round 3, set 4).
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('no location: still clocks in, and says the Owner will check', async () => {
@@ -262,8 +262,13 @@ describe('My attendance (ATT-01)', () => {
     expect(calls('clock_out')).toHaveLength(1);
     expect(await screen.findByText('Whole day')).toBeInTheDocument();
     expect(screen.getByText('Early out 30 min')).toBeInTheDocument();
+    // "Done for today" is behind the card's (i) (Round 3, set 5).
+    expect(screen.queryByRole('button', { name: 'Clock out' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'How days count' }));
     expect(
-      screen.getByText('Done for today. If a time is wrong, ask the Owner to fix it.'),
+      within(screen.getByRole('note')).getByText(
+        'Done for today. If a time is wrong, tap Fix on that day to ask the Owner.',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -280,9 +285,7 @@ describe('My attendance (ATT-01)', () => {
     server.today = todayWith(null, { storeLocationSet: false });
     renderPage();
     expect(
-      await screen.findByText(
-        'The store’s location isn’t set yet, so where you clock in isn’t checked.',
-      ),
+      await screen.findByText('Location not checked: the store’s location isn’t set yet.'),
     ).toBeInTheDocument();
   });
 });
@@ -390,7 +393,9 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
     });
     const user = renderPage();
     const asks = await screen.findAllByRole('button', { name: /^Ask to fix / });
-    expect(screen.getAllByText('No time in').length).toBeGreaterThan(0);
+    // One red tag says it once (Round 3, set 5); "Fix ›" is the small link at the right.
+    expect(screen.getAllByText('Absent · no time in').length).toBeGreaterThan(0);
+    expect(asks[0]).toHaveTextContent('Fix ›');
     // The first is the newest day before today: yesterday.
     await user.click(asks[0]!);
     expect(
@@ -408,8 +413,9 @@ describe('clock in before selling (ATT-16)', () => {
         <SellPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('heading', { name: 'Clock in first' })).toBeInTheDocument();
-    expect(screen.getByText('Clock in at the store to start selling today.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sell' })).toBeInTheDocument();
+    // Round 3, set 4: one card, the time now big, Clock in inside.
+    expect(screen.getByRole('heading', { name: 'Clock in to start selling' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clock in' })).toBeInTheDocument();
   });
 });
@@ -418,7 +424,8 @@ describe('fixing a day (ATT-11)', () => {
   it('staff ask the Owner with the real time and a reason', async () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Ask the Owner to fix a day' }));
+    // One way to fix (Round 3): "Fix another day ›" under the list.
+    await user.click(await screen.findByRole('button', { name: 'Fix another day ›' }));
     await user.click(screen.getByRole('button', { name: 'Send to the Owner' }));
     expect(screen.getByText('Give the time in, the time out, or both.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Time out'), '18:05');
@@ -436,7 +443,8 @@ describe('fixing a day (ATT-11)', () => {
   it('a day with no time in says only that (the owner’s note, Nov 24)', async () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Ask the Owner to fix a day' }));
+    // One way to fix (Round 3): "Fix another day ›" under the list.
+    await user.click(await screen.findByRole('button', { name: 'Fix another day ›' }));
     server.error = { message: 'invalid_input' };
     await user.type(screen.getByLabelText('Time out'), '18:05');
     await user.type(screen.getByLabelText('Reason'), 'Forgot to clock in');

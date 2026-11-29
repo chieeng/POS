@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadMore } from '@/components/ui/load-more';
@@ -23,6 +23,7 @@ import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { flagText, manilaDay, timeText } from './clock';
 import { DayMore, DayTags } from './DayBadges';
+import { DayLine, FIX_LINK } from './DayLine';
 import { dayParts, dayText, useMore } from './dayRow';
 import { OwnerFixPanel } from './FixForms';
 import { useStaff } from './fixes';
@@ -34,7 +35,6 @@ import {
   outText,
   peopleIn,
   personDays,
-  stateLabel,
   summaryCsv,
   toReview,
   totalsFor,
@@ -46,12 +46,18 @@ import {
   type Totals,
 } from './report';
 
+/** Two views (Round 3): Today and Days. Fixing a day opens from a row's "Fix ›" or "Fix a day". */
 const TABS = [
   { key: 'today', label: 'Today' },
-  { key: 'history', label: 'History' },
-  { key: 'summary', label: 'Summary' },
-  { key: 'fix', label: 'Fix a day' },
+  { key: 'days', label: 'Days' },
 ] as const;
+
+/** The old tabs' links still work: History and Summary are Days now. */
+function tabOf(value: string | null): 'today' | 'days' | 'fix' {
+  if (value === 'fix') return 'fix';
+  if (value === 'days' || value === 'history' || value === 'summary') return 'days';
+  return 'today';
+}
 
 const DAYS_SHOWN = 31;
 const MOST_DAYS = 366;
@@ -65,25 +71,33 @@ const LOOK_BACK = 30;
  */
 export function OwnerAttendance() {
   const [params, setParams] = useSearchParams();
-  const tab = TABS.find((each) => each.key === params.get('tab'))?.key ?? 'today';
+  const tab = tabOf(params.get('tab'));
+  const go = (key: string) => {
+    const next = new URLSearchParams(params);
+    next.set('tab', key);
+    setParams(next);
+  };
   return (
     <div className="flex min-w-0 flex-col gap-[16px]">
-      <FilterChips label="Attendance views" className="-mx-[16px] px-[16px] xl:mx-0 xl:px-0">
-        {TABS.map((each) => (
-          <FilterChip
-            key={each.key}
-            selected={tab === each.key}
-            className="px-[12px]"
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              next.set('tab', each.key);
-              setParams(next);
-            }}
-          >
-            {each.label}
-          </FilterChip>
-        ))}
-      </FilterChips>
+      <div className="flex flex-wrap items-center gap-[10px]">
+        <FilterChips label="Attendance views" className="-mx-[16px] px-[16px] xl:mx-0 xl:px-0">
+          {TABS.map((each) => (
+            <FilterChip
+              key={each.key}
+              selected={tab === each.key || (tab === 'fix' && each.key === 'days')}
+              className="px-[12px]"
+              onClick={() => go(each.key)}
+            >
+              {each.label}
+            </FilterChip>
+          ))}
+        </FilterChips>
+        {tab !== 'fix' && (
+          <button type="button" onClick={() => go('fix')} className={cn(FIX_LINK, 'ml-auto')}>
+            Fix a day
+          </button>
+        )}
+      </div>
       {tab === 'fix' ? (
         <div className="w-full max-w-[560px]">
           <OwnerFixPanel
@@ -116,7 +130,7 @@ function NeedsInternet() {
 }
 
 /** What every view needs before it can tell "absent" from "no record". */
-function Loaded({ tab }: { tab: 'today' | 'history' | 'summary' }) {
+function Loaded({ tab }: { tab: 'today' | 'days' }) {
   const staff = useStaff();
   const first = useFirstClockIns();
   if (staff.error || first.error) return <NeedsInternet />;
@@ -125,7 +139,7 @@ function Loaded({ tab }: { tab: 'today' | 'history' | 'summary' }) {
     staff: staff.data,
     firstIns: new Map(first.data.map((each) => [each.userId, each.day])),
   };
-  return tab === 'today' ? <Board {...props} /> : <Ranged view={tab} {...props} />;
+  return tab === 'today' ? <Board {...props} /> : <Days {...props} />;
 }
 
 interface ViewProps {
@@ -246,7 +260,7 @@ function SummaryTag({ tone, children }: { tone: 'warn' | 'danger'; children: Rea
   );
 }
 
-const historyOf = (id: string) => `/attendance?tab=history&person=${id}`;
+const daysOf = (id: string) => `/attendance?tab=days&person=${id}`;
 const fixOf = (id: string, day: string) => `/attendance?tab=fix&person=${id}&day=${day}`;
 
 /** The day's kind in words, for the Day column and the phone line. */
@@ -289,7 +303,7 @@ function PersonRow({ day, today }: { day: PersonDay; today: string }) {
     <>
       <TableRow {...more.rowProps}>
         <TableCell>
-          <Link to={historyOf(person.id)} className="font-bold text-text hover:underline">
+          <Link to={daysOf(person.id)} className="font-bold text-text hover:underline">
             {person.name}
           </Link>
         </TableCell>
@@ -333,7 +347,7 @@ function PersonLine({ day, today }: { day: PersonDay; today: string }) {
     <li className="flex flex-col border-b border-divider last:border-b-0" {...more.rowProps}>
       <div className="flex min-h-[52px] flex-wrap items-center gap-x-[10px] gap-y-[4px] py-[6px]">
         <Link
-          to={historyOf(person.id)}
+          to={daysOf(person.id)}
           className="min-w-0 text-[15px] font-bold text-text [overflow-wrap:anywhere]"
         >
           {person.name}
@@ -394,7 +408,7 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
         when: [`today${worked?.inAt ? ` · in ${timeText(worked.inAt)}` : ''}`, ...why].join(' · '),
         action: (
           <Button asChild variant="secondary" size="md" className="flex-none">
-            <Link to={historyOf(person.id)} aria-label={`View ${person.name}, today`}>
+            <Link to={daysOf(person.id)} aria-label={`View ${person.name}, today`}>
               View
             </Link>
           </Button>
@@ -441,64 +455,23 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
   );
 }
 
-function Times({ row }: { row: DayRow | null }) {
-  if (row?.kind !== 'worked' || !row.inAt) return null;
-  return (
-    <span className="text-[13px] text-neutral-700 tabular-nums">
-      In {timeText(row.inAt)}
-      {row.outAt ? ` · Out ${outText(row)}` : ''}
-    </span>
-  );
-}
+// ---- Days: the Summary for everyone, or one person's days -----------------------------------------
 
-/** What the day is in words (not a tag), then its tags; "+N" opens on the day's history. */
-function DayKind({
-  state,
-  row,
-  more,
-  label,
-}: Pick<PersonDay, 'state' | 'row'> & { more?: ReturnType<typeof useMore>; label?: string }) {
-  const parts = dayParts({ state, row });
-  // The red tag already says "No time out" or "Absent"; the kind of absent stays in words.
-  const kind =
-    state === 'no_out'
-      ? null
-      : state === 'absent'
-        ? dayText({ state, row }).sub
-        : stateLabel({ state, row });
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-[10px] gap-y-[6px]">
-      {kind && <span className="text-[13px] text-neutral-700">{kind}</span>}
-      <DayTags parts={parts} open={more?.open} onToggle={more?.toggle} label={label} />
-    </span>
-  );
-}
+const EVERYONE = 'all';
 
-function HistoryDay({ day, row, state }: Pick<PersonDay, 'day' | 'state' | 'row'>) {
-  const more = useMore();
-  const parts = dayParts({ state, row });
-  return (
-    <li className="flex flex-col gap-[5px] border-b border-divider py-[10px]" {...more.rowProps}>
-      <span className="flex flex-wrap items-baseline justify-between gap-x-[10px]">
-        <span className="text-[15px] font-bold">{dayName(day)}</span>
-        <Times row={row} />
-      </span>
-      <DayKind state={state} row={row} more={more} label={dayName(day)} />
-      {more.open && parts.more.length > 0 && <DayMore parts={parts} />}
-    </li>
-  );
-}
-
-// ---- History and summary --------------------------------------------------------------------------
-
-function Ranged({ view, staff, firstIns }: ViewProps & { view: 'history' | 'summary' }) {
+/**
+ * Days (Round 3, the owner's notes of Nov 27 and 29, 2026): History and Summary in one view.
+ * "Everyone" is the Summary, one row per person with both CSVs; a person shows their totals
+ * and then their days in the same row as the staff page, with "Fix ›" where a day needs it.
+ */
+function Days({ staff, firstIns }: ViewProps) {
   const [params, setParams] = useSearchParams();
   const me = useSession((s) => s.user);
   const today = manilaDay(new Date());
   const from = params.get('from') ?? addDays(today, -14);
   const to = params.get('to') ?? today;
-  const person =
-    params.get('person') ?? staff.find((each) => each.active)?.id ?? staff[0]?.id ?? '';
+  // The old Summary tab's links open Everyone; the old History tab's open the person.
+  const person = params.get('person') ?? EVERYONE;
   const set = (name: string, value: string) => {
     if (!value) return;
     const next = new URLSearchParams(params);
@@ -516,26 +489,25 @@ function Ranged({ view, staff, firstIns }: ViewProps & { view: 'history' | 'summ
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-[10px] md:max-w-[720px] md:grid-cols-3">
-        {view === 'history' && (
-          <Field id="att-person" label="Person" className="col-span-2 md:col-span-1">
-            <select
-              id="att-person"
-              value={person}
-              onChange={(event) => set('person', event.target.value)}
-              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
-            >
-              {/* The Owner is on the board only with "Owner clocks in too". */}
-              {me && person === me.uid && <option value={me.uid}>{me.displayName}</option>}
-              {staff.map((each) => (
-                <option key={each.id} value={each.id}>
-                  {each.name}
-                  {each.active ? '' : ' (deactivated)'}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
+      <div className="grid grid-cols-2 gap-[10px] md:grid-cols-[minmax(0,240px)_170px_170px]">
+        <Field id="att-person" label="Person" className="col-span-2 md:col-span-1">
+          <select
+            id="att-person"
+            value={person}
+            onChange={(event) => set('person', event.target.value)}
+            className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
+          >
+            <option value={EVERYONE}>Everyone</option>
+            {/* The Owner is on the board only with "Owner clocks in too". */}
+            {me && person === me.uid && <option value={me.uid}>{me.displayName}</option>}
+            {staff.map((each) => (
+              <option key={each.id} value={each.id}>
+                {each.name}
+                {each.active ? '' : ' (deactivated)'}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field id="att-from" label="From">
           <Input
             id="att-from"
@@ -561,13 +533,13 @@ function Ranged({ view, staff, firstIns }: ViewProps & { view: 'history' | 'summ
       </div>
       {problem ? (
         <Alert variant="danger">{problem}</Alert>
-      ) : view === 'history' ? (
-        <History
+      ) : person === EVERYONE ? (
+        <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+      ) : (
+        <PersonDays
           key={`${person}|${from}|${to}`}
           {...{ staff, firstIns, today, from, to, person }}
         />
-      ) : (
-        <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
       )}
     </>
   );
@@ -600,7 +572,231 @@ interface RangeProps extends ViewProps {
   to: string;
 }
 
-function History({ staff, firstIns, today, from, to, person }: RangeProps & { person: string }) {
+/** Both CSVs, at the top of Days (the owner, Nov 29: they stay with the Summary). */
+function CsvButtons({
+  totals,
+  days,
+  name,
+  from,
+  to,
+}: {
+  totals: Totals[];
+  days: PersonDay[];
+  name: string;
+  from: string;
+  to: string;
+}) {
+  return (
+    <div className="flex flex-wrap gap-[10px]">
+      <Csv
+        label="Summary CSV"
+        onClick={() =>
+          download(
+            `attendance-summary-${name}${from}-to-${to}.csv`,
+            summaryCsv(totals, { from, to }),
+          )
+        }
+      />
+      <Csv
+        label="Every day CSV"
+        onClick={() => download(`attendance-days-${name}${from}-to-${to}.csv`, daysCsv(days))}
+      />
+    </div>
+  );
+}
+
+/** What a period's numbers mean: behind (i), beside the period. */
+function PeriodLine({ from, to }: { from: string; to: string }) {
+  return (
+    <p className="m-0 flex items-center gap-[6px] text-[13.5px] text-neutral-700">
+      {dayName(from)} – {dayName(to)} · {daysBetween(from, to).length} days
+      <InfoTip label="How days are counted">
+        Days counted: 1 for a whole day, ½ for a half day. A day with no time out counts once it is
+        fixed. Pay is worked out in payroll, after go-live.
+      </InfoTip>
+    </p>
+  );
+}
+
+const minutesText = (count: number, minutes: number) =>
+  count > 0 ? `${count}× · ${minutes} min` : '0';
+
+function Summary({ staff, firstIns, today, from, to }: RangeProps) {
+  const [, setParams] = useSearchParams();
+  const rows = useDays(from, to);
+  if (rows.error) return <NeedsInternet />;
+  if (rows.loading) return <Loading />;
+  const people = peopleIn(staff, rows.data);
+  const days = personDays(people, rows.data, { from, to }, today, firstIns);
+  const totals = people.map((person) => totalsFor(person, days));
+  const unfixed = totals.reduce((sum, t) => sum + t.noOut, 0);
+  const stillOpen = to === today && days.some((d) => d.state === 'in');
+  const open = (id: string) =>
+    setParams((before) => {
+      const next = new URLSearchParams(before);
+      next.set('person', id);
+      return next;
+    });
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-[10px]">
+        <PeriodLine from={from} to={to} />
+        <CsvButtons totals={totals} days={days} name="" from={from} to={to} />
+      </div>
+      {unfixed > 0 && (
+        <Alert variant="danger">
+          {unfixed} {unfixed === 1 ? 'day has' : 'days have'} no time out and{' '}
+          {unfixed === 1 ? 'counts' : 'count'} for nothing until fixed.
+        </Alert>
+      )}
+      {stillOpen && (
+        <Alert variant="info">Today is still open: it counts once each person clocks out.</Alert>
+      )}
+      <section
+        aria-label="Summary"
+        className="rounded-[16px] bg-surface px-[12px] py-[6px] shadow-[var(--shadow-md)] md:px-[16px]"
+      >
+        {/* Phone: one line per person, the numbers that need a look under the name. */}
+        <ul className="m-0 flex list-none flex-col p-0 md:hidden">
+          {totals.map((t) => (
+            <li key={t.person.id} className="border-b border-divider last:border-b-0">
+              <button
+                type="button"
+                onClick={() => open(t.person.id)}
+                aria-label={`${t.person.name}: ${t.credit} ${t.credit === 1 ? 'day' : 'days'} counted`}
+                className="flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] bg-transparent py-[8px] text-left"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                  <span className="text-[15px] font-bold [overflow-wrap:anywhere]">
+                    {t.person.name}
+                  </span>
+                  <span className="text-[13px] text-neutral-700">{phoneLine(t)}</span>
+                </span>
+                <span className="flex flex-col items-end">
+                  <span className="font-heading text-[22px] leading-none tabular-nums">
+                    {t.credit}
+                  </span>
+                  <span className="text-[12px] text-neutral-700">days</span>
+                </span>
+                <span aria-hidden className="text-neutral-700">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Person</TableHead>
+                {SUMMARY_COLUMNS.map((column) => (
+                  <TableHead key={column} numeric className="align-bottom whitespace-normal">
+                    {column}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {totals.map((t) => (
+                <TableRow key={t.person.id}>
+                  <TableCell>
+                    <Link
+                      to={`${daysOf(t.person.id)}&from=${from}&to=${to}`}
+                      className="font-bold text-text hover:underline"
+                    >
+                      {t.person.name}
+                    </Link>
+                  </TableCell>
+                  <Num big>{t.credit}</Num>
+                  <Num>
+                    {t.whole} · {t.morningHalf + t.afternoonHalf}
+                  </Num>
+                  <Num tone={t.lateCount > 0 ? 'warn' : undefined}>
+                    {minutesText(t.lateCount, t.lateMinutes)}
+                  </Num>
+                  <Num tone={t.earlyCount > 0 ? 'warn' : undefined}>
+                    {minutesText(t.earlyCount, t.earlyMinutes)}
+                  </Num>
+                  <Num>{t.overtimeMinutes} min</Num>
+                  <Num tone={t.absent > 0 ? 'danger' : undefined}>{t.absent}</Num>
+                  <Num tone={t.noOut > 0 ? 'danger' : undefined}>{t.noOut}</Num>
+                  <Num tone={t.toReview > 0 ? 'warn' : undefined}>{t.toReview}</Num>
+                  <Num strong>{formatPeso(t.flatDeductions)}</Num>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
+      {totals.some((t) => t.minutesToPrice > 0) && (
+        <p className="m-0 text-[13px] text-neutral-700">
+          Late minutes priced in payroll:{' '}
+          {totals
+            .filter((t) => t.minutesToPrice > 0)
+            .map((t) => `${t.person.name} ${t.minutesToPrice} min`)
+            .join(' · ')}
+          .
+        </p>
+      )}
+    </>
+  );
+}
+
+const SUMMARY_COLUMNS = [
+  'Days counted',
+  'Whole · half',
+  'Late',
+  'Early out',
+  'Overtime',
+  'Absent',
+  'No time out',
+  'To review',
+  'Late deductions',
+];
+
+/** The phone's line under a name: only what isn't zero, money last. */
+function phoneLine(t: Totals): string {
+  const parts = [
+    `${t.whole} whole · ${t.morningHalf + t.afternoonHalf} half`,
+    t.lateCount > 0 ? `late ${minutesText(t.lateCount, t.lateMinutes)}` : null,
+    t.earlyCount > 0 ? `early out ${minutesText(t.earlyCount, t.earlyMinutes)}` : null,
+    t.overtimeMinutes > 0 ? `overtime ${t.overtimeMinutes} min` : null,
+    t.absent > 0 ? `absent ${t.absent}` : null,
+    t.noOut > 0 ? `no time out ${t.noOut}` : null,
+    t.toReview > 0 ? `to review ${t.toReview}` : null,
+    t.flatDeductions > 0 ? `deductions ${formatPeso(t.flatDeductions)}` : null,
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
+function Num({
+  children,
+  tone,
+  big = false,
+  strong = false,
+}: {
+  children: ReactNode;
+  tone?: 'warn' | 'danger';
+  big?: boolean;
+  strong?: boolean;
+}) {
+  return (
+    <TableCell
+      className={cn(
+        'text-right whitespace-nowrap tabular-nums',
+        big && 'font-heading text-[18px]',
+        strong && 'font-bold',
+        tone === 'warn' && 'font-bold text-warn-fg',
+        tone === 'danger' && 'font-bold text-danger-fg',
+      )}
+    >
+      {children}
+    </TableCell>
+  );
+}
+
+function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & { person: string }) {
   const rows = useDays(from, to, { userId: person });
   const [shown, setShown] = useState(DAYS_SHOWN);
   if (rows.error) return <NeedsInternet />;
@@ -615,73 +811,45 @@ function History({ staff, firstIns, today, from, to, person }: RangeProps & { pe
   const newest = [...days].reverse();
   return (
     <>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px] md:max-w-[420px]">
-        <TotalsCard totals={totals} />
+      <div className="flex flex-wrap items-center justify-between gap-[10px]">
+        <PeriodLine from={from} to={to} />
+        <CsvButtons totals={[totals]} days={days} name={`${slug(who.name)}-`} from={from} to={to} />
       </div>
-      <Csv
-        label="Download this history (CSV)"
-        onClick={() => download(`attendance-${slug(who.name)}-${from}-to-${to}.csv`, daysCsv(days))}
-      />
-      <ul aria-label="Days" className="m-0 flex list-none flex-col p-0">
-        {newest.slice(0, shown).map(({ day, row, state }) => (
-          <HistoryDay key={day} day={day} row={row} state={state} />
-        ))}
-      </ul>
-      <LoadMore
-        shown={Math.min(shown, newest.length)}
-        total={newest.length}
-        onLoadMore={() => setShown((n) => n + DAYS_SHOWN)}
-      />
+      <TotalsCard totals={totals} />
+      <section className="flex flex-col">
+        <ul aria-label="Days" className="m-0 flex list-none flex-col p-0">
+          {newest.slice(0, shown).map(({ day, row, state }) => (
+            <DayLine
+              key={day}
+              day={day}
+              state={state}
+              row={row}
+              wide
+              fix={
+                state === 'no_out' || (state === 'absent' && !row) ? (
+                  <Link
+                    to={fixOf(who.id, day)}
+                    aria-label={`Fix ${who.name}, ${dayName(day)}`}
+                    className={FIX_LINK}
+                  >
+                    Fix ›
+                  </Link>
+                ) : undefined
+              }
+            />
+          ))}
+        </ul>
+        <LoadMore
+          shown={Math.min(shown, newest.length)}
+          total={newest.length}
+          onLoadMore={() => setShown((n) => n + DAYS_SHOWN)}
+        />
+      </section>
     </>
   );
 }
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-function Summary({ staff, firstIns, today, from, to }: RangeProps) {
-  const rows = useDays(from, to);
-  if (rows.error) return <NeedsInternet />;
-  if (rows.loading) return <Loading />;
-  const people = peopleIn(staff, rows.data);
-  const days = personDays(people, rows.data, { from, to }, today, firstIns);
-  const totals = people.map((person) => totalsFor(person, days));
-  const unfixed = totals.reduce((sum, t) => sum + t.noOut, 0);
-  const stillOpen = to === today && days.some((d) => d.state === 'in');
-  return (
-    <>
-      <p className="m-0 text-[13px] text-neutral-700">
-        {daysBetween(from, to).length} days. Days counted: 1 for a whole day, less for a half day.
-        Pay is worked out in payroll, after go-live.
-      </p>
-      {unfixed > 0 && (
-        <Alert variant="warn">
-          {unfixed} {unfixed === 1 ? 'day has' : 'days have'} no time out and{' '}
-          {unfixed === 1 ? 'counts' : 'count'} for nothing until fixed.
-        </Alert>
-      )}
-      {stillOpen && (
-        <Alert variant="info">Today is still open: it counts once each person clocks out.</Alert>
-      )}
-      <div className="flex flex-wrap gap-[10px]">
-        <Csv
-          label="Summary (CSV)"
-          onClick={() =>
-            download(`attendance-summary-${from}-to-${to}.csv`, summaryCsv(totals, { from, to }))
-          }
-        />
-        <Csv
-          label="Every day (CSV)"
-          onClick={() => download(`attendance-days-${from}-to-${to}.csv`, daysCsv(days))}
-        />
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px] sm:grid-cols-2 xl:grid-cols-3">
-        {totals.map((t) => (
-          <TotalsCard key={t.person.id} totals={t} />
-        ))}
-      </div>
-    </>
-  );
-}
 
 function Csv({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -692,42 +860,45 @@ function Csv({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+/** One person's totals, one raised card: days counted big, then every number (ATT-14). */
 function TotalsCard({ totals: t }: { totals: Totals }) {
-  const lines: [label: string, value: string | number][] = [
-    ['Whole days', t.whole],
-    ['Morning half days', t.morningHalf],
-    ['Afternoon half days', t.afternoonHalf],
-    ['Late', `${t.lateCount}× · ${t.lateMinutes} min`],
-    ['Early out', `${t.earlyCount}× · ${t.earlyMinutes} min`],
+  const lines: [label: string, value: string | number, tone?: 'warn' | 'danger'][] = [
+    ['Whole · half', `${t.whole} · ${t.morningHalf + t.afternoonHalf}`],
+    ['Late', minutesText(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
+    ['Early out', minutesText(t.earlyCount, t.earlyMinutes), t.earlyCount > 0 ? 'warn' : undefined],
     ['Overtime', `${t.overtimeMinutes} min`],
-    ['Absent', t.absent],
+    ['Absent', t.absent, t.absent > 0 ? 'danger' : undefined],
     ['Rest days', t.rest],
-    ['No time out', t.noOut],
-    ['Days to review', t.toReview],
+    ['No time out', t.noOut, t.noOut > 0 ? 'danger' : undefined],
+    ['To review', t.toReview, t.toReview > 0 ? 'warn' : undefined],
     ['Late deductions', formatPeso(t.flatDeductions)],
   ];
   if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', `${t.minutesToPrice} min`]);
   return (
-    <Card asChild>
-      <section aria-label={t.person.name}>
-        <div className="flex items-baseline justify-between gap-[10px]">
-          <h2 className="m-0 min-w-0 font-body text-[16px] font-bold break-words">
-            {t.person.name}
-          </h2>
-          <span className="flex-none text-[13px] text-neutral-700">
-            <b className="font-heading text-[22px] text-text tabular-nums">{t.credit}</b> days
-            counted
-          </span>
-        </div>
-        <dl className="m-0 flex flex-col text-[14px]">
-          {lines.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-[10px] py-[3px]">
-              <dt className="min-w-0 text-neutral-700">{label}</dt>
-              <dd className="m-0 text-right tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    </Card>
+    <section
+      aria-label={t.person.name}
+      className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] md:flex-row md:items-center md:gap-[28px] md:px-[20px]"
+    >
+      <div className="flex items-baseline justify-between gap-[10px] md:flex-col md:items-start md:gap-0">
+        <span className="text-[13px] text-neutral-700">Days counted</span>
+        <span className="font-heading text-[32px] leading-none tabular-nums">{t.credit}</span>
+      </div>
+      <dl className="m-0 grid grid-cols-2 gap-x-[16px] gap-y-[8px] text-[14px] sm:grid-cols-3 md:flex md:flex-wrap md:gap-x-[24px]">
+        {lines.map(([label, value, tone]) => (
+          <div key={label} className="flex flex-col">
+            <dt className="text-[12.5px] text-neutral-700">{label}</dt>
+            <dd
+              className={cn(
+                'm-0 font-bold whitespace-nowrap tabular-nums',
+                tone === 'warn' && 'text-warn-fg',
+                tone === 'danger' && 'text-danger-fg',
+              )}
+            >
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

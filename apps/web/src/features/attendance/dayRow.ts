@@ -41,9 +41,11 @@ export function dayParts({ state, row }: Day): DayParts {
     const open = state === 'in';
     const cost = lateCost(row, { open });
     if (cost.kind === 'flat' && cost.amount > 0) {
-      // Money first, and the amount is never hidden (SRS 7.2).
+      // Money first, and the amount is never hidden (SRS 7.2). The minutes are in the row's
+      // words ("Whole day · late 21 min"), so the tag stays short and the amount never splits
+      // across lines (Round 3, the owner, Nov 29, 2026).
       keep.push({
-        text: `Late ${worked.lateMinutes} min · −${formatPeso(cost.amount)}${open ? ' expected' : ''}`,
+        text: `Late −${formatPeso(cost.amount)}${open ? ' expected' : ''}`,
         tone: 'warn',
       });
     } else {
@@ -73,8 +75,25 @@ export function dayParts({ state, row }: Day): DayParts {
   return { tags, more: [...folded.map((tag) => tag.text), ...details] };
 }
 
+/**
+ * The minutes late, said in the row's words when the tag shows only the amount (a flat late
+ * deduction): "late 21 min".
+ */
+function lateWords({ state, row }: Day): string | null {
+  if (row?.kind !== 'worked' || row.lateMinutes <= 0) return null;
+  const cost = lateCost(row, { open: state === 'in' });
+  return cost.kind === 'flat' && cost.amount > 0 ? `late ${row.lateMinutes} min` : null;
+}
+
 /** The row's words: the times (or what the day is), and the kind of day under it. */
-export function dayText({ state, row }: Day): { title: string; sub: string | null } {
+export function dayText(day: Day): { title: string; sub: string | null } {
+  const text = dayWords(day);
+  const late = lateWords(day);
+  if (!late) return text;
+  return { ...text, sub: text.sub ? `${text.sub} · ${late}` : late };
+}
+
+function dayWords({ state, row }: Day): { title: string; sub: string | null } {
   const times =
     row?.kind === 'worked' && row.inAt
       ? `${timeText(row.inAt)} – ${row.outAt ? outText(row) : state === 'in' ? '…' : '?'}`

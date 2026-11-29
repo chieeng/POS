@@ -1,5 +1,5 @@
-import { ChevronDown, Clock, Info, LogIn, LogOut, MapPin } from 'lucide-react';
-import { useState } from 'react';
+import { Clock, MapPin } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { InfoTip } from '@/components/ui/info-tip';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useOnline } from '@/hooks/useOnline';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -31,37 +32,45 @@ import {
   type ClockState,
 } from './clock';
 
-const today = () =>
-  new Date().toLocaleDateString('en-PH', {
-    weekday: 'long',
+/** "Fri, Nov 27", store time. */
+const shortDay = (at: Date) =>
+  at.toLocaleDateString('en-PH', {
+    weekday: 'short',
     month: 'short',
     day: 'numeric',
-    year: 'numeric',
     timeZone: 'Asia/Manila',
   });
 
+/** The time now, for the clock-in card; it moves on every 15 seconds. */
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
 /**
- * My attendance (SRS ATT-01..05, ATT-11, ATT-12, ATT-15): today's time in and time out, one
- * tap each, at the store, the last days, and asking the Owner to fix one. For the Owner it is
- * the board, history, summary, CSV and fixing a day (ATT-14).
+ * My attendance (SRS ATT-01..05, ATT-11, ATT-12, ATT-15): today's card (time in and time out,
+ * one tap each, at the store), then the last days with "Fix ›" on a day that needs it and
+ * "Fix another day ›" under the list (Round 3, the owner's notes of Nov 27, 2026). For the Owner
+ * it is the board, their days, the Summary, CSV and fixing a day (ATT-14).
  */
 export function AttendancePage() {
   const user = useSession((s) => s.user);
   const isOwner = user?.role === 'owner';
   const state = useClockState(user?.uid, isOwner);
-  // "Ask to fix" on a day of the list opens the request form for that day.
+  // "Fix ›" on a day, or "Fix another day ›", opens the request form for that day.
   const [ask, setAsk] = useState<{ day: string; n: number } | null>(null);
   return (
     <div
       className={cn(
-        'flex w-full flex-col gap-[16px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]',
+        'flex w-full flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]',
         isOwner ? 'max-w-[1180px]' : 'max-w-[560px]',
       )}
     >
-      <div>
-        <h1 className="text-[28px] md:text-[30px]">Attendance</h1>
-        <p className="m-0 text-[14.5px] text-neutral-700">{today()}</p>
-      </div>
+      <h1 className="text-[22px] md:text-[26px]">{isOwner ? 'Attendance' : 'My attendance'}</h1>
       {/* The Owner's board doesn't wait for their own clock. */}
       {state.loading && !isOwner ? (
         <p role="status" className="text-neutral-700">
@@ -75,7 +84,12 @@ export function AttendancePage() {
             </div>
           )}
           {state.canClock && !isOwner && (
-            <FixRequestForm key={ask?.n ?? 0} initialDay={ask?.day} initiallyOpen={!!ask} />
+            <FixRequestForm
+              key={ask?.n ?? 0}
+              initialDay={ask?.day}
+              initiallyOpen={!!ask}
+              trigger={false}
+            />
           )}
           {!isOwner && user && (
             <RecentDays
@@ -108,44 +122,10 @@ const refusedWhen = (at: Date) =>
     timeZone: 'Asia/Manila',
   });
 
-/**
- * The day's rules in plain words, from the Owner's settings, behind "How days count" (cleanup
- * round 1: standing rules are one tap away, not on the screen every day).
- */
-function Rules({ state }: { state: ClockState }) {
-  const [open, setOpen] = useState(false);
-  const rules = state.rules;
-  if (!rules) return null;
-  return (
-    <div className="flex flex-col gap-[6px]">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="day-rules"
-        onClick={() => setOpen((was) => !was)}
-        className="flex min-h-[44px] cursor-pointer items-center gap-[6px] self-start bg-transparent p-0 text-[14px] font-bold text-text"
-      >
-        <Info size={18} strokeWidth={ICON_STROKE} aria-hidden />
-        How days count
-        <ChevronDown
-          size={16}
-          strokeWidth={ICON_STROKE}
-          aria-hidden
-          className={cn('transition-transform', open && 'rotate-180')}
-        />
-      </button>
-      {open && <RulesText rules={rules} />}
-    </div>
-  );
-}
-
+/** The day's rules in plain words, from the Owner's settings: behind the card's (i). */
 function RulesText({ rules }: { rules: NonNullable<ClockState['rules']> }) {
   return (
-    <section
-      id="day-rules"
-      aria-label="Today’s times"
-      className="flex flex-col gap-[4px] rounded-[12px] bg-surface px-[16px] py-[12px] text-[14px]"
-    >
+    <span className="flex flex-col gap-[4px]">
       <span>
         <b>Morning:</b> in by {clockText(rules.latestIn)}
         {rules.ownTime ? ' (your own time)' : ''}, {rules.graceMinutes}-minute grace
@@ -158,17 +138,20 @@ function RulesText({ rules }: { rules: NonNullable<ClockState['rules']> }) {
         <b>Time out:</b> from {clockText(rules.earliestOut)} (before{' '}
         {clockText(rules.morningOutLine)} is a morning half day)
       </span>
-    </section>
+    </span>
   );
 }
 
 /**
- * The clock itself, also shown on Sell before the first sale of the day (ATT-16): Clock in,
- * then Clock out, then the day's result.
+ * The clock, one raised card (Round 3, pop-up sets 4 and 5): before the time in, the time now
+ * big and Clock in inside; then In and Out big, the day's tag and Clock out; then the day's
+ * result, with "Done for today" behind (i). Also on Sell before the first sale of the day
+ * (ATT-16, `compact`). Red warnings, the offline line and money never go behind (i).
  */
 export function ClockPanel({ state, compact = false }: { state: ClockState; compact?: boolean }) {
   const user = useSession((s) => s.user);
   const online = useOnline();
+  const now = useNow();
   const [busy, setBusy] = useState<ClockKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A tap saved offline remembers its kind, so the note follows it once it is sent (the Nov 27
@@ -221,112 +204,145 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
     ? `${notice?.saved === 'clock_in' ? 'Time in' : 'Time out'} sent.`
     : notice?.text;
 
-  return (
-    <div className="flex flex-col gap-[14px]">
-      {!state.storeLocationSet && (
-        <Alert variant="info">
-          The store’s location isn’t set yet, so where you clock in isn’t checked.
-        </Alert>
+  const clockIn = !state.clockedIn;
+  const heading = compact && clockIn ? 'Clock in to start selling' : `Today · ${shortDay(now)}`;
+  const tip = compact ? (
+    clockIn ? (
+      'Clocking in checks you’re at the store. You can sell once you’re in.'
+    ) : null
+  ) : (
+    <>
+      {state.clockedOut && (
+        <span className="mb-[6px] block">
+          Done for today. If a time is wrong, tap Fix on that day to ask the Owner.
+        </span>
       )}
+      {state.rules && <RulesText rules={state.rules} />}
+    </>
+  );
+  const showTip = compact ? !!tip : state.clockedOut || !!state.rules;
 
-      {inAt && (
-        <section
-          aria-label="Today"
-          className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[16px] py-[14px] text-[15px]"
-        >
-          <div className="flex flex-wrap items-center gap-[8px]">
-            <LogIn size={18} strokeWidth={ICON_STROKE} aria-hidden />
-            <span>
-              In at <b>{timeText(inAt)}</b>
-            </span>
-            {record?.inAt ? (
-              record.lateMinutes > 0 ? (
-                <StatusBadge tone="warn">Late {record.lateMinutes} min</StatusBadge>
-              ) : (
-                <StatusBadge tone="ok">On time</StatusBadge>
-              )
-            ) : (
-              <StatusBadge tone="pending">Waiting to send</StatusBadge>
-            )}
-          </div>
-          {outAt && (
-            <div className="flex flex-wrap items-center gap-[8px]">
-              <LogOut size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              <span>
-                Out at <b>{timeText(outAt)}</b>
-              </span>
-              {record?.dayType ? (
-                <StatusBadge tone="ok">{DAY_TYPE_LABELS[record.dayType]}</StatusBadge>
-              ) : (
+  // The day's words under the times: the kind of day, early out and overtime.
+  const words = record?.outAt
+    ? [
+        record.dayType ? DAY_TYPE_LABELS[record.dayType] : null,
+        record.overtimeMinutes > 0 ? `overtime ${record.overtimeMinutes} min` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+
+  return (
+    <div className="flex flex-col gap-[12px]">
+      <section
+        aria-label="Today"
+        className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] md:p-[20px]"
+      >
+        <div className="flex items-center gap-[6px]">
+          <h2 className="m-0 font-body text-[16px] font-bold">{heading}</h2>
+          {showTip && (
+            <InfoTip label={compact ? 'About clocking in' : 'How days count'}>{tip}</InfoTip>
+          )}
+        </div>
+
+        {inAt ? (
+          <div className="flex flex-col gap-[8px]">
+            <div className="flex items-end gap-[24px]">
+              <BigTime label="In" at={inAt} />
+              <BigTime label="Out" at={outAt} />
+            </div>
+            {words && <span className="text-[13.5px] text-neutral-700">{words}</span>}
+            <span className="flex flex-wrap gap-[6px]">
+              {record?.inAt ? (
+                record.lateMinutes > 0 ? (
+                  <StatusBadge tone="warn">Late {record.lateMinutes} min</StatusBadge>
+                ) : (
+                  <StatusBadge tone="ok">On time</StatusBadge>
+                )
+              ) : null}
+              {((inAt && !record?.inAt) || (outAt && !record?.outAt)) && (
                 <StatusBadge tone="pending">Waiting to send</StatusBadge>
               )}
               {record && record.earlyMinutes > 0 && (
                 <StatusBadge tone="warn">Early out {record.earlyMinutes} min</StatusBadge>
               )}
-              {record && record.overtimeMinutes > 0 && (
-                <StatusBadge tone="accent">Overtime {record.overtimeMinutes} min</StatusBadge>
-              )}
-            </div>
-          )}
-          {record && record.flags.length > 0 && (
-            <div className="flex flex-wrap gap-[6px]">
-              {record.flags.map((flag) => (
+              {record?.flags.map((flag) => (
                 <StatusBadge key={flag} tone="warn" className="max-w-full whitespace-normal">
                   {flagText(flag, record)}
                 </StatusBadge>
               ))}
-            </div>
-          )}
-        </section>
-      )}
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-baseline justify-between gap-[12px]">
+            {/* The page's heading already says the day. */}
+            <span className="text-[15px] text-neutral-700">{compact ? shortDay(now) : 'Now'}</span>
+            <span className="font-heading text-[40px] leading-none tabular-nums">
+              {timeText(now)}
+            </span>
+          </div>
+        )}
+
+        {error && <Alert variant="danger">{error}</Alert>}
+
+        {clockIn ? (
+          <>
+            <Button
+              size="lg"
+              disabled={busy !== null}
+              onClick={() => void tap('clock_in')}
+              className="gap-[10px]"
+            >
+              {busy !== 'clock_in' && <Clock size={22} strokeWidth={ICON_STROKE} aria-hidden />}
+              {busy === 'clock_in'
+                ? state.storeLocationSet
+                  ? 'Checking you’re at the store…'
+                  : 'Clocking in…'
+                : error
+                  ? 'Try again'
+                  : 'Clock in'}
+            </Button>
+            <p className="m-0 flex items-start gap-[6px] text-[13px] text-neutral-700">
+              <MapPin
+                size={14}
+                strokeWidth={ICON_STROKE}
+                aria-hidden
+                className="mt-[2px] flex-none"
+              />
+              <span>
+                {state.storeLocationSet
+                  ? 'Checks you’re at the store.'
+                  : 'Location not checked: the store’s location isn’t set yet.'}
+                {!online && (
+                  <b className="text-text"> You’re offline: the time is saved on this phone.</b>
+                )}
+              </span>
+            </p>
+          </>
+        ) : !state.clockedOut ? (
+          <Button
+            size="lg"
+            disabled={busy !== null}
+            onClick={() => setConfirmOut(true)}
+            className="gap-[10px]"
+          >
+            Clock out
+          </Button>
+        ) : null}
+      </section>
 
       {notice && (
         <p role="status" className="m-0 text-[14px] text-neutral-800">
           {noticeText}
         </p>
       )}
-      {error && <Alert variant="danger">{error}</Alert>}
       {state.refused && (
         <Alert variant="danger">
           Your {state.refused.kind === 'clock_in' ? 'time in' : 'time out'} of{' '}
           {refusedWhen(state.refused.at)}, saved on this phone, wasn’t counted.{' '}
-          {state.refused.reason} If that day’s times are wrong, send a fix request
+          {state.refused.reason} If that day’s times are wrong, tap Fix on that day
           {compact ? ' on the Attendance page.' : ' below.'}
         </Alert>
-      )}
-
-      {!state.clockedIn ? (
-        <div className="flex flex-col gap-[8px]">
-          <Button
-            size="lg"
-            disabled={busy !== null}
-            onClick={() => void tap('clock_in')}
-            className="gap-[10px]"
-          >
-            <Clock size={22} strokeWidth={ICON_STROKE} aria-hidden />
-            {busy === 'clock_in' ? 'Clocking in…' : 'Clock in'}
-          </Button>
-          <p className="m-0 flex items-center gap-[6px] text-[13px] text-neutral-700">
-            <MapPin size={14} strokeWidth={ICON_STROKE} aria-hidden />
-            Checks you’re at the store.
-            {!online && ' You’re offline: the time is saved on this phone.'}
-          </p>
-        </div>
-      ) : !state.clockedOut ? (
-        <Button
-          size="lg"
-          variant="secondary"
-          disabled={busy !== null}
-          onClick={() => setConfirmOut(true)}
-          className="gap-[10px]"
-        >
-          <LogOut size={22} strokeWidth={ICON_STROKE} aria-hidden />
-          Clock out
-        </Button>
-      ) : (
-        <p className="m-0 text-[14px] text-neutral-700">
-          Done for today. If a time is wrong, ask the Owner to fix it.
-        </p>
       )}
 
       <Dialog open={confirmOut} onOpenChange={(next) => !busy && setConfirmOut(next)}>
@@ -345,7 +361,23 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
           </DialogActions>
         </DialogContent>
       </Dialog>
-      {!compact && <Rules state={state} />}
     </div>
+  );
+}
+
+/** "In 8:21 AM": the label small, the time big; "—" while there is none. */
+function BigTime({ label, at }: { label: string; at: Date | null }) {
+  return (
+    <span className="flex flex-col">
+      <span className="text-[13px] text-neutral-700">{label}</span>
+      <span
+        className={cn(
+          'font-heading text-[26px] leading-tight tabular-nums',
+          !at && 'text-neutral-700',
+        )}
+      >
+        {at ? timeText(at) : '—'}
+      </span>
+    </span>
   );
 }

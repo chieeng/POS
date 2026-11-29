@@ -539,23 +539,46 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     await user.click(days.getByRole('button', { name: '1 more for Fri, Nov 20' }));
     expect(days.getByText('Changed by the Owner: “Forgot”')).toBeInTheDocument();
     expect(days.getAllByText('Whole day')).toHaveLength(1);
-    expect(days.getByText('No time in')).toBeInTheDocument(); // Sat Nov 21, with its red tag
-    expect(days.getByText('Absent')).toBeInTheDocument();
+    // Sat Nov 21: one red tag says it once, and "Fix ›" opens the fix (Round 3, set 5).
+    expect(days.getByText('Absent · no time in')).toBeInTheDocument();
+    expect(days.getByRole('link', { name: 'Fix Test Two, Sat, Nov 21' })).toHaveAttribute(
+      'href',
+      '/attendance?tab=fix&person=two&day=2026-11-21',
+    );
     expect(days.getByText('Rest day')).toBeInTheDocument(); // Sun Nov 22
     expect(days.getAllByText('No record')).toHaveLength(11);
-    await user.click(screen.getByRole('button', { name: 'Download this history (CSV)' }));
-    expect(db.saved[0]!.name).toBe('attendance-test-two-2026-11-09-to-2026-11-23.csv');
+    // The person's totals stay above their days (the owner, Nov 29).
+    expect(screen.getByRole('region', { name: 'Test Two' })).toHaveTextContent('Days counted');
+    await user.click(screen.getByRole('button', { name: 'Every day CSV' }));
+    expect(db.saved[0]!.name).toBe('attendance-days-test-two-2026-11-09-to-2026-11-23.csv');
     expect(db.saved[0]!.text).not.toContain('Test Special 5');
   });
 
   it('the summary downloads what it shows', async () => {
     db.attendance = [worked('two', '2026-11-20', '08:00', '18:00')];
+    // The old Summary tab's link opens Days › Everyone, the Summary (Round 3, Nov 29).
     const user = showOwner('/attendance?tab=summary&from=2026-11-20&to=2026-11-21');
-    const card = within(await screen.findByRole('region', { name: 'Test Two' }));
-    expect(card.getByText('Absent').nextElementSibling).toHaveTextContent('1');
-    await user.click(screen.getByRole('button', { name: 'Summary (CSV)' }));
+    const table = within(await screen.findByRole('table'));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Person',
+      'Days counted',
+      'Whole · half',
+      'Late',
+      'Early out',
+      'Overtime',
+      'Absent',
+      'No time out',
+      'To review',
+      'Late deductions',
+    ]);
+    const row = table.getByRole('link', { name: 'Test Two' }).closest('tr')!;
+    const cells = within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells.slice(1)).toEqual(['1', '1 · 0', '0', '0', '0 min', '1', '0', '0', '₱0.00']);
+    await user.click(screen.getByRole('button', { name: 'Summary CSV' }));
     expect(db.saved[0]!.text).toContain('Test Two,2026-11-20,2026-11-21,1,1,0,0,');
-    await user.click(screen.getByRole('button', { name: 'Every day (CSV)' }));
+    await user.click(screen.getByRole('button', { name: 'Every day CSV' }));
     expect(db.saved[1]!.name).toBe('attendance-days-2026-11-20-to-2026-11-21.csv');
   });
 
@@ -566,7 +589,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
   ])('refuses %s', async (query, message) => {
     showOwner(`/attendance?tab=summary&${query}`);
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Summary (CSV)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Summary CSV' })).toBeNull();
   });
 
   it('shows no totals without internet', async () => {
@@ -593,8 +616,10 @@ describe('staff’s own days (ATT-15)', () => {
     expect(list.getByText('Not in yet')).toBeInTheDocument();
     expect(list.getByText('No time out')).toBeInTheDocument();
     // Money is never folded into "+N".
-    expect(list.getByText('Late 16 min · −₱50.00')).toBeInTheDocument();
-    expect(list.getAllByText('Whole day')).toHaveLength(1);
+    // The amount stays whole in a short tag; the minutes are in the row's words (Nov 29).
+    expect(list.getByText('Late −₱50.00')).toBeInTheDocument();
+    expect(list.getByText('Whole day · late 16 min')).toBeInTheDocument();
+    expect(list.getAllByText(/^Whole day/)).toHaveLength(1);
     // Before the server has answered once, nothing is known: no day is called absent.
     expect(list.queryByText(/Absent/)).toBeNull();
     await userEvent.setup().click(list.getByRole('button', { name: 'Load more' }));
@@ -630,7 +655,8 @@ describe('staff’s own days (ATT-15)', () => {
     expect(items[4]).toContain('No record'); // Thu Nov 19
     expect(items[5]).toContain('No record'); // Wed Nov 18
     expect(items[4]).not.toContain('Absent');
-    expect(items[6]).toContain('AbsentMarked by the Owner'); // Tue Nov 17: the Owner's mark
+    expect(items[6]).toContain('Marked by the Owner'); // Tue Nov 17: the Owner's mark
+    expect(items[6]).toContain('Absent');
     expect(items[6]).not.toContain('Did not come');
     const user = userEvent.setup();
     await user.click(list.getByRole('button', { name: '1 more for Tue, Nov 17' }));

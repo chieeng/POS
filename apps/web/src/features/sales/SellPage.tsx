@@ -83,13 +83,9 @@ export function SellPage() {
   }
   if (clockState.canClock && !clockState.clockedIn) {
     return (
-      <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
-        <div>
-          <h1 className="text-[28px] md:text-[30px]">Clock in first</h1>
-          <p className="m-0 text-[14.5px] text-neutral-700">
-            Clock in at the store to start selling today.
-          </p>
-        </div>
+      <div className="flex w-full max-w-[492px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
+        {/* Round 3, pop-up set 4: one raised card, the time now big, Clock in inside. */}
+        <h1 className="text-[28px] md:text-[30px]">Sell</h1>
         <ClockPanel state={clockState} compact />
       </div>
     );

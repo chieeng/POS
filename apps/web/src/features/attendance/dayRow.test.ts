@@ -46,8 +46,10 @@ describe('one tag and "+N" (cleanup round 1, SRS 7.2)', () => {
   it('never folds money or red, and money comes first', () => {
     const late = day({ late_minutes: 40, rules: { lateRule: 'flat', lateFlat: 50 } });
     expect(dayParts({ state: 'done', row: late }).tags).toEqual([
-      { text: 'Late 40 min · −₱50.00', tone: 'warn' },
+      { text: 'Late −₱50.00', tone: 'warn' },
     ]);
+    // The minutes are in the row's words, so the tag keeps the amount whole (Nov 29).
+    expect(dayText({ state: 'done', row: late }).sub).toBe('Whole day · late 40 min');
 
     const open = day({ out_at: null, day_type: null, late_minutes: 5 });
     const parts = dayParts({ state: 'no_out', row: open });
@@ -61,7 +63,7 @@ describe('one tag and "+N" (cleanup round 1, SRS 7.2)', () => {
     const inNow = day({ out_at: null, day_type: null, late_minutes: 40, rules: flat });
     // Still in: the amount the shared calculation expects, marked so (ATT-14, Nov 25).
     expect(dayParts({ state: 'in', row: inNow }).tags.map((tag) => tag.text)).toEqual([
-      'Late 40 min · −₱50.00 expected',
+      'Late −₱50.00 expected',
     ]);
     expect(dayParts({ state: 'no_out', row: inNow }).tags.map((tag) => tag.text)).toEqual([
       'No time out',
