@@ -328,7 +328,13 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
       {paying && (
         <PaymentSheet
           open
-          onOpenChange={(open) => !open && setPaying(false)}
+          // "Back to the cart" goes back to the cart, its lines, deals and discounts as they were
+          // (the owner's polish list, Nov 29, 2026).
+          onOpenChange={(open) => {
+            if (open) return;
+            setPaying(false);
+            setCartOpen(true);
+          }}
           lines={sold}
           settings={settings}
           onDone={(done) => {

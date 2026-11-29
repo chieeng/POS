@@ -187,6 +187,19 @@ beforeEach(() => {
   });
 });
 
+describe('back to the cart (the owner, Nov 29)', () => {
+  test('"Back to the cart" opens the cart again with its lines and the same total', async () => {
+    const user = userEvent.setup();
+    renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Back to the cart' }));
+    const cart = within(await screen.findByRole('dialog'));
+    expect(cart.getByRole('heading', { name: 'Cart · 1 item' })).toBeInTheDocument();
+    expect(cart.getByRole('button', { name: 'Pay ₱123.75' })).toBeInTheDocument();
+    expect(useCart.getState().lines).toHaveLength(1);
+  });
+});
+
 describe('cash (POS-04)', () => {
   test('quick amounts: exact, then round amounts above it', () => {
     expect(quickCash(311)).toEqual([311, 320, 350, 400, 500, 1000]);

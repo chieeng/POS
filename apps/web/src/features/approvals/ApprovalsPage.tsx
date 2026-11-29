@@ -117,7 +117,7 @@ export function ApprovalsPage() {
   const needsReference = decision !== null && decision.approve && ewalletBack > 0;
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <h1 className="text-[28px] md:text-[30px]">Approvals</h1>
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">

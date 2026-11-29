@@ -31,7 +31,7 @@ export function DrawerPage() {
   const session = drawer.data?.session ?? null;
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[16px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <div className="flex flex-wrap items-start gap-[12px]">
         <div className="flex-1">
           <h1 className="text-[30px] leading-[1.1]">

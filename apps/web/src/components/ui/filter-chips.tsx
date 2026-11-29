@@ -13,7 +13,7 @@ export function FilterChips({
       role="group"
       aria-label={label}
       className={cn(
-        '-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] xl:mx-0 xl:flex-wrap xl:overflow-visible xl:px-0',
+        '-mx-[16px] flex gap-2 overflow-x-auto px-[16px] [scrollbar-width:none] xl:mx-0 xl:flex-wrap xl:overflow-visible xl:px-0',
         className,
       )}
       {...props}

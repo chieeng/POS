@@ -41,7 +41,7 @@ export function StockReceiptPage() {
   const state = location.state as { saved?: boolean; corrected?: boolean } | null;
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Stock-in" backTo="/stock-in" backLabel="Back to stock-ins" alwaysBack>
         {found?.isDeletion && (
           <StatusBadge tone="pending" icon={Trash2}>

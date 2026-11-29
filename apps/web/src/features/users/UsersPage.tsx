@@ -43,7 +43,7 @@ export function UsersPage() {
   const activeCount = sorted.filter((user) => user.active).length;
 
   return (
-    <div className="flex flex-col gap-[16px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader
         title={users.loading ? 'Users' : `Users · ${sorted.length}`}
         backTo="/settings"

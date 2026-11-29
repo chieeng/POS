@@ -41,7 +41,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
   return (
     <section
       aria-label="Sale complete"
-      className="mx-auto grid w-full max-w-[480px] content-start gap-[14px] px-[18px] pt-[6px] pb-[24px] md:max-w-[900px] md:grid-cols-[minmax(0,1fr)_minmax(0,400px)] md:gap-[32px] md:pt-[32px]"
+      className="mx-auto grid w-full max-w-[480px] content-start gap-[14px] px-[16px] pt-[6px] pb-[24px] md:max-w-[900px] md:grid-cols-[minmax(0,1fr)_minmax(0,400px)] md:gap-[32px] md:pt-[32px]"
     >
       <div className="flex flex-col gap-[14px]">
         <h1 className="text-[24px] md:text-[28px]">Sale complete</h1>
