@@ -24,11 +24,26 @@ export interface Fix {
 
 export class LocationError extends Error {}
 
+/** How long a reading may take, and how old a reading the device kept may be. */
+export interface ReadingLimits {
+  timeoutMs: number;
+  maxAgeMs: number;
+}
+
+/** Online, and the store location in Settings: 10 s, a new reading only. */
+export const ONLINE_READING: ReadingLimits = { timeoutMs: 10_000, maxAgeMs: 0 };
+
+/**
+ * Offline (the owner's decision of Nov 29, 2026): without internet the phone needs longer to
+ * find the satellites, so up to 30 s, and a reading from the last minute counts (ATT-05).
+ */
+export const OFFLINE_READING: ReadingLimits = { timeoutMs: 30_000, maxAgeMs: 60_000 };
+
 /**
  * One reading of this device's location (ATT-05: only when asked, never in the background),
- * with the same settings as clock-in will use: high accuracy, 10 s timeout, no cached fix.
+ * high accuracy, within the given limits.
  */
-export function currentLocation(): Promise<Fix> {
+export function currentLocation(limits: ReadingLimits = ONLINE_READING): Promise<Fix> {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
       reject(new LocationError('This browser cannot read the location. Type the coordinates.'));
@@ -60,7 +75,7 @@ export function currentLocation(): Promise<Fix> {
           );
         }
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: limits.timeoutMs, maximumAge: limits.maxAgeMs },
     );
   });
 }

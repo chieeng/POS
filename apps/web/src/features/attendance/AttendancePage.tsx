@@ -1,5 +1,5 @@
 import { Clock, MapPin } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -160,8 +160,11 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   const [confirmOut, setConfirmOut] = useState(false);
   const record = state.record;
 
+  // A second tap before the button shows it is busy does nothing (no double clock tap).
+  const tapping = useRef(false);
   const tap = async (kind: ClockKind) => {
-    if (!user) return;
+    if (!user || tapping.current) return;
+    tapping.current = true;
     setBusy(kind);
     setError(null);
     setNotice(null);
@@ -186,10 +189,13 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
     } catch (caught) {
       setError(describeClockError(caught));
     } finally {
+      tapping.current = false;
       setBusy(null);
       setConfirmOut(false);
     }
   };
+  // Offline the location may take up to 30 s (the owner, Nov 29, 2026): say so while waiting.
+  const finding = 'Finding your location… (up to 30 s)';
 
   const inAt = record?.inAt ?? state.waitingIn;
   const outAt = record?.outAt ?? state.waitingOut;
@@ -295,9 +301,11 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
             >
               {busy !== 'clock_in' && <Clock size={22} strokeWidth={ICON_STROKE} aria-hidden />}
               {busy === 'clock_in'
-                ? state.storeLocationSet
-                  ? 'Checking you’re at the store…'
-                  : 'Clocking in…'
+                ? !online
+                  ? finding
+                  : state.storeLocationSet
+                    ? 'Checking you’re at the store…'
+                    : 'Clocking in…'
                 : error
                   ? 'Try again'
                   : 'Clock in'}
@@ -356,7 +364,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
               </Button>
             </DialogClose>
             <Button size="md" disabled={busy !== null} onClick={() => void tap('clock_out')}>
-              {busy === 'clock_out' ? 'Clocking out…' : 'Clock out'}
+              {busy === 'clock_out' ? (online ? 'Clocking out…' : finding) : 'Clock out'}
             </Button>
           </DialogActions>
         </DialogContent>
