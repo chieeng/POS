@@ -78,7 +78,8 @@ The design session's Round 3 pull requests (every page: navigation, then Sell, c
 slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
 a time; the owner tests the Owner screens. The design session says "Round 3 done" when all are
 merged. Merged so far: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
-(#142), the slip's Deals and Discount lines (#143). , attendance (#145). Next: the
+(#142), the slip's Deals and Discount lines (#143), attendance (#145; the owner's test of Nov 29
+passed, and its six fixes are in the next pull request). Next: the
 rest (Sales history, Products and the History pop-up, Approvals, Dashboard and Settings, sign-in
 and shared states).
 

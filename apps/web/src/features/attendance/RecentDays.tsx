@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { LoadMore } from '@/components/ui/load-more';
 import { manilaDay, type ClockState } from './clock';
 import { DayLine, FIX_LINK } from './DayLine';
@@ -19,13 +19,18 @@ export function RecentDays({
   version,
   person,
   onAskFix,
+  asking = null,
+  fixForm = null,
 }: {
   uid: string;
   version: string;
   /** From the clock's answer; null until the server answered once (then no day is absent). */
   person: ClockState['person'];
   /** Opens the fix request for a day (a day with no time in or no time out, or any day). */
-  onAskFix?: (day: string) => void;
+  onAskFix?: (day: string, anyDay?: boolean) => void;
+  /** The day whose fix form is open: under that row, or under the list for "another day". */
+  asking?: { day: string; anyDay: boolean } | null;
+  fixForm?: ReactNode;
 }) {
   const today = manilaDay(new Date());
   const from = addDays(today, 1 - MONTH);
@@ -67,34 +72,44 @@ export function RecentDays({
             person ? person.firstIn : today,
           );
           return (
-            <DayLine
-              key={day}
-              day={day}
-              state={state}
-              row={row}
-              fix={
-                onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
-                  <button
-                    type="button"
-                    onClick={() => onAskFix(day)}
-                    aria-label={`Ask to fix ${dayName(day)}`}
-                    className={FIX_LINK}
-                  >
-                    Fix ›
-                  </button>
-                ) : undefined
-              }
-            />
+            <Fragment key={day}>
+              <DayLine
+                day={day}
+                state={state}
+                row={row}
+                fix={
+                  onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
+                    <button
+                      type="button"
+                      onClick={() => onAskFix(day)}
+                      aria-label={`Ask to fix ${dayName(day)}`}
+                      className={FIX_LINK}
+                    >
+                      Fix ›
+                    </button>
+                  ) : undefined
+                }
+              />
+              {asking && !asking.anyDay && asking.day === day && (
+                <li className="border-b border-divider py-[10px]">{fixForm}</li>
+              )}
+            </Fragment>
           );
         })}
       </ul>
-      <LoadMore shown={shown} total={days.length} onLoadMore={() => setShown(MONTH)} />
-      {/* One way to fix (the owner, Nov 27, 2026): "Fix ›" on a day, or any other day here. */}
-      {onAskFix && (
-        <button type="button" onClick={() => onAskFix(today)} className={`${FIX_LINK} self-end`}>
+      {asking?.anyDay && <div className="py-[10px]">{fixForm}</div>}
+      {/* One way to fix (the owner, Nov 27, 2026): "Fix ›" on a day, or any other day here,
+          right under the list where it is seen (the #145 test, Nov 29). */}
+      {onAskFix && !asking?.anyDay && (
+        <button
+          type="button"
+          onClick={() => onAskFix(today, true)}
+          className={`${FIX_LINK} self-start`}
+        >
           Fix another day ›
         </button>
       )}
+      <LoadMore shown={shown} total={days.length} onLoadMore={() => setShown(MONTH)} />
     </section>
   );
 }

@@ -574,7 +574,8 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     expect(days.getAllByText('No record')).toHaveLength(11);
     // The person's totals stay above their days (the owner, Nov 29).
     expect(screen.getByRole('region', { name: 'Test Two' })).toHaveTextContent('Days counted');
-    await user.click(screen.getByRole('button', { name: 'Every day CSV' }));
+    // Laptop: at the top; phone: after the list (the #145 test). Same files.
+    await user.click(screen.getAllByRole('button', { name: 'Every day CSV' })[0]!);
     expect(db.saved[0]!.name).toBe('attendance-days-test-two-2026-11-09-to-2026-11-23.csv');
     expect(db.saved[0]!.text).not.toContain('Test Special 5');
   });
@@ -601,9 +602,11 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
     expect(cells.slice(1)).toEqual(['1', '1 · 0', '0', '0', '0 min', '1', '0', '0', '₱0.00']);
-    await user.click(screen.getByRole('button', { name: 'Summary CSV' }));
+    // Laptop: at the top; phone: after the list (the #145 test). Same files.
+    await user.click(screen.getAllByRole('button', { name: 'Summary CSV' })[0]!);
     expect(db.saved[0]!.text).toContain('Test Two,2026-11-20,2026-11-21,1,1,0,0,');
-    await user.click(screen.getByRole('button', { name: 'Every day CSV' }));
+    // Laptop: at the top; phone: after the list (the #145 test). Same files.
+    await user.click(screen.getAllByRole('button', { name: 'Every day CSV' })[0]!);
     expect(db.saved[1]!.name).toBe('attendance-days-2026-11-20-to-2026-11-21.csv');
   });
 

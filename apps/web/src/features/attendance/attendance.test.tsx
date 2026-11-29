@@ -458,6 +458,27 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
       await screen.findByRole('heading', { name: 'Ask the Owner to fix a day' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Day')).toHaveValue(yesterday);
+    // The form opens under the row tapped, not at the top (the #145 test, Nov 29).
+    const form = screen.getByRole('region', { name: 'Ask the Owner to fix a day' });
+    expect(form.closest('li')?.previousElementSibling).toHaveTextContent('Absent · no time in');
+    // Its help line is behind (i).
+    expect(screen.queryByText(/Leave a time empty/)).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'About fixing a day' }));
+    expect(screen.getByText(/Leave a time empty to keep what is recorded/)).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('region', { name: 'Ask the Owner to fix a day' })).toBeNull();
+  });
+
+  it('“Fix another day ›” sits right under the list, before Load more', async () => {
+    server.today = todayWith(null, {
+      firstIn: '2026-01-01',
+      restWeekday: null,
+      since: '2026-01-01',
+    });
+    renderPage();
+    const link = await screen.findByRole('button', { name: 'Fix another day ›' });
+    const more = screen.getByRole('button', { name: 'Load more' });
+    expect(link.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { ChevronDown, Download } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -472,6 +472,7 @@ function Days({ staff, firstIns }: ViewProps) {
   const to = params.get('to') ?? today;
   // The old Summary tab's links open Everyone; the old History tab's open the person.
   const person = params.get('person') ?? EVERYONE;
+  const [datesOpen, setDatesOpen] = useState(false);
   const set = (name: string, value: string) => {
     if (!value) return;
     const next = new URLSearchParams(params);
@@ -489,8 +490,10 @@ function Days({ staff, firstIns }: ViewProps) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-[10px] md:grid-cols-[minmax(0,240px)_170px_170px]">
-        <Field id="att-person" label="Person" className="col-span-2 md:col-span-1">
+      {/* Phone: one line, the person and the dates; the dates open on a tap (the #145 test,
+          Nov 29, 2026). Laptop: the three fields. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-[10px] md:grid-cols-[minmax(0,240px)_170px_170px]">
+        <Field id="att-person" label="Person" labelClassName="max-md:sr-only">
           <select
             id="att-person"
             value={person}
@@ -508,28 +511,50 @@ function Days({ staff, firstIns }: ViewProps) {
             ))}
           </select>
         </Field>
-        <Field id="att-from" label="From">
-          <Input
-            id="att-from"
-            type="date"
-            size="touch"
-            className="min-w-0 px-[10px]"
-            value={from}
-            max={to}
-            onChange={(event) => set('from', event.target.value)}
+        <button
+          type="button"
+          aria-expanded={datesOpen}
+          aria-label={`Dates: ${shortName(from)} to ${shortName(to)}`}
+          onClick={() => setDatesOpen((was) => !was)}
+          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] font-bold whitespace-nowrap md:hidden"
+        >
+          {shortName(from)} – {shortName(to)}
+          <ChevronDown
+            size={16}
+            strokeWidth={ICON_STROKE}
+            aria-hidden
+            className={cn('transition-transform', datesOpen && 'rotate-180')}
           />
-        </Field>
-        <Field id="att-to" label="To">
-          <Input
-            id="att-to"
-            type="date"
-            size="touch"
-            className="min-w-0 px-[10px]"
-            value={to}
-            max={today}
-            onChange={(event) => set('to', event.target.value)}
-          />
-        </Field>
+        </button>
+        <div
+          className={cn(
+            'col-span-2 grid grid-cols-2 gap-[10px] md:contents',
+            !datesOpen && 'max-md:hidden',
+          )}
+        >
+          <Field id="att-from" label="From">
+            <Input
+              id="att-from"
+              type="date"
+              size="touch"
+              className="min-w-0 px-[10px]"
+              value={from}
+              max={to}
+              onChange={(event) => set('from', event.target.value)}
+            />
+          </Field>
+          <Field id="att-to" label="To">
+            <Input
+              id="att-to"
+              type="date"
+              size="touch"
+              className="min-w-0 px-[10px]"
+              value={to}
+              max={today}
+              onChange={(event) => set('to', event.target.value)}
+            />
+          </Field>
+        </div>
       </div>
       {problem ? (
         <Alert variant="danger">{problem}</Alert>
@@ -545,20 +570,25 @@ function Days({ staff, firstIns }: ViewProps) {
   );
 }
 
+/** "Nov 20", for the phone's dates button. */
+const shortName = (day: string) => dayName(day).replace(/^\w+, /, '');
+
 function Field({
   id,
   label,
   className,
+  labelClassName,
   children,
 }: {
   id: string;
   label: string;
   className?: string;
+  labelClassName?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-[6px]', className)}>
-      <Label htmlFor={id} className="text-[13px]">
+      <Label htmlFor={id} className={cn('text-[13px]', labelClassName)}>
         {label}
       </Label>
       {children}
@@ -574,12 +604,14 @@ interface RangeProps extends ViewProps {
 
 /** Both CSVs, at the top of Days (the owner, Nov 29: they stay with the Summary). */
 function CsvButtons({
+  className,
   totals,
   days,
   name,
   from,
   to,
 }: {
+  className?: string;
   totals: Totals[];
   days: PersonDay[];
   name: string;
@@ -587,7 +619,7 @@ function CsvButtons({
   to: string;
 }) {
   return (
-    <div className="flex flex-wrap gap-[10px]">
+    <div className={cn('flex flex-wrap gap-[10px]', className)}>
       <Csv
         label="Summary CSV"
         onClick={() =>
@@ -644,16 +676,26 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-[10px]">
         <PeriodLine from={from} to={to} />
-        <CsvButtons totals={totals} days={days} name="" from={from} to={to} />
+        {/* Phone: the files come after the list, so the people are on the first screen. */}
+        <CsvButtons
+          className="max-md:hidden"
+          totals={totals}
+          days={days}
+          name=""
+          from={from}
+          to={to}
+        />
       </div>
-      {unfixed > 0 && (
-        <Alert variant="danger">
-          {unfixed} {unfixed === 1 ? 'day has' : 'days have'} no time out and{' '}
-          {unfixed === 1 ? 'counts' : 'count'} for nothing until fixed.
+      {/* One line for both (the #145 test, Nov 29): red when a day has no time out. */}
+      {(unfixed > 0 || stillOpen) && (
+        <Alert variant={unfixed > 0 ? 'danger' : 'info'}>
+          {unfixed > 0 &&
+            `${unfixed} ${unfixed === 1 ? 'day has' : 'days have'} no time out and ${
+              unfixed === 1 ? 'counts' : 'count'
+            } for nothing until fixed.`}
+          {unfixed > 0 && stillOpen && ' '}
+          {stillOpen && 'Today is still open: it counts once each person clocks out.'}
         </Alert>
-      )}
-      {stillOpen && (
-        <Alert variant="info">Today is still open: it counts once each person clocks out.</Alert>
       )}
       <section
         aria-label="Summary"
@@ -737,6 +779,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
           </Table>
         </div>
       </section>
+      <CsvButtons className="md:hidden" totals={totals} days={days} name="" from={from} to={to} />
       {totals.some((t) => t.minutesToPrice > 0) && (
         <p className="m-0 text-[13px] text-neutral-700">
           Late minutes priced in payroll:{' '}
@@ -822,7 +865,14 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
     <>
       <div className="flex flex-wrap items-center justify-between gap-[10px]">
         <PeriodLine from={from} to={to} />
-        <CsvButtons totals={[totals]} days={days} name={`${slug(who.name)}-`} from={from} to={to} />
+        <CsvButtons
+          className="max-md:hidden"
+          totals={[totals]}
+          days={days}
+          name={`${slug(who.name)}-`}
+          from={from}
+          to={to}
+        />
       </div>
       <TotalsCard totals={totals} />
       <section className="flex flex-col">
@@ -854,6 +904,14 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
           onLoadMore={() => setShown((n) => n + DAYS_SHOWN)}
         />
       </section>
+      <CsvButtons
+        className="md:hidden"
+        totals={[totals]}
+        days={days}
+        name={`${slug(who.name)}-`}
+        from={from}
+        to={to}
+      />
     </>
   );
 }
