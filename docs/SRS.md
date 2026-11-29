@@ -6,7 +6,7 @@ Oct 1, 2026 · @Ritchie
 
 **Purpose.** This SRS defines a web-based POS and inventory system for a single retail store. It covers checkout, stock control, customer credit (utang), staff attendance, payroll and reporting for about 20 users. It is the reference for design, build and acceptance testing.
 
-**Scope.** The system records sales at the counter, keeps stock levels accurate in real time, tracks customer credit balances, and gives the owner sales and profit reports. It runs in the browser on PCs and tablets, and keeps selling when the internet drops.
+**Scope.** The system records sales at the counter, keeps stock levels accurate in real time, tracks customer credit balances, and gives the owner sales and profit reports. It runs in the browser on phones, installed as a web app (PWA), and keeps selling when the internet drops. It is designed and tested for phones only; on a laptop it shows the same phone layout, centred (the owner's decision of Nov 29, 2026; no native or APK app).
 
 Out of scope for v1: online ordering, e-commerce, government contributions and withholding tax (SSS, PhilHealth, Pag-IBIG, BIR), accounting ledgers, integrated card or e-wallet payment APIs, and BIR-accredited official receipts.
 
@@ -18,7 +18,7 @@ Out of scope for v1: online ordering, e-commerce, government contributions and w
 | SKU | Stock keeping unit: the product code, assigned manually by Special Sales |
 | Utang | Goods sold on credit, paid later by the customer |
 | Stock movement | Any change to a product's quantity: sale, stock-in, adjustment, return, void |
-| Device | A user's own phone or laptop; there are no shared or dedicated terminals |
+| Device | A user's own phone (a laptop still works and shows the phone layout); there are no shared or dedicated terminals |
 | Shift | The day's shared cash drawer session, from opening cash to closing count |
 | Approval request | A change that needs the Owner's permission before it takes effect |
 | Supabase | Hosted PostgreSQL with authentication, storage, Edge Functions and Row Level Security |
@@ -28,7 +28,7 @@ Out of scope for v1: online ordering, e-commerce, government contributions and w
 **Assumptions**
 
 - One store at launch. Every record carries a `branchId` so more branches can be added later without a data migration.
-- Up to 20 user accounts, each signing in on their own phone or laptop; several may sell at the same time. No barcode scanners: items are found by name search, category, or a typed SKU.
+- Up to 20 user accounts, each signing in on their own phone; several may sell at the same time. No barcode scanners: items are found by name search, category, or a typed SKU.
 - GCash and Maya are paid to the store's own number or QR; the salesperson enters the reference number. No payment API in v1.
 - Receipts are shown on screen only. They are sales slips, never BIR official receipts (the owner's decision, Nov 1, 2026); every slip says "This is not an official receipt."
 - The store has internet most of the time, with occasional outages.
@@ -45,7 +45,7 @@ Three roles cover the store's 20 users: the Owner, a few Special Sales who also 
 
 **Operating environment**
 
-- Clients: each user's own Android/iOS phone or laptop, in Chrome, Edge or Safari (latest two versions); installable as a PWA.
+- Clients: each user's own Android/iOS phone, in Chrome, Brave, Edge or Safari (latest two versions), installed as a PWA. The store's phones are tested on Android with Brave. A laptop browser shows the same phone layout, centred, and gets one quick check per change.
 - Peripherals: none required. No barcode scanner, dedicated terminal or printer.
 - Notifications: none outside the app. The Owner sees new approval requests in the live Approvals list and the count badge on its menu item (no push notifications, by the owner's decision of Oct 31, 2026).
 - Backend: Supabase (Postgres, Auth, Storage, Edge Functions, Realtime) on the Free plan, region Southeast Asia (Singapore). Both projects stay on the Free plan permanently.
@@ -67,7 +67,7 @@ Requirements are numbered by module. Priority: **M** = must have for launch, **S
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| AUTH-01 | Users sign in with email and password through Supabase Auth on their own phone or laptop. | M |
+| AUTH-01 | Users sign in with email and password through Supabase Auth on their own phone. | M |
 | AUTH-02 | The Owner creates, edits, deactivates and reactivates users and assigns one role each: Owner, Special Sales or Sales. A new user gets a one-time link to set their own password; the Owner never sets or sees a password. User codes are 2 to 6 letters or digits, unique per branch. The Owner cannot demote or deactivate their own account. A reactivated user keeps their role, user code, history and password; if they forgot the password, the Owner makes a one-time reset link from the user's page, as for any active user. Users are never hard-deleted. | M |
 | AUTH-03 | Role and active flag are stored in the profiles table and can be changed only through an Owner-only Edge Function or database function, never by direct table writes. | M |
 | AUTH-04 | A user may be signed in on more than one of their own devices. The Owner can sign a user out of all devices (lost phone, staff leaving). | M |
@@ -367,7 +367,7 @@ A React PWA talks to Supabase through `supabase-js`. Reads go through RLS; anyth
 | Layer | Choice |
 | --- | --- |
 | Frontend | React 18 + TypeScript, Vite, React Router |
-| UI | React + Tailwind v4 + shadcn/ui-style Radix components, themed to the approved "price card and peso note" look (7.2; lucide-react, strokeWidth 2.75); responsive layouts for phone, tablet and laptop |
+| UI | React + Tailwind v4 + shadcn/ui-style Radix components, themed to the approved "price card and peso note" look (7.2; lucide-react, strokeWidth 2.75); one phone layout (since Nov 29, 2026), shown centred on wider screens |
 | Data | `supabase-js` through a small live-list hook (`useLiveRows`: load the rows, then load them again when Supabase Realtime reports a change) for live stock and approvals; Zustand for cart and session |
 | Forms | React Hook Form + Zod |
 | Offline / install | `vite-plugin-pwa`; IndexedDB (Dexie) for the cached product list and the outbox of sales and clock-ins. The cached product and category lists belong to the signed-in user and are cleared on sign-out, deactivation and "sign out everywhere" (never cost prices) |
@@ -393,6 +393,16 @@ The UI reference is the design canvas **POS redesign proposal** (a private claud
 **The look, "price card and peso note".** A cool shelf-grey page, black ink and white panels; one lime "price card" colour, used only for actions that move money (Pay, Complete sale, Open drawer, Close drawer: the `money` button); peso-bill colours (₱1000 blue, ₱500 yellow, ₱200 green, ₱100 mauve, ₱50 red, ₱20 orange) only where cash is counted or handed over; selected tabs and menu items are ink, and good states (Online, saved, approved) use a status green, which is not lime; one typeface, Archivo (bundled), wide and heavy for headings and amounts; corners of 6 to 12 px instead of pills; light for the shop floor, dark for evenings.
 
 **Rule.** This SRS and the build order decide *what* the app does; the design decides *how it looks*. Where a design shows different behavior, the app follows the SRS and styles it with the design.
+
+**Phone only (the owner's decision of Nov 29, 2026).** The app stays a web app (PWA), with no native or APK app. Every screen is designed and tested for a phone. On a laptop or tablet it shows the same phone layout, centred. This replaces the tablet rail, the laptop sidebar and the side-by-side layouts below and on the canvas; the design session builds the change. Every Owner task must work on a phone:
+
+- product setup (add and edit products, photos, categories, stock-in and the opening stock);
+- Settings (store, attendance, accounts, discounts, deals, users and devices);
+- the drawer report and the attendance Summary;
+- CSV downloads: the file lands in the phone's Downloads, from the installed app too;
+- the 2-step sign-in: setting it up on the same phone as the authenticator app ("Copy key" or "Open authenticator app on this device", no QR scan needed), and typing the 6-digit code at each sign-in.
+
+Testing: phone size first, then one quick laptop check per change. The store's phones run Android with Brave.
 
 - **Design-only features are not built** unless the developer adds them to this SRS: email two-step codes and "trust this device", staff PIN unlock, approving from the notification, the live attendance map, photos on adjustment requests, drawer over/short tolerance, a default credit limit, signing out one device, keyboard shortcuts, the Light/Dark/Auto setting, offline stock-ins, the tablet rail's "expand menu" toggle, the Notifications settings tab and the "Date received" field on stock-in.
 - **What the app has and the design lacks is kept:** backups, add user, password reset link, the stock-in list, receipt, corrections and history, the photo panel, CSV export, product edit, withdrawing a request, and Sign out in the menu.

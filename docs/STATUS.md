@@ -19,6 +19,9 @@ Last updated: Nov 29, 2026.
 - **The Tester session** (since Nov 29, 2026) runs Claude's "FOR TESTER" blocks on staging in a
   browser and reports pass or fail; the **hand-off chat** is the owner's reviewer (CLAUDE.md,
   "Two labelled blocks").
+- **Phone only** (the owner's decision of Nov 29, 2026; SRS 7.2): no native or APK app; every
+  screen is made and tested for a phone, and a laptop shows the same layout, centred. The design
+  session builds the change.
 
 ## Places
 
@@ -162,6 +165,8 @@ The owner's script is [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md). Their answers go i
 setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 
 - The switch date: Mon Dec 21 or Mon Jan 4, 2027.
+- Does the store owner do the Owner work on a phone or a laptop (the app is phone only since
+  Nov 29, 2026; a laptop shows the phone layout).
 - Shift times and the late rule (latest time in, grace, late deduction: none, minutes or flat).
 - Who approves requests when the Owner can't be reached.
 - Payroll: P1 overtime pay (paid or not, at what rate), P7 overtime only on a whole day
