@@ -42,7 +42,12 @@ export function DenominationList({
   onChange: (counts: Counts) => void;
 }) {
   return (
-    <ul aria-label="Bills and coins" className="grid content-start md:grid-cols-2 md:gap-x-[24px]">
+    <ul
+      aria-label="Bills and coins"
+      // Two columns only when each row has room for its line total (the opening count's card
+      // hid "₱1,000.00" under the next column: the Tester, Nov 29, 2026).
+      className="grid content-start md:grid-cols-[repeat(auto-fill,minmax(330px,1fr))] md:gap-x-[24px]"
+    >
       {DENOMINATIONS.map((bill) => (
         <li
           key={bill}
@@ -60,7 +65,7 @@ export function DenominationList({
             onChange={(value) => onChange({ ...counts, [bill]: value })}
             className="w-[118px] border-0 md:w-[124px]"
           />
-          <span className="flex-1 text-right font-heading text-[14.5px] tabular-nums">
+          <span className="min-w-[92px] flex-1 text-right font-heading text-[14.5px] whitespace-nowrap tabular-nums">
             {counts[bill] > 0 ? formatPeso(bill * counts[bill]) : ''}
           </span>
         </li>

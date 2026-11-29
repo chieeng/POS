@@ -257,7 +257,7 @@ export function PaymentSheet({
         </div>
         {method === 'cash' && totals.rounding !== 0 && (
           <p className="-mt-[10px] text-right text-[13px] text-neutral-700">
-            {formatPeso(totals.subtotal)} rounded to the peso for cash
+            {formatPeso(totals.cashPart)} rounded to the peso for cash
           </p>
         )}
 

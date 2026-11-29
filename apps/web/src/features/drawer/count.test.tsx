@@ -139,6 +139,8 @@ describe('counting by denomination, blind (SHIFT-03)', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close drawer' }),
     );
     expect(await screen.findByText('Exact')).toBeInTheDocument();
+    // After closing, the heading says what happened (the Tester, Nov 29, 2026).
+    expect(screen.getByRole('heading', { level: 1, name: 'Drawer closed' })).toBeInTheDocument();
   });
 
   it('explains when someone else closed it first', async () => {

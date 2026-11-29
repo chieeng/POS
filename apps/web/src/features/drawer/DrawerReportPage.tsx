@@ -769,7 +769,8 @@ function ReopenDialog({
           <Button
             needsInternet
             className="min-h-[46px] px-[22px]"
-            disabled={busy}
+            // Grey until a reason is typed (the Tester, Nov 29, 2026).
+            disabled={busy || !reason.trim()}
             onClick={() => void confirm()}
           >
             {busy ? 'Reopening…' : 'Reopen drawer'}
