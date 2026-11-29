@@ -8,8 +8,8 @@ today is in [STATUS.md](STATUS.md).
 
 | When                      | What                                                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Sat Nov 28 - Fri Dec 4    | The design's Round 3 (every page), small pull requests; the owner tests the Owner screens; then "Round 3 done"             |
-| Fri Dec 4                 | Claude gives the owner the feature checklist (every SRS requirement against what is built)                                 |
+| Sat Nov 28 - Wed Dec 2    | The design's Round 3 (every page), small pull requests; the owner tests the Owner screens; then "Round 3 done"             |
+| Thu Dec 3                 | Claude gives the owner the feature checklist (every SRS requirement against what is built)                                 |
 | **Sat Dec 5 - Sun Dec 6** | **The demo to the store owner on staging** ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md)), right after "Round 3 done"            |
 | Sat Dec 5 - Mon Dec 7     | The owner tests the checklist's "Built, not tested yet" items and #132 checks 5-7, then "step 11 test finished"            |
 | Mon Dec 7 - Tue Dec 8     | The store owner's answers go into the SRS and production setup; their change requests are sorted and the urgent ones fixed |
