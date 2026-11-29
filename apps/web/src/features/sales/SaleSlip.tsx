@@ -54,12 +54,8 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
               </span>
             </>
           ) : (
-            <>
-              <span className="text-[15px] text-neutral-700">No change to give</span>
-              <span className="font-heading text-[40px] leading-[1.1]">
-                {formatPeso(slip.total)}
-              </span>
-            </>
+            // Staff read the big text for the change: with none, it says so (the Tester, Nov 29).
+            <span className="font-heading text-[40px] leading-[1.1]">No change</span>
           )}
           <span className="text-[13.5px] text-neutral-700">
             {cash && slip.tendered !== null

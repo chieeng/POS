@@ -450,6 +450,9 @@ describe('preset discounts (POS-03)', () => {
     await user.click(screen.getByRole('button', { name: 'Pay ₱121.50' }));
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getByLabelText('Total to pay ₱122.00')).toBeInTheDocument();
+    // The line under it rounds the total after the discount, not the subtotal (the Tester,
+    // Nov 29, 2026: it said ₱142.00 for a ₱128.80 total).
+    expect(sheet.getByText('₱121.50 rounded to the peso for cash')).toBeInTheDocument();
     await user.click(sheet.getByRole('button', { name: 'Exact' }));
     await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
 
@@ -466,6 +469,8 @@ describe('preset discounts (POS-03)', () => {
     expect(slip.getByText('Discount').nextSibling).toHaveTextContent('−₱13.50');
     expect(slip.getByText('Rounding').nextSibling).toHaveTextContent('+₱0.50');
     expect(slip.getByText('Total').nextSibling).toHaveTextContent('₱122.00');
+    // Exact cash: the big text says "No change", where staff look for the change (Nov 29).
+    expect(screen.getByText('No change')).toBeInTheDocument();
   });
 
   test('VAT is of what the customer pays for the goods, after the discount', async () => {

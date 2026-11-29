@@ -627,8 +627,8 @@ describe('the Owner’s drawer report', () => {
     const user = renderReport();
     await user.click(screen.getByRole('button', { name: 'Reopen this drawer' }));
     const dialog = within(screen.getByRole('dialog'));
-    await user.click(dialog.getByRole('button', { name: 'Reopen drawer' }));
-    expect(dialog.getByText('Give a reason.')).toBeInTheDocument();
+    // Grey until a reason is typed (the Tester, Nov 29, 2026).
+    expect(dialog.getByRole('button', { name: 'Reopen drawer' })).toBeDisabled();
     await user.type(dialog.getByLabelText('Reason'), 'A late sale to ring up');
     await user.click(dialog.getByRole('button', { name: 'Reopen drawer' }));
     expect(reopenDrawer).toHaveBeenCalledWith('d1', 'A late sale to ring up');
