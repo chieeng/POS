@@ -83,8 +83,11 @@ database (README, "Release order").
        clock-in allow location **"Precise"** and **"Allow always / forever"** in the browser
        (Brave or Chrome asks once). Without precise location, clock-ins are flagged "location
        not verified". Do one test clock-in at the store.
-8. [ ] The first manual production backup; then the repository variables `BACKUP_ENABLED` and
-       `GO_LIVE` set to `true`.
+8. [ ] A fresh manual production backup, saved offline; then the repository variable `GO_LIVE`
+       set to `true` (the "manual backup older than 7 days" email). Done earlier, before the
+       release (the owner's yes of Nov 29, 2026): the first manual production backup and
+       `BACKUP_ENABLED` = `true`, so the nightly production backup runs every night from
+       Nov 29 and is checked green before the release.
 
 ## Trial week and switch
 

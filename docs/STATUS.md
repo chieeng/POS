@@ -169,6 +169,13 @@ setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 
 ## Other open items
 
+- **Production backups on before the release** (the owner's yes of Nov 29, 2026): the first
+  manual production backup ran Nov 29 and `BACKUP_ENABLED` is `true`, so the nightly
+  production backup runs every night; check its runs are green before the release. The owner
+  saves the manual file offline and checks the backup key opens it. The restore rehearsal
+  (Dec 9) also opens the latest nightly production file ([RESTORE.md](RESTORE.md), step 7).
+  `GO_LIVE` stays off until production setup.
+
 - **Design copy before Dec 14, 2026**, when standalone Claude Design closes: done Nov 27 (the
   canvas boards and all 17 old Organic files with their design system), in the git-ignored
   `.design-local/`.

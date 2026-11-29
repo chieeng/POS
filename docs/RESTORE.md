@@ -199,8 +199,8 @@ If `pos-prod` itself is gone, a new Free project can take its place:
 This proves the backups work and that you can follow the steps above. Staging holds only
 test accounts, so nothing real can be lost. Plan about 45 minutes.
 
-**When:** after the step 11 staging test is finished and before the release (planned
-Nov 24-27, 2026; see [GO-LIVE.md](GO-LIVE.md)). The restore puts staging back to the backup's
+**When:** after the step 11 staging test is finished and the store-owner demo, before the
+release (planned Wed Dec 9, 2026; see [GO-LIVE.md](GO-LIVE.md)). The restore puts staging back to the backup's
 moment, so any test data made after the backup is lost.
 
 **Before you start:** the backup key exists and the `backup-staging` environment is set up
@@ -224,6 +224,12 @@ moment, so any test data made after the backup is lost.
    - the newest audit entry is the one you noted.
 6. **Record the result** in the table below (or tell me and I will). If step 6 of the
    restore printed an `ERROR`, nothing was changed: send me the error line.
+7. **Open a production backup too (no restore):** GitHub > **Actions** > **Backup**: the
+   latest green **Nightly backup (production)** run. Download its file from **Artifacts**,
+   open it with the backup key ("How to restore", steps 2 to 4 only: unlock and unpack), and
+   read `MANIFEST.txt`: it names the production project, the time it was taken, and the rows
+   per table (users, profiles, products and so on). Nothing is restored into production. Then
+   clean up as in step 8.
 
 | Date | Backup file | Result | Notes |
 | ---- | ----------- | ------ | ----- |
