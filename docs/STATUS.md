@@ -169,11 +169,15 @@ setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 
 ## Other open items
 
-- **Fixes from the owner's #145 test (Nov 29, 2026), pull request after #145:** the product
+- **Fixes from the owner's #145 test (Nov 29, 2026), #146 (re-test passed):** the product
   list, categories and checkout settings are saved on the device when the app opens, so a phone
   that clocks in offline can still sell (NFR-02); attendance Summary and the person card count
   late minutes of closed days only and show those of open days apart (P6, SRS PAY-02).
   Production's late deduction starts at None until the accountant answers ([GO-LIVE.md](GO-LIVE.md)).
+- **Offline clock location (the owner's yes of Nov 29, 2026):** offline, a clock tap waits up to
+  30 s for the location and accepts a reading from the last minute (SRS ATT-05); online stays
+  10 s. Re-test, then check C (the sync count with an offline clock-in and sale) on a morning
+  before a test user clocks in.
 
 - **Production backups on before the release** (the owner's yes of Nov 29, 2026): the first
   manual production backup ran Nov 29 and `BACKUP_ENABLED` is `true`, so the nightly

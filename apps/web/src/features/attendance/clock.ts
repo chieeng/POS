@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isNetworkError } from '@/features/auth/authErrors';
-import { currentLocation, type Fix } from '@/features/store/geo';
+import { currentLocation, OFFLINE_READING, ONLINE_READING, type Fix } from '@/features/store/geo';
 import { useOnline } from '@/hooks/useOnline';
 import { getDeviceTag } from '@/lib/device';
 import {
@@ -240,14 +240,20 @@ export class ClockError extends Error {
   }
 }
 
-/** Reads the location once (ATT-05); null when it can't, which the server flags. */
-async function readLocation(): Promise<Fix | null> {
+/**
+ * Reads the location once (ATT-05); null when it can't, which the server flags. Offline it may
+ * take up to 30 s and a reading from the last minute counts (the owner, Nov 29, 2026).
+ */
+async function readLocation(offline: boolean): Promise<Fix | null> {
   try {
-    return await currentLocation();
+    return await currentLocation(offline ? OFFLINE_READING : ONLINE_READING);
   } catch {
     return null;
   }
 }
+
+/** Whether this device says it has no connection. */
+export const isOffline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
 /**
  * One tap: online it goes straight to the server; offline (or when the connection drops on
@@ -257,7 +263,7 @@ export async function clock(
   kind: ClockKind,
   who: { uid: string; branchId: string },
 ): Promise<{ result: 'sent' | 'saved'; located: boolean }> {
-  const fix = await readLocation();
+  const fix = await readLocation(isOffline());
   const payload: ClockPayload = {
     clientId: crypto.randomUUID(),
     deviceAt: null,
@@ -275,7 +281,7 @@ export async function clock(
     });
     return { result: 'saved' as const, located: fix !== null };
   };
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return save();
+  if (isOffline()) return save();
   try {
     await callClock(kind, payload);
     return { result: 'sent', located: fix !== null };

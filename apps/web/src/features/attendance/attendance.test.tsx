@@ -242,6 +242,62 @@ describe('My attendance (ATT-01)', () => {
     ).toBeInTheDocument();
   });
 
+  it('offline: waits up to 30 s for the location, one tap only (the owner, Nov 29)', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    const asked: { options: PositionOptions | undefined; ok: () => void }[] = [];
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          ok: (p: { coords: { latitude: number; longitude: number; accuracy: number } }) => void,
+          _fail: unknown,
+          options?: PositionOptions,
+        ) =>
+          asked.push({
+            options,
+            ok: () => ok({ coords: { latitude: 14.5862, longitude: 121.176, accuracy: 20 } }),
+          }),
+      },
+    });
+    const user = renderPage();
+    const button = await screen.findByRole('button', { name: 'Clock in' });
+    await user.click(button);
+    const waiting = await screen.findByRole('button', {
+      name: 'Finding your location… (up to 30 s)',
+    });
+    expect(waiting).toBeDisabled();
+    await user.click(waiting);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.options).toMatchObject({ timeout: 30_000, maximumAge: 60_000 });
+    asked[0]?.ok();
+    expect(
+      await screen.findByText('Time in saved on this phone. It’s sent when you’re back online.'),
+    ).toBeInTheDocument();
+    expect(server.queued).toHaveLength(1);
+    expect(server.queued[0]?.payload).toMatchObject({ lat: 14.5862, accuracy: 20 });
+  });
+
+  it('online: 10 s and a new reading only', async () => {
+    let options: PositionOptions | undefined;
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (
+          ok: (p: { coords: { latitude: number; longitude: number; accuracy: number } }) => void,
+          _fail: unknown,
+          given?: PositionOptions,
+        ) => {
+          options = given;
+          ok({ coords: { latitude: 14.5862, longitude: 121.176, accuracy: 12 } });
+        },
+      },
+    });
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Clock in' }));
+    await screen.findByText('Time in recorded.');
+    expect(options).toMatchObject({ timeout: 10_000, maximumAge: 0 });
+  });
+
   it('clocks out after a confirmation, then shows the day', async () => {
     server.today = todayWith({ ...RECORD, late_minutes: 16 });
     const user = renderPage();
