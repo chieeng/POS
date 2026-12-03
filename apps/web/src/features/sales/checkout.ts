@@ -2,6 +2,7 @@ import type { Product } from '@/features/catalog/data';
 import type { DealRule } from '@/features/deals/rules';
 import type { DiscountRule } from '@/features/discounts/rules';
 import type { BranchSettings, PaymentAccount, PaymentProvider } from '@/features/store/data';
+import { CHECKOUT_SETTINGS_KEY } from '@/lib/deviceNotes';
 import { addToOutbox, sendFailure } from '@/lib/outbox';
 import { vatPart } from '@/lib/money';
 import { completeSale, receiptNumber, type SalePayload } from './data';
@@ -14,7 +15,8 @@ import { lineTotalCents, saleTotals, type SalePaymentInput } from './totals';
  */
 
 // ---- What the device remembers about the store, for offline sales ---------------------------
-const STORE_KEY = 'pos.checkoutSettings';
+// Forgotten at sign-out (lib/deviceNotes.ts).
+const STORE_KEY = CHECKOUT_SETTINGS_KEY;
 
 /** The store settings a sale and its slip need. */
 export interface CheckoutSettings {

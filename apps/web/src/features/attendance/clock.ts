@@ -12,6 +12,7 @@ import {
   type SendResult,
 } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
+import { CLOCK_KEY_PREFIX } from '@/lib/deviceNotes';
 
 /**
  * Clock-in and clock-out (SRS ATT-01..05, ATT-12, ATT-16; the owner's decisions of Nov 21,
@@ -320,7 +321,8 @@ export function describeClockError(error: unknown): string {
 
 // ---- Today's state, also offline -----------------------------------------------------------
 
-const cacheKey = (uid: string) => `pos.clock.${uid}`;
+// Forgotten at sign-out (lib/deviceNotes.ts).
+const cacheKey = (uid: string) => `${CLOCK_KEY_PREFIX}${uid}`;
 
 function readCache(uid: string): AttendanceToday | null {
   try {
