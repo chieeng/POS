@@ -382,7 +382,10 @@ describe('Stock history (INV-06)', () => {
       </MemoryRouter>,
     );
     expect(within(screen.getByRole('list')).getByText('Damaged')).toBeInTheDocument();
-    expect(screen.getByText('1 pack · stock ±0')).toBeInTheDocument();
+    // Round 3, set 3: "1 pack written off", the change ±0 and "stock unchanged".
+    expect(screen.getByText(/1 pack written off/)).toBeInTheDocument();
+    expect(screen.getByText('±0')).toBeInTheDocument();
+    expect(screen.getByText('stock unchanged')).toBeInTheDocument();
     expect(screen.queryByText(/→/)).toBeNull();
     expect(screen.getByRole('link', { name: 'S1-20261128-A1B2-1' })).toBeInTheDocument();
     expect(screen.getByText('Torn pack')).toBeInTheDocument();
@@ -418,7 +421,8 @@ describe('Stock history (INV-06)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('+30 pack')).toBeInTheDocument();
-    expect(screen.getByText(/→ 40 · Maria · ₱34.00 \/ pack/)).toBeInTheDocument();
+    expect(screen.getByText('→ 40 left')).toBeInTheDocument();
+    expect(screen.getByText(/· Maria · ₱34.00 \/ pack/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Stock-in' })).toHaveAttribute('href', '/stock-in/r1');
   });
 
