@@ -4,26 +4,26 @@ The steps to take the app from staging to the store, in order. No secrets, links
 projects or passwords belong in this file (the repository is public). Where the project stands
 today is in [STATUS.md](STATUS.md).
 
-## Dates (confirmed by the owner on Nov 27, 2026, for the design's Round 3)
+## Dates (the owner's new dates of Dec 3, 2026)
 
-| When                      | What                                                                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Sat Nov 28 - Wed Dec 2    | The design's Round 3 (every page), small pull requests; the owner tests the Owner screens; then "Round 3 done"             |
-| Thu Dec 3                 | Claude gives the owner the feature checklist (every SRS requirement against what is built)                                 |
-| **Sat Dec 5 - Sun Dec 6** | **The demo to the store owner on staging** ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md)), right after "Round 3 done"            |
-| Sat Dec 5 - Mon Dec 7     | The owner tests the checklist's "Built, not tested yet" items and #132 checks 5-7, then "step 11 test finished"            |
-| Mon Dec 7 - Tue Dec 8     | The store owner's answers go into the SRS and production setup; their change requests are sorted and the urgent ones fixed |
-| Wed Dec 9                 | Restore rehearsal on staging (only after "step 11 test finished" and the demo)                                             |
-| **Thu Dec 10**            | Release steps 7-11 and the new look to production                                                                          |
-| Dec 10 - Dec 11           | Production setup, with the location check at the shop                                                                      |
-| **Mon Dec 14**            | Trial week starts, beside the store's current method (Mon Dec 14 - Sun Dec 20)                                             |
-| **Mon Dec 21**            | Switch, or Mon Jan 4, 2027: the owner asks the store owner at the demo (Christmas week is busy). Dec 21 until then         |
+| When                      | What                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Thu Dec 3                 | Claude updates the feature checklist; the sign-out fix (security review L3) goes to the owner for his OK by Fri Dec 4 |
+| Until Sun Dec 6           | The design session finishes Round 3 (the product History pop-up first)                                                |
+| **Sat Dec 5 - Sun Dec 6** | **The demo to the store owner on staging** ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md))                                   |
+| **Sat Dec 5**             | **Merge freeze:** after this, `dev` takes only the sign-out fix and fixes for bugs found in testing                   |
+| Sun Dec 6                 | Claude sends the owner the restore rehearsal, release and production setup steps, in order                            |
+| Mon Dec 7                 | The owner's full test on staging (the "Built, not tested yet" items, #132 checks 5-7, Round 3)                        |
+| **Tue Dec 8**             | Restore rehearsal on staging, then the release (`dev` to `main`, the owner only)                                      |
+| Tue Dec 8 - Wed Dec 9     | Production setup, with the location check at the shop                                                                 |
+| **Thu Dec 10**            | The store starts using the app (whether the first week runs beside the current method is asked of the owner, Dec 3)   |
 
 If something slips, each later date moves by the same number of days; the trial always runs a
 full week before the switch.
 
-Earlier dates (confirmed Nov 27, replaced the same day by Round 3): demo Dec 1-2, release
-Thu Dec 3, trial Mon Dec 7, switch Mon Dec 14.
+Earlier dates: Nov 27 plan (release Thu Dec 10, trial Mon Dec 14, switch Mon Dec 21 or Jan 4),
+replaced on Dec 3; before that, demo Dec 1-2, release Thu Dec 3, trial Mon Dec 7, switch Mon
+Dec 14.
 
 ## Before the release (staging)
 
