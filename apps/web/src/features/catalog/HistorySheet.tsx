@@ -87,7 +87,10 @@ function PriceHistory({ productId }: { productId: string }) {
           {history.data.map((change) => {
             const note = SOURCE_LABELS[change.source];
             return (
-              <li key={change.id} className={HISTORY_ROW}>
+              <li
+                key={change.id}
+                className={`${HISTORY_ROW} border-b border-divider last:border-b-0`}
+              >
                 <span className="flex min-w-0 flex-col gap-[2px]">
                   <span className="font-heading text-[17px]">
                     {change.oldPrice === null

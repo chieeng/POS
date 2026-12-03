@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -351,12 +351,12 @@ describe('Stock history (INV-06)', () => {
         <StockHistory productId="p1" unit="pack" showCost={false} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'S1-20261128-A1B2-1' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open sale S1-20261128-A1B2-1' })).toHaveAttribute(
       'href',
       '/sales/s1',
     );
     expect(screen.getByText(/S1-20261128-A1B2-2/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'S1-20261128-A1B2-2' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open sale S1-20261128-A1B2-2' })).toBeNull();
   });
 
   test('a damaged write-off shows its quantity at stock ±0, with the receipt and the reason', () => {
@@ -387,7 +387,7 @@ describe('Stock history (INV-06)', () => {
     expect(screen.getByText('±0')).toBeInTheDocument();
     expect(screen.getByText('stock unchanged')).toBeInTheDocument();
     expect(screen.queryByText(/→/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'S1-20261128-A1B2-1' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open sale S1-20261128-A1B2-1' })).toBeInTheDocument();
     expect(screen.getByText('Torn pack')).toBeInTheDocument();
   });
 
@@ -422,8 +422,23 @@ describe('Stock history (INV-06)', () => {
     );
     expect(screen.getByText('+30 pack')).toBeInTheDocument();
     expect(screen.getByText('→ 40 left')).toBeInTheDocument();
-    expect(screen.getByText(/· Maria · ₱34.00 \/ pack/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Stock-in' })).toHaveAttribute('href', '/stock-in/r1');
+    // The cost on its own line, never split (the owner's look of Dec 3).
+    expect(screen.getByText('₱34.00 / pack')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the stock-in' })).toHaveAttribute(
+      'href',
+      '/stock-in/r1',
+    );
+  });
+
+  test('an empty From or To says "Any date" until a day is picked (the owner, Dec 3)', () => {
+    render(
+      <MemoryRouter>
+        <StockHistory productId="p1" unit="pack" showCost={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText('Any date')).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-01' } });
+    expect(screen.getAllByText('Any date')).toHaveLength(1);
   });
 
   test('Special Sales sees no cost', () => {
