@@ -6,17 +6,18 @@ today is in [STATUS.md](STATUS.md).
 
 ## Dates (the owner's new dates of Dec 3, 2026)
 
-| When                      | What                                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Thu Dec 3                 | Claude updates the feature checklist; the sign-out fix (security review L3) goes to the owner for his OK by Fri Dec 4 |
-| Until Sun Dec 6           | The design session finishes Round 3 (the product History pop-up first)                                                |
-| **Sat Dec 5 - Sun Dec 6** | **The demo to the store owner on staging** ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md))                                   |
-| **Sat Dec 5**             | **Merge freeze:** after this, `dev` takes only the sign-out fix and fixes for bugs found in testing                   |
-| Sun Dec 6                 | Claude sends the owner the restore rehearsal, release and production setup steps, in order                            |
-| Mon Dec 7                 | The owner's full test on staging (the "Built, not tested yet" items, #132 checks 5-7, Round 3)                        |
-| **Tue Dec 8**             | Restore rehearsal on staging, then the release (`dev` to `main`, the owner only)                                      |
-| Tue Dec 8 - Wed Dec 9     | Production setup, with the location check at the shop                                                                 |
-| **Thu Dec 10**            | The store starts using the app (whether the first week runs beside the current method is asked of the owner, Dec 3)   |
+| When                      | What                                                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thu Dec 3                 | Claude updates the feature checklist; the sign-out fix (security review L3) goes to the owner for his OK by Fri Dec 4                         |
+| Until Sun Dec 6           | The design session finishes Round 3 (the product History pop-up first)                                                                        |
+| **Sat Dec 5 - Sun Dec 6** | **The demo to the store owner on staging** ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md))                                                           |
+| **Sat Dec 5**             | **Merge freeze:** after this, `dev` takes only the sign-out fix and fixes for bugs found in testing                                           |
+| Sun Dec 6                 | Claude sends the owner the restore rehearsal, release and production setup steps, in order                                                    |
+| Mon Dec 7                 | The owner's full test on staging (the "Built, not tested yet" items, #132 checks 5-7, Round 3)                                                |
+| **Tue Dec 8**             | Restore rehearsal on staging, then the release (`dev` to `main`, the owner only)                                                              |
+| Tue Dec 8 - Wed Dec 9     | Production setup, with the location check at the shop                                                                                         |
+| **Thu Dec 10**            | The store starts using the app, beside its current way: Thu Dec 10 - Wed Dec 16 both run and are compared every day (cash, stock, attendance) |
+| **Thu Dec 17**            | If every day matched, the old way stops (to confirm with the store owner at the demo); if not, the week repeats after a fix                   |
 
 If something slips, each later date moves by the same number of days; the trial always runs a
 full week before the switch.
