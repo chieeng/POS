@@ -454,10 +454,13 @@ describe('void requests (POS-10)', () => {
     expect(decideApproval).toHaveBeenCalledWith('v1', true, '', 'GC777');
   });
 
-  test('Sales follows the request in My requests', () => {
+  test('Sales follows the request in My requests', async () => {
     signInAs('sales');
     state.requests = [VOID];
     renderPage(<MyRequestsPage />);
+    // Round 3: how to ask sits behind the (i) next to the title.
+    expect(screen.queryByText(/To ask for a void or a return/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'How to ask' }));
     expect(
       screen.getByText(/To ask for a void or a return, open your sale in My sales/),
     ).toBeInTheDocument();
