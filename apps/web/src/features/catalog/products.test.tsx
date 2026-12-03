@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -360,12 +360,17 @@ describe('Add product (PROD-02, PROD-03)', () => {
 });
 
 describe('Product page', () => {
-  test('shows the details and the price history, newest first', () => {
-    renderAt('/products/p1');
+  test('shows the details; History opens the price history, newest first', async () => {
+    const { user } = renderAt('/products/p1');
     expect(screen.getByRole('heading', { name: 'Chips Classic' })).toBeInTheDocument();
     expect(screen.getByText('₱45.00 / pack')).toBeInTheDocument();
     expect(screen.getByText('10 pack')).toBeInTheDocument();
-    const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+    // Round 3, pop-up set 3: one "History" row opens the pop-up, on Price first.
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 pack left');
+    expect(sheet.getByRole('radio', { name: 'Price' })).toBeChecked();
+    const rows = sheet.getAllByRole('listitem').map((row) => row.textContent);
     expect(rows[0]).toContain('₱45.00 → ₱48.50');
     expect(rows[0]).toContain('Rosario');
     expect(rows[1]).toContain('₱45.00');
@@ -424,18 +429,20 @@ describe('Product page', () => {
     expect(options).toContain('Old stock (inactive)');
   });
 
-  test('Special Sales sees the price history and can request a change', () => {
+  test('Special Sales sees the price history and can request a change', async () => {
     signInAs('special_sales');
-    renderAt('/products/p1');
+    const { user } = renderAt('/products/p1');
     expect(screen.getByRole('button', { name: 'Request a change' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit product' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /History/ }));
     expect(screen.getByRole('heading', { name: 'Price history' })).toBeInTheDocument();
   });
 
-  test('the price history filters by From and To days', () => {
+  test('the price history filters by From and To days', async () => {
     signInAs('owner');
-    renderAt('/products/p1');
+    const { user } = renderAt('/products/p1');
+    await user.click(screen.getByRole('button', { name: /History/ }));
     fireEvent.change(document.getElementById('price-from')!, { target: { value: '2026-11-01' } });
     fireEvent.change(document.getElementById('price-to')!, { target: { value: '2026-11-27' } });
     expect(state.priceFilter).toEqual({ from: '2026-11-01', to: '2026-11-27' });
@@ -493,23 +500,27 @@ describe('Product page', () => {
     expect(router.state.location.pathname).toBe('/products/p1');
   });
 
-  test('Adjust stock sits with the product actions, above the price history', () => {
+  test('Adjust stock sits with the product actions, above History', () => {
     renderAt('/products/p1');
     const adjust = screen.getByRole('button', { name: 'Adjust stock' });
-    const history = screen.getByRole('heading', { name: 'Price history' });
+    const history = screen.getByRole('button', { name: /History/ });
     expect(adjust.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('the Owner sees the average cost and the stock history', () => {
-    renderAt('/products/p1');
+  test('the Owner sees the average cost and the stock history', async () => {
+    const { user } = renderAt('/products/p1');
     expect(screen.getByText('₱33.00 / pack')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    await user.click(screen.getByRole('radio', { name: 'Stock' }));
     expect(screen.getByRole('heading', { name: 'Stock history' })).toBeInTheDocument();
   });
 
-  test('Special Sales sees the stock history but no cost', () => {
+  test('Special Sales sees the stock history but no cost', async () => {
     signInAs('special_sales');
-    renderAt('/products/p1');
+    const { user } = renderAt('/products/p1');
     expect(screen.queryByText('Average cost')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    await user.click(screen.getByRole('radio', { name: 'Stock' }));
     expect(screen.getByRole('heading', { name: 'Stock history' })).toBeInTheDocument();
   });
 
@@ -529,8 +540,8 @@ describe('Product page', () => {
     signInAs('sales');
     renderAt('/products/p1');
     expect(screen.getByText('₱45.00 / pack')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Price history' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Stock history' })).toBeNull();
+    // Sales has no History (Owner and Special Sales only, the owner's change of Nov 27).
+    expect(screen.queryByRole('button', { name: /History/ })).toBeNull();
     expect(screen.queryByText('Average cost')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit product' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request a change' })).toBeNull();

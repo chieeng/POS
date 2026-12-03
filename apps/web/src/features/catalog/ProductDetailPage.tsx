@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -10,50 +11,31 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Tag } from '@/components/ui/tag';
 import { RequestChangePanel } from '@/features/approvals/RequestChangePanel';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { isLowStock, useProductCost } from '@/features/stock/data';
 import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
-import { StockHistory } from '@/features/stock/StockHistory';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
+import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import {
   describeCatalogError,
   updateProduct,
   useCategories,
-  usePriceChanges,
   useProducts,
-  type PriceFilter,
   type Product,
 } from './data';
 import { toFields } from './helpers';
+import { HistorySheet } from './HistorySheet';
 import { PhotoPanel } from './PhotoPanel';
 import { ProductForm } from './ProductForm';
-
-const formatWhen = (when: Date) =>
-  when.toLocaleString('en-PH', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
-const SOURCE_LABELS: Record<string, string> = {
-  created: 'first price',
-  owner_edit: '',
-  approval: 'approved request',
-  import: 'CSV import',
-};
 
 /**
  * Products > one product (SRS 3.2). Everyone sees the details and the photo. The Owner edits, changes the
  * price and deactivates (PROD-04); Special Sales requests a change for the Owner to approve
- * (SRS 3.9). The Owner and Special Sales see the price history (PROD-05).
+ * (SRS 3.9). The Owner and Special Sales open its History: price and stock changes (PROD-05, INV-06).
  */
 export function ProductDetailPage() {
   const { productId = '' } = useParams();
@@ -108,6 +90,7 @@ function ProductDetail({ product }: { product: Product }) {
   );
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const toggleActive = async () => {
     setBusy(true);
@@ -241,9 +224,27 @@ function ProductDetail({ product }: { product: Product }) {
         <AdjustStockPanel product={product} isOwner={isOwner} />
       )}
 
-      {(isOwner || role === 'special_sales') && <PriceHistory productId={product.id} />}
-      {(isOwner || role === 'special_sales') && (
-        <StockHistory productId={product.id} unit={product.unit} showCost={isOwner} />
+      {/* PROD-05, INV-06: price and stock history in one pop-up (Round 3, pop-up set 3). */}
+      {(isOwner || role === 'special_sales') && !editing && (
+        <>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] border-y border-divider bg-transparent text-left hover:bg-text/4"
+          >
+            <span className="flex flex-1 flex-col gap-[2px]">
+              <span className="text-[15px] font-bold">History</span>
+              <span className="text-[13px] text-neutral-700">Price and stock changes</span>
+            </span>
+            <ChevronRight size={20} strokeWidth={ICON_STROKE} aria-hidden />
+          </button>
+          <HistorySheet
+            product={product}
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            showCost={isOwner}
+          />
+        </>
       )}
 
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
@@ -274,80 +275,5 @@ function ProductDetail({ product }: { product: Product }) {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-function PriceHistory({ productId }: { productId: string }) {
-  const [filter, setFilter] = useState<PriceFilter>({ from: '', to: '' });
-  const history = usePriceChanges(productId, filter);
-  return (
-    <section className="flex flex-col gap-[6px]" aria-labelledby="price-history">
-      <h2
-        id="price-history"
-        className="px-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase"
-      >
-        Price history
-      </h2>
-      <div className="flex flex-wrap items-end gap-[10px] px-[4px]">
-        <div>
-          <Label htmlFor="price-from" className="text-[12.5px]">
-            From
-          </Label>
-          <Input
-            id="price-from"
-            type="date"
-            value={filter.from}
-            onChange={(event) => setFilter((current) => ({ ...current, from: event.target.value }))}
-            className="min-h-[40px] bg-surface text-[14px]"
-          />
-        </div>
-        <div>
-          <Label htmlFor="price-to" className="text-[12.5px]">
-            To
-          </Label>
-          <Input
-            id="price-to"
-            type="date"
-            value={filter.to}
-            onChange={(event) => setFilter((current) => ({ ...current, to: event.target.value }))}
-            className="min-h-[40px] bg-surface text-[14px]"
-          />
-        </div>
-      </div>
-      {history.error ? (
-        <Alert variant="danger">Couldn&apos;t load the price history.</Alert>
-      ) : history.loading ? (
-        <p className="px-[4px] text-neutral-700" role="status">
-          Loading…
-        </p>
-      ) : history.data.length === 0 ? (
-        <p className="px-[4px] text-[14px] text-neutral-700">
-          {filter.from || filter.to ? 'No price changes in these days.' : 'No price changes yet.'}
-        </p>
-      ) : (
-        <ul className="rounded-[30px] bg-surface px-[14px] py-[6px] md:px-[22px]">
-          {history.data.map((change) => {
-            const note = SOURCE_LABELS[change.source];
-            return (
-              <li
-                key={change.id}
-                className="flex flex-wrap items-baseline gap-x-[10px] border-b border-text/8 py-[10px] text-[14px] last:border-b-0"
-              >
-                <span className="text-neutral-700">{formatWhen(change.createdAt)}</span>
-                <span className="font-semibold">
-                  {change.oldPrice === null
-                    ? formatPeso(change.newPrice)
-                    : `${formatPeso(change.oldPrice)} → ${formatPeso(change.newPrice)}`}
-                </span>
-                <span className="text-neutral-700">
-                  · {change.changedByName}
-                  {note ? ` · ${note}` : ''}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
   );
 }
