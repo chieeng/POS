@@ -30,9 +30,50 @@ const TYPES: MovementType[] = [
 
 /** The History pop-up's rows (Round 3, pop-up set 3): one grid, the change at the right. */
 export const HISTORY_ROW =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[12px] border-b border-divider py-[10px] text-[14px] last:border-b-0';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[12px] py-[10px] text-[14px]';
 
 const FIELD = 'min-h-[40px] w-full min-w-0 bg-neutral-200 border-transparent px-[10px] text-[14px]';
+
+/**
+ * One day box with its label. Empty, it says "Any date" (a date field can't show a hint of its
+ * own), so staff know they can pick one (the owner's look of Dec 3, 2026).
+ */
+function DateBox({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-[4px]">
+      <Label htmlFor={id} className="text-[12.5px]">
+        {label}
+      </Label>
+      <span className="relative block">
+        <Input
+          id={id}
+          type="date"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className={cn(FIELD, !value && 'text-transparent focus:text-text')}
+        />
+        {!value && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-[10px] flex items-center text-[14px] text-neutral-700 [input:focus+&]:hidden"
+          >
+            Any date
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
 
 /** From and To, side by side: the History pop-up's date filter. */
 export function DateRange({
@@ -48,30 +89,18 @@ export function DateRange({
 }) {
   return (
     <div className="grid grid-cols-2 gap-[8px]">
-      <div className="flex min-w-0 flex-col gap-[4px]">
-        <Label htmlFor={`${idPrefix}-from`} className="text-[12.5px]">
-          From
-        </Label>
-        <Input
-          id={`${idPrefix}-from`}
-          type="date"
-          value={from}
-          onChange={(event) => onChange({ from: event.target.value, to })}
-          className={FIELD}
-        />
-      </div>
-      <div className="flex min-w-0 flex-col gap-[4px]">
-        <Label htmlFor={`${idPrefix}-to`} className="text-[12.5px]">
-          To
-        </Label>
-        <Input
-          id={`${idPrefix}-to`}
-          type="date"
-          value={to}
-          onChange={(event) => onChange({ from, to: event.target.value })}
-          className={FIELD}
-        />
-      </div>
+      <DateBox
+        id={`${idPrefix}-from`}
+        label="From"
+        value={from}
+        onChange={(value) => onChange({ from: value, to })}
+      />
+      <DateBox
+        id={`${idPrefix}-to`}
+        label="To"
+        value={to}
+        onChange={(value) => onChange({ from, to: value })}
+      />
     </div>
   );
 }
@@ -147,6 +176,14 @@ export function StockHistory({
   );
 }
 
+/** Where a line leads: its sale (when this user may open it) or its stock-in. */
+function linkOf(movement: Movement): string | null {
+  if (movement.refType === 'stock_receipt' && movement.refId) return `/stock-in/${movement.refId}`;
+  if (movement.receiptNo && movement.canOpenSale && movement.refId)
+    return `/sales/${movement.refId}`;
+  return null;
+}
+
 function MovementRow({
   movement,
   unit,
@@ -157,23 +194,14 @@ function MovementRow({
   showCost: boolean;
 }) {
   const damaged = movement.type === 'damaged';
-  const receipt =
-    movement.receiptNo &&
-    (movement.canOpenSale && movement.refId ? (
-      <Link to={`/sales/${movement.refId}`}>{movement.receiptNo}</Link>
-    ) : (
-      movement.receiptNo
-    ));
-  return (
-    <li className={HISTORY_ROW}>
+  const to = linkOf(movement);
+  const opensSale = to?.startsWith('/sales/') ?? false;
+  const body = (
+    <>
       <span className="flex min-w-0 flex-col gap-[2px]">
         <span className="[overflow-wrap:anywhere]">
-          <b>
-            {movement.refType === 'stock_receipt' && movement.refId ? (
-              <Link to={`/stock-in/${movement.refId}`}>{MOVEMENT_LABELS[movement.type]}</Link>
-            ) : (
-              MOVEMENT_LABELS[movement.type]
-            )}
+          <b className={cn(to && !opensSale && 'underline underline-offset-[3px]')}>
+            {MOVEMENT_LABELS[movement.type]}
             {movement.adjustmentType && ` · ${ADJUSTMENT_LABELS[movement.adjustmentType]}`}
           </b>
           {damaged && (
@@ -182,20 +210,26 @@ function MovementRow({
               {formatQty(movement.damagedQty ?? 0)} {unit} written off
             </span>
           )}
-          {receipt && (
+          {movement.receiptNo && (
             <span className="text-neutral-700">
               {' '}
               {damaged ? 'Return on ' : ''}
-              {receipt}
+              {/* A receipt that opens its sale looks tappable; one this user can't open stays plain. */}
+              <span className={cn(opensSale && 'text-text underline underline-offset-[3px]')}>
+                {movement.receiptNo}
+              </span>
             </span>
           )}
         </span>
         <span className="text-[13px] text-neutral-700">
           {formatWhen(movement.createdAt)} · {movement.userName}
-          {showCost &&
-            movement.unitCost !== null &&
-            ` · ${formatPeso(movement.unitCost)} / ${unit}`}
         </span>
+        {/* The cost on its own line, so "₱90.00 / pc" never breaks (the owner's look, Dec 3). */}
+        {showCost && movement.unitCost !== null && (
+          <span className="text-[13px] whitespace-nowrap text-neutral-700">
+            {formatPeso(movement.unitCost)} / {unit}
+          </span>
+        )}
         {movement.reason && (
           <span className="text-[13px] text-neutral-700 [overflow-wrap:anywhere]">
             {movement.reason}
@@ -221,6 +255,26 @@ function MovementRow({
             : 'stock unchanged'}
         </span>
       </span>
+    </>
+  );
+  return (
+    <li className="border-b border-divider last:border-b-0">
+      {to ? (
+        // The whole line is the tap area (at least 44 px high), not just the receipt number.
+        <Link
+          to={to}
+          aria-label={
+            opensSale
+              ? `Open sale ${movement.receiptNo}`
+              : `Open the ${MOVEMENT_LABELS[movement.type].toLowerCase()}`
+          }
+          className={cn(HISTORY_ROW, 'min-h-[56px] text-text no-underline hover:bg-text/4')}
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className={HISTORY_ROW}>{body}</div>
+      )}
     </li>
   );
 }
