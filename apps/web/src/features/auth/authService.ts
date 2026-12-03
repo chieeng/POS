@@ -1,5 +1,6 @@
 import type { AuthChangeEvent, RealtimeChannel, Session } from '@supabase/supabase-js';
 import { getDeviceTag } from '@/lib/device';
+import { forgetDeviceNotes } from '@/lib/deviceNotes';
 import { clearOfflineCache } from '@/lib/offlineCache';
 import {
   AUTH_STORAGE_KEY,
@@ -127,6 +128,7 @@ export async function signOutUser(notice: SignInNotice = null): Promise<void> {
   forgetOfflineUnlock();
   clearCachedSession();
   void clearOfflineCache();
+  forgetDeviceNotes();
   stopWatchingProfile();
   const result = await supabase.auth
     .signOut({ scope: 'local' })
@@ -445,6 +447,7 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
     forgetOfflineUnlock();
     // Signed out here, or the session was ended on the server ("sign out everywhere").
     void clearOfflineCache();
+    forgetDeviceNotes();
     store.setSignedOut();
     return;
   }

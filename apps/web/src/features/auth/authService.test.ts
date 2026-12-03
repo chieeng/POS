@@ -102,6 +102,16 @@ describe('offline unlock check (AUTH-05)', () => {
     await signOutUser();
     expect(forgetOfflineUnlock).toHaveBeenCalled();
   });
+
+  test("signing out also forgets the store's checkout notes and attendance days (L3)", async () => {
+    localStorage.setItem('pos.checkoutSettings', '{"name":"Store"}');
+    localStorage.setItem('pos.clock.u2', '{"day":"2026-12-03"}');
+    localStorage.setItem('pos.receiptSequence', '{"day":"2026-12-03","last":4}');
+    await signOutUser();
+    expect(localStorage.getItem('pos.checkoutSettings')).toBeNull();
+    expect(localStorage.getItem('pos.clock.u2')).toBeNull();
+    expect(localStorage.getItem('pos.receiptSequence')).not.toBeNull();
+  });
 });
 
 describe('live sign-out (SEC-04, SEC-13)', () => {
