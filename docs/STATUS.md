@@ -74,12 +74,13 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 The Dependabot ones change the same lock file: one at a time, green before the next; the
 others may need a rebase. #99 and #101 were closed by Dependabot (replaced by #119 and #120).
 
-**Release freeze, with the after-go-live parts built now (the owner's approval of Nov 30,
-2026):** every part is built now behind its own Owner switch (Settings > Features, OFF). Before
-Mon Dec 7, with the owner's OK each, only these merge into `dev`: a person's own clock-in time
-(#169), held sales and reports. Sale corrections, physical count, utang and payroll stay on
-their own branches, unmerged, and merge one at a time after the release, during or after the
-trial week (Dec 14-20). The design's Round 3 is part of the release too (the owner, Nov 27).
+**Build everything now (the owner's decision of Nov 29, confirmed Dec 3, 2026; it replaces the
+release freeze):** the after-go-live parts are built now, each behind its own Owner switch that
+stays OFF (Settings > Features), and merged into `dev` with the owner's OK, so they ship with
+v1.4.0 switched off (CLAUDE.md, "Autonomous mode"). Order: a person's own clock-in time (#169),
+held sales, reports, physical count, sale corrections, utang, payroll. A part not ready by Mon
+Dec 7 waits for the owner's call. The design's Round 3 is part of the release too (the owner,
+Nov 27).
 
 The design session's Round 3 pull requests (every page: navigation, then Sell, cart, Pay and
 slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
