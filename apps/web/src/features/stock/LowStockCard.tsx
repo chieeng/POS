@@ -5,13 +5,20 @@ import { isLowStock } from './data';
 
 const SHOWN = 10;
 
-/** INV-05: on the Owner's home, the products at or below their reorder level, lowest first. */
+/**
+ * INV-05: on the Owner's home, the products out of stock or at or below their reorder level:
+ * out of stock first, then the lowest against their reorder level.
+ */
 export function LowStockCard() {
   const products = useProducts();
   if (products.loading || products.error) return null;
   const low = products.data
     .filter(isLowStock)
-    .sort((a, b) => a.stockQty - a.reorderLevel - (b.stockQty - b.reorderLevel));
+    .sort(
+      (a, b) =>
+        Number(b.stockQty <= 0) - Number(a.stockQty <= 0) ||
+        a.stockQty - a.reorderLevel - (b.stockQty - b.reorderLevel),
+    );
 
   return (
     <section
@@ -25,7 +32,9 @@ export function LowStockCard() {
         Low stock · {low.length}
       </h2>
       {low.length === 0 ? (
-        <p className="text-[14px] text-neutral-700">Nothing is at or below its reorder level.</p>
+        <p className="text-[14px] text-neutral-700">
+          Nothing is out of stock or at or below its reorder level.
+        </p>
       ) : (
         <>
           <ul className="flex flex-col">
@@ -39,7 +48,9 @@ export function LowStockCard() {
                 </Link>
                 <span className="font-semibold">{qtyWithUnit(product.stockQty, product.unit)}</span>
                 <span className="text-[12.5px] text-neutral-700">
-                  reorder at {formatQty(product.reorderLevel)}
+                  {product.reorderLevel > 0
+                    ? `reorder at ${formatQty(product.reorderLevel)}`
+                    : 'out of stock'}
                 </span>
               </li>
             ))}

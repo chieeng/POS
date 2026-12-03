@@ -545,12 +545,15 @@ describe('Product page', () => {
     state.products = [
       { ...CHIPS, stockQty: 3 },
       { ...CHIPS, id: 'p2', sku: 'WATER-500', name: 'Water 500 ml', stockQty: 50 },
+      // Out of stock with no reorder level still counts (the owner's finding of Dec 3, 2026).
+      { ...CHIPS, id: 'p3', sku: 'SODA-1L', name: 'Soda 1 L', stockQty: 0, reorderLevel: 0 },
     ];
     const { user } = renderAt('/products');
     // Round 3: the amber line counts them; "Show" filters to them.
-    expect(screen.getByText('1 low or out of stock')).toBeInTheDocument();
+    expect(screen.getByText('2 low or out of stock')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
+    expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
     expect(screen.getByText('3 pack left · low')).toBeInTheDocument();
   });
