@@ -98,7 +98,7 @@ export function ProductForm({
         <Field
           id="product-name"
           label="Product name"
-          hint="As staff will search for it, for example “Chips Classic 60 g”."
+          hint="As staff search for it, e.g. “Chips Classic 60 g”."
           error={errors.name?.message}
         >
           <Input
@@ -114,7 +114,7 @@ export function ProductForm({
         <Field
           id="product-sku"
           label="SKU"
-          hint="The product code: 1 to 20 letters, digits or dashes. Saved in capitals; no two products can share one."
+          hint="Up to 20 letters, digits or dashes; unique."
           error={errors.sku?.message}
         >
           <Input
@@ -162,8 +162,8 @@ export function ProductForm({
             label="Unit"
             hint={
               byMeasure
-                ? `Sold by weight or volume: the price is per ${unit}, and quantities take up to 3 decimals, for example 1.25 ${unit}.`
-                : 'The price and every quantity are per this unit, in whole numbers.'
+                ? `Price per ${unit}; up to 3 decimals (e.g. 1.25).`
+                : 'Price per unit; whole numbers.'
             }
             error={errors.unit?.message}
           >
@@ -205,7 +205,7 @@ export function ProductForm({
         <Field
           id="product-reorder"
           label={`Reorder level (${unit})`}
-          hint="When stock falls to this, the product shows as low stock. 0 turns it off."
+          hint="Low stock at this. 0 = off."
           error={errors.reorderLevel?.message}
         >
           <Input

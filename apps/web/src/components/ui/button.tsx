@@ -1,4 +1,5 @@
 import { Slot } from '@radix-ui/react-slot';
+import { OfflineHintContext } from './offline-hint';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 import { useOnline } from '@/hooks/useOnline';
@@ -48,6 +49,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, needsInternet = false, type, ...props }, ref) => {
     const online = useOnline();
     const hintId = React.useId();
+    const showHint = React.useContext(OfflineHintContext);
     if (needsInternet && !online) {
       // A link styled as a button becomes a disabled button with the same label.
       const { children, ...rest } = props;
@@ -62,14 +64,16 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             {...(asChild ? {} : rest)}
             type="button"
             disabled
-            aria-describedby={hintId}
+            aria-describedby={showHint ? hintId : undefined}
             className={cn(buttonVariants({ variant, size }), className)}
           >
             {label}
           </button>
-          <span id={hintId} className="text-[12.5px] text-neutral-700">
-            Needs internet
-          </span>
+          {showHint && (
+            <span id={hintId} className="text-[12.5px] text-neutral-700">
+              Needs internet
+            </span>
+          )}
         </span>
       );
     }
