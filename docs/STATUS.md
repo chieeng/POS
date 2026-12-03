@@ -32,7 +32,7 @@ Last updated: Nov 29, 2026.
 | Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)             |
 | Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                                       |
 | Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                                   |
-| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, release Thu Dec 10)                          |
+| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, release Tue Dec 8)                           |
 | Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)            |
 | Feature checklist     | [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md) (every SRS requirement against what is built) |
 | Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions)           |
@@ -66,8 +66,8 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | PR   | What                                                   | When to merge                                                    |
 | ---- | ------------------------------------------------------ | ---------------------------------------------------------------- |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch (Dec 21), then check sign-in and settings forms |
-| #117 | Dependabot: dev-tooling group (tests and lint only)    | After the release (Dec 10)                                       |
-| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release (Dec 10)                                       |
+| #117 | Dependabot: dev-tooling group (tests and lint only)    | After the release (Dec 8)                                        |
+| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release (Dec 8)                                        |
 | #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch (Dec 21)                                        |
 | #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it                  |
 
@@ -123,43 +123,27 @@ move about one week. The owner confirmed the dates below on Nov 27, with the dem
 after Round 3 ([GO-LIVE.md](GO-LIVE.md)). Staging keeps its test data; **no restore rehearsal
 yet**.
 
-1. **Round 3, Sat Nov 28 - Wed Dec 2 (the owner, Nov 29):** the design session's small pull requests; the owner
-   tests the Owner screens; the design session says "Round 3 done". The product History pop-up
-   (the owner's request of Nov 27; SRS PROD-05, INV-06) is part of it: Claude's read-only data
-   pull request first (receipt numbers, damaged rows, adjustment reasons, a date filter on price
-   history; merged in #139), then the design session's Products pull request draws the pop-up
-   on it. The drawer opening count (the owner's decisions of Nov 27; SRS SHIFT-01) is part of
-   it too: Claude's pull request makes the opening a blind count by denomination, from empty,
-   compared with the last count only after it is entered; then the design session's drawer pull
-   request builds the new look on it.
-2. **Thu Dec 3: feature checklist.** Draft of Nov 29 in [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md),
-   updated on Dec 3. After "Round 3 done", Claude gives the owner every SRS
-   requirement against what is built: ID, short name, priority (Must / Should / Could), status
-   (Built + tested by the owner / Built, not tested yet / Partly built / Not built / Moved to
-   after go-live, with its step), and where to test it (screen and user). Then: the Must haves
-   not fully done before go-live, the features in the app that are not in the SRS, and the open
-   questions for the store owner or the accountant.
-3. **Sat Dec 5 - Sun Dec 6: the owner's demo to the store owner on staging**, right after
-   "Round 3 done", so their answers and change requests have time before the release
-   ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md): what to show and the questions below).
-4. **Sat Dec 5 - Mon Dec 7:** the owner tests the checklist's "Built, not tested yet" items and
-   the rest of the step 11 re-test of #132 (checks 5-7; 1-4 passed Nov 27), then writes
-   "step 11 test finished".
-5. **Mon Dec 7 - Tue Dec 8:** Claude records the store owner's answers (SRS, production setup,
-   plan after go-live) and sorts their change requests: money, stock and daily work before the
-   release, the rest after go-live.
-6. **Wed Dec 9: restore rehearsal on staging** ([RESTORE.md](RESTORE.md)), never before step 4
-   ("step 11 test finished") and after the demo: staging keeps the test data until then.
-7. **Thu Dec 10: release** steps 7-11 and the new look ([GO-LIVE.md](GO-LIVE.md), "Release";
-   notes in [RELEASE-NOTES.md](RELEASE-NOTES.md)). Claude opens the `dev` to `main` pull
-   request; the owner merges, tags and approves.
-8. **Dec 10 - 11: production setup** ([GO-LIVE.md](GO-LIVE.md)), with the location check at the
-   shop.
-9. **Trial week Mon Dec 14 - Sun Dec 20**, beside the store's current method.
-10. **Switch Mon Dec 21, or Mon Jan 4, 2027:** the owner asks the store owner at the demo
-    (Christmas week is busy). Dec 21 stays in the plan until then.
-11. After go-live: sale corrections, the archive of old sales (by the end of January 2027), then
-    steps 12 to 15.
+**New dates (the owner, Dec 3, 2026; [GO-LIVE.md](GO-LIVE.md)):**
+
+1. **Thu Dec 3:** the feature checklist is updated ([FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md));
+   the sign-out fix (security review L3) goes to the owner for his OK by Fri Dec 4.
+2. **Until Sun Dec 6:** the design session finishes Round 3, the product History pop-up first.
+3. **Sat Dec 5 - Sun Dec 6:** the owner's demo to the store owner on staging
+   ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md)).
+4. **Sat Dec 5: merge freeze.** After this, `dev` takes only the sign-out fix and fixes for bugs
+   found in testing. A part built early (held sales, reports, ...) that isn't merged by then, with
+   the owner's OK, waits until after the release; its branch is kept.
+5. **Sun Dec 6:** Claude sends the restore rehearsal, release and production setup steps, in
+   order, for the hand-off chat to guide the owner.
+6. **Mon Dec 7:** the owner's full test on staging.
+7. **Tue Dec 8:** restore rehearsal on staging ([RESTORE.md](RESTORE.md)), then the release
+   ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the `dev` to `main` pull request; the owner
+   merges, tags and approves.
+8. **Tue Dec 8 - Wed Dec 9:** production setup, with the location check at the shop.
+9. **Thu Dec 10:** the store starts using the app. Asked of the owner (Dec 3): does the first
+   week still run beside the store's current method (the Phase 2 gate in SRS 8)?
+10. After go-live: the parts not merged by Dec 5, the Sale detail Deals/Discount lines, the
+    archive of old sales (by the end of January 2027), then the rest.
 
 ## Answered: Q-ATT-1 (Nov 25, 2026)
 

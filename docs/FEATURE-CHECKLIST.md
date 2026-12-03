@@ -1,8 +1,9 @@
 # Feature checklist: every SRS requirement against what is built
 
 Draft of Sun Nov 29, 2026 (the owner asked for it before "Round 3 done"). Claude updates it on
-Thu Dec 3, after the design session says "Round 3 done". The owner tests every **Built, not
-tested** item before the release (Thu Dec 10), together with the step 11 re-test.
+Thu Dec 3, 2026 (the owner's new dates: Round 3 finishes by Sun Dec 6, the owner's full test Mon
+Dec 7, the release Tue Dec 8, the store starts Thu Dec 10). The owner tests every **Built, not
+tested** item on Mon Dec 7, together with the step 11 re-test.
 
 **How to read it**
 
@@ -165,7 +166,7 @@ tested** item before the release (Thu Dec 10), together with the step 11 re-test
 | NFR-04 | Security on the server only           | M   | Tested                  | pgTAP tests in CI (every pull request)                                            |
 | NFR-05 | Sales and stock append-only           | M   | Tested                  | pgTAP tests in CI                                                                 |
 | NFR-06 | Every sensitive action traced         | M   | Tested                  | Settings > Audit log; Owner                                                       |
-| NFR-07 | Backup and restore                    | M   | Partly                  | Restore rehearsal on staging, Wed Dec 9                                           |
+| NFR-07 | Backup and restore                    | M   | Partly                  | Restore rehearsal on staging, Tue Dec 8                                           |
 | NFR-08 | Phone first, 360 px, 44 px targets    | M   | Partly                  | Every screen on a phone; Round 3 (phone only) until Wed Dec 2                     |
 | NFR-09 | 20 users, 30 devices, 10,000 products | M   | Not tested              | Not load tested; the design was checked against the Free plan                     |
 | NFR-10 | No running costs                      | M   | Tested                  | Free plans only; nothing that can bill                                            |
@@ -190,7 +191,7 @@ tested** item before the release (Thu Dec 10), together with the step 11 re-test
 | SEC-12 | Web security headers                 | M   | Tested | Release check: `curl -I` on the site (README, release step 9)                                                                                                                                           |
 | SEC-13 | Lost device                          | M   | Tested | Sign out everywhere and the idle lock; Owner                                                                                                                                                            |
 | SEC-14 | Alerts to the Owner                  | M   | Partly | Owner home > "Needs a look"; Owner (built Nov 29, not tested yet). Failed sign-ins: the developer's weekly look at the Supabase sign-in logs, not the card (the owner, Nov 29)                          |
-| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal Wed Dec 9                                                                                                                                        |
+| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal Tue Dec 8                                                                                                                                        |
 | SEC-16 | Security verification before go-live | M   | Partly | pgTAP covers every table and role (CI); OWASP Top 10 review done ([SECURITY-REVIEW.md](SECURITY-REVIEW.md), Nov 30: no high finding); Security Advisor and anon-key read at the release (README step 9) |
 
 ## Must haves not fully done before go-live
@@ -209,10 +210,10 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
    no high finding, four low ones. Left for the release: the Security Advisor and the anon-key
    read (README step 9). Suggested before go-live: L3, sign-out also clears the store's
    checkout notes on the device.
-3. **SYS-04, NFR-07, SEC-15: the restore rehearsal** on staging, Wed Dec 9 (planned).
+3. **SYS-04, NFR-07, SEC-15: the restore rehearsal** on staging, Tue Dec 8 (planned).
 4. **ATT-03: the location check at the shop** (one inside, one 200 m away), at production setup
    (planned).
-5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), Dec 5-7 (planned).
+5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), Mon Dec 7 (planned).
 6. **SHIFT-01 and ATT-05: built, not tested yet** (see the next list).
 7. **Partly by design, waiting for Round 3 screens:** PROD-05 and INV-06 (the History pop-up),
    the Sale detail page's own Deals and Discount lines, NFR-08 (phone only). The drawer report's

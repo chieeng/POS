@@ -2,7 +2,7 @@
 
 For the owner, to show the app to the store owner on staging (https://dev.pos-duz.pages.dev)
 right after "Round 3 done", and to bring back their answers. Use the test data already on
-staging; don't reset it (the restore rehearsal comes later, on Wed Dec 9). No passwords or
+staging; don't reset it (the restore rehearsal comes later, on Tue Dec 8). No passwords or
 private links belong in this file (the repository is public).
 
 Bring: a phone signed in as the Owner (the app is now made for phones only; a laptop shows the
@@ -78,4 +78,4 @@ If there is time:
 ## 3. After the demo
 
 Send Claude all the answers in one message by Sun Dec 6. They go into the SRS, the production
-setup ([GO-LIVE.md](GO-LIVE.md)) and the plan after go-live, before the release on Thu Dec 10.
+setup ([GO-LIVE.md](GO-LIVE.md)) and the plan after go-live, before the release on Tue Dec 8.
