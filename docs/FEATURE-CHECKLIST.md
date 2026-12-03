@@ -238,7 +238,7 @@ with the safest default wherever the store owner or the accountant hasn't answer
 listed here as it is built:
 
 - **Reports (REP-02, REP-03; Dec 3, 2026):** a sale counts on the Manila day it was made (the
-  phone's time), not the day its drawer was counted; weeks start on Monday; amounts include VAT;
+  phone's time), not the day its drawer was counted; voided sales don't count; weeks start on Monday; amounts include VAT;
   gross profit subtracts refunds and adds back the cost of items returned to stock (damaged
   items' cost stays lost); a sale line without a cost (no stock-in with a cost yet) counts as
   cost ₱0 and the report says how many there are.
