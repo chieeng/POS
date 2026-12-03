@@ -39,6 +39,8 @@ select is(pg_temp.day(800, 1080) ->> 'lateMinutes', '20', 'afternoon in at 1:20 
 select is(pg_temp.day(480, null) ->> 'dayType', null, 'no time out yet: the day is open');
 
 -- A person's own time in replaces 8:00 for them only (ATT-08).
+-- ATT-08 is behind the ownClockIn switch since Nov 30, 2026 (test 420 covers it off).
+update public.branches set features = '{"ownClockIn": true}' where id = 'tmain';
 update public.profiles set clock_in_override = '09:00' where id = tests.uid('special');
 select is(
   private.attendance_day(private.attendance_rules('tmain', tests.uid('special')), 545, 1080) ->> 'lateMinutes',
