@@ -456,23 +456,29 @@ describe('Low stock (INV-05)', () => {
   test('at or below the reorder level, active, with a reorder level set', () => {
     expect(isLowStock(product({ stockQty: 10, reorderLevel: 10 }))).toBe(true);
     expect(isLowStock(product({ stockQty: 11, reorderLevel: 10 }))).toBe(false);
-    expect(isLowStock(product({ stockQty: 0, reorderLevel: 0 }))).toBe(false);
+    // Out of stock counts with no reorder level (the owner's finding of Dec 3, 2026).
+    expect(isLowStock(product({ stockQty: 0, reorderLevel: 0 }))).toBe(true);
+    expect(isLowStock(product({ stockQty: -2, reorderLevel: 0 }))).toBe(true);
+    expect(isLowStock(product({ stockQty: 1, reorderLevel: 0 }))).toBe(false);
     expect(isLowStock(product({ stockQty: 0, reorderLevel: 5, active: false }))).toBe(false);
   });
 
-  test('the Owner home card lists them, lowest first', () => {
+  test('the Owner home card lists them, out of stock first, then lowest', () => {
     state.products = [
       product({ id: 'a', name: 'A', stockQty: 9, reorderLevel: 10 }),
       product({ id: 'b', name: 'B', stockQty: 0, reorderLevel: 10 }),
       product({ id: 'c', name: 'C', stockQty: 50, reorderLevel: 10 }),
+      product({ id: 'd', name: 'D', stockQty: 0, reorderLevel: 0 }),
+      product({ id: 'e', name: 'E', stockQty: 4, reorderLevel: 0 }),
     ];
     render(
       <MemoryRouter>
         <LowStockCard />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Low stock · 2')).toBeInTheDocument();
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['B', 'A']);
+    expect(screen.getByText('Low stock · 3')).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['B', 'D', 'A']);
+    expect(screen.getByText('out of stock')).toBeInTheDocument();
   });
 });
 

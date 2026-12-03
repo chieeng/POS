@@ -292,9 +292,13 @@ export const correctStockIn = (receiptId: string, correction: Correction) =>
 export const requestStockInCorrection = (receiptId: string, correction: Correction) =>
   call('request_stock_in_correction', correctionArgs(receiptId, correction));
 
-/** Reorder level set, and stock at or below it (INV-05). */
+/**
+ * INV-05: an active product that is out of stock (0 or below, reorder level or not), or that
+ * has a reorder level and stock at or below it (the owner's finding of Dec 3, 2026).
+ */
 export const isLowStock = (product: { stockQty: number; reorderLevel: number; active: boolean }) =>
-  product.active && product.reorderLevel > 0 && product.stockQty <= product.reorderLevel;
+  product.active &&
+  (product.stockQty <= 0 || (product.reorderLevel > 0 && product.stockQty <= product.reorderLevel));
 
 export function describeStockError(error: unknown, productName: (id: string) => string): string {
   const { code, message, details } = (error ?? {}) as {
