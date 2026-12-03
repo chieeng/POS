@@ -142,7 +142,7 @@ Requirements are numbered by module. Priority: **M** = must have for launch, **S
 | --- | --- | --- |
 | REP-01 | Dashboard: today's sales, transaction count, top items, low stock, outstanding utang. | M |
 | REP-02 | Sales by day, week, month, and custom range; by salesperson; by payment method. | M |
-| REP-03 | Gross profit (sales minus cost at time of sale), visible to Owner only. | M |
+| REP-03 | Gross profit (sales minus cost at time of sale), visible to Owner only. Built Dec 3, 2026 behind the "Reports" switch (Settings > Features, off by default) with REP-01 top items today, REP-02, REP-04, REP-05 and REP-06: Reports (Owner only) for a range of Manila days (today, yesterday, this week from Monday, this month, or picked days; at most a year): sales, count, discounts, refunds and net; by method (what was received); by salesperson; by day, week or month; gross profit = goods sold after discounts - their cost (the cost kept on each sale line) - refunds + the cost of items returned to stock; best sellers by amount and slow sellers (active products that sold least, or none); stock value now at cost and at the selling price; summary, period and item CSVs. A sale counts on the day it was made; voided sales don't count; amounts include VAT. | M |
 | REP-04 | Best and slow sellers by quantity and amount. | S |
 | REP-05 | Inventory valuation at cost and at selling price. | S |
 | REP-06 | Export any report to CSV. | S |

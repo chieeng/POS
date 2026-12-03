@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   CalendarCheck,
   Inbox,
   LayoutDashboard,
@@ -104,8 +105,15 @@ export const PHONE_PRIORITY: Record<Role, readonly NavKey[]> = {
 /** The phone bar holds five places; past that it shows four and a More tab. */
 const PHONE_SLOTS = 5;
 
-/** Only screens that exist are listed; more arrive with each build step. */
-export function navItems(role: Role, pending: number): NavItem[] {
+/**
+ * Only screens that exist are listed; more arrive with each build step. Parts built early show
+ * only when the Owner has turned their switch on (Settings > Features, Dec 3, 2026).
+ */
+export function navItems(
+  role: Role,
+  pending: number,
+  features: { reports?: boolean } = {},
+): NavItem[] {
   // INV-02: the Owner and Special Sales also stock in, so their item names both.
   const stocksIn = role === 'owner' || role === 'special_sales';
   const built: Partial<Record<NavKey, Omit<NavItem, 'key'>>> = {
@@ -148,10 +156,21 @@ export function navItems(role: Role, pending: number): NavItem[] {
       badge: pending,
     },
     drawer: { to: '/drawer', label: 'Cash drawer', short: 'Drawer', icon: Wallet },
+    reports: { to: '/reports', label: 'Reports', short: 'Reports', icon: BarChart3 },
     settings: { to: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
   };
   const available: Record<Role, readonly NavKey[]> = {
-    owner: ['home', 'sell', 'approvals', 'sales', 'drawer', 'products', 'attendance', 'settings'],
+    owner: [
+      'home',
+      'sell',
+      'approvals',
+      'sales',
+      'drawer',
+      ...(features.reports ? (['reports'] as const) : []),
+      'products',
+      'attendance',
+      'settings',
+    ],
     special_sales: ['sell', 'sales', 'drawer', 'attendance', 'products', 'requests'],
     sales: ['sell', 'sales', 'drawer', 'attendance', 'products', 'requests'],
   };

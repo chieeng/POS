@@ -93,14 +93,14 @@ tested** item on Mon Dec 7, together with the step 11 re-test.
 
 ## 7. Reports (REP)
 
-| ID     | Name                                      | P   | Status                  | Where to test                                                                                                   |
-| ------ | ----------------------------------------- | --- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| REP-01 | Dashboard                                 | M   | Partly                  | Owner home (Today): today's sales, count, drawer, low stock; Owner. Top items and outstanding utang are step 13 |
-| REP-02 | Sales by day, week, month, person, method | M   | After go-live (step 13) | Today: the drawer report per day covers method and person                                                       |
-| REP-03 | Gross profit (Owner only)                 | M   | After go-live (step 13) | -                                                                                                               |
-| REP-04 | Best and slow sellers                     | S   | After go-live (step 13) | -                                                                                                               |
-| REP-05 | Inventory valuation                       | S   | After go-live (step 13) | Today: the products CSV has stock and average cost                                                              |
-| REP-06 | Any report to CSV                         | S   | After go-live (step 13) | Today: products, drawer and attendance CSVs                                                                     |
+| ID     | Name                                      | P   | Status     | Where to test                                                                                                            |
+| ------ | ----------------------------------------- | --- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| REP-01 | Dashboard                                 | M   | Partly     | Owner home > "Top items today" (Reports switch on); Owner. Built Dec 3, not tested; outstanding utang comes with step 12 |
+| REP-02 | Sales by day, week, month, person, method | M   | Not tested | Reports (Settings > Features > Reports on); Owner. Built Dec 3                                                           |
+| REP-03 | Gross profit (Owner only)                 | M   | Not tested | Reports > Profit; Owner. Built Dec 3                                                                                     |
+| REP-04 | Best and slow sellers                     | S   | Not tested | Reports > Best and Slow sellers; Owner. Built Dec 3                                                                      |
+| REP-05 | Inventory valuation                       | S   | Not tested | Reports > Stock value now; Owner. Built Dec 3                                                                            |
+| REP-06 | Any report to CSV                         | S   | Not tested | Reports > Summary, period and Items CSV; Owner. Built Dec 3                                                              |
 
 ## 8. System (SYS)
 
@@ -237,7 +237,11 @@ The parts built early behind switches (the owner's decision of Nov 29, 2026) use
 with the safest default wherever the store owner or the accountant hasn't answered. Each is
 listed here as it is built:
 
-- (none yet)
+- **Reports (REP-02, REP-03; Dec 3, 2026):** a sale counts on the Manila day it was made (the
+  phone's time), not the day its drawer was counted; voided sales don't count; weeks start on Monday; amounts include VAT;
+  gross profit subtracts refunds and adds back the cost of items returned to stock (damaged
+  items' cost stays lost); a sale line without a cost (no stock-in with a cost yet) counts as
+  cost ₱0 and the report says how many there are.
 
 ## Features in the app that are not in the SRS
 
