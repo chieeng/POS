@@ -118,7 +118,13 @@ export function ApprovalsPage() {
 
   return (
     <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <h1 className="text-[28px] md:text-[30px]">Approvals</h1>
+      {/* Round 3: each waiting request is one raised decision card; decided ones are rows. */}
+      <div className="flex items-baseline gap-[10px]">
+        <h1 className="flex-1 text-[24px]">Approvals</h1>
+        {!loading && !requests.error && (
+          <span className="text-[14px] text-neutral-700">{pending.length} waiting</span>
+        )}
+      </div>
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
@@ -135,9 +141,7 @@ export function ApprovalsPage() {
         </p>
       ) : (
         <>
-          <h2 className="px-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-            Waiting for you · {pending.length}
-          </h2>
+          <h2 className="sr-only">Waiting for you · {pending.length}</h2>
           {pending.length === 0 ? (
             <p className="px-[4px] text-neutral-700">Nothing is waiting for your approval.</p>
           ) : (
@@ -148,7 +152,7 @@ export function ApprovalsPage() {
                 return (
                   <li
                     key={request.id}
-                    className="flex flex-col gap-[10px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
+                    className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
                   >
                     <div className="flex items-center gap-[12px]">
                       {request.productId && (
@@ -159,13 +163,13 @@ export function ApprovalsPage() {
                           className="size-[44px] rounded-[12px]"
                         />
                       )}
-                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-[10px]">
-                        <Link to={title.to} className="text-[16px] font-semibold">
-                          {title.label}
-                        </Link>
+                      <div className="flex min-w-0 flex-col gap-[2px]">
                         <span className="text-[13px] text-neutral-700">
                           {nameOf(request.requestedBy)} · {formatWhen(request.createdAt)}
                         </span>
+                        <Link to={title.to} className="text-[16px] font-bold">
+                          {title.label}
+                        </Link>
                       </div>
                     </div>
                     {outdated && (
@@ -180,14 +184,14 @@ export function ApprovalsPage() {
                       </Alert>
                     )}
                     <RequestDetails request={request} context={context} outdated={outdated} />
-                    <p className="text-[14px]">
+                    <p className="m-0 rounded-[12px] bg-neutral-200 px-[14px] py-[10px] text-[14px] [overflow-wrap:anywhere]">
                       <span className="text-neutral-700">Reason: </span>
                       {request.reason}
                     </p>
-                    <div className="flex flex-wrap gap-[10px]">
+                    <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-[8px]">
                       <Button
                         needsInternet
-                        className="min-h-[44px] px-[20px]"
+                        className="min-h-[48px] w-full px-[16px]"
                         disabled={outdated}
                         onClick={() => open(request, true)}
                         aria-label={`Approve: ${title.label}`}
@@ -197,7 +201,7 @@ export function ApprovalsPage() {
                       <Button
                         needsInternet
                         variant="secondary"
-                        className="min-h-[44px] px-[18px]"
+                        className="min-h-[48px] w-full border-transparent bg-neutral-200 px-[16px]"
                         onClick={() => open(request, false)}
                         aria-label={`Reject: ${title.label}`}
                       >
@@ -212,15 +216,13 @@ export function ApprovalsPage() {
 
           {decided.length > 0 && (
             <>
-              <h2 className="mt-[8px] px-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-                Decided
-              </h2>
-              <ul className="rounded-[30px] bg-surface px-[14px] py-[6px] md:px-[22px]">
+              <h2 className="mt-[6px] text-[13.5px] font-bold text-neutral-700">Decided</h2>
+              <ul className="m-0 flex list-none flex-col p-0">
                 {decided.map((request) => {
                   return (
                     <li
                       key={request.id}
-                      className="flex flex-col gap-[4px] border-b border-text/8 py-[10px] text-[14px] last:border-b-0"
+                      className="flex min-h-[56px] flex-col justify-center gap-[3px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
                     >
                       <span className="flex flex-wrap items-center gap-[8px]">
                         <b>{context.title(request).label}</b>
