@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { OfflineHintContext } from '@/components/ui/offline-hint';
 import {
   Dialog,
   DialogActions,
@@ -19,6 +20,7 @@ import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
+import { useOnline } from '@/hooks/useOnline';
 import { useSession } from '@/stores/session';
 import {
   describeCatalogError,
@@ -64,9 +66,13 @@ export function ProductDetailPage() {
   );
 }
 
+/** One of the side-by-side actions; a cell with an open form takes the whole row. */
+const ACTION_CELL = 'min-w-[150px] flex-1 has-[form]:basis-full has-[textarea]:basis-full';
+
 function ProductDetail({ product }: { product: Product }) {
   const role = useSession((s) => s.user?.role);
   const isOwner = role === 'owner';
+  const online = useOnline();
   const location = useLocation();
   const navigate = useNavigate();
   // Back to the list as the user left it: the list passes its filters (?q=&category=…) along.
@@ -122,17 +128,20 @@ function ProductDetail({ product }: { product: Product }) {
   ];
 
   return (
-    <>
+    <OfflineHintContext.Provider value={false}>
       <PageHeader title={product.name} backTo={backTo} backLabel="Back to products" alwaysBack>
         {!product.active && <Tag variant="muted">Inactive</Tag>}
       </PageHeader>
+      {/* One line for the page instead of "Needs internet" under each button (Dec 3). */}
+      {!online && (role === 'owner' || role === 'special_sales') && (
+        <Alert variant="offline">Offline · editing, photos and stock requests need internet</Alert>
+      )}
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
         </p>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
-      {!editing && <PhotoPanel product={product} role={role} onNotice={setNotice} />}
 
       {editing ? (
         <ProductForm
@@ -171,26 +180,30 @@ function ProductDetail({ product }: { product: Product }) {
           aria-label="Price and stock"
           className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
         >
-          <div className="grid grid-cols-2 gap-[12px]">
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[13px] text-neutral-700">Price</span>
-              <span className="font-heading text-[28px] leading-tight">
-                {formatPeso(product.sellPrice)}
+          {/* The photo small at the left, the price and the stock beside it (Dec 3). */}
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-[14px]">
+            <PhotoPanel product={product} role={role} onNotice={setNotice} onError={setError} />
+            <span className="flex min-w-0 flex-col gap-[8px]">
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[13px] text-neutral-700">Price</span>
+                <span className="font-heading text-[28px] leading-tight">
+                  {formatPeso(product.sellPrice)}
+                </span>
+                <span className="text-[13px] text-neutral-700">
+                  per {product.unit}
+                  {isSoldByMeasure(product.unit) ? ' · sold by weight or volume' : ''}
+                </span>
               </span>
-              <span className="text-[13px] text-neutral-700">
-                per {product.unit}
-                {isSoldByMeasure(product.unit) ? ' · sold by weight or volume' : ''}
-              </span>
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[13px] text-neutral-700">In stock</span>
-              <span
-                className={cn(
-                  'font-heading text-[28px] leading-tight',
-                  outOfStock ? 'text-danger-fg' : lowStock ? 'text-warn-fg' : '',
-                )}
-              >
-                {qtyWithUnit(product.stockQty, product.unit)}
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[13px] text-neutral-700">In stock</span>
+                <span
+                  className={cn(
+                    'font-heading text-[28px] leading-tight',
+                    outOfStock ? 'text-danger-fg' : lowStock ? 'text-warn-fg' : '',
+                  )}
+                >
+                  {qtyWithUnit(product.stockQty, product.unit)}
+                </span>
               </span>
             </span>
           </div>
@@ -212,47 +225,43 @@ function ProductDetail({ product }: { product: Product }) {
         </section>
       )}
 
-      {isOwner && !editing && (
-        <div className="flex flex-wrap gap-[10px]">
-          <Button
-            needsInternet
-            className="min-h-[46px] px-[20px]"
-            onClick={() => {
-              setNotice(null);
-              setEditing(true);
-            }}
-          >
-            Edit product
-          </Button>
-          <Button
-            needsInternet
-            variant="secondary"
-            className="min-h-[46px] px-[18px]"
-            onClick={() => {
-              setNotice(null);
-              setConfirming(true);
-            }}
-          >
-            {product.active ? 'Deactivate' : 'Reactivate'}
-          </Button>
-        </div>
-      )}
-      {role === 'special_sales' && (
-        <RequestChangePanel
-          product={product}
-          categories={categories.data}
-          onStart={() => {
-            setNotice(null);
-            // "Product added." came in the router state: drop it there too, or a reload brings
-            // it back next to the request.
-            if ((location.state as { added?: boolean } | null)?.added) {
-              navigate(location.pathname, { replace: true, state: null });
-            }
-          }}
-        />
-      )}
+      {/* The two everyday actions side by side; an open form takes the whole row (Dec 3). */}
       {(isOwner || role === 'special_sales') && !editing && (
-        <AdjustStockPanel product={product} isOwner={isOwner} />
+        <div className="flex flex-wrap gap-[8px]">
+          {isOwner && (
+            <div className={ACTION_CELL}>
+              <Button
+                needsInternet
+                className="min-h-[46px] w-full px-[14px]"
+                onClick={() => {
+                  setNotice(null);
+                  setEditing(true);
+                }}
+              >
+                Edit product
+              </Button>
+            </div>
+          )}
+          {role === 'special_sales' && (
+            <div className={ACTION_CELL}>
+              <RequestChangePanel
+                product={product}
+                categories={categories.data}
+                onStart={() => {
+                  setNotice(null);
+                  // "Product added." came in the router state: drop it there too, or a reload brings
+                  // it back next to the request.
+                  if ((location.state as { added?: boolean } | null)?.added) {
+                    navigate(location.pathname, { replace: true, state: null });
+                  }
+                }}
+              />
+            </div>
+          )}
+          <div className={ACTION_CELL}>
+            <AdjustStockPanel product={product} isOwner={isOwner} />
+          </div>
+        </div>
       )}
 
       {/* PROD-05, INV-06: price and stock history in one pop-up (Round 3, pop-up set 3). */}
@@ -276,6 +285,21 @@ function ProductDetail({ product }: { product: Product }) {
             showCost={isOwner}
           />
         </>
+      )}
+
+      {/* Rarely used and hard to undo: a quiet link at the bottom (the owner's look, Dec 3). */}
+      {isOwner && !editing && (
+        <Button
+          needsInternet
+          variant="ghost"
+          className="min-h-[44px] self-start px-0 text-[14px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+          onClick={() => {
+            setNotice(null);
+            setConfirming(true);
+          }}
+        >
+          {product.active ? 'Deactivate this product' : 'Reactivate this product'}
+        </Button>
       )}
 
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
@@ -305,6 +329,6 @@ function ProductDetail({ product }: { product: Product }) {
           </DialogActions>
         </DialogContent>
       </Dialog>
-    </>
+    </OfflineHintContext.Provider>
   );
 }

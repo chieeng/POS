@@ -62,10 +62,14 @@ export function ProductsPage() {
       { replace: true },
     );
 
+  // Low, or out of stock with no reorder level set: both need a look (the owner's check of
+  // Dec 3, 2026: "Soda 1 L" at 0 with no reorder level was left out).
+  const needsLook = (product: (typeof products.data)[number]) =>
+    isLowStock(product) || (product.active && product.stockQty <= 0);
   const matching = products.data
     .filter((product) => showInactive || product.active)
     .filter((product) => !categoryId || product.categoryId === categoryId)
-    .filter((product) => !lowOnly || isLowStock(product))
+    .filter((product) => !lowOnly || needsLook(product))
     .filter((product) => matchesSearch(product, search));
   // A new search or filter starts again from the first page.
   const filterKey = `${search}|${categoryId}|${showInactive}|${lowOnly}`;
@@ -77,7 +81,7 @@ export function ProductsPage() {
   const activeFilters = (categoryId ? 1 : 0) + (showInactive ? 1 : 0) + (lowOnly ? 1 : 0);
   // Coming back to a filtered list (Back from a product), the filters show as they were.
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
-  const lowCount = products.data.filter((product) => isLowStock(product)).length;
+  const lowCount = products.data.filter(needsLook).length;
 
   return (
     <div className="flex flex-col gap-[12px]">
@@ -92,7 +96,7 @@ export function ProductsPage() {
           <Input
             type="search"
             aria-label="Search by name or SKU"
-            placeholder="Search name or SKU"
+            placeholder="Name or SKU"
             value={search}
             onChange={(event) => setParam('q', event.target.value)}
             className="min-h-[46px] border-transparent bg-neutral-200 pl-[40px] text-[15px]"

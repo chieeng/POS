@@ -113,7 +113,7 @@ describe('ProductPhoto', () => {
 describe('Photo on the product page (PROD-07)', () => {
   const onNotice = vi.fn();
   const panel = (product: Product, role: SessionUser['role']) => {
-    render(<PhotoPanel product={product} role={role} onNotice={onNotice} />);
+    render(<PhotoPanel product={product} role={role} onNotice={onNotice} onError={vi.fn()} />);
     return userEvent.setup();
   };
 

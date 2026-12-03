@@ -352,7 +352,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
     expect(createProduct).not.toHaveBeenCalled();
 
     await user.selectOptions(unit, 'kg');
-    expect(screen.getByText(/Sold by weight or volume: the price is per kg/)).toBeInTheDocument();
+    expect(screen.getByText('Price per kg; up to 3 decimals (e.g. 1.25).')).toBeInTheDocument();
     expect(screen.getByLabelText('Reorder level (kg)')).toHaveAttribute('inputmode', 'decimal');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(createProduct).toHaveBeenCalledWith(
@@ -432,7 +432,8 @@ describe('Product page', () => {
 
   test('the Owner deactivates after confirming', async () => {
     const { user } = renderAt('/products/p1');
-    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    // A quiet link at the bottom of the page (the owner's look, Dec 3).
+    await user.click(screen.getByRole('button', { name: 'Deactivate this product' }));
     expect(screen.getByText(/disappears from selling and searches/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!);
     expect(updateProduct).toHaveBeenCalledWith('p1', { active: false });
@@ -552,6 +553,34 @@ describe('Product page', () => {
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
     expect(screen.getByText('3 pack left · low')).toBeInTheDocument();
+  });
+
+  test('out of stock counts even with no reorder level (the owner, Dec 3)', async () => {
+    state.products = [
+      { ...CHIPS, stockQty: 3 },
+      { ...CHIPS, id: 'p2', sku: 'SODA-1L', name: 'Soda 1 L', stockQty: 0, reorderLevel: 0 },
+      { ...CHIPS, id: 'p3', sku: 'WATER-500', name: 'Water 500 ml', stockQty: 50 },
+    ];
+    const { user } = renderAt('/products');
+    expect(screen.getByText('2 low or out of stock')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
+    expect(screen.getByText('Out of stock')).toBeInTheDocument();
+    expect(screen.queryByText('Water 500 ml')).toBeNull();
+  });
+
+  test('offline, the product page says it once at the top, not under each button', () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    try {
+      renderAt('/products/p1');
+      expect(
+        screen.getByText('Offline · editing, photos and stock requests need internet'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Needs internet')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Edit product' })).toBeDisabled();
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    }
   });
 
   test('Sales sees the details only', () => {

@@ -154,7 +154,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
         <Button
           needsInternet
           variant="secondary"
-          className="min-h-[46px] self-start px-[18px]"
+          className="min-h-[46px] w-full px-[14px]"
           onClick={() => {
             setNotice(null);
             reset();
