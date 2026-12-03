@@ -65,10 +65,10 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 
 | PR   | What                                                   | When to merge                                                    |
 | ---- | ------------------------------------------------------ | ---------------------------------------------------------------- |
-| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch (Dec 21), then check sign-in and settings forms |
+| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch (Dec 17), then check sign-in and settings forms |
 | #117 | Dependabot: dev-tooling group (tests and lint only)    | After the release (Dec 8)                                        |
 | #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release (Dec 8)                                        |
-| #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch (Dec 21)                                        |
+| #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch (Dec 17)                                        |
 | #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it                  |
 
 The Dependabot ones change the same lock file: one at a time, green before the next; the
@@ -140,9 +140,11 @@ yet**.
    ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the `dev` to `main` pull request; the owner
    merges, tags and approves.
 8. **Tue Dec 8 - Wed Dec 9:** production setup, with the location check at the shop.
-9. **Thu Dec 10:** the store starts using the app. Asked of the owner (Dec 3): does the first
-   week still run beside the store's current method (the Phase 2 gate in SRS 8)?
-10. After go-live: the parts not merged by Dec 5, the Sale detail Deals/Discount lines, the
+9. **Thu Dec 10 - Wed Dec 16: the first week, beside the store's current way** (the owner, Dec 3;
+   the Phase 2 gate in SRS 8): both run and are compared every day (cash, stock, attendance).
+10. **Thu Dec 17: the switch**, if every day matched: the old way stops (to confirm with the store
+    owner at the demo, Dec 5-6). If not, the week repeats after a fix.
+11. After go-live: the parts not merged by Dec 5, the Sale detail Deals/Discount lines, the
     archive of old sales (by the end of January 2027), then the rest.
 
 ## Answered: Q-ATT-1 (Nov 25, 2026)
@@ -156,7 +158,7 @@ Built in #132 (merged Nov 27).
 The owner's script is [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md). Their answers go into production
 setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
 
-- The switch date: Mon Dec 21 or Mon Jan 4, 2027.
+- The switch: Thu Dec 17, after the first week beside the current way matched (the owner, Dec 3).
 - Does the store owner do the Owner work on a phone or a laptop (the app is phone only since
   Nov 29, 2026; a laptop shows the phone layout).
 - Shift times and the late rule (latest time in, grace, late deduction: none, minutes or flat).

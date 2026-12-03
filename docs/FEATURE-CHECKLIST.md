@@ -258,7 +258,7 @@ From [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) and SRS 8:
 5. P8: is work on a rest day late, or extra work?
 6. Who approves when the Owner is away?
 7. Items sold in two units.
-8. The switch date: Mon Dec 21 or Mon Jan 4, 2027.
+8. The switch: Thu Dec 17, if the first week beside the current way (Dec 10-16) matched.
 9. Does the store owner use a phone or a laptop for the Owner work?
 10. Daily rates and holiday pay (payroll, step 14).
 11. Utang terms U1-U6 (step 12).

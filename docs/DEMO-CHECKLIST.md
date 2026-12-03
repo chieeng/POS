@@ -58,8 +58,8 @@ Write the answer next to each one.
    staff member)?
 7. **Items sold in two units** (for example per piece and per pack): which ones? For now each is
    two products, each with its own price and stock. Is that OK?
-8. **Switch date:** Mon Dec 21 (the week before Christmas, a busy week) or Mon Jan 4, 2027?
-   The trial week (Mon Dec 14 - Sun Dec 20) runs beside the current method either way.
+8. **Switch date:** the app starts Thu Dec 10 beside the current way; if the first week (Thu Dec
+   10 - Wed Dec 16) matches every day, the old way stops Thu Dec 17. Is that OK?
 9. **Phone or laptop:** does the store owner use a phone or a laptop for the Owner work
    (products, settings, reports)? The app is now made for phones; on a laptop it shows the same
    phone layout, centred.
