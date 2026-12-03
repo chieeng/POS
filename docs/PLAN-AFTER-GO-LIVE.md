@@ -38,6 +38,13 @@ My requests; (3) the drawer report and CSV lines.
 - C5. "Customer" can be corrected only once credit customers exist (step 12). Recommended: the
   customer part comes with step 12.
 
+### Also after the release: the Sale detail page's Deals and Discount lines
+
+The slip and the drawer report already show Deals and Discount apart. The Sale detail page
+can't yet, because a saved sale line doesn't say whether its discount came from a deal or a
+preset (#143). It needs that mark on each saved sale line, then the design session's screen.
+The owner's decision of Nov 30, 2026: after the release.
+
 ## 2. Archive of old sales (SRS 7.1, "Archive plan"; by the end of January 2027)
 
 **Decided by the SRS:** once a year, sales and their lines older than the period still open to
