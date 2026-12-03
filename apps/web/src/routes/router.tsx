@@ -12,6 +12,7 @@ import { SuppliersPage } from '@/features/catalog/SuppliersPage';
 import { BackupsPage } from '@/features/backups/BackupsPage';
 import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
 import { FeaturesPage } from '@/features/switches/FeaturesPage';
+import { ReportsPage } from '@/features/reports/ReportsPage';
 import { NewStockInPage } from '@/features/stock/NewStockInPage';
 import { StockInListPage } from '@/features/stock/StockInListPage';
 import { StockReceiptPage } from '@/features/stock/StockReceiptPage';
@@ -52,6 +53,8 @@ export const routes: RouteObject[] = [
             children: [
               { path: ROLE_HOME.owner, element: <HomePage /> },
               { path: '/approvals', element: <ApprovalsPage /> },
+              // REP-01 to REP-06, behind the Reports switch (Dec 3, 2026).
+              { path: '/reports', element: <ReportsPage /> },
               // SHIFT-04: the Owner's daily drawer report.
               { path: '/drawer/report', element: <DrawerReportPage /> },
               {

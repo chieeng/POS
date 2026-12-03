@@ -148,7 +148,8 @@ function MoreSheet({
  */
 export function AppShell() {
   // SYS-01: the name the Owner set; the build's name until the branch has loaded.
-  const storeName = useBranch().branch?.name ?? env.storeName;
+  const branch = useBranch().branch;
+  const storeName = branch?.name ?? env.storeName;
   const user = useSession((s) => s.user);
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -160,7 +161,7 @@ export function AppShell() {
   // NFR-02: what this user made offline and has not reached the server yet.
   const outbox = useOutboxCounts();
   if (!user) return null;
-  const items = navItems(user.role, pending);
+  const items = navItems(user.role, pending, branch?.features);
   const phone = phoneNav(user.role, items);
   // The counts of items in More show on the More tab (the owner's answer, Nov 27, 2026).
   const moreBadge = phone.more.reduce((sum, item) => sum + (item.badge ?? 0), 0);

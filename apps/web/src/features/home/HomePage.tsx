@@ -1,6 +1,7 @@
 import { ROLE_LABELS } from '@/features/auth/roles';
 import { BackupReminder } from '@/features/backups/BackupReminder';
 import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
+import { TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
 import { useSession } from '@/stores/session';
 
@@ -23,6 +24,7 @@ export function HomePage() {
         users and the audit log under Settings.
       </p>
       <NeedsALookCard />
+      <TopItemsCard />
       <BackupReminder />
       <LowStockCard />
     </main>
