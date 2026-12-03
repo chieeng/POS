@@ -18,7 +18,7 @@ import { isLowStock, useProductCost } from '@/features/stock/data';
 import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
-import { ICON_STROKE } from '@/lib/utils';
+import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import {
   describeCatalogError,
@@ -107,17 +107,11 @@ function ProductDetail({ product }: { product: Product }) {
     }
   };
 
+  const lowStock = isLowStock(product);
+  const outOfStock = product.active && product.stockQty <= 0;
   const facts: [string, string][] = [
     ['SKU', product.sku],
     ['Category', category ? `${category.name}${category.active ? '' : ' (inactive)'}` : '—'],
-    [
-      'Price',
-      `${formatPeso(product.sellPrice)} / ${product.unit}${isSoldByMeasure(product.unit) ? ' (sold by weight or volume)' : ''}`,
-    ],
-    [
-      'In stock',
-      `${qtyWithUnit(product.stockQty, product.unit)}${isLowStock(product) ? ' (low stock)' : ''}`,
-    ],
     ...(averageCost === undefined
       ? []
       : ([['Average cost', `${formatPeso(averageCost)} / ${product.unit}`]] as [string, string][])),
@@ -171,14 +165,51 @@ function ProductDetail({ product }: { product: Product }) {
           onEdit={() => setError(null)}
         />
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[10px] rounded-[30px] bg-surface px-[18px] py-[16px] text-[15px] md:px-[22px]">
-          {facts.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-neutral-700">{label}</dt>
-              <dd className="font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        // Round 3: the price and the stock are the big numbers in one raised card; the rest
+        // are details under them; low or out of stock says so on one line.
+        <section
+          aria-label="Price and stock"
+          className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+        >
+          <div className="grid grid-cols-2 gap-[12px]">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[13px] text-neutral-700">Price</span>
+              <span className="font-heading text-[28px] leading-tight">
+                {formatPeso(product.sellPrice)}
+              </span>
+              <span className="text-[13px] text-neutral-700">
+                per {product.unit}
+                {isSoldByMeasure(product.unit) ? ' · sold by weight or volume' : ''}
+              </span>
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[13px] text-neutral-700">In stock</span>
+              <span
+                className={cn(
+                  'font-heading text-[28px] leading-tight',
+                  outOfStock ? 'text-danger-fg' : lowStock ? 'text-warn-fg' : '',
+                )}
+              >
+                {qtyWithUnit(product.stockQty, product.unit)}
+              </span>
+            </span>
+          </div>
+          {(lowStock || outOfStock) && (
+            <Alert variant={outOfStock ? 'danger' : 'warn'}>
+              {outOfStock ? 'Out of stock' : 'Low stock'}
+              {product.reorderLevel > 0 &&
+                ` · reorder at ${qtyWithUnit(product.reorderLevel, product.unit)}`}
+            </Alert>
+          )}
+          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[8px] border-t border-divider pt-[12px] text-[14.5px]">
+            {facts.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-neutral-700">{label}</dt>
+                <dd className="m-0 font-semibold [overflow-wrap:anywhere]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
 
       {isOwner && !editing && (

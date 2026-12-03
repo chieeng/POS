@@ -1,5 +1,7 @@
-import { NavLink, Outlet, useMatch } from 'react-router-dom';
-import { cn } from '@/lib/utils';
+import { Plus } from 'lucide-react';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 
 /**
@@ -30,7 +32,18 @@ export function CatalogLayout() {
     <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {showTabs && (
         <>
-          <h1 className="text-[28px] md:text-[30px]">Products</h1>
+          {/* Round 3: the page's one main action, "+ Add", sits by the title (list only). */}
+          <div className="flex items-center gap-[10px]">
+            <h1 className="flex-1 text-[28px] md:text-[30px]">Products</h1>
+            {atList && manages && (
+              <Button needsInternet asChild className="min-h-[44px] px-[16px]">
+                <Link to="/products/new" aria-label="Add product">
+                  <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
+                  Add
+                </Link>
+              </Button>
+            )}
+          </div>
           {tabs.length > 1 && (
             <nav
               // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.

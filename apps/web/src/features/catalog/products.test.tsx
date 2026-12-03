@@ -18,6 +18,7 @@ import {
 import { matchesSearch } from './helpers';
 import { replaceProductPhoto } from './photos';
 import { ProductDetailPage } from './ProductDetailPage';
+import { CatalogLayout } from './CatalogLayout';
 import { ProductsPage } from './ProductsPage';
 
 const state = vi.hoisted(() => ({
@@ -91,9 +92,16 @@ function signInAs(role: SessionUser['role']) {
 function renderAt(path: string, state?: unknown) {
   const router = createMemoryRouter(
     [
-      { path: '/products', element: <ProductsPage /> },
-      { path: '/products/new', element: <AddProductPage /> },
-      { path: '/products/:productId', element: <ProductDetailPage /> },
+      {
+        // The layout holds the title and "+ Add" (Round 3).
+        path: '/products',
+        element: <CatalogLayout />,
+        children: [
+          { index: true, element: <ProductsPage /> },
+          { path: 'new', element: <AddProductPage /> },
+          { path: ':productId', element: <ProductDetailPage /> },
+        ],
+      },
     ],
     { initialEntries: [{ pathname: path, state }] },
   );
@@ -160,8 +168,10 @@ describe('Products list', () => {
     const { user } = renderAt('/products');
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.getByText('₱45.00')).toBeInTheDocument();
-    expect(screen.getByText(/\/ pack · 0 in stock/)).toBeInTheDocument();
+    // Round 3: the stock line needs a look: "Out of stock" in red.
+    expect(screen.getAllByText('Out of stock').length).toBeGreaterThan(0);
     expect(screen.queryByText('Old candy')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.click(screen.getByLabelText('Show inactive'));
     expect(screen.getByText('Old candy')).toBeInTheDocument();
   });
@@ -169,9 +179,9 @@ describe('Products list', () => {
   test('offline, it says the list is the copy saved on this device, and when it was updated', () => {
     state.savedAt = new Date('2026-10-31T14:05:00+08:00');
     renderAt('/products');
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      /Offline\. Showing the product list saved on this device, last updated Oct 31, 2026/,
-    );
+    expect(
+      screen.getByText(/Offline\. Showing the product list saved on this device/),
+    ).toHaveTextContent(/last updated Oct 31, 2026/);
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
   });
 
@@ -199,6 +209,8 @@ describe('Products list', () => {
     expect(screen.getByText('Water 500 ml')).toBeInTheDocument();
     expect(screen.queryByText('Chips Classic')).toBeNull();
     await user.clear(screen.getByLabelText('Search by name or SKU'));
+    // Round 3: one Filter button opens the category and the two switches.
+    await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
@@ -207,6 +219,7 @@ describe('Products list', () => {
   test('the filters survive opening a product and coming back', async () => {
     const { router, user } = renderAt('/products');
     await user.type(screen.getByLabelText('Search by name or SKU'), 'old');
+    await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.selectOptions(screen.getByLabelText('Category'), 'c3');
     await user.click(screen.getByLabelText('Show inactive'));
     expect(router.state.location.search).toBe('?q=old&category=c3&inactive=1');
@@ -363,8 +376,11 @@ describe('Product page', () => {
   test('shows the details; History opens the price history, newest first', async () => {
     const { user } = renderAt('/products/p1');
     expect(screen.getByRole('heading', { name: 'Chips Classic' })).toBeInTheDocument();
-    expect(screen.getByText('₱45.00 / pack')).toBeInTheDocument();
-    expect(screen.getByText('10 pack')).toBeInTheDocument();
+    // Round 3: the price and the stock big in one card, "per pack" under the price.
+    const card = within(screen.getByRole('region', { name: 'Price and stock' }));
+    expect(card.getByText('₱45.00')).toBeInTheDocument();
+    expect(card.getByText('per pack')).toBeInTheDocument();
+    expect(card.getByText('10 pack')).toBeInTheDocument();
     // Round 3, pop-up set 3: one "History" row opens the pop-up, on Price first.
     await user.click(screen.getByRole('button', { name: /History/ }));
     const sheet = within(screen.getByRole('dialog'));
@@ -401,7 +417,7 @@ describe('Product page', () => {
     ];
     vi.mocked(updateProduct).mockRejectedValue({ code: '22023', message: 'stock_fractional' });
     const { user } = renderAt('/products/p9');
-    expect(screen.getByText('₱45.00 / kg (sold by weight or volume)')).toBeInTheDocument();
+    expect(screen.getByText('per kg · sold by weight or volume')).toBeInTheDocument();
     expect(screen.getByText('12.5 kg')).toBeInTheDocument();
     expect(screen.getByText('2.5 kg')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit product' }));
@@ -530,16 +546,18 @@ describe('Product page', () => {
       { ...CHIPS, id: 'p2', sku: 'WATER-500', name: 'Water 500 ml', stockQty: 50 },
     ];
     const { user } = renderAt('/products');
-    await user.click(screen.getByLabelText('Low stock only'));
+    // Round 3: the amber line counts them; "Show" filters to them.
+    expect(screen.getByText('1 low or out of stock')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
-    expect(screen.getByText('Low stock')).toBeInTheDocument();
+    expect(screen.getByText('3 pack left · low')).toBeInTheDocument();
   });
 
   test('Sales sees the details only', () => {
     signInAs('sales');
     renderAt('/products/p1');
-    expect(screen.getByText('₱45.00 / pack')).toBeInTheDocument();
+    expect(screen.getByText('per pack')).toBeInTheDocument();
     // Sales has no History (Owner and Special Sales only, the owner's change of Nov 27).
     expect(screen.queryByRole('button', { name: /History/ })).toBeNull();
     expect(screen.queryByText('Average cost')).toBeNull();
