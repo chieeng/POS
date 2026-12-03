@@ -294,8 +294,11 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         ) : (
           <div className="flex items-baseline justify-between gap-[12px]">
             {/* The page's heading already says the day. */}
-            <span className="text-[15px] text-neutral-700">{compact ? shortDay(now) : 'Now'}</span>
-            <span className="font-heading text-[40px] leading-none tabular-nums">
+            <span className="text-[15px] whitespace-nowrap text-neutral-700">
+              {compact ? shortDay(now) : 'Now'}
+            </span>
+            {/* One line at 360 px, also from 10:00 to 12:59 (the polish pass, Nov 29). */}
+            <span className="font-heading text-[34px] leading-none whitespace-nowrap tabular-nums">
               {timeText(now)}
             </span>
           </div>

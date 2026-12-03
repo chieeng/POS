@@ -12,7 +12,7 @@ export function BackupsPage() {
   const status = backupStatus(backups.data);
 
   return (
-    <div className="flex flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Backups" backTo="/settings" backLabel="Back to settings" />
 
       {backups.error && (

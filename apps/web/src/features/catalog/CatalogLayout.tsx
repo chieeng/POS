@@ -27,12 +27,16 @@ export function CatalogLayout() {
   ];
 
   return (
-    <div className="flex w-full max-w-[860px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {showTabs && (
         <>
           <h1 className="text-[28px] md:text-[30px]">Products</h1>
           {tabs.length > 1 && (
-            <nav aria-label="Products" className="flex flex-wrap gap-[6px]">
+            <nav
+              // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.
+              aria-label="Products"
+              className="-mx-[16px] flex gap-[6px] overflow-x-auto px-[16px] [scrollbar-width:none]"
+            >
               {tabs.map(({ to, label, end }) => (
                 <NavLink
                   key={to}
@@ -40,7 +44,7 @@ export function CatalogLayout() {
                   end={end}
                   className={({ isActive }) =>
                     cn(
-                      'flex min-h-[40px] items-center rounded-full px-[16px] text-[14px] text-text no-underline',
+                      'flex min-h-[40px] flex-none items-center rounded-full px-[16px] text-[14px] whitespace-nowrap text-text no-underline',
                       isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
                     )
                   }

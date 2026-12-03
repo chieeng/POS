@@ -81,7 +81,7 @@ export function AttendanceSettingsPage() {
   const { branch, loading, error } = useBranch();
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Attendance" backTo="/settings" backLabel="Back to settings" />
       {error ? (
         <Alert variant="danger">

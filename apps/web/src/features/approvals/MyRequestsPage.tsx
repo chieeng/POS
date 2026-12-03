@@ -43,7 +43,7 @@ export function MyRequestsPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <h1 className="text-[28px] md:text-[30px]">My requests</h1>
       <p className="px-[4px] text-[13.5px] text-neutral-700">
         {isSpecial
