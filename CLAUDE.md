@@ -130,29 +130,28 @@ POS and inventory web app for one retail store, about 20 users on their own phon
   background, the PRs, the steps in order, the checks with expected results, what is known
   and expected, and what to report back (pass or fail per check, plus a short message for the
   developer). One prompt may carry both the reviewer and the test parts.
-- Two labelled blocks (the owner's rule of Nov 29, 2026), so the owner knows where to paste
-  each:
-  - `=== FOR TESTER ===`, only when something on staging needs testing. It holds the Test or
-    Re-test hand-off content above: what was built (PR numbers, merged and deployed), setup,
-    numbered checks with expected results, the money worked out, offline and GPS checks, and
-    what to leave as it is. Each check is marked **[Tester]** (can be done in a browser:
-    staging, test users, simulated offline or GPS, phone and laptop sizes) or **[Ritchie]**
-    (needs the Owner's 2-step sign-in, a real phone with Airplane mode or real GPS, or a real
-    look on the owner's Android/Brave; the owner signs in as Owner in the Tester's browser
-    when needed).
-  - `=== FOR HAND-OFF CHAT ===`, always. It holds the Reviewer hand-off content above: what was
-    done, open PRs and what to merge and when, questions with Claude's recommendation, dates,
-    what Claude does next, and the [Ritchie] checks again in simple steps.
-    Claude writes the test block without waiting for approval, still runs its own checks (CI,
-    tests) first, and the owner still merges every PR or approves Claude's merge as in
-    "Autonomous mode". The Tester's report reaches Claude through the hand-off chat.
-- Four sessions (the owner, Nov 29, 2026): the "POS project continuation" session builds the
+- Hand-offs go through local inbox folders (the owner's rules of Nov 29 and Dec 3, 2026; the
+  rules are in `D:\POS-handoffs\INBOX-RULES.md`, outside the repository, never committed).
+  Claude writes ONE message per finished piece, only into `to-handoff\`, with two labelled
+  blocks:
+  - `=== FOR HAND-OFF CHAT ===`, always: what was done, open PRs and what to merge and when,
+    questions with Claude's recommendation, dates, and what Claude does next.
+  - `=== CHECKS FOR RITCHIE ===`, when something needs testing: numbered and short, only what
+    matters for the change. Each check says which user (Owner, Test Special 5, Test Two), which
+    device (his Android phone in Brave, or the laptop), where to tap, what he should see word for
+    word, and every expected peso amount worked out; the setup needed first and how to put it
+    back. The owner does every test himself, guided by the hand-off chat (the Tester session was
+    retired on Dec 3, 2026).
+    Claude still runs its own checks (CI, tests) first. "check inbox" means: handle
+    `to-developer\` (HIGH first, then oldest), move each handled file to `done\` with a
+    "Handled by Developer" line, and tell the owner in a short list.
+- Three sessions (the owner, Dec 3, 2026): the "POS project continuation" session builds the
   system (the build order, features, database, behaviour); the design session does design
   changes and design fixes only (tokens, components' look, restyling screens to their canvas
-  boards); the Tester session runs the FOR TESTER blocks on staging in a browser and reports
-  pass or fail, and never changes code or PRs; the hand-off chat is the owner's reviewer
-  (decisions, questions, Owner-only and real-phone checks). The two building sessions keep to
-  their own part, each works in its own git worktree, and branches from `origin/dev`. The main folder stays on an old branch; leave it. One local Supabase (Docker) is
+  boards); the hand-off chat is the owner's reviewer and guide (decisions, questions, every
+  test). The two building sessions never write to each other: anything for the other goes
+  through `to-handoff\`. They keep to their own part, each works in its own git worktree, and
+  branches from `origin/dev`. The main folder stays on an old branch; leave it. One local Supabase (Docker) is
   shared by the worktrees: if `db reset` fails or tables are missing, the other session may be
   resetting; wait and retry.
 - One small PR at a time. Pace: don't start a new PR while 2 or more of Claude's PRs (from
@@ -173,25 +172,28 @@ Claude goes from task to task by itself and merges into `dev` (never `main`):
 - **Except (the owner's rule of Nov 29, 2026):** a PR that changes money, stock, the cash
   drawer, sales or returns, or attendance rules or data waits for the owner's OK before it is
   merged. Every other PR, Owner screens included, Claude merges itself once CI is green. After
-  merging, Claude sends the FOR TESTER block; the Tester checks staging, and any fixes come as a
-  small follow-up PR. `dev` is staging only: the release to production (`dev` to `main`)
+  merging, Claude sends the CHECKS FOR RITCHIE block to `to-handoff\`, and any fixes come as a
+  small follow-up PR. The owner's OK reaches Claude only as a message from the hand-off chat
+  that starts "APPROVED BY RITCHIE:" (or in this chat). `dev` is staging only: the release to production (`dev` to `main`)
   stays the owner's.
 - **A PR the owner said to hold** (for example "merge after part E") waits for their word.
 - **Dependabot** is merged by Claude on the dates in docs/STATUS.md, one at a time, green
   before the next. Claude checks what it can after each; the reviewer checks what needs the
   owner's sign-in.
-- **Build everything now, behind switches (the owner's decision of Nov 29, 2026; it replaces the
-  release freeze).** The after-go-live parts (sale corrections, held sales, physical count,
-  reports, utang, payroll, a person's own clock-in time) are built now and merged into `dev`,
-  so they go to production with the release. Each part has its own Owner switch in Settings,
-  OFF by default on staging and production: with a switch OFF the app looks and behaves exactly
-  as before (no new menu items, slip or report lines, or changed totals), and pgTAP tests prove
-  it. Database changes are additive only and safe on an empty production. Rules the store
-  owner hasn't answered are settings with the safest default, never a guess in code, and are
-  listed in docs/FEATURE-CHECKLIST.md under "Guessed, confirm at the demo". Each of these PRs
-  touches money, stock, the drawer, sales or attendance, so it waits for the owner's OK before
-  merging. A part not ready by Mon Dec 7 waits: the owner decides then whether it waits until
-  after the release or the release moves. The release takes all of `dev`.
+- **Release freeze, with the after-go-live parts built now (the owner's approval of Nov 30,
+  2026).** The release takes all of `dev`. Until the switch, `dev` takes work for the release
+  (fixes, docs, Dependabot on its dates) plus three low-risk parts, each behind its own Owner
+  switch (Settings > Features, OFF by default) and each merged only with the owner's OK before
+  Mon Dec 7: a person's own clock-in time (ATT-08), held sales (POS-05) and reports (REP-01 to
+  REP-06). The other parts are built now on their own branches, switch OFF, and stay UNMERGED
+  until after the release; then they merge one at a time, each with its own test, during or
+  after the trial week (Dec 14-20): sale corrections (POS-11, POS-12), physical count (INV-07),
+  utang (step 12), payroll (step 14). For every part: with its switch OFF the app looks and
+  behaves exactly as before, and pgTAP tests prove it; database changes are additive only and
+  safe on an empty production; rules the store owner hasn't answered are settings with the
+  safest default, listed in docs/FEATURE-CHECKLIST.md under "Guessed, confirm at the demo".
+  An after-release part's branch has no open PR until it may merge, so it doesn't count toward
+  the pace rule.
 - **Always stop and ask** (collect every question into ONE Reviewer hand-off, never one by one):
   - anything on `main` or production: merging `dev` to `main`, tags, approving the production
     Deploy, `GO_LIVE`, production data or settings;
