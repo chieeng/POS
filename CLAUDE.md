@@ -180,20 +180,19 @@ Claude goes from task to task by itself and merges into `dev` (never `main`):
 - **Dependabot** is merged by Claude on the dates in docs/STATUS.md, one at a time, green
   before the next. Claude checks what it can after each; the reviewer checks what needs the
   owner's sign-in.
-- **Release freeze, with the after-go-live parts built now (the owner's approval of Nov 30,
-  2026).** The release takes all of `dev`. Until the switch, `dev` takes work for the release
-  (fixes, docs, Dependabot on its dates) plus three low-risk parts, each behind its own Owner
-  switch (Settings > Features, OFF by default) and each merged only with the owner's OK before
-  Mon Dec 7: a person's own clock-in time (ATT-08), held sales (POS-05) and reports (REP-01 to
-  REP-06). The other parts are built now on their own branches, switch OFF, and stay UNMERGED
-  until after the release; then they merge one at a time, each with its own test, during or
-  after the trial week (Dec 14-20): sale corrections (POS-11, POS-12), physical count (INV-07),
-  utang (step 12), payroll (step 14). For every part: with its switch OFF the app looks and
-  behaves exactly as before, and pgTAP tests prove it; database changes are additive only and
-  safe on an empty production; rules the store owner hasn't answered are settings with the
-  safest default, listed in docs/FEATURE-CHECKLIST.md under "Guessed, confirm at the demo".
-  An after-release part's branch has no open PR until it may merge, so it doesn't count toward
-  the pace rule.
+- **Build everything now, behind switches (the owner's decision of Nov 29, confirmed Dec 3,
+  2026; it replaces the release freeze).** The after-go-live parts (sale corrections, held
+  sales, physical count, reports, utang, payroll, a person's own clock-in time) are built now
+  and merged into `dev`, so they go to production with the release. Each part has its own
+  Owner switch in Settings > Features, OFF by default on staging and production: with a switch
+  OFF the app looks and behaves exactly as before (no new menu items, slip or report lines, or
+  changed totals), and pgTAP tests prove it. Database changes are additive only and safe on an
+  empty production. Rules the store owner hasn't answered are settings with the safest default,
+  never a guess in code, and are listed in docs/FEATURE-CHECKLIST.md under "Guessed, confirm at
+  the demo". Each of these PRs touches money, stock, the drawer, sales or attendance, so it waits
+  for the owner's OK before merging. A part not ready by Mon Dec 7 waits: the owner decides then
+  whether it waits until after the release or the release moves. The release takes all of
+  `dev`.
 - **Always stop and ask** (collect every question into ONE Reviewer hand-off, never one by one):
   - anything on `main` or production: merging `dev` to `main`, tags, approving the production
     Deploy, `GO_LIVE`, production data or settings;
