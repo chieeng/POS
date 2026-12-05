@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/features/settings/PageHeader';
@@ -32,8 +33,8 @@ import {
 } from './schemas';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
 const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 // Above this, a phone's reading is probably not good enough to set the store's location.
@@ -54,9 +55,17 @@ function Field({
 }) {
   return (
     <div>
-      <Label htmlFor={id} className="text-[13px]">
-        {label}
-      </Label>
+      {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
+      <span className="flex items-center gap-[4px]">
+        <Label htmlFor={id} className="text-[13px]">
+          {label}
+        </Label>
+        {hint && (
+          <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
+            {hint}
+          </InfoTip>
+        )}
+      </span>
       {children}
       {error ? (
         <p id={`${id}-error`} className="mt-[5px] text-[13px] text-danger-fg">
@@ -64,9 +73,9 @@ function Field({
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="mt-[5px] text-[12.5px] text-neutral-700">
+          <span id={`${id}-hint`} className="sr-only">
             {hint}
-          </p>
+          </span>
         )
       )}
     </div>
@@ -441,13 +450,16 @@ function SwitchRow({
 }) {
   return (
     <div className="flex items-start gap-[14px]">
-      <div className="flex-1">
+      <div className="flex flex-1 items-center gap-[4px]">
         <Label htmlFor={id} className="text-[15px] font-semibold">
           {label}
         </Label>
-        <p id={`${id}-hint`} className="mt-[3px] text-[12.5px] text-neutral-700">
+        <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
           {hint}
-        </p>
+        </InfoTip>
+        <span id={`${id}-hint`} className="sr-only">
+          {hint}
+        </span>
       </div>
       {children}
     </div>

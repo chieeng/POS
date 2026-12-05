@@ -27,7 +27,7 @@ export function BackupsPage() {
         </p>
       ) : (
         !backups.error && (
-          <section className="flex flex-col gap-[6px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]">
+          <section className="flex flex-col gap-[6px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]">
             <h2 className="font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
               Last backup
             </h2>

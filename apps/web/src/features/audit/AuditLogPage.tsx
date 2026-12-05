@@ -92,7 +92,7 @@ export function AuditLogPage() {
       ) : shown.length === 0 ? (
         <p className="text-neutral-700">Nothing to show for this filter.</p>
       ) : (
-        <ul className="rounded-[30px] bg-surface px-[14px] py-[8px] md:px-[22px]">
+        <ul className="m-0 flex list-none flex-col p-0">
           {shown.map((entry) => {
             const line = describeAudit(entry, nameOf(entry.targetId));
             const Icon = line.icon;

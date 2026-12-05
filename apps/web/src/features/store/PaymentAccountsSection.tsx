@@ -21,8 +21,8 @@ import {
 import { paymentAccountSchema, type PaymentAccountValues } from './schemas';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
 const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 const PROVIDERS = [

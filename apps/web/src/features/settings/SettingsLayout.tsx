@@ -51,18 +51,18 @@ export function SettingsLayout() {
           atIndex ? 'flex' : 'hidden',
         )}
       >
-        <h1 className="px-[18px] pt-[2px] pb-[12px] text-[28px] md:px-[8px] md:pb-[8px] md:text-[24px] xl:px-[12px] xl:pb-[10px] xl:text-[28px]">
+        <h1 className="px-[16px] pt-[2px] pb-[12px] text-[24px] md:px-[8px] md:pb-[8px] xl:px-[12px] xl:pb-[10px]">
           Settings
         </h1>
 
         {/* Phone: grouped rows */}
-        <div className="flex flex-col gap-[12px] px-[14px] md:hidden">
-          <div className="flex flex-col rounded-[24px] bg-surface py-[4px]">
+        <div className="flex flex-col gap-[12px] px-[16px] md:hidden">
+          <div className="flex flex-col rounded-[16px] bg-surface px-[4px] py-[2px] shadow-[var(--shadow-md)]">
             {SECTIONS.map(({ to, label, sub, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                className="flex min-h-[56px] items-center gap-[12px] px-[16px] text-text no-underline"
+                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider px-[12px] text-text no-underline last:border-b-0"
               >
                 <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
                 <div className="flex-1 leading-[1.3]">
@@ -81,7 +81,7 @@ export function SettingsLayout() {
           <button
             type="button"
             onClick={() => void requestSignOut()}
-            className="flex min-h-[56px] items-center gap-[12px] rounded-[24px] bg-surface px-[16px] text-left text-[15px]"
+            className="flex min-h-[56px] cursor-pointer items-center gap-[12px] bg-transparent px-[16px] text-left text-[15px] text-text"
           >
             <LogOut size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
             Sign out
