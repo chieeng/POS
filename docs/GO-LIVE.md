@@ -71,32 +71,39 @@ Done on the Owner's **phone** (the store owner does the Owner work on a phone, t
 Dec 6, 2026), in the installed app (the app is made for phones only since the
 owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also works).
 
-1. [ ] The Owner's account, and its authenticator code. On a phone, set up the authenticator
-       on the same phone with "Copy key" (paste it into the authenticator app) or "Open
-       authenticator app on this device"; no QR scan is needed. Sign out and sign in once with
-       the 6-digit code before going on.
+1. [ ] The store owner's Owner account. Production already has an Owner (the owner's own,
+       from v1.3.0): he signs in as that Owner and adds the store owner in Settings > Users
+       with the role Owner (the owner's answer of Dec 6, 2026). He keeps his own Owner account
+       through the first week and decides after Dec 17. On the store owner's phone, set up the
+       authenticator on the same phone with "Copy key" (paste it into the authenticator app) or
+       "Open authenticator app on this device"; no QR scan is needed. Sign out and sign in once
+       with the 6-digit code before going on.
 2. [ ] Settings > Store: details, VAT, cash rounding, return window, GCash/Maya accounts,
        discounts and deals.
 3. [ ] Settings > Attendance, **before the first clock-in on Thu Dec 10** (each day keeps the
        settings it was worked out with, ATT-09): latest time in **6:00 AM**, earliest time out
-       **6:00 PM**, grace **15** minutes (the store owner's answers, Dec 6, 2026); the afternoon
-       start, the afternoon half day line and the morning half day line as the owner decides
-       for a 6:00 AM start; late deduction **None** until the accountant answers (staging uses
+       **6:00 PM**, grace **15** minutes (the store owner's answers, Dec 6, 2026); afternoon
+       start **1:00 PM**, afternoon half day if in at or after **12:00 PM**, morning half
+       day if out before **3:00 PM** (the owner's answer of Dec 6, 2026, option A); late deduction **None** until the accountant answers (staging uses
        a flat ₱50 for tests only); no overtime pay (payroll comes later).
 4. [ ] **Store location, set from a phone standing inside the store** with GPS on (Settings >
        Store, "Use my current location"). A laptop's location comes from Wi-Fi and can be far
        off. Radius 100 m unless the store needs more.
-   - [ ] **Location check at the shop** (moved here from step 11 test part F, Nov 27, 2026): one
-         staff clock-in from a phone **inside** the shop works with no location flag; one from
-         **200 m or more away** is refused ("You're N m from the store..."), and nothing is
-         recorded.
+   - [ ] **Location check at the shop** (moved here from step 11 test part F, Nov 27, 2026;
+         split by the owner on Dec 6, 2026): any time Dec 8-9, a clock-in from **200 m or more
+         away** is refused ("You're N m from the store..."), and nothing is recorded. The
+         **inside** check is the first real clock-in on Thu Dec 10 (no "Location not verified"
+         flag on Attendance > Today), never a test day before: absent days count from each
+         person's own first clock-in (ATT-14). If that first clock-in is refused while inside,
+         the Owner sets the location again from inside (step 4) and the person retries; the
+         Owner can also fix the day's time in.
 5. [ ] Staff accounts (each gets a one-time link to set a password), and their usual rest days.
 6. [ ] Products (with photos taken on the phone), then the opening stock as a stock-in with
        costs. Download the products CSV once and check it opens from the phone's Downloads.
-7. [ ] **Each staff phone:** open the app, add it to the home screen, sign in, and on the first
-       clock-in allow location **"Precise"** and **"Allow always / forever"** in the browser
-       (Brave or Chrome asks once). Without precise location, clock-ins are flagged "location
-       not verified". Do one test clock-in at the store.
+7. [ ] **Each staff phone:** open the app, add it to the home screen, sign in, and on their first
+       real clock-in (Thu Dec 10, not before: ATT-14) allow location **"Precise"** and **"Allow
+       always / forever"** in the browser (Brave or Chrome asks once). Without precise location,
+       clock-ins are flagged "location not verified". No test clock-in before Thu Dec 10.
 8. [ ] A fresh manual production backup, saved offline; then the repository variable `GO_LIVE`
        set to `true` (the "manual backup older than 7 days" email). Done earlier, before the
        release (the owner's yes of Nov 29, 2026): the first manual production backup and

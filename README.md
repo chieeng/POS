@@ -32,7 +32,7 @@ supabase/
   functions/admin-users/  Owner-only Edge Function (Deno) and its tests
   tests/                  pgTAP tests for every table, role and function
   seed.sql                local development accounts only
-scripts/                  one-time bootstrap of the first Owner; local helpers
+scripts/                  local helpers
 apps/web/public/_headers  security headers for Cloudflare Pages
 .github/workflows/        ci.yml, deploy.yml, heartbeat.yml, backup.yml
 docs/                     SRS.md (requirements), RESTORE.md (backups and restoring)
@@ -170,19 +170,13 @@ Do this for `pos-staging` first, then `pos-prod`.
    Pages; the secret key goes only into that project's Supabase CAPTCHA setting.
 6. **Deploy** the database and function (see below).
 7. **Cloudflare Pages:** set up the site as described under "Hosting" below.
-8. **Create the first Owner** (SEC-03), from your own machine:
-   ```powershell
-   $env:SUPABASE_URL = "https://<project-ref>.supabase.co"
-   $env:SUPABASE_SERVICE_ROLE_KEY = Read-Host "Service role key"
-   npm run bootstrap-owner -- --email <owner email> --name "<name>" --code <2-6 letters> --store "<store name>" --app-url https://<app address>
-   ```
-   The key is read from that terminal's environment only; do not put it in a file. Send the
-   printed link to the Owner only. They press Continue, set a password, sign in, and turn on
-   two-step sign-in when asked. The script refuses to run if an Owner already exists. If the
-   link stops working before the Owner has set up their account, make a new one with
-   `npm run bootstrap-owner -- --resend --email <owner email> --app-url https://<app address>`. **After the production
-   Owner exists, delete `scripts/bootstrap-owner.ts` and the `bootstrap-owner` npm script,**
-   and close the terminal.
+8. **The first Owner** (SEC-03) was made once per project by a one-time script,
+   `scripts/bootstrap-owner.ts`, run from the developer's machine with the service role key
+   read only from that terminal. Both projects have their Owner, so the script and its npm
+   script were deleted on Dec 6, 2026, as SEC-03 requires. More Owners are added by an Owner
+   in Settings > Users. A brand-new project that must start empty would take the script back
+   from git history for that one run and delete it again; a project restored from a backup
+   ([docs/RESTORE.md](docs/RESTORE.md)) already has its users.
 9. **Check:** `curl -I https://<app address>/` shows `Content-Security-Policy`,
    `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options` and
    `Referrer-Policy` (SEC-12). The Supabase **Security Advisor** shows no warnings, and a
