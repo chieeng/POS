@@ -17,7 +17,7 @@ today is in [STATUS.md](STATUS.md).
 | **Tue Dec 8**             | Restore rehearsal on staging, then the release (`dev` to `main`, the owner only)                                                              |
 | Tue Dec 8 - Wed Dec 9     | Production setup, with the location check at the shop                                                                                         |
 | **Thu Dec 10**            | The store starts using the app, beside its current way: Thu Dec 10 - Wed Dec 16 both run and are compared every day (cash, stock, attendance) |
-| **Thu Dec 17**            | If every day matched, the old way stops (to confirm with the store owner at the demo); if not, the week repeats after a fix                   |
+| **Thu Dec 17**            | If every day matched, the old way stops (confirmed at the demo, Dec 6); if not, the week repeats after a fix                                  |
 
 If something slips, each later date moves by the same number of days; the trial always runs a
 full week before the switch.
@@ -67,7 +67,8 @@ database (README, "Release order").
 
 ## Production setup (in this order)
 
-Done on the Owner's **phone**, in the installed app (the app is made for phones only since the
+Done on the Owner's **phone** (the store owner does the Owner work on a phone, the demo of
+Dec 6, 2026), in the installed app (the app is made for phones only since the
 owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also works).
 
 1. [ ] The Owner's account, and its authenticator code. On a phone, set up the authenticator
@@ -76,8 +77,12 @@ owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also 
        the 6-digit code before going on.
 2. [ ] Settings > Store: details, VAT, cash rounding, return window, GCash/Maya accounts,
        discounts and deals.
-3. [ ] Settings > Attendance: times, grace and deductions. The late deduction starts at
-       **None** until the accountant answers (staging uses a flat ₱50 for tests only).
+3. [ ] Settings > Attendance, **before the first clock-in on Thu Dec 10** (each day keeps the
+       settings it was worked out with, ATT-09): latest time in **6:00 AM**, earliest time out
+       **6:00 PM**, grace **15** minutes (the store owner's answers, Dec 6, 2026); the afternoon
+       start, the afternoon half day line and the morning half day line as the owner decides
+       for a 6:00 AM start; late deduction **None** until the accountant answers (staging uses
+       a flat ₱50 for tests only); no overtime pay (payroll comes later).
 4. [ ] **Store location, set from a phone standing inside the store** with GPS on (Settings >
        Store, "Use my current location"). A laptop's location comes from Wi-Fi and can be far
        off. Radius 100 m unless the store needs more.
