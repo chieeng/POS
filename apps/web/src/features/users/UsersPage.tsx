@@ -73,7 +73,7 @@ export function UsersPage() {
           Loading users…
         </p>
       ) : (
-        <div className="overflow-hidden rounded-[30px] bg-surface px-[8px] py-[6px] md:px-[20px]">
+        <div className="overflow-hidden">
           <div className={cn('hidden', GRID)} aria-hidden>
             {HEAD.map((label) => (
               <div
