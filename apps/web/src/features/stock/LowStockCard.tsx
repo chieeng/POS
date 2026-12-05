@@ -21,14 +21,8 @@ export function LowStockCard() {
     );
 
   return (
-    <section
-      aria-labelledby="low-stock"
-      className="flex w-full max-w-[560px] flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[16px]"
-    >
-      <h2
-        id="low-stock"
-        className="font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase"
-      >
+    <section aria-labelledby="low-stock" className="flex w-full flex-col gap-[4px]">
+      <h2 id="low-stock" className="font-body text-[15px] font-bold">
         Low stock · {low.length}
       </h2>
       {low.length === 0 ? (
@@ -41,7 +35,7 @@ export function LowStockCard() {
             {low.slice(0, SHOWN).map((product) => (
               <li
                 key={product.id}
-                className="flex items-baseline gap-[10px] border-b border-text/8 py-[7px] text-[14px] last:border-b-0"
+                className="flex min-h-[48px] items-center gap-[10px] border-b border-divider py-[6px] text-[14.5px] last:border-b-0"
               >
                 <Link to={`/products/${product.id}`} className="min-w-0 flex-1 truncate">
                   {product.name}

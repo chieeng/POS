@@ -15,7 +15,7 @@ export function BackupReminder() {
   return (
     <p
       role="status"
-      className="flex max-w-[560px] items-center gap-[10px] rounded-[20px] bg-surface px-4 py-3 text-[14px] leading-[1.4] text-neutral-800"
+      className="m-0 flex min-h-[56px] items-center gap-[10px] border-b border-divider py-[8px] text-[14px] leading-[1.4] text-neutral-800 last:border-b-0"
     >
       <DatabaseBackup
         size={18}

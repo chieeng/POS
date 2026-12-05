@@ -14,19 +14,16 @@ export function NeedsALookCard() {
   return (
     <section
       aria-labelledby="needs-a-look"
-      className="flex w-full max-w-[560px] flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[16px]"
+      className="flex flex-col gap-[4px] border-b border-divider py-[10px] last:border-b-0"
     >
-      <h2
-        id="needs-a-look"
-        className="font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase"
-      >
+      <h2 id="needs-a-look" className="font-body text-[14px] font-bold">
         Needs a look · {items.data.length}
       </h2>
       <ul className="flex flex-col">
         {items.data.map((item, index) => (
           <li
             key={`${item.kind}-${item.at}-${index}`}
-            className="flex flex-col gap-[2px] border-b border-text/8 py-[7px] text-[14px] last:border-b-0"
+            className="flex flex-col gap-[2px] py-[5px] text-[14px]"
           >
             <span>{needsALookText(item)}</span>
             <span className="text-[12.5px] text-neutral-700">{whenText(item.at)}</span>
