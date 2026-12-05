@@ -15,7 +15,7 @@
     "build": "npm run build -w apps/web",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck -w apps/web && tsc -p tsconfig.tools.json && npm run typecheck:functions",
+    "typecheck": "npm run typecheck -w apps/web && npm run typecheck:functions",
     "typecheck:functions": "deno check --config supabase/functions/admin-users/deno.json supabase/functions/admin-users",
     "test": "npm run test -w apps/web",
     "test:db": "supabase test db",
@@ -23,8 +23,7 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "env:local": "node scripts/write-local-env.mjs",
-    "bootstrap-owner": "tsx scripts/bootstrap-owner.ts"
+    "env:local": "node scripts/write-local-env.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

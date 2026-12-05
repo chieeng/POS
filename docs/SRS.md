@@ -479,7 +479,7 @@ POS/
     tests/               pgTAP tests
     seed.sql             local development data only
     config.toml
-  scripts/bootstrap-owner.ts
+  scripts/               local helpers (the one-time first-Owner script was deleted after use, SEC-03)
   .github/workflows/     ci.yml, deploy.yml, heartbeat.yml
 ```
 
@@ -511,7 +511,7 @@ Phase 0 was first built on Firebase. The UI, design tokens, routing and app shel
 | `users/{uid}`, `users/{uid}/devices/{tag}`, `auditLogs` | `profiles`, `devices`, `audit_logs` tables |
 | `firestore.rules`, `storage.rules` and rules tests | RLS policies and storage policies in migrations, with pgTAP tests porting the same cases |
 | Emulator Suite with relaxed rules copy | `supabase start` locally; MFA can be tested for real, so no relaxed copy is needed |
-| `scripts/bootstrap-owner.ts` with ADC | Same script using the service role key from the local environment only |
+| `scripts/bootstrap-owner.ts` with ADC | Same script using the service role key from the local environment only; deleted on Dec 6, 2026, once both projects had their Owner (SEC-03) |
 | Firebase Hosting headers in `firebase.json` | Cloudflare Pages headers in `apps/web/public/_headers` |
 | `deploy.yml` with Workload Identity Federation | `deploy.yml` with `supabase db push` and `supabase functions deploy`, secrets in a protected GitHub environment |
 | Firestore offline cache | Dexie (IndexedDB) product cache and outbox, built with the POS in Phase 2 |
