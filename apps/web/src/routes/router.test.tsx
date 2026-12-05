@@ -118,7 +118,7 @@ test('a signed-out visitor is sent to sign-in', async () => {
 });
 
 test.each([
-  ['owner', '/owner', 'Owner home'],
+  ['owner', '/owner', 'Today'],
   ['special_sales', '/sell', 'Cart'],
   ['sales', '/sell', 'Cart'],
 ] as const)('%s lands on their own home', async (role, path, heading) => {

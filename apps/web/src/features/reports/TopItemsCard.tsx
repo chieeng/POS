@@ -22,14 +22,8 @@ function TopItemsToday() {
   if (report.loading || report.error || !report.data) return null;
   const items = report.data.items.slice(0, SHOWN);
   return (
-    <section
-      aria-labelledby="top-items"
-      className="flex w-full max-w-[560px] flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[16px]"
-    >
-      <h2
-        id="top-items"
-        className="font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase"
-      >
+    <section aria-labelledby="top-items" className="flex w-full flex-col gap-[4px]">
+      <h2 id="top-items" className="font-body text-[15px] font-bold">
         Top items today
       </h2>
       {items.length === 0 ? (
@@ -39,7 +33,7 @@ function TopItemsToday() {
           {items.map((item) => (
             <li
               key={item.productId}
-              className="flex items-baseline gap-[10px] border-b border-text/8 py-[7px] text-[14px] last:border-b-0"
+              className="flex min-h-[48px] items-center gap-[10px] border-b border-divider py-[6px] text-[14.5px] last:border-b-0"
             >
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
               <span className="text-[12.5px] text-neutral-700">
