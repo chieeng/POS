@@ -45,6 +45,13 @@ can't yet, because a saved sale line doesn't say whether its discount came from 
 preset (#143). It needs that mark on each saved sale line, then the design session's screen.
 The owner's decision of Nov 30, 2026: after the release.
 
+### Also after the release: "No time out" on the Owner home
+
+The Round 3 board of the Owner home has a "No time out" row. The design session left it out
+(Dec 6, 2026) because it needs data the home doesn't load yet (the open days of the last 30
+days, as on Attendance > Today). It is shown on Attendance > Today now. After the release: a
+small read on the home, then the design session's row.
+
 ## 2. Archive of old sales (SRS 7.1, "Archive plan"; by the end of January 2027)
 
 **Decided by the SRS:** once a year, sales and their lines older than the period still open to
@@ -117,7 +124,8 @@ staff view; (5) history and CSV.
 
 **Questions for the owner (payroll rates, wait for the demo):**
 
-- P1. Overtime: paid or not, and at what rate (the minutes are already recorded)?
+- P1. Overtime: paid or not, and at what rate (the minutes are already recorded)? The demo
+  (Dec 6, 2026): a setting only, none in production until payroll.
 - P2. Holiday pay: an addition typed by the Owner (SRS), or worked out from a holiday list?
   Recommended: typed by the Owner.
 - P3. The flat late deduction amount, if the store uses one (ATT-06).
@@ -132,7 +140,7 @@ staff view; (5) history and CSV.
   and got 98 minutes of overtime, counted from the earliest time out (6:00 PM). Recommended:
   payroll pays overtime only on a whole day (a time in by the morning start and a time out after
   the earliest time out); the minutes stay recorded either way.
-- P8. **Asked at the store-owner demo (Dec 5 - 6).** (the owner's #145 test, Nov 29) Work on a
+- P8. **Still open after the demo (Dec 6, 2026).** (the owner's #145 test, Nov 29) Work on a
   usual rest day: Test Two worked on her rest day (a Sunday) and the day counts as late, with the
   flat deduction expected. Is rest-day work late, or extra work (and paid more)? Recommended: not
   late; the rest-day rate is asked of the accountant. Until it is decided, the app counts it as
@@ -166,5 +174,12 @@ release):**
 - Senior citizen and PWD discounts (the law's 20% with VAT exemption, or 5% on basic
   necessities) and whether the store is VAT registered.
 - If VAT registered: are unofficial slips enough (the accountant).
-- Items sold in two units (per stick and per pack): two products for now.
-- Sales written on paper when a phone is dead: how they are entered later.
+- Items sold in two units (per stick and per pack): two products for now. Still open after the
+  demo (Dec 6, 2026).
+- Sales written on paper when a phone is dead: how they are entered later. Still open.
+- Who approves when the Owner is away: the owner specifies it himself after the UI work is
+  finished (Dec 6, 2026). Nothing is built for it now.
+
+Answered at the demo (Dec 6, 2026): unofficial slips are OK (the accountant); VAT stays off and
+there is no Senior/PWD discount until the accountant answers; the late deduction starts at
+None.

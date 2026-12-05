@@ -5,7 +5,7 @@ history. **Update this file in every PR that changes the state** (a step done, a
 made, a date moved). Confirm it against `git log origin/dev` and `gh pr list` before acting:
 those win when they disagree with this file.
 
-Last updated: Nov 29, 2026.
+Last updated: Dec 6, 2026.
 
 ## Who does what
 
@@ -16,9 +16,8 @@ Last updated: Nov 29, 2026.
   app to them; dates after the demo may move.
 - **Claude** builds in small pull requests into `dev` and, since Nov 23, 2026, merges its own
   and Dependabot's into `dev` (CLAUDE.md, "Autonomous mode"). Never `main`, tags or releases.
-- **The Tester session** (since Nov 29, 2026) runs Claude's "FOR TESTER" blocks on staging in a
-  browser and reports pass or fail; the **hand-off chat** is the owner's reviewer (CLAUDE.md,
-  "Two labelled blocks").
+- **The hand-off chat** is the owner's reviewer and guide; the Tester session was retired on
+  Dec 3, 2026 (the owner runs the checks himself).
 - **Phone only** (the owner's decision of Nov 29, 2026; SRS 7.2): no native or APK app; every
   screen is made and tested for a phone, and a laptop shows the same layout, centred. The design
   session builds the change.
@@ -82,16 +81,15 @@ held sales, reports, physical count, sale corrections, utang, payroll. A part no
 Dec 7 waits for the owner's call. The design's Round 3 is part of the release too (the owner,
 Nov 27).
 
-The design session's Round 3 pull requests (every page: navigation, then Sell, cart, Pay and
-slip, then the cash drawer, attendance and the rest) go in before the release, at most 2 open at
-a time; the owner tests the Owner screens. The design session says "Round 3 done" when all are
-merged. Merged so far: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
-(#142), the slip's Deals and Discount lines (#143), attendance (#145) and its test fixes (#147). Open: the Tester's
-Sell and drawer fixes (#152, waits for the owner: it shows money). **Phone only (the owner, Nov 29,
-2026; SRS 7.2):** one phone layout everywhere, centred on a laptop or tablet (this pull request);
-the rest of Round 3 is drawn and tested for phones only, and the Owner's wide tables become
-phone lists. Next: Sales history, Products and the History pop-up, Approvals, Dashboard and
-Settings, sign-in and shared states.
+**Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
+into `dev` and on staging: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
+(#142), the slip's Deals and Discount lines (#143), attendance (#145, #147), the History pop-up
+(#174, #176), Products (#179, #180), Approvals and My requests (#182), Settings (#183), the Owner
+home (#184) and sign-in (#185). **Phone only** (the owner, Nov 29, 2026; SRS 7.2): one phone
+layout everywhere, centred on a laptop. The owner looks at the screens on Sun Dec 6; his
+adjustments come as one design pull request that evening. The board's "No time out" row on the
+Owner home was left out (it needs new data): after the release
+([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md)).
 
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 
@@ -153,10 +151,22 @@ yet**.
 first record; an Owner's mark shows on its day but never moves anyone's start (SRS ATT-14).
 Built in #132 (merged Nov 27).
 
-## Questions for the store-owner demo (Sat Dec 5 - Sun Dec 6)
+## The store-owner demo (Sat Dec 5 - Sun Dec 6): the answers
 
-The owner's script is [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md). Their answers go into production
-setup ([GO-LIVE.md](GO-LIVE.md)) or the plan after go-live:
+Given by the owner on Dec 6, 2026:
+
+- **Shift:** latest time in 6:00 AM, earliest time out 6:00 PM, grace 15 minutes. Setting
+  values entered at production setup, not code ([GO-LIVE.md](GO-LIVE.md)).
+- **Late deduction:** None in production. **Overtime:** a setting only, none in production.
+- **The store owner does the Owner work on a phone.**
+- **First week:** Thu Dec 10 beside the old way; the old way stops Thu Dec 17 if every day
+  matched. Confirmed.
+- **The accountant:** unofficial slips are OK. Senior/PWD discounts, VAT (stays off) and flat
+  late deductions are still open.
+- **Still open:** work on a rest day; who approves when the Owner is away (the owner specifies it
+  after the UI work; nothing is built now); items sold in two units; paper sales entered later.
+
+The questions as they were asked:
 
 - The switch: Thu Dec 17, after the first week beside the current way matched (the owner, Dec 3).
 - Does the store owner do the Owner work on a phone or a laptop (the app is phone only since

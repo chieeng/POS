@@ -3,7 +3,8 @@
 Draft of Sun Nov 29, 2026 (the owner asked for it before "Round 3 done"). Claude updates it on
 Thu Dec 3, 2026 (the owner's new dates: Round 3 finishes by Sun Dec 6, the owner's full test Mon
 Dec 7, the release Tue Dec 8, the store starts Thu Dec 10). The owner tests every **Built, not
-tested** item on Mon Dec 7, together with the step 11 re-test.
+tested** item on Mon Dec 7, together with the step 11 re-test. Updated Sun Dec 6, 2026: Round 3
+done, and the store owner's answers from the demo.
 
 **How to read it**
 
@@ -15,8 +16,9 @@ tested** item on Mon Dec 7, together with the step 11 re-test.
 - **Where to test:** the screen and the user. Owner = the Owner account (2-step sign-in);
   Special = Test Special 5; Sales = Test Two. Every screen is tested on a phone first (the app
   is phone only since Nov 29, 2026).
-- **Round 3** (the design session, until Wed Dec 2) redoes the look of every screen. Behaviour
-  marked Tested stays tested; the look is checked again with each design pull request.
+- **Round 3** (the design session) redid the look of every screen: **done Dec 6, 2026**, all
+  merged into `dev` and on staging. Behaviour marked Tested stays tested; the owner looks at the
+  Round 3 screens on Sun Dec 6 and tests them on Mon Dec 7.
 
 ## 1. Accounts and sign-in (AUTH)
 
@@ -30,15 +32,15 @@ tested** item on Mon Dec 7, together with the step 11 re-test.
 
 ## 2. Products (PROD)
 
-| ID      | Name                                         | P   | Status | Where to test                                                                                       |
-| ------- | -------------------------------------------- | --- | ------ | --------------------------------------------------------------------------------------------------- |
-| PROD-01 | Product fields, units, decimals              | M   | Tested | Products > Add product; Special                                                                     |
-| PROD-02 | SKU typed by hand                            | M   | Tested | Products > Add product; Special                                                                     |
-| PROD-03 | Add products, categories, suppliers directly | M   | Tested | Products, Categories, Suppliers; Special and Owner                                                  |
-| PROD-04 | Edits by Special Sales go to approval        | M   | Tested | Products > a product > Edit; Special, then Approvals; Owner                                         |
-| PROD-05 | Price history (cost Owner only), date filter | M   | Partly | Products > a product > History; Owner and Special. Data built (#139); the pop-up comes with Round 3 |
-| PROD-06 | Product list CSV                             | S   | Tested | Products > Export CSV; Owner (phone check passed Nov 29)                                            |
-| PROD-07 | One photo per product                        | S   | Tested | Products > a product > Photo; Special                                                               |
+| ID      | Name                                         | P   | Status     | Where to test                                                                                            |
+| ------- | -------------------------------------------- | --- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| PROD-01 | Product fields, units, decimals              | M   | Tested     | Products > Add product; Special                                                                          |
+| PROD-02 | SKU typed by hand                            | M   | Tested     | Products > Add product; Special                                                                          |
+| PROD-03 | Add products, categories, suppliers directly | M   | Tested     | Products, Categories, Suppliers; Special and Owner                                                       |
+| PROD-04 | Edits by Special Sales go to approval        | M   | Tested     | Products > a product > Edit; Special, then Approvals; Owner                                              |
+| PROD-05 | Price history (cost Owner only), date filter | M   | Not tested | Products > a product > History; Owner and Special. Data (#139) and the History pop-up (#174, #176) built |
+| PROD-06 | Product list CSV                             | S   | Tested     | Products > Export CSV; Owner (phone check passed Nov 29)                                                 |
+| PROD-07 | One photo per product                        | S   | Tested     | Products > a product > Photo; Special                                                                    |
 
 ## 3. Selling (POS)
 
@@ -70,16 +72,16 @@ tested** item on Mon Dec 7, together with the step 11 re-test.
 
 ## 5. Stock (INV)
 
-| ID     | Name                                                                      | P   | Status                  | Where to test                                                                                       |
-| ------ | ------------------------------------------------------------------------- | --- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| INV-01 | Every quantity change is a movement                                       | M   | Tested                  | Products > a product > History; Owner                                                               |
-| INV-02 | Stock-in                                                                  | M   | Tested                  | Stock-in > New; Special                                                                             |
-| INV-03 | New product during stock-in                                               | M   | Tested                  | Stock-in > New > Add product; Special                                                               |
-| INV-04 | Adjustments and stock-in corrections                                      | M   | Tested                  | Products > a product > Adjust; Special, then Approvals; Owner                                       |
-| INV-05 | Low-stock list                                                            | M   | Tested                  | Owner home card and Products filter; Owner                                                          |
-| INV-06 | Movement history with receipt numbers, reasons, damaged rows, date filter | M   | Partly                  | Products > a product > History; Owner and Special. Data built (#139); the pop-up comes with Round 3 |
-| INV-07 | Physical count                                                            | S   | After go-live (step 15) | -                                                                                                   |
-| INV-08 | Weighted average cost on stock-in                                         | S   | Tested                  | Stock-in, then the products CSV (average cost); Owner                                               |
+| ID     | Name                                                                      | P   | Status                  | Where to test                                                                                            |
+| ------ | ------------------------------------------------------------------------- | --- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| INV-01 | Every quantity change is a movement                                       | M   | Tested                  | Products > a product > History; Owner                                                                    |
+| INV-02 | Stock-in                                                                  | M   | Tested                  | Stock-in > New; Special                                                                                  |
+| INV-03 | New product during stock-in                                               | M   | Tested                  | Stock-in > New > Add product; Special                                                                    |
+| INV-04 | Adjustments and stock-in corrections                                      | M   | Tested                  | Products > a product > Adjust; Special, then Approvals; Owner                                            |
+| INV-05 | Low-stock list                                                            | M   | Tested                  | Owner home card and Products filter; Owner                                                               |
+| INV-06 | Movement history with receipt numbers, reasons, damaged rows, date filter | M   | Not tested              | Products > a product > History; Owner and Special. Data (#139) and the History pop-up (#174, #176) built |
+| INV-07 | Physical count                                                            | S   | After go-live (step 15) | -                                                                                                        |
+| INV-08 | Weighted average cost on stock-in                                         | S   | Tested                  | Stock-in, then the products CSV (average cost); Owner                                                    |
 
 ## 6. Customer credit, utang (CRED)
 
@@ -167,7 +169,7 @@ tested** item on Mon Dec 7, together with the step 11 re-test.
 | NFR-05 | Sales and stock append-only           | M   | Tested                  | pgTAP tests in CI                                                                 |
 | NFR-06 | Every sensitive action traced         | M   | Tested                  | Settings > Audit log; Owner                                                       |
 | NFR-07 | Backup and restore                    | M   | Partly                  | Restore rehearsal on staging, Tue Dec 8                                           |
-| NFR-08 | Phone first, 360 px, 44 px targets    | M   | Partly                  | Every screen on a phone; Round 3 (phone only) until Wed Dec 2                     |
+| NFR-08 | Phone first, 360 px, 44 px targets    | M   | Not tested              | Every screen on a phone; Round 3 (phone only) done Dec 6, tested Mon Dec 7        |
 | NFR-09 | 20 users, 30 devices, 10,000 products | M   | Not tested              | Not load tested; the design was checked against the Free plan                     |
 | NFR-10 | No running costs                      | M   | Tested                  | Free plans only; nothing that can bill                                            |
 | NFR-11 | Customer data limited                 | M   | After go-live (step 12) | Customers come with utang                                                         |
@@ -215,9 +217,10 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
    (planned).
 5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), Mon Dec 7 (planned).
 6. **SHIFT-01 and ATT-05: built, not tested yet** (see the next list).
-7. **Partly by design, waiting for Round 3 screens:** PROD-05 and INV-06 (the History pop-up),
-   the Sale detail page's own Deals and Discount lines, NFR-08 (phone only). The drawer report's
-   Deals and Discount lines are built (#154, #156) and only wait for the owner's test.
+7. **Round 3 done (Dec 6, 2026), built, not tested yet:** PROD-05 and INV-06 (the History
+   pop-up, #174 and #176) and NFR-08 (every screen phone only). The Sale detail page's own Deals
+   and Discount lines come after the release (the owner, Nov 30); the slip and the drawer
+   report already show them apart (#143, #154, #156).
 8. **REP-01 dashboard and POS-04 credit:** the parts that need utang or reports (top items,
    outstanding utang, credit sales) come with steps 12 and 13.
 
@@ -228,10 +231,21 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
   shows only after the count is entered and then needs a reason (#140).
 - **ATT-05:** offline clock taps wait up to 30 seconds for the location (#148; tests D1-D5 on
   Mon Nov 30).
+- **PROD-05, INV-06, NFR-08:** the Round 3 screens, the History pop-up and phone only (Dec 6).
 - **NFR-01, NFR-09:** never measured at 10,000 products or 20 people at once; the store has about
   100 products and fewer staff, so Claude recommends leaving these unmeasured.
 
 ## Guessed, confirm at the demo
+
+**The demo's answers (the store owner, through the owner, Dec 6, 2026):** the shift is latest
+time in 6:00 AM, earliest time out 6:00 PM, grace 15 minutes (setting values entered at
+production setup); the late deduction starts at None; overtime is a setting only, none in
+production; the store owner does the Owner work on a phone; the first week runs beside the old
+way from Thu Dec 10 and the old way stops Thu Dec 17 if every day matched; unofficial slips are
+OK. **Still open:** work on a rest day, who approves when the Owner is away (the owner specifies
+it after the UI work; nothing is built for it now), items sold in two units, paper sales entered
+later, Senior/PWD discounts, VAT (stays off), flat late deductions. The Reports rules below were
+not discussed: they stay as built, behind the Reports switch (OFF).
 
 The parts built early behind switches (the owner's decision of Nov 29, 2026) use a setting
 with the safest default wherever the store owner or the accountant hasn't answered. Each is
@@ -255,18 +269,20 @@ only).
 
 From [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) and SRS 8:
 
-1. Shift times and grace minutes.
-2. The late rule and amount (none, minutes, or flat).
-3. P1: is overtime paid, and at what rate?
-4. P7: overtime only on a whole day?
-5. P8: is work on a rest day late, or extra work?
-6. Who approves when the Owner is away?
-7. Items sold in two units.
+1. Shift times and grace minutes. **Answered:** 6:00 AM to 6:00 PM, grace 15 minutes.
+2. The late rule and amount (none, minutes, or flat). **Answered:** None in production.
+3. P1: is overtime paid, and at what rate? **Answered:** a setting only, none in production.
+4. P7: overtime only on a whole day? Waits for payroll (step 14).
+5. P8: is work on a rest day late, or extra work? **Open.**
+6. Who approves when the Owner is away? **Open:** the owner specifies it after the UI work.
+7. Items sold in two units. **Open** (two products for now).
 8. The switch: Thu Dec 17, if the first week beside the current way (Dec 10-16) matched.
-9. Does the store owner use a phone or a laptop for the Owner work?
+   **Confirmed.**
+9. Does the store owner use a phone or a laptop for the Owner work? **Answered:** a phone.
 10. Daily rates and holiday pay (payroll, step 14).
 11. Utang terms U1-U6 (step 12).
 12. The product list: who types the about 100 products, and when.
-13. **Accountant:** Senior citizen and PWD discounts; VAT; whether unofficial slips are enough.
+13. **Accountant:** unofficial slips are OK (**answered**); Senior citizen and PWD discounts,
+    VAT and flat late deductions are **open** (VAT off, no Senior/PWD discount, late None).
 14. **SRS 8, still open:** customers shared across future branches or per branch; how paper
     sales (a dead phone) are entered later.

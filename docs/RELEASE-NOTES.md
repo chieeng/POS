@@ -43,6 +43,17 @@ first release with selling.
   (step 14).
 - **A reliable Online/Offline badge**: the app checks that the internet really answers, not only
   that Wi-Fi is connected.
+- **Round 3 and phone only:** every screen has its final layout (the main thing raised, help
+  behind (i)), made for phones; a laptop shows the same phone layout, centred.
+- **Product History pop-up:** price and stock history of a product, with a date filter (Owner
+  and Special Sales; costs for the Owner only).
+- **Owner home:** a "Needs a look" card (role changes, an Owner's new device, 3 or more void or
+  return requests by one person in a day) and a low-stock card that also lists products that
+  are out of stock.
+- **Signing out** also clears the store's checkout notes saved on the phone (security review).
+- **Built in, switched OFF** (Settings > Features, the Owner turns each on later): Reports
+  (sales, profit, best and slow sellers, stock value, CSV) and a person's own clock-in time.
+  While a switch is off, nothing of it shows anywhere.
 
 ### What changes in production when it is released
 
@@ -54,12 +65,13 @@ first release with selling.
   15-minute grace and no late deduction, VAT off, cash rounding on, no GCash/Maya accounts, no
   discounts or deals, and no store location (clock-ins are allowed but marked "store location
   not set" until it is set from a phone inside the store).
+- Every feature switch starts OFF.
 - Phones and laptops that already opened the app show an "update" banner; staff tap it once.
 
 ### Not in this release (after go-live)
 
-Sale corrections and the archive of old sales, then build steps 12 (utang), 13 (dashboard and
-reports), 14 (payroll) and 15 (polish, held sales, physical count, CSV import). Push
+Sale corrections and the archive of old sales, then build steps 12 (utang), 14 (payroll) and 15
+(polish, held sales, physical count, CSV import); reports are in, switched off. Push
 notifications (step 6) were dropped.
 
 ### Known and left as is

@@ -556,12 +556,15 @@ The phases above are built in this order, one step (one or a few pull requests) 
 - [x] Are digital slips enough, or does the store want paper slips from a printer? *Yes: on screen only, no printing (Nov 1, 2026).*
 - [x] Should SKUs follow a pattern so the app can suggest the next free one? *Not known yet: SKUs are free-form (PROD-02); "suggest the next number" can be added later.*
 - [x] What are this store's coordinates and allowed radius? *Set by the Owner at handover in Store settings; radius 100 m by default; location check off until set.*
-- [x] Do this store's shift start times and late deduction match pos-erag? *Not known yet: defaults 6:00 AM / 1:00 PM / 15-minute grace, editable; late deduction none by default, with "minutes late" or a flat amount (₱0 by default) as Owner choices (ATT-06).*
+- [x] Do this store's shift start times and late deduction match pos-erag? *The store owner's answers at the demo (Dec 6, 2026): latest time in 6:00 AM, earliest time out 6:00 PM, 15-minute grace, late deduction None. These are setting values entered at production setup (ATT-07), not code. Overtime is a setting only; none in production until payroll (step 14).*
 - [x] Does a day that starts with the afternoon shift count as a full day or a half day of pay? *Half day by default, editable by the Owner.*
 - [x] Does the Owner clock in too, or only staff? *Staff only by default; the Owner can turn on "Owner clocks in too".*
 - [ ] Is there an existing product list (spreadsheet) to import, and roughly how many items? *To find out at handover; products are entered by hand until CSV import (build step 15).*
 - [x] Does the store sell anything by weight or length (kg, g, L, m)? *Yes: kg and L, up to 3 decimals (PROD-01).*
 - [ ] Does the store sell the same item in two units (for example per stick and per pack)? For now that is two products, each with its own SKU, price and stock.
 - [ ] Senior citizen and PWD discounts: required by Philippine law (20% + VAT exemption, or 5% on basic necessities); confirm with the owner before go-live. Not in build step 9: a 20% preset would not handle the VAT exemption or record the customer's ID.
-- [ ] If the store turns out to be VAT-registered, the owner should check with an accountant whether unofficial slips are enough.
-- [ ] Paper is the backup only when the phone itself is dead. How those paper sales get entered later is not decided and is not in build step 9.
+- [x] If the store turns out to be VAT-registered, the owner should check with an accountant whether unofficial slips are enough. *The accountant: unofficial slips are OK (the demo, Dec 6, 2026). VAT stays off and Senior/PWD discounts are still open with the accountant.*
+- [ ] Paper is the backup only when the phone itself is dead. How those paper sales get entered later is not decided and is not in build step 9. *Still open after the demo (Dec 6, 2026).*
+- [ ] Who approves requests when the Owner is away? *Open: the owner specifies it himself after the UI work is finished (Dec 6, 2026); nothing is built for it now.*
+- [ ] Is work on a usual rest day late, or extra work? *Open after the demo (Dec 6, 2026); the app counts it as it does now.*
+- [x] Does the store owner do the Owner work on a phone or a laptop? *A phone (the demo, Dec 6, 2026), as the app is made (SRS 7.2, phone only).*
