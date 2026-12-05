@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { Navigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useOnline } from '@/hooks/useOnline';
@@ -81,7 +82,12 @@ export function SignInPage() {
   return (
     <AuthLayout phoneBrand>
       <div className="flex-1 md:hidden" />
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[14px] md:gap-[16px]">
+      {/* Round 3: the form is the one raised card under the store's name. */}
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="mb-[4px] flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+      >
         <h1 className="hidden text-[34px] md:block">Sign in</h1>
 
         {!online && (
@@ -165,8 +171,12 @@ export function SignInPage() {
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
 
-        <p className="text-center text-[13.5px] text-neutral-700">
-          Forgot your password? Ask the Owner to reset it.
+        {/* The answer is one tap away, behind (i). */}
+        <p className="m-0 flex items-center justify-center gap-[4px] text-[13.5px] text-neutral-700">
+          Forgot your password?
+          <InfoTip label="If you forgot your password" align="end" side="top">
+            Ask the Owner to reset it in Settings › Users. You then set a new one.
+          </InfoTip>
         </p>
       </form>
     </AuthLayout>
