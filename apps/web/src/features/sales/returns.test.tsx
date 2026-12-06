@@ -180,6 +180,22 @@ describe('the refund (POS-10)', () => {
   });
 });
 
+// The money that goes back: the big figure beside "Cash back" (the owner, Dec 6, 2026).
+const moneyBack = (sheet: ReturnType<typeof within>, label: string) =>
+  sheet.getByText(label).parentElement?.nextElementSibling;
+
+/** Taps + on an item's stepper. */
+const more = async (
+  user: ReturnType<typeof userEvent.setup>,
+  sheet: ReturnType<typeof within>,
+  name: string,
+  times: number,
+) => {
+  for (let tap = 0; tap < times; tap += 1) {
+    await user.click(sheet.getByRole('button', { name: `More ${name.toLowerCase()}` }));
+  }
+};
+
 describe('returning items', () => {
   it('the big number is the cash handed back, rounded to the peso (Nov 29)', async () => {
     server.details = [detail()];
@@ -187,9 +203,7 @@ describe('returning items', () => {
     await user.click(await screen.findByRole('button', { name: /Return items/ }));
     const sheet = within(screen.getByRole('dialog'));
     await user.type(sheet.getByRole('textbox', { name: /Demo Rice/ }), '1.25');
-    expect(
-      sheet.getByText('Cash back to the customer, from today’s drawer').nextSibling,
-    ).toHaveTextContent('₱69.00');
+    expect(moneyBack(sheet, 'Cash back')).toHaveTextContent('₱69.00');
     expect(sheet.getByText('Refund ₱68.75, rounded to the peso')).toBeInTheDocument();
   });
 
@@ -211,21 +225,22 @@ describe('returning items', () => {
     expect(row).toHaveTextContent('Some or all, up to 30 days after the sale');
     await user.click(row);
     const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByText('Ask to return items')).toBeInTheDocument();
+    expect(sheet.getByText('Return items')).toBeInTheDocument();
+    expect(sheet.getByText('The Owner approves first.')).toBeInTheDocument();
 
     await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
     expect(sheet.getByText('Pick at least one item to return.')).toBeInTheDocument();
 
-    await user.type(sheet.getByRole('textbox', { name: /Test Chips/ }), '4');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
-    expect(sheet.getByText('Test Chips: only 3 left to return.')).toBeInTheDocument();
-
-    await user.clear(sheet.getByRole('textbox', { name: /Test Chips/ }));
-    await user.type(sheet.getByRole('textbox', { name: /Test Chips/ }), '1');
+    // The stepper stops at what is left: 3 (the owner, Dec 6, 2026).
+    await more(user, sheet, 'Test Chips', 4);
+    expect(sheet.getByRole('spinbutton', { name: 'Test Chips' })).toHaveAttribute(
+      'aria-valuenow',
+      '3',
+    );
+    await user.click(sheet.getByRole('button', { name: 'Less test chips' }));
+    await user.click(sheet.getByRole('button', { name: 'Less test chips' }));
     // The big number is the cash that goes back (the owner's check of Nov 29).
-    expect(
-      sheet.getByText('Cash back to the customer, from today’s drawer').nextSibling,
-    ).toHaveTextContent('₱40.00');
+    expect(moneyBack(sheet, 'Cash back')).toHaveTextContent('₱40.00');
     await user.click(sheet.getByRole('radio', { name: 'Damaged' }));
     await user.type(sheet.getByLabelText('Reason'), 'Wrong flavour');
     await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
@@ -249,7 +264,7 @@ describe('returning items', () => {
     expect(row).toHaveTextContent('Past the 30-day return window: defective items only');
     await user.click(row);
     const sheet = within(screen.getByRole('dialog'));
-    await user.type(sheet.getByRole('textbox', { name: /Test Chips/ }), '1');
+    await more(user, sheet, 'Test Chips', 1);
     await user.type(sheet.getByLabelText('Reason'), 'Seal broken');
     await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
     expect(sheet.getByText(/Only a defective item can be returned/)).toBeInTheDocument();
@@ -271,9 +286,12 @@ describe('returning items', () => {
     const user = renderSale();
     await user.click(await screen.findByRole('button', { name: /Return items/ }));
     const sheet = within(screen.getByRole('dialog'));
-    await user.type(sheet.getByRole('textbox', { name: /Test Chips/ }), '2');
+    await more(user, sheet, 'Test Chips', 2);
     await user.click(sheet.getByRole('radio', { name: 'GCash' }));
-    expect(sheet.getByText('GCash: you send it back').nextSibling).toHaveTextContent('₱80.00');
+    expect(sheet.getByText('you send it back')).toBeInTheDocument();
+    expect(sheet.getByText('you send it back').parentElement?.nextElementSibling).toHaveTextContent(
+      '₱80.00',
+    );
     await user.type(sheet.getByLabelText('Reason'), 'Wrong item');
     await user.click(sheet.getByRole('button', { name: 'Return items' }));
     expect(sheet.getByText('Type the reference of the GCash refund you sent.')).toBeInTheDocument();
@@ -332,10 +350,8 @@ describe('returning items', () => {
     expect(await screen.findByText('Part returned')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Return items/ }));
     const sheet = within(screen.getByRole('dialog'));
-    expect(
-      sheet.getByText(/2 left to return · ₱80.00 left to refund of ₱120.00/),
-    ).toBeInTheDocument();
-    expect(sheet.getByText(/1.25 kg left to return · ₱68.75 paid/)).toBeInTheDocument();
+    expect(sheet.getByText(/2 left · ₱80.00 left to refund of ₱120.00/)).toBeInTheDocument();
+    expect(sheet.getByText(/1.25 kg left · ₱68.75 paid/)).toBeInTheDocument();
   });
 
   it('shows the returns made, and stops offering what is all back', async () => {

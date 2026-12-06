@@ -114,24 +114,6 @@ export function SalesHistoryPage() {
   return (
     <div className="flex w-full flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>{isOwner ? 'Sales history' : 'My sales'}</PageTitle>
-      <header className="flex items-center justify-end gap-[12px] empty:hidden">
-        {!isOwner && (
-          // Round 3, set 6: one picker instead of four chips.
-          <select
-            aria-label="Days"
-            value={range}
-            onChange={(event) => setRange(event.target.value as RangeKey)}
-            className={PICKER}
-          >
-            {RANGES.map((each) => (
-              <option key={each.key} value={each.key}>
-                {each.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </header>
-
       {isOwner && (
         <OwnerFilters
           day={ownerDay}
@@ -142,17 +124,38 @@ export function SalesHistoryPage() {
         />
       )}
 
-      {!history.error && !history.loading && (
+      {/* The total card holds the day picker too (the owner, Dec 6, 2026): the picker or the
+          day at the left, the total big at the right with the number of sales under it. */}
+      {(!isOwner || (!history.error && !history.loading)) && (
         <section
           aria-label="Total"
-          className="flex items-baseline justify-between gap-[12px] rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
         >
-          <span className="text-[15px] text-neutral-700">
-            {rangeLabel} · {count} {count === 1 ? 'sale' : 'sales'}
-          </span>
+          {isOwner ? (
+            <span className="text-[15px] text-neutral-700">{rangeLabel}</span>
+          ) : (
+            // Round 3, set 6: one picker instead of four chips.
+            <select
+              aria-label="Days"
+              value={range}
+              onChange={(event) => setRange(event.target.value as RangeKey)}
+              className={`${PICKER} justify-self-start`}
+            >
+              {RANGES.map((each) => (
+                <option key={each.key} value={each.key}>
+                  {each.label}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="font-heading text-[28px] leading-none tabular-nums">
-            {formatPeso(total)}
+            {history.error || history.loading ? '—' : formatPeso(total)}
           </span>
+          {!history.error && !history.loading && (
+            <span className="col-start-2 mt-[4px] justify-self-end text-[13px] text-neutral-700">
+              {count} {count === 1 ? 'sale' : 'sales'}
+            </span>
+          )}
         </section>
       )}
 

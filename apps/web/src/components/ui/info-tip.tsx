@@ -64,11 +64,11 @@ export function InfoTip({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="-m-[10px] grid size-[42px] place-items-center rounded-full font-body text-neutral-700 hover:text-text"
+        className="-m-[14px] grid size-[44px] place-items-center rounded-full font-body text-neutral-700 hover:text-text"
       >
         <span
           aria-hidden
-          className="grid size-[22px] place-items-center rounded-full border-[1.5px] border-current text-[12px] leading-none font-bold"
+          className="grid size-[16px] place-items-center rounded-full border-[1.25px] border-current text-[10.5px] leading-none font-bold"
         >
           i
         </span>

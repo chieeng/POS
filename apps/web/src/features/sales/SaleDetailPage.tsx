@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
+import { Stepper } from '@/components/ui/stepper';
 import { Input } from '@/components/ui/input';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -80,8 +81,13 @@ export function SaleDetailPage() {
 
   return (
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
-      <PageTitle backTo="/sales" backLabel={isOwner ? 'Back to sales history' : 'Back to my sales'}>
-        {state.kind === 'ready' ? `Sale · ${when(state.sale.madeAt)}` : 'Sale'}
+      {/* "Sale" with its date and time small beside it, so the date always fits (Dec 6). */}
+      <PageTitle
+        backTo="/sales"
+        backLabel={isOwner ? 'Back to sales history' : 'Back to my sales'}
+        detail={state.kind === 'ready' ? when(state.sale.madeAt) : undefined}
+      >
+        Sale
       </PageTitle>
 
       {state.kind === 'loading' ? (
@@ -439,7 +445,13 @@ function ReturnSheet({
   onDone: (message: string) => void;
 }) {
   const methods = refundableBy(sale).filter((method) => method.left > 0);
-  const [qty, setQty] = useState<Record<number, string>>({});
+  // One whole-unit item starts at 1 on the stepper (the owner, Dec 6, 2026); with several
+  // items each starts at 0, so only the ones picked come back.
+  const [qty, setQty] = useState<Record<number, string>>(() => {
+    const open = sale.lines.filter((line) => leftOf(line) > 0);
+    const only = open.length === 1 ? open[0] : undefined;
+    return only && !isSoldByMeasure(only.unit) ? { [only.lineNo]: '1' } : {};
+  });
   const [condition, setCondition] = useState<Record<number, ReturnCondition>>({});
   const [method, setMethod] = useState<PayMethod>(methods[0]?.method ?? 'cash');
   const [defective, setDefective] = useState(false);
@@ -522,45 +534,72 @@ function ReturnSheet({
     }
   };
 
+  const single = lines.length === 1;
+
   return (
     <Sheet open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <SheetContent>
-        <SheetTitle>{isOwner ? 'Return items' : 'Ask to return items'}</SheetTitle>
-        <SheetDescription>
-          How many of each come back, and whether they go back to stock or are damaged.
-          {isOwner ? '' : ' Nothing changes until the Owner approves.'}
+        {/* One aligned column, the same left edge for everything (the owner, Dec 6, 2026). */}
+        <div className="flex items-center gap-[6px]">
+          <SheetTitle className="flex-1 text-[19px]">Return items</SheetTitle>
+          <InfoTip label="About returns" align="end">
+            How many of each come back, and whether they go back to stock or are damaged.
+            {isOwner ? '' : ' Nothing changes until the Owner approves.'}
+          </InfoTip>
+        </div>
+        <SheetDescription
+          className={isOwner ? 'sr-only' : '-mt-[10px] text-[13.5px] text-neutral-700'}
+        >
+          {isOwner
+            ? 'Done now; the items and the refund are recorded.'
+            : 'The Owner approves first.'}
         </SheetDescription>
-        <ul aria-label="Items to return" className="m-0 flex list-none flex-col gap-[10px] p-0">
+        <ul aria-label="Items to return" className="m-0 flex list-none flex-col p-0">
           {lines.map((line) => {
             const id = `ret-qty-${line.lineNo}`;
             const picked = picks.some((pick) => pick.lineNo === line.lineNo);
+            const measured = isSoldByMeasure(line.unit);
             return (
               <li
                 key={line.lineNo}
-                className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[14px] py-[12px]"
+                className="flex flex-col gap-[10px] border-b border-divider py-[12px] first:pt-[4px]"
               >
                 <div className="flex items-center gap-[12px]">
-                  <Label htmlFor={id} className="flex min-w-0 flex-1 flex-col text-[14px]">
+                  <Label htmlFor={id} className="flex min-w-0 flex-1 flex-col text-[14.5px]">
                     <span className="font-semibold">{line.name}</span>
-                    <span className="text-[12.5px] text-neutral-700">
+                    <span className="text-[12.5px] font-normal text-neutral-700">
                       {formatQty(leftOf(line))}
-                      {isSoldByMeasure(line.unit) ? ` ${line.unit}` : ''} left to return ·{' '}
+                      {measured ? ` ${line.unit}` : ''} left ·{' '}
                       {line.refunded > 0
                         ? `${formatPeso(line.lineTotal - line.refunded)} left to refund of ${formatPeso(line.lineTotal)}`
                         : `${formatPeso(line.lineTotal)} paid`}
                     </span>
                   </Label>
-                  <Input
-                    id={id}
-                    inputMode={isSoldByMeasure(line.unit) ? 'decimal' : 'numeric'}
-                    autoComplete="off"
-                    placeholder="0"
-                    value={qty[line.lineNo] ?? ''}
-                    onChange={(event) =>
-                      setQty((prev) => ({ ...prev, [line.lineNo]: event.target.value }))
-                    }
-                    className="w-[84px] text-right"
-                  />
+                  {measured ? (
+                    // Weighed items keep a box: they come back in decimals.
+                    <Input
+                      id={id}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      value={qty[line.lineNo] ?? ''}
+                      onChange={(event) =>
+                        setQty((prev) => ({ ...prev, [line.lineNo]: event.target.value }))
+                      }
+                      className="w-[96px] flex-none text-right"
+                    />
+                  ) : (
+                    <Stepper
+                      label={line.name}
+                      value={Number(qty[line.lineNo] ?? 0) || 0}
+                      min={single ? 1 : 0}
+                      max={leftOf(line)}
+                      onChange={(next) =>
+                        setQty((prev) => ({ ...prev, [line.lineNo]: String(next) }))
+                      }
+                      className="w-[120px] flex-none"
+                    />
+                  )}
                 </div>
                 {picked && (
                   <Segmented
@@ -584,32 +623,28 @@ function ReturnSheet({
             onChange={setMethod}
           />
         )}
-        <div className="flex flex-col rounded-[14px] bg-neutral-200 px-[16px] py-[12px] [font-variant-numeric:tabular-nums]">
-          {/* The big number is the money that goes back: cash rounded to the peso, GCash or
-              Maya exact (the owner's check of Nov 29, 2026). */}
-          {method === 'cash' ? (
-            <>
-              <Row
-                label="Cash back to the customer, from today’s drawer"
-                value={formatPeso(plan.handed)}
-                big
-              />
-              {plan.handed !== plan.refund && (
-                <span className="pt-[2px] text-[13px] text-neutral-700">
-                  Refund {formatPeso(plan.refund)}, rounded to the peso
-                </span>
-              )}
-            </>
-          ) : (
-            <Row
-              label={
-                isOwner
-                  ? `${METHOD_LABELS[method]}: you send it back`
-                  : `${METHOD_LABELS[method]}: the Owner sends it back`
-              }
-              value={formatPeso(plan.refund)}
-              big
-            />
+        {/* The big number is the money that goes back: cash rounded to the peso, GCash or
+            Maya exact (the owner's check of Nov 29, 2026). */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] border-b border-divider pb-[12px] [font-variant-numeric:tabular-nums]">
+          <span className="flex flex-col">
+            <span className="text-[14.5px] font-semibold">
+              {method === 'cash' ? 'Cash back' : METHOD_LABELS[method]}
+            </span>
+            <span className="text-[12.5px] text-neutral-700">
+              {method === 'cash'
+                ? 'from today’s drawer'
+                : isOwner
+                  ? 'you send it back'
+                  : 'the Owner sends it back'}
+            </span>
+          </span>
+          <span className="font-heading text-[28px] leading-none whitespace-nowrap">
+            {formatPeso(method === 'cash' ? plan.handed : plan.refund)}
+          </span>
+          {method === 'cash' && plan.handed !== plan.refund && (
+            <span className="col-span-2 pt-[4px] text-right text-[13px] text-neutral-700">
+              Refund {formatPeso(plan.refund)}, rounded to the peso
+            </span>
           )}
         </div>
         {late && (
@@ -646,16 +681,22 @@ function ReturnSheet({
           </div>
         )}
         {error && <Alert variant="danger">{error}</Alert>}
-        <SheetActions>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-[8px]">
           <SheetClose asChild>
-            <Button variant="secondary" size="md" disabled={busy}>
+            <Button variant="secondary" size="md" disabled={busy} className="w-full">
               Cancel
             </Button>
           </SheetClose>
-          <Button needsInternet size="md" disabled={busy} onClick={() => void submit()}>
+          <Button
+            needsInternet
+            size="md"
+            disabled={busy}
+            onClick={() => void submit()}
+            className="w-full"
+          >
             {busy ? 'Sending…' : isOwner ? 'Return items' : 'Send to the Owner'}
           </Button>
-        </SheetActions>
+        </div>
       </SheetContent>
     </Sheet>
   );
