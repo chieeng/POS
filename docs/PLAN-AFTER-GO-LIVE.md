@@ -127,6 +127,17 @@ computed.
 (3) additions, deductions, warnings, finalize and reopen; (4) mark paid, payslip image/PDF,
 staff view; (5) history and CSV.
 
+**Being built (the owner's OK of Dec 6, 2026, "do your payroll plan"):** the five pull requests
+above, in order, behind the Payroll switch (OFF), each merged only with the owner's OK and after
+the v1.4.0 release. Part 1 (daily rates and cash advances) is open. Defaults the owner accepted
+until he or the accountant says otherwise, each easy to change: P1 overtime is not worked out
+(the Owner adds it as an addition with a note; the recorded minutes show on the draft for
+information); P2 holiday pay is an addition typed by the Owner; P3 production starts with no late
+deduction (staging keeps the flat ₱50 for tests); P4 the Owner types each rate in the app (Owner
+only, never in the repository or a message); P5 a half day is half the daily rate, and a day
+starting with the afternoon shift counts 0.5 unless the Owner set it to a full day. Daily rates
+and advances are for Sales and Special Sales only (the Owner is not paid through payroll).
+
 **Questions for the owner (payroll rates, wait for the demo):**
 
 - P1. Overtime: paid or not, and at what rate (the minutes are already recorded)? The demo

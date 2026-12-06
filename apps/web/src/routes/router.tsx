@@ -12,6 +12,7 @@ import { SuppliersPage } from '@/features/catalog/SuppliersPage';
 import { BackupsPage } from '@/features/backups/BackupsPage';
 import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
 import { FeaturesPage } from '@/features/switches/FeaturesPage';
+import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
 import { NewStockInPage } from '@/features/stock/NewStockInPage';
 import { StockInListPage } from '@/features/stock/StockInListPage';
@@ -55,6 +56,8 @@ export const routes: RouteObject[] = [
               { path: '/approvals', element: <ApprovalsPage /> },
               // REP-01 to REP-06, behind the Reports switch (Dec 3, 2026).
               { path: '/reports', element: <ReportsPage /> },
+              // PAY-01 to PAY-09, behind the Payroll switch (the owner, Dec 6, 2026).
+              { path: '/payroll', element: <PayrollPage /> },
               // SHIFT-04: the Owner's daily drawer report.
               { path: '/drawer/report', element: <DrawerReportPage /> },
               {
