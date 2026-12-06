@@ -80,7 +80,7 @@ export function InfoTip({
           role="note"
           style={shift ? { transform: `translateX(${shift}px)` } : undefined}
           className={cn(
-            'absolute z-40 w-[min(270px,calc(100vw-40px))] rounded-[12px] bg-text px-[14px] py-[12px] text-left font-body text-[13.5px] leading-[1.45] font-normal tracking-normal text-bg normal-case shadow-[var(--shadow-lg)]',
+            'absolute z-40 whitespace-normal w-[min(270px,calc(100vw-40px))] rounded-[12px] bg-text px-[14px] py-[12px] text-left font-body text-[13.5px] leading-[1.45] font-normal tracking-normal text-bg normal-case shadow-[var(--shadow-lg)]',
             align === 'end' ? 'right-[-10px]' : 'left-[-10px]',
             side === 'top' ? 'bottom-full mb-[8px]' : 'top-full mt-[8px]',
           )}

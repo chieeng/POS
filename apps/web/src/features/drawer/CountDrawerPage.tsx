@@ -28,6 +28,7 @@ import {
 } from './data';
 import { BillChip, DenominationList } from './DenominationList';
 import { shortDay, timeLabel } from './format';
+import { PageNotice } from '@/components/page-chrome';
 
 /**
  * Cash Drawer.dc.html 8c/8d (SHIFT-03): the Owner or Special Sales counts the drawer by
@@ -87,9 +88,9 @@ export function CountDrawerPage() {
       />
 
       {drawer.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>The drawer needs internet.</b> Connect and try again.
-        </Alert>
+        </PageNotice>
       ) : drawer.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

@@ -1,13 +1,11 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Calculator,
   CircleAlert,
   CircleCheck,
   CircleMinus,
   CirclePlus,
   Download,
-  HandCoins,
   Lock,
   LockOpen,
   RotateCcw,
@@ -17,6 +15,7 @@ import {
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
+import { InfoList, InfoRow } from '@/components/ui/info-list';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import {
@@ -68,6 +67,7 @@ import {
   type DrawerSales,
   type Movement,
 } from './report';
+import { PageNotice } from '@/components/page-chrome';
 
 const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 
@@ -139,9 +139,9 @@ export function DrawerReportPage() {
       </PageHeader>
 
       {drawer.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>The drawer needs internet.</b> Connect and try again.
-        </Alert>
+        </PageNotice>
       ) : drawer.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -207,46 +207,56 @@ function Report({
 
   return (
     <>
-      {/* Round 3: the day's result is the main thing, one raised card. */}
+      {/* Round 3: the day's result is the main thing, one raised card. Over or short is its
+          one big number; opened, expected and counted are aligned rows under it (Dec 6). */}
       <section
         aria-label="Drawer result"
-        className="grid grid-cols-[minmax(0,1fr)] gap-[8px] rounded-[16px] bg-surface p-[12px] shadow-[var(--shadow-md)] sm:grid-cols-2 xl:grid-cols-4"
+        className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[12px] shadow-[var(--shadow-md)]"
       >
-        <SummaryCard
-          icon={difference === 0 ? LockOpen : TriangleAlert}
-          tone={difference === 0 ? 'plain' : 'warn'}
-          label="Opened"
-          value={formatPeso(record.openingCash)}
-          sub={
-            record.prefillCash === null
-              ? `${timeLabel(record.openedAt)} by ${record.openedByName}`
-              : difference === 0
-                ? `Same as the last count · ${record.openedByName}`
-                : `${formatPeso(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} than the last count · reason given`
-          }
-        />
-        <SummaryCard
-          icon={Calculator}
-          label={record.status === 'open' ? 'Expected so far' : 'Expected'}
-          value={expected === null ? pending : formatPeso(expected)}
-          sub=""
-          tip="Opening + cash sales + cash in − cash out − refunds"
-        />
-        <SummaryCard
-          icon={HandCoins}
-          label="Counted"
-          value={record.countedCash === null ? '—' : formatPeso(record.countedCash)}
-          sub={
-            record.status === 'closed'
-              ? `${countedLater(record.businessDate, record.closedAt) ?? `Closed ${record.closedAt ? timeLabel(record.closedAt) : ''}`} by ${record.closedByName ?? ''}`
-              : record.status === 'not_counted'
-                ? countedBefore
-                  ? 'Not counted again after the reopen'
-                  : 'Never counted'
-                : 'Still open'
-          }
-        />
         <OverShortCard overShort={record.overShort} status={record.status} earlier={earlier} />
+        <InfoList className="px-[4px] pb-[4px]">
+          <InfoRow
+            label="Opened"
+            className={difference === 0 ? undefined : 'text-warn-fg'}
+            note={
+              record.prefillCash === null
+                ? `${timeLabel(record.openedAt)} by ${record.openedByName}`
+                : difference === 0
+                  ? `Same as the last count · ${record.openedByName}`
+                  : `${formatPeso(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} than the last count · reason given`
+            }
+          >
+            <b>{formatPeso(record.openingCash)}</b>
+          </InfoRow>
+          <InfoRow
+            label={
+              <span className="inline-flex items-center gap-[4px]">
+                {record.status === 'open' ? 'Expected so far' : 'Expected'}
+                <InfoTip
+                  label={record.status === 'open' ? 'About expected so far' : 'About expected'}
+                >
+                  Opening + cash sales + cash in − cash out − refunds
+                </InfoTip>
+              </span>
+            }
+          >
+            <b>{expected === null ? pending : formatPeso(expected)}</b>
+          </InfoRow>
+          <InfoRow
+            label="Counted"
+            note={
+              record.status === 'closed'
+                ? `${countedLater(record.businessDate, record.closedAt) ?? `Closed ${record.closedAt ? timeLabel(record.closedAt) : ''}`} by ${record.closedByName ?? ''}`
+                : record.status === 'not_counted'
+                  ? countedBefore
+                    ? 'Not counted again after the reopen'
+                    : 'Never counted'
+                  : 'Still open'
+            }
+          >
+            <b>{record.countedCash === null ? '—' : formatPeso(record.countedCash)}</b>
+          </InfoRow>
+        </InfoList>
       </section>
 
       {record.status === 'not_counted' && (

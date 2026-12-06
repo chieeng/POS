@@ -199,7 +199,6 @@ export function SetPasswordPage() {
               id="new-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              autoFocus
               className="min-h-[52px] pr-[52px] text-[16px]"
               aria-invalid={!!errors.password || undefined}
               aria-describedby={errors.password ? 'new-password-error' : 'new-password-hint'}

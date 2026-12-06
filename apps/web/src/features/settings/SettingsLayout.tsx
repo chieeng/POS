@@ -2,7 +2,6 @@ import {
   ChevronRight,
   Clock,
   DatabaseBackup,
-  LogOut,
   ScrollText,
   ToggleRight,
   Store,
@@ -10,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useMatch } from 'react-router-dom';
-import { requestSignOut } from '@/features/outbox/signOut';
+import { PageTitle } from '@/components/page-chrome';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
 interface Section {
@@ -47,13 +46,11 @@ export function SettingsLayout() {
     <div className="flex min-w-0 flex-1 flex-col md:flex-row">
       <aside
         className={cn(
-          'flex-none flex-col gap-[2px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
+          'flex-none flex-col gap-[2px] pt-[8px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
           atIndex ? 'flex' : 'hidden',
         )}
       >
-        <h1 className="px-[16px] pt-[2px] pb-[12px] text-[24px] md:px-[8px] md:pb-[8px] xl:px-[12px] xl:pb-[10px]">
-          Settings
-        </h1>
+        {atIndex && <PageTitle>Settings</PageTitle>}
 
         {/* Phone: grouped rows */}
         <div className="flex flex-col gap-[12px] px-[16px] md:hidden">
@@ -78,14 +75,6 @@ export function SettingsLayout() {
               </NavLink>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => void requestSignOut()}
-            className="flex min-h-[56px] cursor-pointer items-center gap-[12px] bg-transparent px-[16px] text-left text-[15px] text-text"
-          >
-            <LogOut size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
-            Sign out
-          </button>
         </div>
 
         {/* Tablet and laptop: pill tabs */}

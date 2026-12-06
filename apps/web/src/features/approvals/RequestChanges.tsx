@@ -1,6 +1,7 @@
 import type { Category, Product, Unit } from '@/features/catalog/data';
 import { ProductPhoto } from '@/features/catalog/ProductPhoto';
 import { UNIT_LABELS } from '@/features/catalog/schemas';
+import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty } from '@/lib/quantity';
 import { currentValue, type ApprovalRequest } from './data';
@@ -74,42 +75,29 @@ export function RequestChanges({
     ) : (
       fieldText(key, value, categories)
     );
+  // One row per field, in the aligned grid: was (or now) → requested (Dec 6, 2026).
   return (
-    <table className="w-full border-collapse text-left text-[14px]">
-      <thead>
-        <tr className="text-[12px] text-neutral-700">
-          <th scope="col" className="py-[4px] pr-[10px] font-semibold">
-            Field
-          </th>
-          <th scope="col" className="py-[4px] pr-[10px] font-semibold">
-            {decided ? 'Was' : outdated ? 'When asked' : 'Now'}
-          </th>
-          {outdated && !decided && (
-            <th scope="col" className="py-[4px] pr-[10px] font-semibold">
-              Now
-            </th>
-          )}
-          <th scope="col" className="py-[4px] font-semibold">
-            Requested
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {keys.map((key) => (
-          <tr key={key} className="border-t border-text/8 align-top">
-            <th scope="row" className="py-[6px] pr-[10px] font-normal text-neutral-700">
-              {FIELD_LABELS[key] ?? key}
-            </th>
-            <td className="py-[6px] pr-[10px]">{cell(key, request.before[key])}</td>
-            {outdated && !decided && (
-              <td className="py-[6px] pr-[10px] font-semibold text-warn-fg">
-                {product ? cell(key, currentValue(product, key)) : '—'}
-              </td>
-            )}
-            <td className="py-[6px] font-semibold">{cell(key, request.after[key])}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      {keys.map((key) => (
+        <InfoRow
+          key={key}
+          label={FIELD_LABELS[key] ?? key}
+          note={
+            outdated && !decided ? (
+              <span className="font-semibold text-warn-fg">
+                Now: <span>{product ? cell(key, currentValue(product, key)) : '—'}</span>
+              </span>
+            ) : undefined
+          }
+        >
+          <span className="inline-flex flex-wrap items-center gap-x-[6px]">
+            <span className="text-neutral-700">{cell(key, request.before[key])}</span>
+            <span aria-hidden>→</span>
+            <span className="sr-only">to</span>
+            <b>{cell(key, request.after[key])}</b>
+          </span>
+        </InfoRow>
+      ))}
+    </>
   );
 }

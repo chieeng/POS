@@ -1,5 +1,5 @@
 import { ChevronRight, LogOut, Menu } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useApprovalRequests } from '@/features/approvals/data';
 import { ROLE_LABELS } from '@/features/auth/roles';
@@ -12,7 +12,9 @@ import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { Avatar } from './Avatar';
 import { isAtItem, navItems, phoneNav, type NavGroup, type NavItem } from './nav';
-import { Alert } from './ui/alert';
+import { setNoticeSlot } from './notice-slot';
+import { PageNotice } from './page-chrome';
+import { PageChromeContext } from './page-chrome-context';
 import { ConnectionPill } from './ui/connection-pill';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 
@@ -154,6 +156,13 @@ export function AppShell() {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  // The top bar holds the page's name; the area under it holds every notice (Dec 6, 2026).
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [noticeSlot, setNoticeSlotState] = useState<HTMLElement | null>(null);
+  const noticeRef = useCallback((element: HTMLDivElement | null) => {
+    setNoticeSlotState(element);
+    setNoticeSlot(element);
+  }, []);
   // SRS 3.9: the Owner's pending approvals, or the requester's own pending requests, live.
   // Row Level Security decides which requests each user can see.
   const requests = useApprovalRequests(1);
@@ -175,7 +184,14 @@ export function AppShell() {
     <div className="flex min-h-dvh flex-col">
       {/* Phone: top bar */}
       <header className="flex h-[56px] flex-none items-center gap-[10px] px-[16px] md:hidden">
-        <div className="mr-auto font-heading text-[24px] leading-none">POS</div>
+        {/* The page's name (PageTitle); "POS" only while a page has none. */}
+        <div
+          ref={setTitleSlot}
+          className="peer flex min-w-0 flex-1 items-center gap-[6px] empty:hidden"
+        />
+        <div className="mr-auto hidden font-heading text-[24px] leading-none peer-empty:block">
+          POS
+        </div>
         <ConnectionPill variant="topbar" pending={outbox.waiting} />
         <button
           type="button"
@@ -241,15 +257,24 @@ export function AppShell() {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {outbox.needsAttention > 0 && (
-          <Alert variant="warn" className="mx-[16px] mt-[12px] md:mx-[24px]">
-            {outbox.needsAttention === 1
-              ? "1 sale on this device couldn't be saved. It's kept here, and the Owner sees it in the audit log."
-              : `${outbox.needsAttention} sales on this device couldn't be saved. They're kept here, and the Owner sees them in the audit log.`}
-          </Alert>
-        )}
-        <Outlet />
-        <KeepSellReady />
+        {/* One notice area for every page: warnings, errors and information stack here. */}
+        <div
+          ref={noticeRef}
+          aria-label="Notices"
+          role="region"
+          className="flex flex-col gap-[6px] px-[16px] pt-[2px] pb-[4px] empty:hidden"
+        />
+        <PageChromeContext.Provider value={{ title: titleSlot, notices: noticeSlot }}>
+          {outbox.needsAttention > 0 && (
+            <PageNotice variant="warn">
+              {outbox.needsAttention === 1
+                ? "1 sale on this device couldn't be saved. It's kept here, and the Owner sees it in the audit log."
+                : `${outbox.needsAttention} sales on this device couldn't be saved. They're kept here, and the Owner sees them in the audit log.`}
+            </PageNotice>
+          )}
+          <Outlet />
+          <KeepSellReady />
+        </PageChromeContext.Provider>
       </div>
 
       {/* Phone: bottom tabs, once there is more than one place to go */}

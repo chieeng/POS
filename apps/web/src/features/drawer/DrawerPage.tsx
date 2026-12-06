@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
@@ -16,6 +15,7 @@ import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
 import { dayLabel, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 /**
  * Cash drawer (SRS 3.4): open today's drawer and record cash in and out (every role); the
@@ -32,13 +32,11 @@ export function DrawerPage() {
 
   return (
     <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <div className="flex flex-wrap items-start gap-[12px]">
+      <PageTitle>{drawer.data && !session ? 'Open today’s drawer' : 'Cash drawer'}</PageTitle>
+      <div className="flex flex-wrap items-center gap-[12px]">
         <div className="flex-1">
-          <h1 className="text-[30px] leading-[1.1]">
-            {drawer.data && !session ? 'Open today’s drawer' : 'Cash drawer'}
-          </h1>
           {drawer.data && (
-            <p className="mt-[4px] text-[14.5px] text-neutral-700">{dayLabel(drawer.data.today)}</p>
+            <p className="text-[14.5px] text-neutral-700">{dayLabel(drawer.data.today)}</p>
           )}
         </div>
         {isOwner && (
@@ -63,9 +61,9 @@ export function DrawerPage() {
       )}
 
       {drawer.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>The drawer needs internet.</b> Connect and try again.
-        </Alert>
+        </PageNotice>
       ) : drawer.loading || !drawer.data ? (
         <p className="text-neutral-700" role="status">
           Loading…

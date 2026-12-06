@@ -137,7 +137,6 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
             id="unlock-password"
             type="password"
             autoComplete="current-password"
-            autoFocus
             className="min-h-[52px] text-[16px]"
             aria-invalid={!!errors.password || error?.kind === 'wrong-credentials' || undefined}
             aria-describedby={errors.password ? 'unlock-error' : undefined}

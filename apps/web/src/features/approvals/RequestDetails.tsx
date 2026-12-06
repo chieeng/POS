@@ -1,4 +1,5 @@
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
+import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
 import type { RequestContext } from './context';
@@ -13,7 +14,44 @@ interface LineValue {
 
 const lines = (value: unknown): LineValue[] => (Array.isArray(value) ? (value as LineValue[]) : []);
 
-/** What a request asks for, whatever its type. */
+const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya' } as const;
+
+/**
+ * The money row of a void or return. Waiting: the amount is the card's big number, with where
+ * it comes from under it. Answered: "Asked" (pending, rejected, withdrawn) or "Paid back"
+ * (approved), never "from today's drawer" when nothing was paid (the owner, Dec 6, 2026).
+ */
+function MoneyRow({
+  request,
+  amount,
+  method,
+}: {
+  request: ApprovalRequest;
+  amount: number;
+  method: keyof typeof METHODS;
+}) {
+  if (request.status === 'pending') {
+    return method === 'cash' ? (
+      <InfoRow label="Cash back" big note="from today’s drawer">
+        {formatPeso(amount)}
+      </InfoRow>
+    ) : (
+      <InfoRow label="Refund" big note={`${METHODS[method]}, sent back by the Owner`}>
+        {formatPeso(amount)}
+      </InfoRow>
+    );
+  }
+  return (
+    <InfoRow label={request.status === 'approved' ? 'Paid back' : 'Asked'}>
+      {formatPeso(amount)} {METHODS[method]}
+    </InfoRow>
+  );
+}
+
+/**
+ * What a request asks for, whatever its type, as rows of the aligned grid (InfoList): the
+ * same rows in the same order for the same kind of request.
+ */
 export function RequestDetails({
   request,
   context,
@@ -51,81 +89,88 @@ export function RequestDetails({
     };
     const timeIn = asked(request.after.in);
     const timeOut = asked(request.after.out);
+    const note = 'Late, early and overtime are worked out again.';
     return (
-      <div className="flex flex-col gap-[4px] text-[14px]">
+      <>
         {timeIn && (
-          <p>
-            <span className="text-neutral-700">Time in: </span>
+          <InfoRow label="Time in" note={timeOut ? undefined : note}>
             {recorded(day.in)} → <b>{timeIn}</b>
-          </p>
+          </InfoRow>
         )}
         {timeOut && (
-          <p>
-            <span className="text-neutral-700">Time out: </span>
+          <InfoRow label="Time out" note={note}>
             {recorded(day.out)} → <b>{timeOut}</b>
-          </p>
+          </InfoRow>
         )}
-        <p className="text-neutral-700">Late, early and overtime are worked out again.</p>
-      </div>
+      </>
     );
   }
 
   if (request.type === 'sale_return') {
     const ret = returnRefund(request);
-    const method = { cash: 'Cash', gcash: 'GCash', maya: 'Maya' }[ret.method];
+    const unit = (item: (typeof ret.items)[number]) =>
+      item.unit === 'kg' || item.unit === 'L' ? ` ${item.unit}` : '';
+    const conditions = new Set(ret.items.map((item) => item.condition === 'damaged'));
+    const stockText = (damaged: boolean) => (damaged ? 'Damaged' : 'Back to stock');
     return (
-      <div className="flex flex-col gap-[4px] text-[14px] [font-variant-numeric:tabular-nums]">
-        {(ret.late || ret.defective) && (
-          <p className="font-semibold">
-            {ret.late ? 'Past the return window · defective' : 'Defective'}
-          </p>
-        )}
-        <ul className="m-0 flex list-none flex-col gap-[2px] p-0">
+      <>
+        <InfoRow
+          label={ret.items.length > 1 ? 'Items' : 'Item'}
+          note={
+            ret.late || ret.defective
+              ? ret.late
+                ? 'Past the return window · defective'
+                : 'Defective'
+              : undefined
+          }
+        >
           {ret.items.map((item, index) => (
-            <li key={index}>
+            <span key={index} className="block">
               {String(item.name ?? '')} × {formatQty(Number(item.qty ?? 0))}
-              {item.unit === 'kg' || item.unit === 'L' ? ` ${item.unit}` : ''}
-              <span className="text-neutral-700">
-                {' '}
-                · {item.condition === 'damaged' ? 'damaged' : 'back to stock'} ·{' '}
-                {formatPeso(Number(item.refund ?? 0))}
-              </span>
-            </li>
+              {unit(item)}
+              {ret.items.length > 1 && (
+                <span className="text-neutral-700"> · {formatPeso(Number(item.refund ?? 0))}</span>
+              )}
+            </span>
           ))}
-        </ul>
-        <p>
-          <span className="text-neutral-700">
-            {ret.method === 'cash'
-              ? 'Cash back, from today’s drawer: '
-              : `${method}, sent back by the Owner: `}
-          </span>
-          <b>{formatPeso(ret.method === 'cash' ? (ret.cashRefund ?? ret.refund) : ret.refund)}</b>
-        </p>
-      </div>
+        </InfoRow>
+        <InfoRow label="Stock">
+          {conditions.size <= 1
+            ? stockText(conditions.has(true))
+            : ret.items.map((item, index) => (
+                <span key={index} className="block">
+                  {String(item.name ?? '')}: {stockText(item.condition === 'damaged').toLowerCase()}
+                </span>
+              ))}
+        </InfoRow>
+        <MoneyRow
+          request={request}
+          amount={ret.method === 'cash' ? (ret.cashRefund ?? ret.refund) : ret.refund}
+          method={ret.method}
+        />
+      </>
     );
   }
 
   if (request.type === 'sale_void') {
     const { cash, ewallet } = voidRefund(request);
     return (
-      <div className="flex flex-col gap-[4px] text-[14px] [font-variant-numeric:tabular-nums]">
-        <p className="text-[15px]">
-          <b>Void the sale</b> of {formatPeso(Number(request.after.total ?? 0))}: its items go back
-          to stock.
-        </p>
-        {cash > 0 && (
-          <p>
-            <span className="text-neutral-700">Cash back, from today’s drawer: </span>
-            <b>{formatPeso(cash)}</b>
-          </p>
-        )}
-        {ewallet > 0 && (
-          <p>
-            <span className="text-neutral-700">GCash/Maya, sent back by the Owner: </span>
-            <b>{formatPeso(ewallet)}</b>
-          </p>
-        )}
-      </div>
+      <>
+        <InfoRow label="Sale">
+          {formatPeso(Number(request.after.total ?? 0))} · every item back to stock
+        </InfoRow>
+        {cash > 0 && <MoneyRow request={request} amount={cash} method="cash" />}
+        {ewallet > 0 &&
+          (request.status === 'pending' ? (
+            <InfoRow label="Refund" big={cash === 0} note="GCash/Maya, sent back by the Owner">
+              {formatPeso(ewallet)}
+            </InfoRow>
+          ) : (
+            <InfoRow label={request.status === 'approved' ? 'Paid back' : 'Asked'}>
+              {formatPeso(ewallet)} GCash/Maya
+            </InfoRow>
+          ))}
+      </>
     );
   }
 
@@ -134,16 +179,15 @@ export function RequestDetails({
     const qty = Number(request.after.qty);
     const type = String(request.after.type) as AdjustmentType;
     return (
-      <p className="text-[15px]">
-        <b>{ADJUSTMENT_LABELS[type] ?? type}</b>:{' '}
-        <b className={qty < 0 ? 'text-danger-fg' : 'text-accent-2-800'}>
-          {signedQty(qty)} {product?.unit}
-        </b>
-        <span className="text-neutral-700">
-          {' '}
-          · now {product ? formatQty(product.stockQty) : '—'} in stock
-        </span>
-      </p>
+      <>
+        <InfoRow label="Change">
+          <b>{ADJUSTMENT_LABELS[type] ?? type}</b>:{' '}
+          <b className={qty < 0 ? 'text-danger-fg' : 'text-accent-2-800'}>
+            {signedQty(qty)} {product?.unit}
+          </b>
+        </InfoRow>
+        <InfoRow label="Stock">now {product ? formatQty(product.stockQty) : '—'} in stock</InfoRow>
+      </>
     );
   }
 
@@ -157,7 +201,7 @@ export function RequestDetails({
   const deleting = request.after.delete === true;
 
   return (
-    <div className="flex flex-col gap-[8px] text-[14px]">
+    <div className="col-span-2 flex flex-col gap-[8px] text-[14px]">
       {deleting && (
         <p className="text-[15px] font-semibold text-danger-fg">
           Delete this stock-in: every quantity on it comes back out of stock.

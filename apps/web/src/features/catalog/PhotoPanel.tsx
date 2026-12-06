@@ -11,9 +11,12 @@ import { ProductPhoto } from './ProductPhoto';
  * Sales see it only. "Photo added." and the like go to the page's notice line (`onNotice`), so
  * the page clears it with its other notices.
  */
-/** The photo's small text buttons under it, each at least 36 px high. */
+/**
+ * The photo's small text buttons, close under it (the owner, Dec 6, 2026): each tap area is
+ * 44 px high, pulled together by negative margins so the text lines sit tight.
+ */
 const PHOTO_LINK =
-  'h-auto min-h-[36px] justify-start px-0 text-[13px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent';
+  'h-auto min-h-[44px] -my-[8px] justify-start px-0 py-0 text-[13px] leading-[18px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent';
 
 export function PhotoPanel({
   product,
@@ -63,7 +66,7 @@ export function PhotoPanel({
   };
 
   return (
-    <section aria-label="Photo" className="flex flex-col items-start gap-[2px]">
+    <section aria-label="Photo" className="flex flex-col items-start">
       <ProductPhoto
         productId={product.id}
         photoKey={product.photoKey}

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -33,6 +33,8 @@ import {
   type ReturnPick,
 } from './returns';
 import { describeVoidError, requestSaleVoid, VOID_BLOCKED, voidAmounts, voidSale } from './void';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 const when = (at: Date) =>
   at.toLocaleString('en-PH', {
@@ -78,32 +80,20 @@ export function SaleDetailPage() {
 
   return (
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
-      <div className="flex items-center gap-[10px]">
-        <Link
-          to="/sales"
-          aria-label={isOwner ? 'Back to sales history' : 'Back to my sales'}
-          className="grid size-11 flex-none place-items-center rounded-[12px] border border-divider bg-surface text-text"
-        >
-          <ArrowLeft size={20} strokeWidth={ICON_STROKE} aria-hidden />
-        </Link>
-        {state.kind === 'ready' && (
-          <span className="flex min-w-0 flex-col leading-[1.2]">
-            <h1 className="text-[18px] font-bold">Sale · {when(state.sale.madeAt)}</h1>
-            <span className="text-[13px] break-all text-neutral-700">{state.sale.receiptNo}</span>
-          </span>
-        )}
-      </div>
+      <PageTitle backTo="/sales" backLabel={isOwner ? 'Back to sales history' : 'Back to my sales'}>
+        {state.kind === 'ready' ? `Sale · ${when(state.sale.madeAt)}` : 'Sale'}
+      </PageTitle>
 
       {state.kind === 'loading' ? (
         <p role="status" className="text-neutral-700">
           Loading…
         </p>
       ) : state.kind === 'error' ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           {state.notFound
             ? 'This sale isn’t in your history. Staff see their own sales of the last 30 days.'
             : 'This sale needs internet. Connect and try again.'}
-        </Alert>
+        </PageNotice>
       ) : (
         <>
           <Detail sale={state.sale} isOwner={isOwner} />
@@ -130,19 +120,31 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
   const cash = sale.payments.find((payment) => payment.method === 'cash');
   return (
     <>
-      <div className="flex flex-wrap items-center gap-[8px] text-[13.5px] text-neutral-700">
-        {isOwner && <span>{sale.salesperson}</span>}
-        {sale.status === 'voided' && <StatusBadge tone="danger">Voided</StatusBadge>}
-        {sale.status === 'completed' && sale.returns.length > 0 && (
-          <StatusBadge tone="pending">
-            {sale.lines.every((line) => line.returnedQty >= line.qty)
-              ? 'Returned'
-              : 'Part returned'}
-          </StatusBadge>
+      {/* The sale's details as aligned rows (the owner, Dec 6, 2026). */}
+      <InfoList className="px-[4px]">
+        <InfoRow label="Receipt">
+          <span className="break-all">{sale.receiptNo}</span>
+        </InfoRow>
+        {isOwner && <InfoRow label="Sold by">{sale.salesperson}</InfoRow>}
+        {(sale.status === 'voided' ||
+          sale.status === 'corrected' ||
+          (sale.status === 'completed' && sale.returns.length > 0)) && (
+          <InfoRow label="Status">
+            {sale.status === 'voided' && <StatusBadge tone="danger">Voided</StatusBadge>}
+            {sale.status === 'completed' && sale.returns.length > 0 && (
+              <StatusBadge tone="pending">
+                {sale.lines.every((line) => line.returnedQty >= line.qty)
+                  ? 'Returned'
+                  : 'Part returned'}
+              </StatusBadge>
+            )}
+            {sale.status === 'corrected' && <StatusBadge tone="pending">Corrected</StatusBadge>}
+          </InfoRow>
         )}
-        {sale.status === 'corrected' && <StatusBadge tone="pending">Corrected</StatusBadge>}
-        {sale.madeOffline && <span>Made offline, reached the store {when(sale.syncedAt)}</span>}
-      </div>
+        {sale.madeOffline && (
+          <InfoRow label="Offline">Made offline, reached the store {when(sale.syncedAt)}</InfoRow>
+        )}
+      </InfoList>
 
       <section
         aria-label="Items"

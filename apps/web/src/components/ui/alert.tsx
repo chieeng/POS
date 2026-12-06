@@ -5,14 +5,15 @@ import * as React from 'react';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
 const alertVariants = cva(
-  'flex items-start gap-[10px] rounded-[12px] px-4 py-3 text-[14px] leading-[1.4]',
+  // One style for every notice (the owner, Dec 6, 2026): a line with its action at the right.
+  'flex min-h-[44px] items-center gap-[10px] rounded-[12px] px-[12px] py-[8px] text-[13.5px] leading-[1.4]',
   {
     variants: {
       variant: {
         danger: 'bg-danger-bg text-danger-fg',
         warn: 'bg-warn-bg text-warn-fg',
-        offline: 'bg-pending-bg text-pending-fg',
-        // A neutral notice, e.g. "This will be sent to the Owner for approval."
+        // Grey is information: offline, a new version ready, a neutral note.
+        offline: 'bg-neutral-200 text-text',
         info: 'bg-neutral-200 text-text',
       },
     },
@@ -26,7 +27,7 @@ export interface AlertProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof alertVariants> {
   /** Replaces the variant's icon. */
   icon?: LucideIcon;
-  /** A button under the message, such as Retry. */
+  /** The notice's action, at the right end: Retry, Show, Open. */
   action?: React.ReactNode;
 }
 
@@ -36,18 +37,16 @@ export function Alert({ className, variant, icon, action, children, ...props }: 
   const role = variant === 'info' ? 'status' : 'alert';
   return (
     <div role={role} className={cn(alertVariants({ variant }), className)} {...props}>
-      <Icon size={18} strokeWidth={ICON_STROKE} className="mt-px flex-none" aria-hidden />
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-[10px]">
-        <span className="w-full">{children}</span>
-        {action}
-      </div>
+      <Icon size={17} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
+      <span className="min-w-0 flex-1">{children}</span>
+      {action && <span className="-my-[6px] flex flex-none items-center">{action}</span>}
     </div>
   );
 }
 
 /**
- * The Retry-style button inside an Alert: outlined in the alert's own color. With `asChild` it
- * styles a link instead, such as "Open the correction".
+ * The action at the right of a notice (Retry, Show): bold underlined text in the notice's own
+ * colour, so it reads as tappable. With `asChild` it styles a link, such as "Open".
  */
 export function AlertAction({
   className,
@@ -60,7 +59,7 @@ export function AlertAction({
     <Comp
       type={asChild ? undefined : type}
       className={cn(
-        'inline-flex min-h-11 items-center gap-1.5 rounded-[12px] border border-current px-4 font-body text-[14px] font-bold text-current no-underline hover:bg-text/7 disabled:cursor-not-allowed disabled:opacity-45',
+        'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[8px] bg-transparent px-[6px] font-body text-[13.5px] font-bold whitespace-nowrap text-current underline underline-offset-[3px] hover:bg-text/7 disabled:cursor-not-allowed disabled:opacity-45',
         className,
       )}
       {...props}

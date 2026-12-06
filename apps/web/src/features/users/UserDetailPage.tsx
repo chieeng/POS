@@ -28,6 +28,7 @@ import { OwnClockIn } from './OwnClockIn';
 import { ResetLinkPanel } from './ResetLinkPanel';
 import { editUserSchema, STAFF_ROLE_OPTIONS, type EditUserValues } from './schemas';
 import { RoleTag, StatusTag } from './UsersPage';
+import { PageNotice } from '@/components/page-chrome';
 
 type Pending =
   | { kind: 'role'; role: Role }
@@ -55,7 +56,7 @@ export function UserDetailPage() {
   return (
     <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader
-        title={<span className="font-body text-[15px] text-neutral-700">Users</span>}
+        title={user?.displayName ?? 'User'}
         backTo="/settings/users"
         backLabel="Back to users"
         alwaysBack
@@ -65,7 +66,7 @@ export function UserDetailPage() {
           Loading…
         </p>
       ) : !user ? (
-        <Alert variant="warn">This user was not found.</Alert>
+        <PageNotice variant="warn">This user was not found.</PageNotice>
       ) : (
         <UserDetail
           key={user.uid}

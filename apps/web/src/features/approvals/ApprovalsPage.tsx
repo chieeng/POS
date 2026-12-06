@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,7 +11,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ProductPhoto } from '@/features/catalog/ProductPhoto';
 import { useUsers } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
 import { useSession } from '@/stores/session';
@@ -27,8 +25,8 @@ import {
   type ApprovalRequest,
 } from './data';
 import { useRequestContext } from './context';
-import { RequestDetails } from './RequestDetails';
-import { StatusTag } from './StatusTag';
+import { RequestCard } from './RequestCard';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 type Decision = { request: ApprovalRequest; approve: boolean } | null;
 
@@ -119,12 +117,9 @@ export function ApprovalsPage() {
   return (
     <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {/* Round 3: each waiting request is one raised decision card; decided ones are rows. */}
-      <div className="flex items-baseline gap-[10px]">
-        <h1 className="flex-1 text-[24px]">Approvals</h1>
-        {!loading && !requests.error && (
-          <span className="text-[14px] text-neutral-700">{pending.length} waiting</span>
-        )}
-      </div>
+      <PageTitle detail={!loading && !requests.error ? `${pending.length} waiting` : undefined}>
+        Approvals
+      </PageTitle>
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
@@ -132,9 +127,9 @@ export function ApprovalsPage() {
       )}
 
       {requests.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the requests.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -150,65 +145,51 @@ export function ApprovalsPage() {
                 const outdated = context.outdated(request);
                 const title = context.title(request);
                 return (
-                  <li
+                  <RequestCard
                     key={request.id}
-                    className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
-                  >
-                    <div className="flex items-center gap-[12px]">
-                      {request.productId && (
-                        <ProductPhoto
-                          productId={request.productId}
-                          photoKey={context.productById.get(request.productId)?.photoKey}
-                          size={200}
-                          className="size-[44px] rounded-[12px]"
-                        />
-                      )}
-                      <div className="flex min-w-0 flex-col gap-[2px]">
-                        <span className="text-[13px] text-neutral-700">
-                          {nameOf(request.requestedBy)} · {formatWhen(request.createdAt)}
-                        </span>
-                        <Link to={title.to} className="text-[16px] font-bold">
-                          {title.label}
-                        </Link>
+                    request={request}
+                    context={context}
+                    outdated={outdated}
+                    waiting
+                    top={`${nameOf(request.requestedBy)} · ${formatWhen(request.createdAt)}`}
+                    sub=""
+                    notice={
+                      outdated && (
+                        <Alert variant="warn">
+                          <span>
+                            <b>Outdated:</b>{' '}
+                            {request.type === 'stock_in_correction'
+                              ? 'this stock-in was corrected since this request.'
+                              : 'the product changed since this request.'}{' '}
+                            It can only be rejected; {nameOf(request.requestedBy)} can make a new
+                            one.
+                          </span>
+                        </Alert>
+                      )
+                    }
+                    footer={
+                      <div className="grid grid-cols-2 gap-[8px] pt-[6px]">
+                        <Button
+                          needsInternet
+                          className="min-h-[48px] w-full px-[16px]"
+                          disabled={outdated}
+                          onClick={() => open(request, true)}
+                          aria-label={`Approve: ${title.label}`}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          needsInternet
+                          variant="secondary"
+                          className="min-h-[48px] w-full border-transparent bg-neutral-200 px-[16px]"
+                          onClick={() => open(request, false)}
+                          aria-label={`Reject: ${title.label}`}
+                        >
+                          Reject
+                        </Button>
                       </div>
-                    </div>
-                    {outdated && (
-                      <Alert variant="warn">
-                        <span>
-                          <b>Outdated:</b>{' '}
-                          {request.type === 'stock_in_correction'
-                            ? 'this stock-in was corrected since this request.'
-                            : 'the product changed since this request.'}{' '}
-                          It can only be rejected; {nameOf(request.requestedBy)} can make a new one.
-                        </span>
-                      </Alert>
-                    )}
-                    <RequestDetails request={request} context={context} outdated={outdated} />
-                    <p className="m-0 rounded-[12px] bg-neutral-200 px-[14px] py-[10px] text-[14px] [overflow-wrap:anywhere]">
-                      <span className="text-neutral-700">Reason: </span>
-                      {request.reason}
-                    </p>
-                    <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-[8px]">
-                      <Button
-                        needsInternet
-                        className="min-h-[48px] w-full px-[16px]"
-                        disabled={outdated}
-                        onClick={() => open(request, true)}
-                        aria-label={`Approve: ${title.label}`}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        needsInternet
-                        variant="secondary"
-                        className="min-h-[48px] w-full border-transparent bg-neutral-200 px-[16px]"
-                        onClick={() => open(request, false)}
-                        aria-label={`Reject: ${title.label}`}
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  </li>
+                    }
+                  />
                 );
               })}
             </ul>
@@ -218,27 +199,20 @@ export function ApprovalsPage() {
             <>
               <h2 className="mt-[6px] text-[13.5px] font-bold text-neutral-700">Decided</h2>
               <ul className="m-0 flex list-none flex-col p-0">
-                {decided.map((request) => {
-                  return (
-                    <li
-                      key={request.id}
-                      className="flex min-h-[56px] flex-col justify-center gap-[3px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
-                    >
-                      <span className="flex flex-wrap items-center gap-[8px]">
-                        <b>{context.title(request).label}</b>
-                        <StatusTag status={request.status} />
-                      </span>
-                      <span className="text-[12.5px] text-neutral-700">
-                        {nameOf(request.requestedBy)} asked {formatWhen(request.createdAt)}
-                        {request.decidedAt &&
-                          ` · ${request.status === 'withdrawn' ? 'withdrawn' : `by ${nameOf(request.decidedBy)}`} ${formatWhen(request.decidedAt)}`}
-                      </span>
-                      {request.ownerNote && (
-                        <span className="text-[13px]">Note: {request.ownerNote}</span>
-                      )}
-                    </li>
-                  );
-                })}
+                {decided.map((request) => (
+                  <RequestCard
+                    key={request.id}
+                    request={request}
+                    context={context}
+                    outdated={false}
+                    waiting={false}
+                    sub={`${nameOf(request.requestedBy)} asked ${formatWhen(request.createdAt)}${
+                      request.decidedAt
+                        ? ` · ${request.status === 'withdrawn' ? 'withdrawn' : `by ${nameOf(request.decidedBy)}`} ${formatWhen(request.decidedAt)}`
+                        : ''
+                    }`}
+                  />
+                ))}
               </ul>
             </>
           )}

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NeedsALookCard } from './NeedsALookCard';
@@ -60,6 +61,8 @@ describe('Needs a look on the Owner home (SEC-14)', () => {
       },
     ];
     renderCard();
+    // One short row on the home; it opens the list (the owner, Dec 6, 2026).
+    await userEvent.setup().click(await screen.findByRole('button', { name: '3 security alerts' }));
     const card = within(await screen.findByRole('region', { name: 'Needs a look · 3' }));
     expect(card.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Test Two asked for 3 voids or returns on Sun, Nov 29.Sun, Nov 29, 5:40 PM',

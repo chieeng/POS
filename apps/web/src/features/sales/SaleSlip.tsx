@@ -8,6 +8,7 @@ import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import type { Slip } from './checkout';
+import { PageTitle } from '@/components/page-chrome';
 
 const when = (date: Date) =>
   date.toLocaleString('en-PH', {
@@ -44,7 +45,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
       className="mx-auto grid w-full max-w-[480px] content-start gap-[14px] px-[16px] pt-[6px] pb-[24px] md:max-w-[900px] md:grid-cols-[minmax(0,1fr)_minmax(0,400px)] md:gap-[32px] md:pt-[32px]"
     >
       <div className="flex flex-col gap-[14px]">
-        <h1 className="text-[24px] md:text-[28px]">Sale complete</h1>
+        <PageTitle>Sale complete</PageTitle>
         <div className="flex flex-col items-center gap-[2px] rounded-[16px] bg-surface px-[18px] py-[24px] text-center shadow-[var(--shadow-md)]">
           {slip.change > 0 ? (
             <>

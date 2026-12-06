@@ -31,6 +31,7 @@ import {
   type ClockKind,
   type ClockState,
 } from './clock';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 /** "Fri, Nov 27", store time. */
 const shortDay = (at: Date) =>
@@ -70,7 +71,7 @@ export function AttendancePage() {
         isOwner ? 'max-w-[1180px]' : 'max-w-[560px]',
       )}
     >
-      <h1 className="text-[22px] md:text-[26px]">{isOwner ? 'Attendance' : 'My attendance'}</h1>
+      <PageTitle>{isOwner ? 'Attendance' : 'My attendance'}</PageTitle>
       {/* The Owner's board doesn't wait for their own clock. */}
       {state.loading && !isOwner ? (
         <p role="status" className="text-neutral-700">
@@ -360,12 +361,12 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         </p>
       )}
       {state.refused && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           Your {state.refused.kind === 'clock_in' ? 'time in' : 'time out'} of{' '}
           {refusedWhen(state.refused.at)}, saved on this phone, wasn’t counted.{' '}
           {state.refused.reason} If that day’s times are wrong, tap Fix on that day
           {compact ? ' on the Attendance page.' : ' below.'}
-        </Alert>
+        </PageNotice>
       )}
 
       <Dialog open={confirmOut} onOpenChange={(next) => !busy && setConfirmOut(next)}>

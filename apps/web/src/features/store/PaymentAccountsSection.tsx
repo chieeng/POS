@@ -19,6 +19,7 @@ import {
   type PaymentAccount,
 } from './data';
 import { paymentAccountSchema, type PaymentAccountValues } from './schemas';
+import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -71,9 +72,9 @@ export function PaymentAccountsSection() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {accounts.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the accounts.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : accounts.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

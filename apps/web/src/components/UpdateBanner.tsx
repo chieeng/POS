@@ -1,7 +1,10 @@
 import { RefreshCw } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useOutboxCounts } from '@/features/outbox/useOutboxCounts';
 import { ICON_STROKE } from '@/lib/utils';
+import { useNoticeSlot } from './notice-slot';
+import { Alert, AlertAction } from './ui/alert';
 
 // How often an open app looks for a new version, so a phone left on all day still updates.
 export const UPDATE_CHECK_MS = 60 * 60 * 1000;
@@ -26,8 +29,26 @@ export function UpdateBanner() {
   });
   const outbox = useOutboxCounts();
   const unsent = outbox.waiting + outbox.needsAttention;
+  const slot = useNoticeSlot();
 
   if (!needRefresh) return null;
+  // Signed in: a grey line in the page's notice area, like every other notice (Dec 6, 2026).
+  if (slot) {
+    return createPortal(
+      <Alert
+        variant="info"
+        icon={RefreshCw}
+        action={
+          unsent > 0 ? undefined : (
+            <AlertAction onClick={() => void updateServiceWorker(true)}>Reload</AlertAction>
+          )
+        }
+      >
+        {unsent > 0 ? 'New version ready · after your sales are sent' : 'New version ready'}
+      </Alert>,
+      slot,
+    );
+  }
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-50 mx-auto flex max-w-[480px] px-[8px] pt-[6px]">
       <div

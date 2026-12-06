@@ -31,6 +31,7 @@ import {
   type StoreDetailsValues,
   type StoreLocationValues,
 } from './schemas';
+import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -117,9 +118,9 @@ export function StoreSettingsPage() {
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Store" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the store settings.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -538,12 +539,12 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         Store location for clock-in
       </h2>
       {!isSet && (
-        <Alert variant="warn">
+        <PageNotice variant="warn">
           <span>
             <b>Store location not set.</b> The location check at clock-in is off until you set it.
             Use your current location while you are inside the store, or type the coordinates.
           </span>
-        </Alert>
+        </PageNotice>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
 

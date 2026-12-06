@@ -33,6 +33,8 @@ import { toFields } from './helpers';
 import { HistorySheet } from './HistorySheet';
 import { PhotoPanel } from './PhotoPanel';
 import { ProductForm } from './ProductForm';
+import { PageNotice } from '@/components/page-chrome';
+import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 /**
  * Products > one product (SRS 3.2). Everyone sees the details and the photo. The Owner edits, changes the
@@ -47,9 +49,9 @@ export function ProductDetailPage() {
   return (
     <div className="flex max-w-[640px] flex-col gap-[14px]">
       {products.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the product.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -57,7 +59,7 @@ export function ProductDetailPage() {
       ) : !product ? (
         <>
           <PageHeader title="Product" backTo="/products" backLabel="Back to products" alwaysBack />
-          <Alert variant="danger">This product was not found.</Alert>
+          <PageNotice variant="danger">This product was not found.</PageNotice>
         </>
       ) : (
         <ProductDetail product={product} />
@@ -134,7 +136,9 @@ function ProductDetail({ product }: { product: Product }) {
       </PageHeader>
       {/* One line for the page instead of "Needs internet" under each button (Dec 3). */}
       {!online && (role === 'owner' || role === 'special_sales') && (
-        <Alert variant="offline">Offline · editing, photos and stock requests need internet</Alert>
+        <PageNotice variant="offline">
+          Offline · editing, photos and stock requests need internet
+        </PageNotice>
       )}
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
@@ -208,20 +212,19 @@ function ProductDetail({ product }: { product: Product }) {
             </span>
           </div>
           {(lowStock || outOfStock) && (
-            <Alert variant={outOfStock ? 'danger' : 'warn'}>
+            <PageNotice variant={outOfStock ? 'danger' : 'warn'}>
               {outOfStock ? 'Out of stock' : 'Low stock'}
               {product.reorderLevel > 0 &&
                 ` · reorder at ${qtyWithUnit(product.reorderLevel, product.unit)}`}
-            </Alert>
+            </PageNotice>
           )}
-          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[8px] border-t border-divider pt-[12px] text-[14.5px]">
+          <InfoList className="border-t border-divider pt-[12px]">
             {facts.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-neutral-700">{label}</dt>
-                <dd className="m-0 font-semibold [overflow-wrap:anywhere]">{value}</dd>
-              </div>
+              <InfoRow key={label} label={label} className="font-semibold">
+                {value}
+              </InfoRow>
             ))}
-          </dl>
+          </InfoList>
         </section>
       )}
 

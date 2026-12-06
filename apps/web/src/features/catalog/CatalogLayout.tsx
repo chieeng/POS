@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { PageTitle } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
@@ -32,41 +33,46 @@ export function CatalogLayout() {
     <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {showTabs && (
         <>
-          {/* Round 3: the page's one main action, "+ Add", sits by the title (list only). */}
-          <div className="flex items-center gap-[10px]">
-            <h1 className="flex-1 text-[28px] md:text-[30px]">Products</h1>
+          <PageTitle>Products</PageTitle>
+          {/* The tabs scroll in one row; the page's Add is a "+" pinned at its right end
+              (the owner, Dec 6, 2026). */}
+          <div className="flex items-center gap-[8px]">
+            {tabs.length > 1 && (
+              <nav
+                // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.
+                aria-label="Products"
+                className="-ml-[16px] flex min-w-0 flex-1 gap-[6px] overflow-x-auto pl-[16px] [scrollbar-width:none]"
+              >
+                {tabs.map(({ to, label, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-[40px] flex-none items-center rounded-full px-[16px] text-[14px] whitespace-nowrap text-text no-underline',
+                        isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
+                      )
+                    }
+                  >
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
             {atList && manages && (
-              <Button needsInternet asChild className="min-h-[44px] px-[16px]">
+              <Button
+                needsInternet
+                asChild
+                size="icon"
+                className="ml-auto size-[44px] flex-none rounded-full"
+              >
                 <Link to="/products/new" aria-label="Add product">
-                  <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-                  Add
+                  <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
                 </Link>
               </Button>
             )}
           </div>
-          {tabs.length > 1 && (
-            <nav
-              // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.
-              aria-label="Products"
-              className="-mx-[16px] flex gap-[6px] overflow-x-auto px-[16px] [scrollbar-width:none]"
-            >
-              {tabs.map(({ to, label, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-[40px] flex-none items-center rounded-full px-[16px] text-[14px] whitespace-nowrap text-text no-underline',
-                      isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
-                    )
-                  }
-                >
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          )}
         </>
       )}
       <Outlet />

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BranchContext, type BranchSettings } from '@/features/store/data';
 import { FeaturesPage } from './FeaturesPage';
@@ -15,7 +16,9 @@ const branch = (features: BranchSettings['features'] = {}) =>
 const renderPage = (features?: BranchSettings['features']) =>
   render(
     <BranchContext.Provider value={{ data: [branch(features)], loading: false, error: false }}>
-      <FeaturesPage />
+      <MemoryRouter>
+        <FeaturesPage />
+      </MemoryRouter>
     </BranchContext.Provider>,
   );
 

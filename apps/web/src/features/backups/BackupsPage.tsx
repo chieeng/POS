@@ -1,6 +1,6 @@
-import { Alert } from '@/components/ui/alert';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { backupStatus, describeDaysAgo, formatBackupTime, useBackups } from './data';
+import { PageNotice } from '@/components/page-chrome';
 
 /**
  * Settings > Backups (SYS-04), read-only. Backups are made and kept by the developer who
@@ -16,9 +16,9 @@ export function BackupsPage() {
       <PageHeader title="Backups" backTo="/settings" backLabel="Back to settings" />
 
       {backups.error && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the backups.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       )}
 
       {backups.loading ? (

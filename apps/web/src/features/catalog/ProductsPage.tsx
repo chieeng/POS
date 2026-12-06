@@ -1,7 +1,7 @@
 import { Download, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
@@ -16,6 +16,7 @@ import { useCategories, useProducts } from './data';
 import { exportProducts } from './export';
 import { matchesSearch, selectClass } from './helpers';
 import { ProductPhoto } from './ProductPhoto';
+import { PageNotice } from '@/components/page-chrome';
 
 // Rows drawn at a time; the search still covers every product (NFR-01: 10,000 products).
 export const PRODUCTS_PAGE = 100;
@@ -99,7 +100,7 @@ export function ProductsPage() {
             placeholder="Name or SKU"
             value={search}
             onChange={(event) => setParam('q', event.target.value)}
-            className="min-h-[46px] border-transparent bg-neutral-200 pl-[40px] text-[15px]"
+            className="min-h-[46px] bg-surface pl-[40px] text-[15px]"
           />
         </div>
         <Button
@@ -168,31 +169,24 @@ export function ProductsPage() {
       {exportError && <Alert variant="danger">{exportError}</Alert>}
       {/* What needs a look, in one line; "Show" filters to it. */}
       {lowCount > 0 && !lowOnly && (
-        <Alert variant="warn">
-          <span className="flex w-full items-center gap-[8px]">
-            <b>{lowCount} low or out of stock</b>
-            <span className="flex-1" />
-            <button
-              type="button"
-              onClick={() => setParam('low', '1')}
-              className="cursor-pointer bg-transparent p-0 font-bold text-current underline underline-offset-[3px]"
-            >
-              Show
-            </button>
-          </span>
-        </Alert>
+        <PageNotice
+          variant="warn"
+          action={<AlertAction onClick={() => setParam('low', '1')}>Show</AlertAction>}
+        >
+          <b>{lowCount} low or out of stock</b>
+        </PageNotice>
       )}
 
       {products.savedAt && (
-        <Alert variant="offline">
+        <PageNotice variant="offline">
           Offline. Showing the product list saved on this device, last updated{' '}
           {formatWhen(products.savedAt)}.
-        </Alert>
+        </PageNotice>
       )}
       {products.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

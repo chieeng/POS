@@ -45,6 +45,7 @@ import {
   type PersonDay,
   type Totals,
 } from './report';
+import { PageNotice } from '@/components/page-chrome';
 
 /** Two views (Round 3): Today and Days. Fixing a day opens from a row's "Fix ›" or "Fix a day". */
 const TABS = [
@@ -123,9 +124,9 @@ function Loading() {
 
 function NeedsInternet() {
   return (
-    <Alert variant="danger">
+    <PageNotice variant="danger">
       <b>Attendance needs internet.</b> Connect and try again.
-    </Alert>
+    </PageNotice>
   );
 }
 
