@@ -171,8 +171,8 @@ release):**
 
 - S1. Held sales: decided Dec 7, 2026 (SRS POS-05): on the phone only, at most 10, deleted on
   sign-out, so no one else finishes it.
-- S2. Physical count: a blind count (like the drawer) or showing the expected stock?
-  Recommended: blind.
+- S2. Physical count: decided Dec 7, 2026 (SRS INV-07): blind; the differences show only to the
+  Owner in the request.
 - S3. CSV import: the columns of the go-live product sheet (GO-LIVE.md) are used.
 
 ## Other open questions from the SRS (wait for the demo and the accountant)
