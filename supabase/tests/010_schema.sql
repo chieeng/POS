@@ -74,8 +74,8 @@ select is(
     from information_schema.role_table_grants
     where table_schema = 'public' and grantee = 'authenticated'
   ),
-  'approval_requests:SELECT attendance:SELECT audit_logs:SELECT backup_log:SELECT branches:SELECT categories:SELECT deals:SELECT devices:SELECT discounts:SELECT drawer_entries:SELECT drawer_sessions:SELECT payment_accounts:SELECT price_changes:SELECT product_costs:SELECT products:SELECT profiles:SELECT returns:SELECT sale_items:SELECT sale_payments:SELECT sales:SELECT stock_adjustments:SELECT stock_movements:SELECT stock_receipt_items:SELECT stock_receipts:SELECT suppliers:SELECT',
-  'authenticated has table-wide SELECT on twenty-three tables and nothing else'
+  'approval_requests:SELECT attendance:SELECT audit_logs:SELECT backup_log:SELECT branches:SELECT cash_advances:SELECT categories:SELECT deals:SELECT devices:SELECT discounts:SELECT drawer_entries:SELECT drawer_sessions:SELECT pay_rates:SELECT payment_accounts:SELECT price_changes:SELECT product_costs:SELECT products:SELECT profiles:SELECT returns:SELECT sale_items:SELECT sale_payments:SELECT sales:SELECT stock_adjustments:SELECT stock_movements:SELECT stock_receipt_items:SELECT stock_receipts:SELECT suppliers:SELECT',
+  'authenticated has table-wide SELECT on twenty-five tables and nothing else'
 );
 
 select is(

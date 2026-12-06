@@ -8,14 +8,16 @@ select tests.fixture();
 -- ---- The switch ------------------------------------------------------------------------------------
 select is(tests.message('owner', format('select public.set_daily_rate(%L, 500)', tests.uid('sales'))),
   'feature_off', 'with the Payroll switch off, no rate can be set');
-select is(tests.message('owner', format($$select public.add_cash_advance(%L, 1000, private.manila_today(), 'Rent')$$,
-  tests.uid('sales'))), 'feature_off', 'nor an advance recorded');
+select is(tests.message('owner', format($$select public.add_cash_advance(%L, 1000, %L, 'Rent')$$,
+  tests.uid('sales'), private.manila_today())), 'feature_off', 'nor an advance recorded');
 select is(tests.run('owner', $$select public.set_feature('payroll', true)$$), 'ok 1', 'the Owner turns Payroll on');
 
 -- ---- Daily rates ------------------------------------------------------------------------------------
 select is(tests.run(caller, format('select public.set_daily_rate(%L, 500)', tests.uid('sales'))), '42501',
   caller || ' cannot set a daily rate')
-from unnest(array['sales', 'special', 'owner_aal1', 'deactivated', 'no_profile', 'other_owner', 'anon']) as caller;
+from unnest(array['sales', 'special', 'owner_aal1', 'deactivated', 'no_profile', 'anon']) as caller;
+select is(tests.message('other_owner', format('select public.set_daily_rate(%L, 500)', tests.uid('sales'))), 'feature_off',
+  'another store''s Owner is refused too (Payroll is off there, and the person is not theirs)');
 
 select is(tests.run('owner', format('select public.set_daily_rate(%L, 500)', tests.uid('sales'))), 'ok 1',
   'the Owner sets Sales'' daily rate to ₱500.00');
@@ -57,31 +59,31 @@ select is(tests.run('owner', format('insert into public.pay_rates (user_id, bran
   tests.uid('former'), 'tmain', tests.uid('owner'))), '42501', 'nor insert one');
 
 -- ---- Cash advances (vale) ---------------------------------------------------------------------------
-select is(tests.run(caller, format($$select public.add_cash_advance(%L, 1000, private.manila_today(), 'Rent')$$,
-  tests.uid('sales'))), '42501', caller || ' cannot record an advance')
-from unnest(array['sales', 'special', 'owner_aal1', 'other_owner']) as caller;
+select is(tests.run(caller, format($$select public.add_cash_advance(%L, 1000, %L, 'Rent')$$,
+  tests.uid('sales'), private.manila_today())), '42501', caller || ' cannot record an advance')
+from unnest(array['sales', 'special', 'owner_aal1']) as caller;
 
-select is(tests.run('owner', format($$select public.add_cash_advance(%L, 1000, private.manila_today() - 3, 'Rent', 500)$$,
-  tests.uid('sales'))), 'ok 1', 'the Owner records a ₱1,000.00 advance for Sales, ₱500.00 per run');
-select is(tests.run('owner', format($$select public.add_cash_advance(%L, 250.75, private.manila_today(), '  Medicine  ')$$,
-  tests.uid('special'))), 'ok 1', 'and a ₱250.75 advance for Special Sales, all in the next run');
+select is(tests.run('owner', format($$select public.add_cash_advance(%L, 1000, %L, 'Rent', 500)$$,
+  tests.uid('sales'), private.manila_today() - 3)), 'ok 1', 'the Owner records a ₱1,000.00 advance for Sales, ₱500.00 per run');
+select is(tests.run('owner', format($$select public.add_cash_advance(%L, 250.75, %L, '  Medicine  ')$$,
+  tests.uid('special'), private.manila_today())), 'ok 1', 'and a ₱250.75 advance for Special Sales, all in the next run');
 select is((select note || ' ' || amount || ' ' || coalesce(per_run::text, 'all') from public.cash_advances
   where user_id = tests.uid('special')), 'Medicine 250.75 all', 'the note is trimmed; no per-run amount means all at once');
 
-select is(tests.run('owner', format('select public.add_cash_advance(%L, %s, %s, %L, %s)', tests.uid('sales'),
-  amount, given_on, note, per_run)), '22023', 'refused: ' || why)
+select is(tests.run('owner', format('select public.add_cash_advance(%L, %s, %L, %L, %s)', tests.uid('sales'),
+  amount, private.manila_today() + days, note, per_run)), '22023', 'refused: ' || why)
 from (values
-  ('0', 'private.manila_today()', 'Rent', 'null', 'a zero amount'),
-  ('100.001', 'private.manila_today()', 'Rent', 'null', 'a part of a centavo'),
-  ('1000000.01', 'private.manila_today()', 'Rent', 'null', 'more than ₱1,000,000'),
-  ('100', 'private.manila_today() + 1', 'Rent', 'null', 'a day in the future'),
-  ('100', 'private.manila_today() - 367', 'Rent', 'null', 'more than a year ago'),
-  ('100', 'private.manila_today()', '   ', 'null', 'no note'),
-  ('100', 'private.manila_today()', 'Rent', '150', 'more per run than the advance'),
-  ('100', 'private.manila_today()', 'Rent', '0', 'a zero per-run amount')
-) as t (amount, given_on, note, per_run, why);
-select is(tests.message('owner', format($$select public.add_cash_advance(%L, 100, private.manila_today(), 'Rent')$$,
-  tests.uid('owner'))), 'not_found', 'the Owner gets no advance through payroll');
+  ('0', 0, 'Rent', 'null', 'a zero amount'),
+  ('100.001', 0, 'Rent', 'null', 'a part of a centavo'),
+  ('1000000.01', 0, 'Rent', 'null', 'more than ₱1,000,000'),
+  ('100', 1, 'Rent', 'null', 'a day in the future'),
+  ('100', -367, 'Rent', 'null', 'more than a year ago'),
+  ('100', 0, '   ', 'null', 'no note'),
+  ('100', 0, 'Rent', '150', 'more per run than the advance'),
+  ('100', 0, 'Rent', '0', 'a zero per-run amount')
+) as t (amount, days, note, per_run, why);
+select is(tests.message('owner', format($$select public.add_cash_advance(%L, 100, %L, 'Rent')$$,
+  tests.uid('owner'), private.manila_today())), 'not_found', 'the Owner gets no advance through payroll');
 
 select is(tests.rows('owner', 'select * from public.cash_advances'), 2::bigint, 'the Owner reads both advances');
 select is(tests.rows(caller, 'select * from public.cash_advances'), 0::bigint, caller || ' reads no advance')
