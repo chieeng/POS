@@ -53,7 +53,9 @@ Dec 14.
 
 ## Release
 
-1. [ ] Claude opens the release pull request from `dev` to `main` (title like "Release v1.4.0:
+1. [ ] When the owner says the checks passed, Claude cuts `release/v1.4.0` from `dev` (the
+       owner's decision of Dec 7, 2026; trial-week fixes then go into both it and `dev`) and
+       opens the release pull request from `release/v1.4.0` to `main` (title like "Release v1.4.0:
        steps 7-11"), with the v1.4.0 section of [RELEASE-NOTES.md](RELEASE-NOTES.md). Claude
        never merges it.
 2. [ ] The owner merges it once CI is green. Cloudflare Pages publishes `main` at once.

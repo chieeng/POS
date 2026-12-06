@@ -157,8 +157,12 @@ POS and inventory web app for one retail store, about 20 users on their own phon
 - One small PR at a time. Pace: don't start a new PR while 2 or more of Claude's PRs (from
   either session; Dependabot doesn't count) are waiting to be merged. Stop, give the reviewer
   hand-off, and wait for the owner.
-- Releases: Claude opens the release PR from `dev` to `main`; the owner merges it, creates the
-  `v*` tag and approves the production deploy (docs/GO-LIVE.md, "Release").
+- Releases (the owner's decision of Dec 7, 2026): when the owner says the release checks passed,
+  Claude cuts a release branch from `dev` (`release/v1.4.0`) and opens the release PR from it to
+  `main`; the owner merges it, creates the `v*` tag and approves the production deploy
+  (docs/GO-LIVE.md, "Release"). Trial-week fixes go into both the release branch and `dev`. No
+  feature PR is merged into `dev` before the cut; after it, switched-off features merge into
+  `dev` (staging) with the owner's OK and reach the store in a later release the owner picks.
 
 ## Autonomous mode (the owner's rules of Nov 23 and Nov 29, 2026)
 

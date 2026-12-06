@@ -6,7 +6,10 @@ already decides (built without asking), how it is split into pull requests, and 
 only the owner can answer. Questions are never guessed: the parts that need them wait, and
 the rest is built. Answers go into the SRS in the next pull request.
 
-Until the switch, none of this is merged into `dev` (release freeze, CLAUDE.md).
+The owner's decision of Dec 7, 2026: the release is cut first as `release/v1.4.0`; after the
+cut these parts are merged into `dev` switched OFF (staging only), each with the owner's OK,
+and reach the store in a later release the owner picks. Order: payroll, held sales, physical
+count, sale corrections, utang.
 
 ## 1. Sale corrections (SRS POS-11, APPR-01, SHIFT-04, NFR-05)
 
@@ -23,7 +26,7 @@ and its CSV.
 movements for what changed; (2) the screens: "Correct this sale", the side-by-side approval,
 My requests; (3) the drawer report and CSV lines.
 
-**Questions for the owner (money):**
+**Questions for the owner (money): decided Dec 7, 2026, all as recommended (SRS POS-11):**
 
 - C1. The difference collected or refunded: does it go into **today's** open drawer (as a
   return's refund does now)? Recommended: yes, today's drawer, and the report names the
@@ -84,7 +87,9 @@ report.
 as a payment method in checkout, with the over-limit request; (4) payments and the
 acknowledgment; (5) aging report and drawer report lines.
 
-**Questions for the owner (utang terms, wait for the demo with the store owner):**
+**Questions for the owner (utang terms): decided Dec 7, 2026, all as recommended (SRS CRED-02,
+CRED-03): U1 Sales and Special Sales within the limit; U2 the Owner sets every limit, ₱0 until
+set; U3 none; U4 yes; U5 per store; U6 as recommended.**
 
 - U1. Who may sell on credit: Special Sales and Sales, or Special Sales only?
 - U2. A default credit limit for a new customer, or always set by the Owner?
@@ -164,7 +169,8 @@ release):**
 
 **Questions for the owner:**
 
-- S1. Held sales: how long is a held sale kept, and may another salesperson finish it?
+- S1. Held sales: decided Dec 7, 2026 (SRS POS-05): on the phone only, at most 10, deleted on
+  sign-out, so no one else finishes it.
 - S2. Physical count: a blind count (like the drawer) or showing the expected stock?
   Recommended: blind.
 - S3. CSV import: the columns of the go-live product sheet (GO-LIVE.md) are used.

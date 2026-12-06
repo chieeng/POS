@@ -5,7 +5,7 @@ history. **Update this file in every PR that changes the state** (a step done, a
 made, a date moved). Confirm it against `git log origin/dev` and `gh pr list` before acting:
 those win when they disagree with this file.
 
-Last updated: Dec 6, 2026.
+Last updated: Dec 7, 2026.
 
 ## Who does what
 
@@ -81,6 +81,16 @@ held sales, reports, physical count, sale corrections, utang, payroll. A part no
 Dec 7 waits for the owner's call. The design's Round 3 is part of the release too (the owner,
 Nov 27).
 
+**Release first, features after (the owner's decision of Dec 7, 2026; it replaces the paragraph
+above for v1.4.0):** when the owner says the sign-in checks of #193 passed, Claude cuts
+`release/v1.4.0` from `dev` and the release PR goes from it to `main`. No feature PR merges into
+`dev` before the cut. After it, the switched-off parts merge into `dev` (staging) with the
+owner's OK and reach the store in a later release he picks (after Dec 17). Trial-week fixes go
+into both `release/v1.4.0` and `dev`. Order: payroll (#194, #195, then parts 3 to 5), held
+sales, physical count, sale corrections, utang. The owner's answers on sale corrections (C1 to
+C5), utang (U1 to U6), held sales and the physical count are in SRS POS-05, POS-11, INV-07,
+CRED-02 and CRED-03.
+
 **Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
 into `dev` and on staging: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
 (#142), the slip's Deals and Discount lines (#143), attendance (#145, #147), the History pop-up
@@ -137,8 +147,8 @@ yet**.
    order, for the hand-off chat to guide the owner.
 6. **Mon Dec 7:** the owner's full test on staging.
 7. **Tue Dec 8:** restore rehearsal on staging ([RESTORE.md](RESTORE.md)), then the release
-   ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the `dev` to `main` pull request; the owner
-   merges, tags and approves.
+   ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude cuts `release/v1.4.0` from `dev` and opens its
+   pull request to `main`; the owner merges, tags and approves.
 8. **Tue Dec 8 - Wed Dec 9:** production setup, with the location check at the shop.
 9. **Thu Dec 10 - Wed Dec 16: the first week, beside the store's current way** (the owner, Dec 3;
    the Phase 2 gate in SRS 8): both run and are compared every day (cash, stock, attendance).
