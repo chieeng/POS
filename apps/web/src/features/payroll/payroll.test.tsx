@@ -300,5 +300,19 @@ describe('audit log lines', () => {
       what: "cancelled Test Two's cash advance of ₱1,000.00",
       change: 'Reason: Duplicate',
     });
+    expect(
+      describeAudit(
+        entry('payroll.runCreate', null, {
+          start: '2026-12-01',
+          end: '2026-12-15',
+          people: 3,
+          net: 1329.8,
+        }),
+        '',
+      ),
+    ).toMatchObject({
+      what: 'started a pay run for Dec 1 – Dec 15',
+      change: '3 people · net ₱1,329.80',
+    });
   });
 });
