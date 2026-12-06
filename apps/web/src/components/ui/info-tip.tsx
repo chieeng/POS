@@ -68,7 +68,7 @@ export function InfoTip({
       >
         <span
           aria-hidden
-          className="grid size-[16px] place-items-center rounded-full border-[1.25px] border-current text-[10.5px] leading-none font-bold"
+          className="grid size-[14px] place-items-center rounded-full border-[1.25px] border-current text-[9.5px] leading-none font-bold"
         >
           i
         </span>

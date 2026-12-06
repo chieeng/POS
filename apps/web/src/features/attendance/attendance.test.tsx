@@ -492,7 +492,7 @@ describe('clock in before selling (ATT-16)', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Sell' })).toBeInTheDocument();
     // Round 3, set 4: one card, the time now big, Clock in inside.
-    expect(screen.getByRole('heading', { name: 'Clock in to start selling' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Clock in to sell' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clock in' })).toBeInTheDocument();
   });
 });
