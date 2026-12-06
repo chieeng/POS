@@ -61,7 +61,9 @@ export function RequestCard({
         </Link>
         <StatusTag status={request.status} outdated={outdated} />
       </div>
-      {subLine && <span className="text-[12.5px] break-all text-neutral-700">{subLine}</span>}
+      {subLine && (
+        <span className="text-[12.5px] [overflow-wrap:anywhere] text-neutral-700">{subLine}</span>
+      )}
       {notice && <div className="mt-[6px]">{notice}</div>}
       <InfoList
         compact={!waiting}
