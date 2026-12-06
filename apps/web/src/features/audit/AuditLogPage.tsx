@@ -97,14 +97,13 @@ export function AuditLogPage() {
             const line = describeAudit(entry, nameOf(entry.targetId));
             const Icon = line.icon;
             return (
+              // One left edge for the words, the time at the right of the first line, and no
+              // empty line when there is no device (Dec 6, 2026).
               <li
                 key={entry.id}
-                className="grid min-h-[56px] grid-cols-[34px_1fr] items-center gap-x-[12px] gap-y-[2px] border-b border-text/8 py-[8px] text-[14px] last:border-b-0 xl:grid-cols-[132px_34px_minmax(0,1fr)_minmax(0,200px)_84px]"
+                className="grid min-h-[56px] grid-cols-[32px_minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
               >
-                <span className="order-3 col-start-2 text-[12.5px] whitespace-nowrap text-neutral-700 xl:order-none xl:col-start-auto xl:text-[14px]">
-                  {formatWhen(entry.createdAt)}
-                </span>
-                <span className="row-span-3 grid size-[32px] place-items-center self-start rounded-full bg-bg xl:row-span-1 xl:self-center">
+                <span className="row-span-3 grid size-[32px] place-items-center self-start rounded-full bg-bg">
                   <Icon
                     size={15}
                     strokeWidth={ICON_STROKE}
@@ -112,15 +111,20 @@ export function AuditLogPage() {
                     aria-hidden
                   />
                 </span>
-                <span>
+                <span className="min-w-0">
                   <b>{nameOf(entry.actorId)}</b> {line.what}
                 </span>
-                <span className="col-start-2 text-neutral-800 xl:col-start-auto">
-                  {line.change}
+                <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
+                  {formatWhen(entry.createdAt)}
                 </span>
-                <span className="col-start-2 text-[12.5px] text-neutral-700 xl:col-start-auto">
-                  {entry.deviceTag ? `Device ${entry.deviceTag}` : ''}
-                </span>
+                {line.change && (
+                  <span className="col-span-2 col-start-2 text-neutral-800">{line.change}</span>
+                )}
+                {entry.deviceTag && (
+                  <span className="col-span-2 col-start-2 text-[12.5px] text-neutral-700">
+                    Device {entry.deviceTag}
+                  </span>
+                )}
               </li>
             );
           })}
