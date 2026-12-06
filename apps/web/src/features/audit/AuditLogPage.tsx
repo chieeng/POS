@@ -8,7 +8,7 @@ import { ACTION_LABELS, describeAudit } from './describe';
 import { PageNotice } from '@/components/page-chrome';
 
 const selectClass =
-  'h-[40px] rounded-full border border-divider bg-bg px-[14px] text-[14px] text-text hover:border-text/45';
+  'h-[44px] w-full min-w-0 truncate rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] text-text hover:border-text/45';
 
 const formatWhen = (when: Date | null) =>
   when
@@ -50,7 +50,8 @@ export function AuditLogPage() {
     <div className="flex flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Audit log" backTo="/settings" backLabel="Back to settings" />
 
-      <div className="flex flex-wrap gap-[8px]">
+      {/* Both filters on one row, two equal halves (Ritchie, Dec 6, 2026). */}
+      <div className="grid grid-cols-2 gap-[8px]">
         <select
           aria-label="Person"
           className={selectClass}
