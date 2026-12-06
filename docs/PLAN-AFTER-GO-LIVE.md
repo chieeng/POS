@@ -124,7 +124,7 @@ staff view; (5) history and CSV.
 
 **Being built (the owner's OK of Dec 6, 2026, "do your payroll plan"):** the five pull requests
 above, in order, behind the Payroll switch (OFF), each merged only with the owner's OK and after
-the v1.4.0 release. Parts 1 to 3 are open, each on top of the one before. Defaults the owner accepted
+the v1.4.0 release. Parts 1 to 4 are open, each on top of the one before. Defaults the owner accepted
 until he or the accountant says otherwise, each easy to change: P1 overtime is not worked out
 (the Owner adds it as an addition with a note; the recorded minutes show on the draft for
 information); P2 holiday pay is an addition typed by the Owner; P3 production starts with no late

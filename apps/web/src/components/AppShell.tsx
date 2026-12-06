@@ -183,7 +183,7 @@ export function AppShell() {
     // Phone only (the owner, Nov 29, 2026): one phone layout; #root centres it on wide screens.
     <div className="flex min-h-dvh flex-col">
       {/* Phone: top bar */}
-      <header className="flex h-[56px] flex-none items-center gap-[10px] px-[16px] md:hidden">
+      <header className="flex h-[56px] flex-none items-center gap-[10px] px-[16px] md:hidden print:hidden">
         {/* The page's name (PageTitle); "POS" only while a page has none. */}
         <div
           ref={setTitleSlot}
@@ -213,7 +213,7 @@ export function AppShell() {
       {/* Tablet: rail. Laptop: sidebar. Both sit on the page ground. */}
       <nav
         aria-label="Main"
-        className="sticky top-0 hidden h-dvh flex-none flex-col gap-[13px] py-[13px] md:flex md:w-[76px] md:items-center xl:w-[248px] xl:items-stretch xl:gap-[18px] xl:px-[13px] xl:py-[18px]"
+        className="sticky top-0 hidden h-dvh flex-none flex-col gap-[13px] py-[13px] md:flex print:hidden md:w-[76px] md:items-center xl:w-[248px] xl:items-stretch xl:gap-[18px] xl:px-[13px] xl:py-[18px]"
       >
         <div className="flex flex-col gap-[2px] xl:px-[9px]">
           <div className="font-heading text-[17px] leading-none xl:text-[28px]">POS</div>
@@ -281,7 +281,7 @@ export function AppShell() {
       {items.length > 1 && (
         <nav
           aria-label="Main"
-          className="sticky bottom-0 flex h-[76px] flex-none items-stretch justify-around border-t border-divider bg-surface px-[6px] pt-[6px] pb-[14px] md:hidden"
+          className="sticky bottom-0 flex h-[76px] flex-none items-stretch justify-around border-t border-divider bg-surface px-[6px] pt-[6px] pb-[14px] md:hidden print:hidden"
         >
           {phone.bar.map((item) => {
             const active = isAtItem(pathname, item);

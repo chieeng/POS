@@ -158,7 +158,11 @@ export function navItems(
     },
     drawer: { to: '/drawer', label: 'Cash drawer', short: 'Drawer', icon: Wallet },
     reports: { to: '/reports', label: 'Reports', short: 'Reports', icon: BarChart3 },
-    payroll: { to: '/payroll', label: 'Payroll', short: 'Payroll', icon: Banknote },
+    // PAY-08: staff see their own payslips.
+    payroll:
+      role === 'owner'
+        ? { to: '/payroll', label: 'Payroll', short: 'Payroll', icon: Banknote }
+        : { to: '/my-payslips', label: 'My payslips', short: 'Payslips', icon: Banknote },
     settings: { to: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
   };
   const available: Record<Role, readonly NavKey[]> = {
@@ -174,8 +178,24 @@ export function navItems(
       ...(features.payroll ? (['payroll'] as const) : []),
       'settings',
     ],
-    special_sales: ['sell', 'sales', 'drawer', 'attendance', 'products', 'requests'],
-    sales: ['sell', 'sales', 'drawer', 'attendance', 'products', 'requests'],
+    special_sales: [
+      'sell',
+      'sales',
+      'drawer',
+      'attendance',
+      'products',
+      'requests',
+      ...(features.payroll ? (['payroll'] as const) : []),
+    ],
+    sales: [
+      'sell',
+      'sales',
+      'drawer',
+      'attendance',
+      'products',
+      'requests',
+      ...(features.payroll ? (['payroll'] as const) : []),
+    ],
   };
   return NAV_ORDER[role]
     .filter((key) => available[role].includes(key) && built[key])

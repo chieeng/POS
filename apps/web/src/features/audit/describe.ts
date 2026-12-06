@@ -90,6 +90,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'payroll.lineRemove': 'Payslip lines removed',
   'payroll.runFinalize': 'Pay runs finalized',
   'payroll.runReopen': 'Pay runs reopened',
+  'payroll.paid': 'Payslips marked paid',
+  'payroll.paidUndo': 'Paid marks undone',
 };
 
 /** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
@@ -843,6 +845,24 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         icon: Wallet,
         what: `finalized the pay run for ${shortDay(String(after.start))} – ${shortDay(String(after.end))}`,
         change: `${text(after.people)} people · net ${formatPeso(Number(after.net))}`,
+      };
+    case 'payroll.paid':
+      return {
+        icon: Wallet,
+        what: `marked ${text(after.name)}'s payslip of ${formatPeso(Number(after.net))} paid`,
+        change: [
+          shortDay(String(after.paidOn)),
+          after.method === 'gcash' ? 'GCash' : 'Cash',
+          after.reference ? text(after.reference) : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'payroll.paidUndo':
+      return {
+        icon: Wallet,
+        what: `took back the paid mark on ${text(before.name)}'s payslip of ${formatPeso(Number(before.net))}`,
+        change: entry.reason ? `Reason: ${entry.reason}` : '',
       };
     case 'payroll.runReopen':
       return {
