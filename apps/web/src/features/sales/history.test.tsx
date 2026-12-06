@@ -161,7 +161,9 @@ describe('My sales (staff)', () => {
     expect(screen.getByRole('heading', { name: 'My sales' })).toBeInTheDocument();
     // Round 3, set 6: the range's count and total in the raised card.
     const card = await screen.findByRole('region', { name: 'Total' });
-    expect(card).toHaveTextContent('Today · 1 sale');
+    // Dec 6: the day picker sits in the card; the number of sales is under the total.
+    expect(await within(card).findByText('1 sale')).toBeInTheDocument();
+    expect(within(card).getByRole('combobox', { name: 'Days' })).toHaveValue('today');
     expect(card).toHaveTextContent('₱213.75');
     const rows = screen.getAllByRole('link');
     expect(rows[1]).toHaveTextContent('9:00 AM · 3 items');

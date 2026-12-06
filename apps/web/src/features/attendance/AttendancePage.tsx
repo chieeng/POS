@@ -218,6 +218,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
     : notice?.text;
 
   const clockIn = !state.clockedIn;
+  const sellClockIn = compact && clockIn && !inAt;
   const heading = compact && clockIn ? 'Clock in to start selling' : `Today · ${shortDay(now)}`;
   const tip = compact ? (
     clockIn ? (
@@ -251,20 +252,48 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         aria-label="Today"
         className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] md:p-[20px]"
       >
-        <div className="flex items-center gap-[6px]">
-          <h2 className="m-0 font-body text-[16px] font-bold">{heading}</h2>
-          {showTip && (
-            <InfoTip
-              label={compact ? 'About clocking in' : 'How days count'}
-              // On Sell the bubble opens upward, so the time and Clock in stay seen (#145 test).
-              side={compact ? 'top' : 'bottom'}
-            >
-              {tip}
-            </InfoTip>
-          )}
-        </div>
+        {!sellClockIn && (
+          <div className="flex items-center gap-[6px]">
+            <h2 className="m-0 font-body text-[16px] font-bold">{heading}</h2>
+            {showTip && (
+              <InfoTip
+                label={compact ? 'About clocking in' : 'How days count'}
+                // On Sell the bubble opens upward, so the time and Clock in stay seen (#145 test).
+                side={compact ? 'top' : 'bottom'}
+              >
+                {tip}
+              </InfoTip>
+            )}
+          </div>
+        )}
 
-        {inAt ? (
+        {sellClockIn ? (
+          // Sell before clocking in (the owner, Dec 6, 2026): the words stacked at the left, the
+          // time at the right as big as fits, fixed-width digits so it never shifts.
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px]">
+            <div className="flex min-w-0 flex-col gap-[3px]">
+              <div className="flex items-center gap-[4px]">
+                <h2 className="m-0 font-body text-[16px] leading-[1.25] font-bold">{heading}</h2>
+                {showTip && (
+                  <InfoTip label="About clocking in" side="top">
+                    {tip}
+                  </InfoTip>
+                )}
+              </div>
+              <span className="text-[14px] text-neutral-700">{shortDay(now)}</span>
+              {state.storeLocationSet && (
+                <span className="flex items-center gap-[4px] text-[13px] text-neutral-700">
+                  <MapPin size={14} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
+                  Checks you’re at the store
+                </span>
+              )}
+            </div>
+            <span className="font-heading leading-none whitespace-nowrap tabular-nums">
+              <span className="text-[40px]">{timeText(now).split(/\s/)[0]}</span>
+              <span className="ml-[3px] text-[15px]">{timeText(now).split(/\s/)[1]}</span>
+            </span>
+          </div>
+        ) : inAt ? (
           <div className="flex flex-col gap-[8px]">
             <div className="flex items-end gap-[24px]">
               <BigTime label="In" at={inAt} />
