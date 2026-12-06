@@ -13,6 +13,8 @@ const mock = vi.hoisted(() => ({
   profile: {} as Record<string, unknown>,
   getUserError: null as { status: number; message: string } | null,
   getUserCalls: 0,
+  profileReads: 0,
+  holdGetUser: null as Promise<void> | null,
 }));
 
 vi.mock('@/lib/offlineCache', () => ({ clearOfflineCache: vi.fn(() => Promise.resolve()) }));
@@ -35,7 +37,10 @@ vi.mock('@/lib/supabase', () => {
   const query = {
     select: () => query,
     eq: () => query,
-    maybeSingle: () => Promise.resolve({ data: mock.profile, error: null }),
+    maybeSingle: () => {
+      mock.profileReads += 1;
+      return Promise.resolve({ data: mock.profile, error: null });
+    },
   };
   return {
     AUTH_STORAGE_KEY: 'test-auth',
@@ -51,13 +56,12 @@ vi.mock('@/lib/supabase', () => {
           mock.authCallback = callback;
           return { data: { subscription: { unsubscribe: vi.fn() } } };
         },
-        getUser: () => {
+        getUser: async () => {
           mock.getUserCalls += 1;
-          return Promise.resolve(
-            mock.getUserError
-              ? { data: { user: null }, error: mock.getUserError }
-              : { error: null },
-          );
+          if (mock.holdGetUser) await mock.holdGetUser;
+          return mock.getUserError
+            ? { data: { user: null }, error: mock.getUserError }
+            : { error: null };
         },
         getSession: () => Promise.resolve({ data: { session: null } }),
         signOut: vi.fn(() => Promise.resolve({ error: null })),
@@ -188,5 +192,59 @@ describe('live sign-out (SEC-04, SEC-13)', () => {
     mock.statusCallback?.('CHANNEL_ERROR');
     await settle();
     expect(useSession.getState().status).toBe('signedOut');
+  });
+});
+
+describe('opening a session (AUTH-03, SEC-13)', () => {
+  let stop: () => void;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mock.profile = { ...ACTIVE };
+    mock.getUserError = null;
+    mock.getUserCalls = 0;
+    mock.profileReads = 0;
+    mock.holdGetUser = null;
+    useSession.getState().setSignedOut();
+    stop = startAuthListener();
+  });
+
+  afterEach(() => {
+    stop();
+    mock.holdGetUser = null;
+    vi.useRealTimers();
+  });
+
+  test('the session check and the profile read go out at the same time', async () => {
+    let release!: () => void;
+    mock.holdGetUser = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mock.authCallback?.('SIGNED_IN', { user: { id: 'u2', email: 'two@tests.pos' } });
+    await settle();
+    // The server has not answered the session check yet, but the profile read already left.
+    expect(mock.getUserCalls).toBe(1);
+    expect(mock.profileReads).toBe(1);
+    expect(useSession.getState().status).not.toBe('signedIn');
+
+    release();
+    await settle();
+    expect(useSession.getState().status).toBe('signedIn');
+  });
+
+  test('a refused session is not opened, even with an active profile', async () => {
+    mock.getUserError = { status: 403, message: 'Session not found' };
+    mock.authCallback?.('SIGNED_IN', { user: { id: 'u2', email: 'two@tests.pos' } });
+    await settle();
+    expect(mock.profileReads).toBe(1);
+    expect(useSession.getState().status).toBe('signedOut');
+  });
+
+  test('an inactive profile is not opened, even with a valid session', async () => {
+    mock.profile = { ...ACTIVE, active: false };
+    mock.authCallback?.('SIGNED_IN', { user: { id: 'u2', email: 'two@tests.pos' } });
+    await settle();
+    expect(useSession.getState().status).toBe('signedOut');
+    expect(useSession.getState().notice).toBe('no-access');
   });
 });
