@@ -219,7 +219,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
 
   const clockIn = !state.clockedIn;
   const sellClockIn = compact && clockIn && !inAt;
-  const heading = compact && clockIn ? 'Clock in to start selling' : `Today · ${shortDay(now)}`;
+  const heading = compact && clockIn ? 'Clock in to sell' : `Today · ${shortDay(now)}`;
   const tip = compact ? (
     clockIn ? (
       'Clocking in checks you’re at the store. You can sell once you’re in.'
@@ -268,12 +268,14 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         )}
 
         {sellClockIn ? (
-          // Sell before clocking in (the owner, Dec 6, 2026): the words stacked at the left, the
-          // time at the right as big as fits, fixed-width digits so it never shifts.
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px]">
-            <div className="flex min-w-0 flex-col gap-[3px]">
-              <div className="flex items-center gap-[4px]">
-                <h2 className="m-0 font-body text-[16px] leading-[1.25] font-bold">{heading}</h2>
+          // Sell before clocking in (the owner, Dec 6, 2026): three short lines at the left, each
+          // on one line from 360 px; the time at the right, fixed-width digits, never stretched.
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px]">
+            <div className="flex min-w-0 flex-col gap-[3px] whitespace-nowrap">
+              <div className="flex items-center gap-[6px]">
+                <h2 className="m-0 truncate font-body text-[15px] leading-[1.25] font-bold">
+                  {heading}
+                </h2>
                 {showTip && (
                   <InfoTip label="About clocking in" side="top">
                     {tip}
@@ -281,15 +283,19 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
                 )}
               </div>
               <span className="text-[14px] text-neutral-700">{shortDay(now)}</span>
-              {state.storeLocationSet && (
-                <span className="flex items-center gap-[4px] text-[13px] text-neutral-700">
-                  <MapPin size={14} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
-                  Checks you’re at the store
+              <span className="flex items-center gap-[4px] text-[13px] text-neutral-700">
+                <MapPin size={14} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
+                <span className="truncate">
+                  {!online
+                    ? 'Offline · saved on this phone'
+                    : state.storeLocationSet
+                      ? 'At the store only'
+                      : 'Location not checked'}
                 </span>
-              )}
+              </span>
             </div>
             <span className="font-heading leading-none whitespace-nowrap tabular-nums">
-              <span className="text-[40px]">{timeText(now).split(/\s/)[0]}</span>
+              <span className="text-[30px]">{timeText(now).split(/\s/)[0]}</span>
               <span className="ml-[3px] text-[15px]">{timeText(now).split(/\s/)[1]}</span>
             </span>
           </div>
@@ -355,22 +361,25 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
                   ? 'Try again'
                   : 'Clock in'}
             </Button>
-            <p className="m-0 flex items-start gap-[6px] text-[13px] text-neutral-700">
-              <MapPin
-                size={14}
-                strokeWidth={ICON_STROKE}
-                aria-hidden
-                className="mt-[2px] flex-none"
-              />
-              <span>
-                {state.storeLocationSet
-                  ? 'Checks you’re at the store.'
-                  : 'Location not checked: the store’s location isn’t set yet.'}
-                {!online && (
-                  <b className="text-text"> You’re offline: the time is saved on this phone.</b>
-                )}
-              </span>
-            </p>
+            {/* On Sell the card's left column says it; nothing under the button (Dec 6). */}
+            {!sellClockIn && (
+              <p className="m-0 flex items-start gap-[6px] text-[13px] text-neutral-700">
+                <MapPin
+                  size={14}
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden
+                  className="mt-[2px] flex-none"
+                />
+                <span>
+                  {state.storeLocationSet
+                    ? 'Checks you’re at the store.'
+                    : 'Location not checked: the store’s location isn’t set yet.'}
+                  {!online && (
+                    <b className="text-text"> You’re offline: the time is saved on this phone.</b>
+                  )}
+                </span>
+              </p>
+            )}
           </>
         ) : !state.clockedOut ? (
           <Button

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ReceiptText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -109,7 +110,6 @@ export function SalesHistoryPage() {
   const rangeLabel = isOwner
     ? dayHeading(ownerDay, today)
     : (RANGES.find((each) => each.key === range)?.label ?? '');
-  const several = groups.length > 1;
 
   return (
     <div className="flex w-full flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
@@ -207,14 +207,12 @@ export function SalesHistoryPage() {
           const totals = dayTotals.get(day);
           return (
             <section key={day} aria-label={dayHeading(day, today)} className="flex flex-col">
-              {/* Several days keep each day's line; one day says it in the card above. */}
-              {(several || localShown.length > 0) && (
-                <h2 className="pb-[2px] text-[13.5px] font-bold text-neutral-700">
-                  {dayHeading(day, today)}
-                  {totals &&
-                    ` · ${totals.count} ${totals.count === 1 ? 'sale' : 'sales'} · ${formatPeso(totals.total)}`}
-                </h2>
-              )}
+              {/* The same bar for every day (the owner, Dec 6, 2026): the date at the left, the
+                  day's total at the right, ₱0.00 when every sale of the day was voided. */}
+              <h2 className="flex items-baseline justify-between gap-[12px] rounded-[8px] bg-neutral-200 px-[10px] py-[6px] text-[13.5px] font-semibold">
+                <span>{dayHeading(day, today)}</span>
+                <span className="font-bold tabular-nums">{formatPeso(totals?.total ?? 0)}</span>
+              </h2>
               <ul className="flex flex-col">
                 {sales.map((sale) => (
                   <li key={sale.id}>
@@ -222,7 +220,13 @@ export function SalesHistoryPage() {
                       <SaleText
                         title={`${time(sale.madeAt)} · ${itemsText(sale.items)}`}
                         who={isOwner ? sale.salesperson : null}
-                        sub={`${sale.receiptNo} · ${methodsText(sale.methods)}`}
+                        sub={
+                          sale.status === 'voided' ? (
+                            <span className="text-danger-fg">Voided · not counted</span>
+                          ) : (
+                            `${sale.receiptNo} · ${methodsText(sale.methods)}`
+                          )
+                        }
                       />
                       <Amount value={sale.total} struck={sale.status === 'voided'} />
                       <SaleBadge sale={sale} />
@@ -257,7 +261,15 @@ const ROW =
 const PICKER =
   'h-[40px] min-w-0 rounded-[20px] border border-divider bg-surface px-[14px] text-[14px] font-semibold';
 
-function SaleText({ title, who = null, sub }: { title: string; who?: string | null; sub: string }) {
+function SaleText({
+  title,
+  who = null,
+  sub,
+}: {
+  title: string;
+  who?: string | null;
+  sub: ReactNode;
+}) {
   return (
     <span className="flex min-w-0 flex-col gap-[2px]">
       <span className="text-[15px] font-bold">
@@ -286,9 +298,8 @@ function Amount({ value, struck = false }: { value: number; struck?: boolean }) 
 /** A sale that isn't simply completed says so: voided, corrected, returned (POS-10). */
 function SaleBadge({ sale }: { sale: HistorySale }) {
   const badge =
-    sale.status === 'voided' ? (
-      <StatusBadge tone="danger">Voided</StatusBadge>
-    ) : sale.status === 'corrected' ? (
+    // A voided sale says so in red under its time (Dec 6, 2026), so it has no tag.
+    sale.status === 'voided' ? null : sale.status === 'corrected' ? (
       <StatusBadge tone="pending">Corrected</StatusBadge>
     ) : sale.returned === 'all' ? (
       <StatusBadge tone="pending">Returned</StatusBadge>

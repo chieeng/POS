@@ -170,7 +170,7 @@ describe('My sales (staff)', () => {
     expect(rows[1]).toHaveTextContent('TT-20261114-KY96-1 · Cash');
     expect(rows[1]).toHaveTextContent('₱213.75');
     expect(rows[1]).toHaveAttribute('href', '/sales/s1');
-    expect(within(rows[0]!).getByText('Voided')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Voided · not counted')).toBeInTheDocument();
     expect(within(rows[1]!).queryByText(/returned/i)).toBeNull();
     expect(historyCalls()[0]?.args).toMatchObject({
       p_from: today,
