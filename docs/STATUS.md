@@ -89,7 +89,8 @@ owner's OK and reach the store in a later release he picks (after Dec 17). Trial
 into both `release/v1.4.0` and `dev`. Order: payroll (#194, #195, then parts 3 to 5), held
 sales, physical count, sale corrections, utang. The owner's answers on sale corrections (C1 to
 C5), utang (U1 to U6), held sales and the physical count are in SRS POS-05, POS-11, INV-07,
-CRED-02 and CRED-03.
+CRED-02 and CRED-03; finalizing a pay run is blocked while something must be fixed (PAY-06),
+and the physical count is blind (INV-07).
 
 **Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
 into `dev` and on staging: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
