@@ -86,6 +86,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'payroll.advanceCancel': 'Cash advances cancelled',
   'payroll.runCreate': 'Pay runs started',
   'payroll.runDelete': 'Pay run drafts deleted',
+  'payroll.lineAdd': 'Payslip lines added',
+  'payroll.lineRemove': 'Payslip lines removed',
+  'payroll.runFinalize': 'Pay runs finalized',
+  'payroll.runReopen': 'Pay runs reopened',
 };
 
 /** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
@@ -821,6 +825,30 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         icon: Wallet,
         what: `deleted the draft pay run for ${shortDay(String(before.start))} – ${shortDay(String(before.end))}`,
         change: '',
+      };
+    case 'payroll.lineAdd':
+    case 'payroll.lineRemove': {
+      const line = entry.action === 'payroll.lineAdd' ? after : before;
+      const kind = line.kind === 'addition' ? 'an addition' : 'a deduction';
+      return {
+        icon: Wallet,
+        what: `${entry.action === 'payroll.lineAdd' ? 'added' : 'removed'} ${kind} of ${formatPeso(Number(line.amount))} ${entry.action === 'payroll.lineAdd' ? 'to' : 'from'} ${text(line.name)}'s payslip`,
+        change: [text(line.note), `${shortDay(String(line.start))} – ${shortDay(String(line.end))}`]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+    case 'payroll.runFinalize':
+      return {
+        icon: Wallet,
+        what: `finalized the pay run for ${shortDay(String(after.start))} – ${shortDay(String(after.end))}`,
+        change: `${text(after.people)} people · net ${formatPeso(Number(after.net))}`,
+      };
+    case 'payroll.runReopen':
+      return {
+        icon: Wallet,
+        what: `reopened the pay run for ${shortDay(String(before.start))} – ${shortDay(String(before.end))}`,
+        change: entry.reason ? `Reason: ${entry.reason}` : '',
       };
     default:
       return { icon: ScrollText, what: entry.action, change: '' };
