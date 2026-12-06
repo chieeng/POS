@@ -286,15 +286,18 @@ interface Resolved {
  * `profiles` row, read now (AUTH-03); null means there is no active profile (SEC-02).
  */
 async function resolveSession(session: Session): Promise<Resolved | null> {
-  // Asks the server, so a session ended by "sign out everywhere" is noticed here (SEC-13).
-  const checked = await supabase.auth.getUser();
+  // Both trips go out at the same time, and both must pass. getUser asks the server, so a
+  // session ended by "sign out everywhere" is noticed here (SEC-13); its refusal wins over
+  // anything the profile read returned.
+  const [checked, { data: profile, error }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from('profiles')
+      .select('display_name, email, role, branch_id, active, user_code')
+      .eq('id', session.user.id)
+      .maybeSingle(),
+  ]);
   if (checked.error) throw checked.error;
-
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('display_name, email, role, branch_id, active, user_code')
-    .eq('id', session.user.id)
-    .maybeSingle();
   if (error) throw error;
   const access = parseProfileAccess(profile);
   if (!profile || !access) return null;

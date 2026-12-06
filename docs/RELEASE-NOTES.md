@@ -50,6 +50,10 @@ first release with selling.
 - **Owner home:** a "Needs a look" card (role changes, an Owner's new device, 3 or more void or
   return requests by one person in a day) and a low-stock card that also lists products that
   are out of stock.
+- **Faster sign-in:** the invisible security check starts as soon as the sign-in or unlock
+  screen opens, so it is usually done before the password is typed, and the two account checks
+  after the password run at the same time. The security check, the Owner's 6-digit code and
+  "sign out everywhere" work as before.
 - **Signing out** also clears the store's checkout notes saved on the phone (security review).
 - **Built in, switched OFF** (Settings > Features, the Owner turns each on later): Reports
   (sales, profit, best and slow sellers, stock value, CSV) and a person's own clock-in time.

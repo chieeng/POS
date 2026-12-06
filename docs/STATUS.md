@@ -129,8 +129,10 @@ yet**.
 3. **Sat Dec 5 - Sun Dec 6:** the owner's demo to the store owner on staging
    ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md)).
 4. **Sat Dec 5: merge freeze.** After this, `dev` takes only the sign-out fix and fixes for bugs
-   found in testing. A part built early (held sales, reports, ...) that isn't merged by then, with
-   the owner's OK, waits until after the release; its branch is kept.
+   found in testing, plus the sign-in speed fix (the owner's exception of Dec 6: the security
+   check starts when the screen opens, and the two account checks run at the same time; merged
+   only on his word after his check). A part built early (held sales, reports, ...) that isn't
+   merged by then, with the owner's OK, waits until after the release; its branch is kept.
 5. **Sun Dec 6:** Claude sends the restore rehearsal, release and production setup steps, in
    order, for the hand-off chat to guide the owner.
 6. **Mon Dec 7:** the owner's full test on staging.
