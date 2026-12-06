@@ -86,7 +86,8 @@ the Payroll switch (OFF), each waiting for the owner's OK and merged only after 
 release ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md), section 5). Part 1, daily rates and
 cash advances (vale), is open; part 2, the pay run and draft payslips, is open on top of it; part 3,
 the Owner's additions and deductions, the warnings, finalize and reopen (a finalized run locks
-its attendance days), is open on top of part 2 (the owner's Dec 6 OK to build the switched-off
+its attendance days), is open on top of part 2; part 4, marking payslips paid, the payslip as an image or PDF and
+staff's My payslips, is open on top of part 3 (the owner's Dec 6 OK to build the switched-off
 parts now, merged in order with his OK).
 
 **Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
