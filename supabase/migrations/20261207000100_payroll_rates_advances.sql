@@ -52,7 +52,7 @@ create policy cash_advances_select_owner on public.cash_advances
   for select to authenticated
   using ((select private.is_owner()) and branch_id = (select private.current_branch()));
 
-revoke all on public.pay_rates, public.cash_advances from public, anon, authenticated;
+revoke all on public.pay_rates, public.cash_advances from public, anon, authenticated, service_role;
 grant select on public.pay_rates, public.cash_advances to authenticated;
 
 -- The Owner (2-step) with the Payroll switch on; returns the branch.
