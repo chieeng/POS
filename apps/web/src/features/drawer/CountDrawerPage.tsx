@@ -223,30 +223,30 @@ function Revealed({ result }: { result: CloseResult }) {
         aria-label="Count result"
         className="flex flex-col gap-[8px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]"
       >
-        <div className="flex items-baseline justify-between">
-          <span className="font-semibold">Counted</span>
-          <span className="font-heading text-[30px] tabular-nums">{formatPeso(counted)}</span>
-        </div>
-        <div className="flex justify-between text-neutral-700">
-          <span>Expected</span>
-          <span className="tabular-nums">{formatPeso(expected)}</span>
-        </div>
+        {/* The difference is the one big figure, at the right; counted and expected sit under it
+            on the same grid as every other page (the owner, Dec 6, 2026). */}
         <div
           className={cn(
-            'flex items-center justify-between rounded-[12px] px-[14px] py-[10px] font-bold',
+            'flex items-center justify-between gap-[12px] rounded-[12px] px-[14px] py-[10px] font-bold',
             short ? 'bg-danger-bg text-danger-fg' : 'bg-accent-2-100 text-accent-2-800',
           )}
         >
-          <span className="flex items-center gap-[6px]">
-            <Icon size={17} strokeWidth={ICON_STROKE} aria-hidden />
+          <span className="flex items-center gap-[6px] text-[16px]">
+            <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
             {overShort === 0 ? 'Exact' : short ? 'Short' : 'Over'}
           </span>
-          <span className="font-heading text-[22px] font-normal">
+          <span className="font-heading text-[30px] leading-[1.1] font-normal whitespace-nowrap tabular-nums">
             {overShort === 0
               ? formatPeso(0)
               : `${short ? '−' : '+'}${formatPeso(Math.abs(overShort))}`}
           </span>
         </div>
+        <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[6px] px-[14px] text-[14.5px] tabular-nums">
+          <dt className="text-neutral-700">Counted</dt>
+          <dd className="m-0 text-right font-semibold">{formatPeso(counted)}</dd>
+          <dt className="text-neutral-700">Expected</dt>
+          <dd className="m-0 text-right">{formatPeso(expected)}</dd>
+        </dl>
       </section>
       {late && waitingCash > 0 && (
         <Alert variant="info">

@@ -1,5 +1,5 @@
 import { ChevronDown, Download } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -346,22 +346,25 @@ function PersonLine({ day, today }: { day: PersonDay; today: string }) {
   const worked = row?.kind === 'worked' && row.inAt ? row : null;
   return (
     <li className="flex flex-col border-b border-divider last:border-b-0" {...more.rowProps}>
-      <div className="flex min-h-[52px] flex-wrap items-center gap-x-[10px] gap-y-[4px] py-[6px]">
-        <Link
-          to={daysOf(person.id)}
-          className="min-w-0 text-[15px] font-bold text-text [overflow-wrap:anywhere]"
-        >
-          {person.name}
-        </Link>
-        <span
-          className={cn(
-            'text-[14px] tabular-nums',
-            worked ? 'whitespace-nowrap' : 'text-neutral-700',
-          )}
-        >
-          {worked ? dayText(day).title : dayWord(day)}
+      {/* One left edge: the name, and the times under it; the tags at the right (Dec 6, 2026). */}
+      <div className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px] py-[6px]">
+        <span className="flex min-w-0 flex-col leading-[1.3]">
+          <Link
+            to={daysOf(person.id)}
+            className="min-w-0 text-[15px] font-bold text-text [overflow-wrap:anywhere]"
+          >
+            {person.name}
+          </Link>
+          <span
+            className={cn(
+              'text-[13.5px] tabular-nums',
+              worked ? 'text-neutral-800' : 'text-neutral-700',
+            )}
+          >
+            {worked ? dayText(day).title : dayWord(day)}
+          </span>
         </span>
-        <span className="ml-auto flex items-center gap-[6px]">
+        <span className="flex flex-wrap items-center justify-end gap-[6px]">
           {state === 'not_in' ? (
             <MarkLink day={day} today={today} short />
           ) : (
@@ -946,28 +949,30 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
   ];
   if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', `${t.minutesToPrice} min`]);
   return (
+    // Round 3: "Days counted" is the big figure at the right; every other total is a label at
+    // the left and its value at the right, on one grid (the owner, Dec 6, 2026).
     <section
       aria-label={t.person.name}
-      className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] md:flex-row md:items-center md:gap-[28px] md:px-[20px]"
+      className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
     >
-      <div className="flex items-baseline justify-between gap-[10px] md:flex-col md:items-start md:gap-0">
-        <span className="text-[13px] text-neutral-700">Days counted</span>
+      <div className="flex items-baseline justify-between gap-[10px]">
+        <span className="text-[15px] font-semibold">Days counted</span>
         <span className="font-heading text-[32px] leading-none tabular-nums">{t.credit}</span>
       </div>
-      <dl className="m-0 grid grid-cols-2 gap-x-[16px] gap-y-[8px] text-[14px] sm:grid-cols-3 md:flex md:flex-wrap md:gap-x-[24px]">
+      <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[5px] border-t border-divider pt-[10px] text-[14px]">
         {lines.map(([label, value, tone]) => (
-          <div key={label} className="flex flex-col">
-            <dt className="text-[12.5px] text-neutral-700">{label}</dt>
+          <Fragment key={label}>
+            <dt className="text-neutral-700">{label}</dt>
             <dd
               className={cn(
-                'm-0 font-bold whitespace-nowrap tabular-nums',
+                'm-0 text-right font-bold whitespace-nowrap tabular-nums',
                 tone === 'warn' && 'text-warn-fg',
                 tone === 'danger' && 'text-danger-fg',
               )}
             >
               {value}
             </dd>
-          </div>
+          </Fragment>
         ))}
       </dl>
     </section>

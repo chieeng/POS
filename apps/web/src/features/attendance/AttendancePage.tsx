@@ -301,10 +301,11 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
           </div>
         ) : inAt ? (
           <div className="flex flex-col gap-[8px]">
-            <div className="flex items-end gap-[24px]">
+            {/* In and Out as aligned rows, the times at the right (the owner, Dec 6, 2026). */}
+            <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px]">
               <BigTime label="In" at={inAt} />
               <BigTime label="Out" at={outAt} />
-            </div>
+            </dl>
             {words && <span className="text-[13.5px] text-neutral-700">{words}</span>}
             <span className="flex flex-wrap gap-[6px]">
               {record?.inAt ? (
@@ -430,16 +431,16 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
 /** "In 8:21 AM": the label small, the time big; "—" while there is none. */
 function BigTime({ label, at }: { label: string; at: Date | null }) {
   return (
-    <span className="flex flex-col">
-      <span className="text-[13px] text-neutral-700">{label}</span>
-      <span
+    <>
+      <dt className="text-[14px] text-neutral-700">{label}</dt>
+      <dd
         className={cn(
-          'font-heading text-[26px] leading-tight tabular-nums',
+          'm-0 font-heading text-[26px] leading-tight whitespace-nowrap tabular-nums',
           !at && 'text-neutral-700',
         )}
       >
         {at ? timeText(at) : '—'}
-      </span>
-    </span>
+      </dd>
+    </>
   );
 }

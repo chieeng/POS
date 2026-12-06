@@ -229,7 +229,8 @@ describe('cash (POS-04)', () => {
     );
     const slip = await screen.findByRole('article', { name: /^Slip TT-/ });
     // Round 3: the change to give is the big number, first.
-    expect(screen.getByText('Give change').nextSibling).toHaveTextContent('₱376.00');
+    expect(screen.getByText('Give change')).toBeInTheDocument();
+    expect(screen.getByTestId('change')).toHaveTextContent('₱376.00');
     // The receipt number has a line of its own and never wraps (reviewer, Nov 8).
     expect(within(slip).getByText(/^Receipt TT-\d{8}-A1B2-1$/)).toHaveClass('whitespace-nowrap');
     for (const text of [

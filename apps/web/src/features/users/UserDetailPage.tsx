@@ -4,9 +4,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useParams } from 'react-router-dom';
 import { Avatar } from '@/components/Avatar';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogActions,
@@ -150,19 +148,20 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
 
   return (
     <>
+      {/* The name is in the top bar; the avatar, e-mail and tags share one row (Dec 6, 2026). */}
       <div className="flex items-center gap-[12px]">
-        <Avatar name={user.displayName} className="size-[60px] text-[20px]" />
-        <div className="min-w-0 leading-[1.3]">
-          <h2 className="truncate text-[24px]">{user.displayName}</h2>
-          <div className="truncate text-[13.5px] text-neutral-700">{user.email}</div>
+        <Avatar name={user.displayName} className="size-[48px] text-[17px]" />
+        <div className="flex min-w-0 flex-col gap-[4px] leading-[1.3]">
+          <h2 className="sr-only">{user.displayName}</h2>
+          <div className="truncate text-[14px] text-neutral-800">{user.email}</div>
+          <div className="flex flex-wrap gap-[6px]">
+            <RoleTag role={user.role} />
+            <StatusTag active={user.active} />
+          </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-[6px]">
-        <RoleTag role={user.role} />
-        <StatusTag active={user.active} />
-      </div>
 
-      {error && <Alert variant="danger">{error}</Alert>}
+      {error && <PageNotice variant="danger">{error}</PageNotice>}
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
@@ -189,10 +188,10 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         </>
       ) : (
         <>
-          <div>
-            <Label>Role</Label>
+          <div className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-x-[12px]">
+            <Label className="mb-0">Role</Label>
             {user.role === 'owner' || isSelf ? (
-              <p className="text-[14px] text-neutral-700">
+              <p className="text-[13.5px] text-neutral-700">
                 {isSelf
                   ? 'You cannot change your own role.'
                   : 'The Owner role cannot be changed here.'}
@@ -260,22 +259,23 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
       {sortedDevices.length === 0 ? (
         <p className="text-[14px] text-neutral-700">No device has signed in yet.</p>
       ) : (
-        <ul className="flex flex-col gap-[8px]">
+        <ul className="m-0 flex list-none flex-col p-0">
           {sortedDevices.map((device) => {
             const Icon = deviceIcon(device.label);
             return (
-              <Card asChild key={device.deviceTag} className="flex-row items-center gap-[12px]">
-                <li>
-                  <Icon size={20} strokeWidth={ICON_STROKE} aria-hidden />
-                  <div className="min-w-0 flex-1 leading-[1.3]">
-                    <div className="truncate text-[14.5px] font-semibold">{device.label}</div>
-                    <div className="text-[12.5px] text-neutral-700">
-                      {describeLastSeen(device.lastSeenAt, { active: user.active })} · tag{' '}
-                      {device.deviceTag}
-                    </div>
+              <li
+                key={device.deviceTag}
+                className="flex min-h-[52px] items-center gap-[12px] border-b border-divider py-[8px] last:border-b-0"
+              >
+                <Icon size={20} strokeWidth={ICON_STROKE} aria-hidden />
+                <div className="min-w-0 flex-1 leading-[1.3]">
+                  <div className="truncate text-[14.5px] font-semibold">{device.label}</div>
+                  <div className="text-[12.5px] text-neutral-700">
+                    {describeLastSeen(device.lastSeenAt, { active: user.active })} · tag{' '}
+                    {device.deviceTag}
                   </div>
-                </li>
-              </Card>
+                </div>
+              </li>
             );
           })}
         </ul>

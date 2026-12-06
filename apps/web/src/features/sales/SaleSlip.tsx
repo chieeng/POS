@@ -1,14 +1,13 @@
 import { ChevronDown, CloudCheck, CloudOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { watchOutboxItem } from '@/lib/outbox';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PROVIDER_LABELS } from '@/features/store/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import type { Slip } from './checkout';
-import { PageTitle } from '@/components/page-chrome';
+import { PageNotice, PageTitle } from '@/components/page-chrome';
 
 const when = (date: Date) =>
   date.toLocaleString('en-PH', {
@@ -46,41 +45,49 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
     >
       <div className="flex flex-col gap-[14px]">
         <PageTitle>Sale complete</PageTitle>
-        <div className="flex flex-col items-center gap-[2px] rounded-[16px] bg-surface px-[18px] py-[24px] text-center shadow-[var(--shadow-md)]">
+        {/* Round 3: one card, the label at the left and the change, the big figure, at the right. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]">
+          <div className="flex min-w-0 flex-col gap-[2px]">
+            <span className="text-[15px] font-semibold">
+              {slip.change > 0 ? 'Give change' : 'Change'}
+            </span>
+            <span className="text-[13px] text-neutral-700 tabular-nums">
+              {cash && slip.tendered !== null
+                ? `Cash ${formatPeso(slip.tendered)} · total ${formatPeso(slip.total)}`
+                : `Total ${formatPeso(slip.total)}`}
+            </span>
+          </div>
           {slip.change > 0 ? (
-            <>
-              <span className="text-[15px] text-neutral-700">Give change</span>
-              <span className="font-heading text-[52px] leading-[1.1]">
-                {formatPeso(slip.change)}
-              </span>
-            </>
+            <span
+              data-testid="change"
+              className="font-heading text-[40px] leading-none whitespace-nowrap tabular-nums"
+            >
+              {formatPeso(slip.change)}
+            </span>
           ) : (
             // Staff read the big text for the change: with none, it says so (the Tester, Nov 29).
-            <span className="font-heading text-[40px] leading-[1.1]">No change</span>
+            <span className="font-heading text-[28px] leading-none whitespace-nowrap">
+              No change
+            </span>
           )}
-          <span className="text-[13.5px] text-neutral-700">
-            {cash && slip.tendered !== null
-              ? `Cash ${formatPeso(slip.tendered)} · total ${formatPeso(slip.total)}`
-              : `Total ${formatPeso(slip.total)}`}
-          </span>
         </div>
 
         {sending === 'waiting' && (
-          <Alert variant="offline" icon={CloudOff}>
+          <PageNotice variant="offline" icon={CloudOff}>
             Saved on this phone. It is sent to the store as soon as there is a connection;
             don&apos;t sign out until it has.
-          </Alert>
+          </PageNotice>
         )}
         {sending === 'sent' && (
-          <Alert variant="info" icon={CloudCheck}>
+          <PageNotice variant="info" icon={CloudCheck}>
             Sent to the store.
-          </Alert>
+          </PageNotice>
         )}
         {sending !== null && typeof sending === 'object' && (
-          <Alert variant="danger">
+          <PageNotice variant="danger">
             <b>The store refused this sale.</b> {sending.refused} It stays on this phone and the
             Owner has been told.
-          </Alert>
+          </PageNotice>
         )}
 
         <button
@@ -124,16 +131,16 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
             <div className="text-[12px] text-neutral-700">TIN {slip.store.tin}</div>
           )}
         </header>
-        {/* The receipt number never wraps: it has a line of its own, the date and time below. */}
-        <div className="flex flex-col gap-[1px] text-[12.5px] text-neutral-800">
+        {/* The receipt number never wraps: it sits at the left, the date and time at the right. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-[12px] text-[12.5px] text-neutral-800">
           <span className="whitespace-nowrap">Receipt {slip.receiptNo}</span>
-          <span>{when(slip.madeAt)}</span>
+          <span className="whitespace-nowrap">{when(slip.madeAt)}</span>
         </div>
 
         <ul className="flex flex-col gap-[6px] border-y border-dashed border-neutral-400 py-[10px]">
           {slip.lines.map((line, index) => (
-            <li key={index} className="flex gap-[8px] text-[13.5px]">
-              <span className="flex-1">
+            <li key={index} className="flex items-baseline gap-[12px] text-[13.5px]">
+              <span className="min-w-0 flex-1">
                 {line.name}
                 <br />
                 <span className="text-[12px] text-neutral-700">
@@ -142,7 +149,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
                   {line.discount && ` · ${line.discount.name} −${formatPeso(line.discount.amount)}`}
                 </span>
               </span>
-              <span>{formatPeso(line.total)}</span>
+              <span className="whitespace-nowrap">{formatPeso(line.total)}</span>
             </li>
           ))}
         </ul>
@@ -171,7 +178,9 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           {slip.tendered !== null && <Row label="Change" value={formatPeso(slip.change)} />}
         </dl>
 
-        <div className="text-[12.5px] text-neutral-800">Salesperson: {slip.salesperson}</div>
+        <div className="border-t border-dashed border-neutral-400 pt-[8px] text-[12.5px] text-neutral-800">
+          Salesperson: {slip.salesperson}
+        </div>
         {slip.store.receiptFooter && (
           <div className="text-center text-[12px]">{slip.store.receiptFooter}</div>
         )}
@@ -206,7 +215,9 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
   return (
     <div
       className={
-        strong ? 'flex justify-between text-[16px] font-bold' : 'flex justify-between gap-[8px]'
+        strong
+          ? 'flex items-baseline justify-between gap-[12px] text-[16px] font-bold'
+          : 'flex items-baseline justify-between gap-[12px]'
       }
     >
       <dt>{label}</dt>
