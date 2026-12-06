@@ -7,6 +7,7 @@ import { useSession, type SessionUser } from '@/stores/session';
 import { useBlocked } from '@/features/outbox/signOut';
 import { SignOutBlockedDialog } from '@/features/outbox/SignOutBlockedDialog';
 import { AppShell } from './AppShell';
+import { PageNotice, PageTitle } from './page-chrome';
 
 vi.mock('@/lib/supabase', () => ({ env: { storeName: 'Test store' }, supabase: {} }));
 vi.mock('@/features/auth/authService', () => ({ signOutUser: vi.fn() }));
@@ -149,5 +150,41 @@ describe('round 3 menu (SRS 7.2)', () => {
       'My requests',
     ]);
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+});
+
+describe('page name and notices (the owner, Dec 6, 2026)', () => {
+  it('puts the page name in the top bar and its notice in the one area under it', () => {
+    signInAs('sales');
+    const router = createMemoryRouter(
+      [
+        {
+          element: <AppShell />,
+          children: [
+            {
+              path: '*',
+              element: (
+                <>
+                  <PageTitle backTo="/products" backLabel="Back to products">
+                    Chips Classic
+                  </PageTitle>
+                  <PageNotice variant="warn">2 low or out of stock</PageNotice>
+                </>
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/products/p1'] },
+    );
+    render(<RouterProvider router={router} />);
+    const bar = screen.getByRole('banner');
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Chips Classic' })).toBeVisible();
+    expect(within(bar).getByRole('link', { name: 'Back to products' })).toHaveAttribute(
+      'href',
+      '/products',
+    );
+    const notices = screen.getByRole('region', { name: 'Notices' });
+    expect(within(notices).getByRole('alert')).toHaveTextContent('2 low or out of stock');
   });
 });

@@ -1,7 +1,6 @@
 import { ChevronRight, UserPlus, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '@/components/Avatar';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Tag } from '@/components/ui/tag';
@@ -10,6 +9,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { describeLastSeen, latestSeen, sortUsers, useDevices, useUsers } from './data';
+import { PageNotice } from '@/components/page-chrome';
 
 const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
   owner: 'accent',
@@ -63,9 +63,9 @@ export function UsersPage() {
       </PageHeader>
 
       {users.error && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load users.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       )}
 
       {users.loading ? (

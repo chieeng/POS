@@ -153,7 +153,7 @@ describe('Approvals (Owner)', () => {
     expect(screen.getByText('Waiting for you · 1')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Chips Classic' })).toBeInTheDocument();
     expect(screen.getByText(/Maria Cruz/)).toBeInTheDocument();
-    const row = screen.getByRole('row', { name: /Price/ });
+    const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱48.50')).toBeInTheDocument();
     expect(screen.getByText('Supplier raised the price')).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('Approvals (Owner)', () => {
     state.products = [{ ...CHIPS, sellPrice: 49 }];
     renderPage(<ApprovalsPage />);
     expect(screen.getByText(/the product changed since this request/)).toBeInTheDocument();
-    const row = screen.getByRole('row', { name: /Price/ });
+    const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱49.00')).toBeInTheDocument();
     expect(within(row).getByText('₱48.50')).toBeInTheDocument();
@@ -200,7 +200,9 @@ describe('Approvals (Owner)', () => {
     renderPage(<ApprovalsPage />);
     expect(screen.getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
-    expect(screen.getByText('Note: Still selling')).toBeInTheDocument();
+    expect(screen.getByText('Owner', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+      'Still selling',
+    );
   });
 });
 
@@ -440,9 +442,9 @@ describe('void requests (POS-10)', () => {
       'href',
       '/sales/sale1',
     );
-    expect(screen.getByText('Cash back, from today’s drawer:').nextSibling).toHaveTextContent(
-      '₱45.00',
-    );
+    const cashBack = screen.getByText('Cash back', { selector: 'dt' }).nextElementSibling;
+    expect(cashBack).toHaveTextContent('₱45.00');
+    expect(cashBack).toHaveTextContent('from today’s drawer');
     await user.click(
       screen.getByRole('button', { name: 'Approve: Void sale · TT-20261119-K97Z-3' }),
     );
@@ -531,7 +533,9 @@ describe('return requests (POS-10)', () => {
       '/sales/sale2',
     );
     expect(screen.getByText('Past the return window · defective')).toBeInTheDocument();
-    expect(screen.getByText(/· damaged ·/)).toBeInTheDocument();
+    expect(screen.getByText('Stock', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+      'Damaged',
+    );
     await user.click(screen.getByRole('button', { name: 'Approve: Return · TT-20261120-K97Z-4' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText('Approve this return?')).toBeInTheDocument();

@@ -1,33 +1,27 @@
-import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { cn, ICON_STROKE } from '@/lib/utils';
+import { PageTitle } from '@/components/page-chrome';
 
 interface PageHeaderProps {
   title: ReactNode;
-  /** Where the back button goes. On tablets and laptops it shows only if `alwaysBack`. */
+  /** A small grey word or two after the name in the top bar. */
+  detail?: ReactNode;
+  /** Where the back arrow in the top bar goes. */
   backTo: string;
   backLabel: string;
+  /** Kept for the callers; on the phone layout the back arrow always shows. */
   alwaysBack?: boolean;
+  /** Tags and buttons that went beside the old heading: a row at the top of the page. */
   children?: ReactNode;
 }
 
-export function PageHeader({ title, backTo, backLabel, alwaysBack, children }: PageHeaderProps) {
+/** A sub-page's name and back arrow, in the top bar (the owner, Dec 6, 2026). */
+export function PageHeader({ title, detail, backTo, backLabel, children }: PageHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center gap-[10px]">
-      <Button
-        asChild
-        variant="secondary"
-        size="icon"
-        className={cn('flex-none', !alwaysBack && 'md:hidden')}
-      >
-        <Link to={backTo} aria-label={backLabel}>
-          <ArrowLeft size={18} strokeWidth={ICON_STROKE} aria-hidden />
-        </Link>
-      </Button>
-      <h1 className="min-w-0 flex-1 text-[24px] md:text-[26px] xl:text-[30px]">{title}</h1>
-      {children}
-    </div>
+    <>
+      <PageTitle backTo={backTo} backLabel={backLabel} detail={detail}>
+        {title}
+      </PageTitle>
+      {children && <div className="flex flex-wrap items-center gap-[10px]">{children}</div>}
+    </>
   );
 }

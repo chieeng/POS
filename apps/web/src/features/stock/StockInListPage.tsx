@@ -1,7 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/tag';
 import { useSuppliers } from '@/features/catalog/data';
@@ -10,6 +9,7 @@ import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { useStockReceipts } from './data';
 import { formatWhen, receiptTotal } from './format';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 /** Stock-in (INV-02): the Owner sees every stock-in; Special Sales sees their own. */
 export function StockInListPage() {
@@ -32,8 +32,10 @@ export function StockInListPage() {
 
   return (
     <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+      <PageTitle backTo="/products" backLabel="Back to products">
+        Stock-in
+      </PageTitle>
       <div className="flex flex-wrap items-center gap-[12px]">
-        <h1 className="flex-1 text-[28px] md:text-[30px]">Stock-in</h1>
         <Button needsInternet asChild className="min-h-[46px] px-[18px]">
           <Link to="new">
             <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
@@ -48,9 +50,9 @@ export function StockInListPage() {
       </p>
 
       {receipts.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the stock-ins.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : receipts.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

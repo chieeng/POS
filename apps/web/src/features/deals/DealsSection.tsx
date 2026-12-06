@@ -20,6 +20,7 @@ import {
   type DealFields,
 } from './data';
 import { dealSummary, type DealKind, type DealRule } from './rules';
+import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
@@ -75,9 +76,9 @@ export function DealsSection() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {deals.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the deals.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : deals.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

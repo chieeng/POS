@@ -1,7 +1,7 @@
 import { ReceiptText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -19,6 +19,7 @@ import {
   type PayMethod,
   type RangeKey,
 } from './history';
+import { PageNotice, PageTitle } from '@/components/page-chrome';
 
 const RANGES: { key: RangeKey; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -112,10 +113,8 @@ export function SalesHistoryPage() {
 
   return (
     <div className="flex w-full flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
-      <header className="flex min-h-[56px] items-center gap-[12px]">
-        <h1 className="flex-1 font-heading text-[22px] tracking-[-0.02em]">
-          {isOwner ? 'Sales history' : 'My sales'}
-        </h1>
+      <PageTitle>{isOwner ? 'Sales history' : 'My sales'}</PageTitle>
+      <header className="flex items-center justify-end gap-[12px] empty:hidden">
         {!isOwner && (
           // Round 3, set 6: one picker instead of four chips.
           <select
@@ -186,12 +185,12 @@ export function SalesHistoryPage() {
       )}
 
       {history.error ? (
-        <Alert variant="danger">
-          <b>Sales history needs internet.</b> Connect and try again.{' '}
-          <Button variant="secondary" size="md" className="mt-[8px]" onClick={history.reload}>
-            Try again
-          </Button>
-        </Alert>
+        <PageNotice
+          variant="danger"
+          action={<AlertAction onClick={history.reload}>Try again</AlertAction>}
+        >
+          <b>Sales history needs internet.</b> Connect and try again.
+        </PageNotice>
       ) : history.loading && history.sales.length === 0 ? (
         <p role="status" className="py-[16px] text-neutral-700">
           Loading…

@@ -221,7 +221,9 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     expect(screen.getAllByText('Needs internet').length).toBeGreaterThan(0);
     expect(screen.getByText('The sales could not be loaded.')).toBeInTheDocument();
     // Not the opening cash alone, which would look like a shortage of every cash sale.
-    expect(screen.getByText('Expected so far').nextSibling).toHaveTextContent('Needs internet');
+    expect(screen.getByText('Expected so far').closest('dt')?.nextElementSibling).toHaveTextContent(
+      'Needs internet',
+    );
   });
 
   it('a closed drawer keeps the server’s expected cash', () => {
@@ -343,7 +345,9 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     state.sales = FIXED;
     renderReport();
     expect(screen.getByText('Cash refunds').nextSibling).toHaveTextContent('−₱90.00');
-    expect(screen.getByText('Expected so far').nextSibling).toHaveTextContent('₱1,228.00');
+    expect(screen.getByText('Expected so far').closest('dt')?.nextElementSibling).toHaveTextContent(
+      '₱1,228.00',
+    );
     const fixes = within(screen.getByRole('region', { name: 'Voids and returns' }));
     expect(fixes.getByRole('heading', { name: 'Voids · 1' })).toBeInTheDocument();
     expect(

@@ -11,6 +11,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
 import { attendanceSchema, LATE_DEDUCTION_OPTIONS, type AttendanceValues } from './schemas';
+import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -93,9 +94,9 @@ export function AttendanceSettingsPage() {
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Attendance" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the attendance settings.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…

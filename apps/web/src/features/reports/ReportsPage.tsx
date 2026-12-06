@@ -23,6 +23,7 @@ import {
   type Range,
   type Report,
 } from './data';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 const RANGES: { key: Range; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -58,7 +59,7 @@ export function ReportsPage() {
   if (!on) {
     return (
       <main className="flex flex-col gap-[12px] p-[16px]">
-        <h1 className="text-[28px]">Reports</h1>
+        <PageTitle>Reports</PageTitle>
         <p className="text-neutral-700">Reports are off. Turn them on in Settings &gt; Features.</p>
       </main>
     );
@@ -66,7 +67,7 @@ export function ReportsPage() {
 
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
-      <h1 className="text-[28px]">Reports</h1>
+      <PageTitle>Reports</PageTitle>
       <FilterChips label="Days">
         {RANGES.map(({ key, label }) => (
           <FilterChip key={key} selected={range === key} onClick={() => setRange(key)}>
@@ -116,9 +117,9 @@ function ReportView({ from, to }: { from: string; to: string }) {
   if (report.loading) return <p className="text-neutral-700">Loading…</p>;
   if (report.error || !report.data) {
     return (
-      <Alert variant="danger">
+      <PageNotice variant="danger">
         Couldn&apos;t load the report. Reports need internet; a range is at most one year.
-      </Alert>
+      </PageNotice>
     );
   }
   const r = report.data;

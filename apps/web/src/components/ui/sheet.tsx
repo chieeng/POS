@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { cn } from '@/lib/utils';
+import { cn, focusDialogItself } from '@/lib/utils';
 import { DialogContent, DialogOverlay } from './dialog';
 
 const Sheet = DialogPrimitive.Root;
@@ -40,6 +40,10 @@ const SheetContent = React.forwardRef<
           className,
         )}
         {...props}
+        onOpenAutoFocus={(event) => {
+          focusDialogItself(event);
+          props.onOpenAutoFocus?.(event);
+        }}
       >
         <div
           aria-hidden

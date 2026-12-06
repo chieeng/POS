@@ -7,6 +7,8 @@ import { TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
+import { NEEDS_ROW } from './needsRow';
+import { PageTitle } from '@/components/page-chrome';
 
 const today = () =>
   new Date().toLocaleDateString('en-PH', {
@@ -31,35 +33,28 @@ export function HomePage() {
 
   return (
     <main className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
-      <header className="flex min-h-[56px] items-baseline gap-[10px]">
-        <h1 className="flex-1 pt-[12px] text-[24px]">Today</h1>
-        <span className="text-[14px] text-neutral-700">{today()}</span>
-      </header>
+      <PageTitle detail={today()}>Today</PageTitle>
 
       <section
         aria-labelledby="needs-you"
-        className="flex flex-col gap-[4px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+        className="flex flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px] shadow-[var(--shadow-md)]"
       >
         <h2 id="needs-you" className="font-body text-[16px] font-bold">
           Needs you
         </h2>
         <div className="flex flex-col">
           {waiting > 0 && (
-            <Link
-              to="/approvals"
-              className="flex min-h-[56px] items-center gap-[10px] border-b border-divider text-text no-underline last:border-b-0"
-            >
-              <span className="flex-1 text-[15px] font-bold">
+            <Link to="/approvals" className={NEEDS_ROW}>
+              <span className="flex-1">
                 {waiting} {waiting === 1 ? 'request' : 'requests'} waiting
               </span>
-              <span className="text-[14px] font-bold underline underline-offset-[3px]">Review</span>
               <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
             </Link>
           )}
           <BackupReminder />
           <NeedsALookCard />
           {/* Shows only when none of the above has anything to say. */}
-          <p className="m-0 hidden py-[8px] text-[14px] text-neutral-700 only:block">
+          <p className="m-0 hidden py-[12px] text-[14px] text-neutral-700 only:block">
             Nothing needs you right now.
           </p>
         </div>

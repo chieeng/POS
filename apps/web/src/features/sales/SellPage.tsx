@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
@@ -49,6 +48,7 @@ import { lineTotalCents } from './totals';
 import { ClockPanel } from '@/features/attendance/AttendancePage';
 import { timeText, useClockState } from '@/features/attendance/clock';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 // Products drawn at a time; the rest come with "Load more" (SRS 7.2).
 const PAGE = 60;
@@ -78,7 +78,7 @@ export function SellPage() {
     return (
       <div className="flex w-full max-w-[492px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
         {/* Round 3, pop-up set 4: one raised card, the time now big, Clock in inside. */}
-        <h1 className="text-[28px] md:text-[30px]">Sell</h1>
+        <PageTitle>Sell</PageTitle>
         <ClockPanel state={clockState} compact />
       </div>
     );
@@ -188,7 +188,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         {/* Round 3: the title, then search (beside it on a laptop); the product list is the
             working area, flat on the ground. */}
         <div className="flex flex-col gap-[10px] xl:flex-row xl:items-center xl:gap-[20px]">
-          <h1 className="text-[24px] xl:flex-1 xl:text-[28px]">Sell</h1>
+          <PageTitle>Sell</PageTitle>
           <div className="relative xl:w-[min(520px,50%)]">
             <Search
               size={19}
@@ -200,11 +200,10 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
               type="search"
               aria-label="Search name or SKU"
               placeholder="Search name or SKU"
-              autoFocus={wide}
               autoComplete="off"
               value={search}
               onChange={(event) => changeSearch(event.target.value)}
-              className="min-h-[48px] rounded-[12px] border-transparent bg-neutral-200 pl-[44px] text-[15px]"
+              className="min-h-[48px] rounded-[12px] bg-surface pl-[44px] text-[15px]"
             />
           </div>
         </div>
@@ -232,9 +231,9 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             Loading products…
           </p>
         ) : products.error && products.data.length === 0 ? (
-          <Alert variant="danger">
+          <PageNotice variant="danger">
             <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-          </Alert>
+          </PageNotice>
         ) : results.length === 0 ? (
           <p role="status" className="py-[20px] text-neutral-700">
             {search.trim() ? `No product matches “${search.trim()}”.` : 'No products to sell yet.'}
@@ -848,7 +847,6 @@ function WeighDialog({
               id="weigh-qty"
               inputMode="decimal"
               autoComplete="off"
-              autoFocus
               placeholder="1.25"
               value={value}
               onChange={(event) => {
@@ -911,7 +909,7 @@ const STRIP_LINK =
 /** "Time in 4:50 PM · Waiting to send": an offline clock-in, until it reaches the store. */
 function ClockWaiting({ at }: { at: Date }) {
   return (
-    <Alert variant="info">
+    <PageNotice variant="info">
       <span className="inline-flex flex-wrap items-center gap-[8px]">
         <b>Time in {timeText(at)}</b>
         <StatusBadge tone="pending">Waiting to send</StatusBadge>
@@ -919,7 +917,7 @@ function ClockWaiting({ at }: { at: Date }) {
           Saved on this phone. It’s sent when you’re back online.
         </InfoTip>
       </span>
-    </Alert>
+    </PageNotice>
   );
 }
 
@@ -931,14 +929,14 @@ function DrawerBanner() {
   // Round 3: one short line; what it means sits behind (i). The line itself always shows.
   if (!online) {
     return (
-      <Alert variant="offline">
+      <PageNotice variant="offline">
         <span className="inline-flex items-center gap-[8px]">
           <b>Offline · you can still sell</b>
           <InfoTip label="About selling offline">
             Sales are kept on this phone and join the drawer when they’re sent.
           </InfoTip>
         </span>
-      </Alert>
+      </PageNotice>
     );
   }
   if (drawer.loading || drawer.error || !drawer.data) return null;
@@ -946,16 +944,16 @@ function DrawerBanner() {
   if (session?.status === 'open') return null;
   if (session) {
     return (
-      <Alert variant="info">
+      <PageNotice variant="info">
         <b>Today’s drawer is closed.</b> New sales go to the next drawer.
-      </Alert>
+      </PageNotice>
     );
   }
   const stale = drawer.data.stale;
   if (stale && canCount) {
     const day = `${shortDay(stale.businessDate)}’s`;
     return (
-      <Alert variant="warn">
+      <PageNotice variant="warn">
         <span className="flex w-full items-center gap-[8px]">
           <b>{day} drawer was never counted</b>
           <InfoTip label="About the uncounted drawer">
@@ -966,11 +964,11 @@ function DrawerBanner() {
             Count it
           </Link>
         </span>
-      </Alert>
+      </PageNotice>
     );
   }
   return (
-    <Alert variant="warn">
+    <PageNotice variant="warn">
       <span className="flex w-full items-center gap-[8px]">
         <b>Drawer not open</b>
         <InfoTip label="About the drawer">
@@ -981,6 +979,6 @@ function DrawerBanner() {
           Open
         </Link>
       </span>
-    </Alert>
+    </PageNotice>
   );
 }

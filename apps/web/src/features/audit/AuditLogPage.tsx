@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { AUDIT_MAX, AUDIT_PAGE_SIZE, useAuditLogs, useUsers } from '@/features/users/data';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { ACTION_LABELS, describeAudit } from './describe';
+import { PageNotice } from '@/components/page-chrome';
 
 const selectClass =
   'h-[40px] rounded-full border border-divider bg-bg px-[14px] text-[14px] text-text hover:border-text/45';
@@ -80,9 +80,9 @@ export function AuditLogPage() {
       </div>
 
       {logs.error && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the audit log.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       )}
 
       {logs.loading ? (
