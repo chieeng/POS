@@ -84,8 +84,8 @@ Nov 27).
 **Payroll (step 14), being built (the owner's OK of Dec 6, 2026):** five pull requests behind
 the Payroll switch (OFF), each waiting for the owner's OK and merged only after the v1.4.0
 release ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md), section 5). Part 1, daily rates and
-cash advances (vale), is open. Each later part builds on the one before, so it is opened only
-after the one before is merged.
+cash advances (vale), is open; part 2, the pay run and draft payslips, is open on top of it (the
+owner's Dec 6 OK to build the switched-off parts now, merged in order with his OK).
 
 **Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
 into `dev` and on staging: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
