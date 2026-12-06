@@ -81,6 +81,12 @@ held sales, reports, physical count, sale corrections, utang, payroll. A part no
 Dec 7 waits for the owner's call. The design's Round 3 is part of the release too (the owner,
 Nov 27).
 
+**Payroll (step 14), being built (the owner's OK of Dec 6, 2026):** five pull requests behind
+the Payroll switch (OFF), each waiting for the owner's OK and merged only after the v1.4.0
+release ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md), section 5). Part 1, daily rates and
+cash advances (vale), is open. Each later part builds on the one before, so it is opened only
+after the one before is merged.
+
 **Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
 into `dev` and on staging: navigation (#137), Sell, cart, Pay and slip (#141), the cash drawer
 (#142), the slip's Deals and Discount lines (#143), attendance (#145, #147), the History pop-up

@@ -1,0 +1,304 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { navItems } from '@/components/nav';
+import { describeAudit } from '@/features/audit/describe';
+import { BranchContext, type BranchSettings } from '@/features/store/data';
+import type { AuditRecord } from '@/features/users/data';
+import { useSession } from '@/stores/session';
+import { PayrollPage } from './PayrollPage';
+
+const db = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  rates: [] as Record<string, unknown>[],
+  advances: [] as Record<string, unknown>[],
+}));
+
+vi.mock('@/lib/supabase', () => {
+  const rows = (table: string) => {
+    const data = table === 'pay_rates' ? db.rates : table === 'cash_advances' ? db.advances : [];
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: () => query,
+      limit: () => Promise.resolve({ data, error: null }),
+    };
+    return query;
+  };
+  return { env: {}, supabase: { rpc: db.rpc, from: rows } };
+});
+vi.mock('@/features/users/data', () => ({
+  useUsers: () => ({
+    data: [
+      { uid: 'owner', displayName: 'Rosario', role: 'owner', active: true },
+      { uid: 'two', displayName: 'Test Two', role: 'sales', active: true },
+      { uid: 'five', displayName: 'Test Special 5', role: 'special_sales', active: true },
+      { uid: 'gone', displayName: 'Former One', role: 'sales', active: false },
+    ],
+    loading: false,
+    error: false,
+  }),
+}));
+
+const withBranch = (payroll: boolean) => (
+  <BranchContext.Provider
+    value={{
+      data: [{ id: 'main', features: payroll ? { payroll: true } : {} } as BranchSettings],
+      loading: false,
+      error: false,
+    }}
+  >
+    <MemoryRouter>
+      <PayrollPage />
+    </MemoryRouter>
+  </BranchContext.Provider>
+);
+
+beforeEach(() => {
+  db.rpc.mockReset();
+  db.rpc.mockResolvedValue({ data: null, error: null });
+  db.rates = [{ user_id: 'two', daily_rate: '500.00', updated_at: '2026-12-06T07:00:00Z' }];
+  db.advances = [
+    {
+      id: 'a1',
+      user_id: 'two',
+      amount: '1000.00',
+      per_run: '500.00',
+      given_on: '2026-12-03',
+      note: 'Rent',
+      created_at: '2026-12-03T02:00:00Z',
+      cancelled_at: null,
+      cancel_reason: null,
+    },
+    {
+      id: 'a2',
+      user_id: 'five',
+      amount: '250.75',
+      per_run: null,
+      given_on: '2026-12-01',
+      note: 'Typed twice',
+      created_at: '2026-12-01T02:00:00Z',
+      cancelled_at: '2026-12-01T03:00:00Z',
+      cancel_reason: 'Duplicate',
+    },
+  ];
+  useSession.setState({
+    status: 'signedIn',
+    user: {
+      uid: 'owner',
+      email: 'owner@example.com',
+      displayName: 'Rosario',
+      role: 'owner',
+      branchId: 'main',
+      secondFactor: true,
+    },
+  });
+});
+
+describe('Payroll switch (PAY-01 to PAY-09)', () => {
+  it('shows nothing of payroll while the switch is off', () => {
+    render(withBranch(false));
+    expect(
+      screen.getByText('Payroll is off. Turn it on in Settings > Features.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Daily rates')).not.toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it('puts Payroll in the Owner’s menu only when it is on, and never in staff menus yet', () => {
+    expect(navItems('owner', 0).map((i) => i.key)).not.toContain('payroll');
+    expect(navItems('owner', 0, { payroll: true }).map((i) => i.key)).toContain('payroll');
+    expect(navItems('sales', 0, { payroll: true }).map((i) => i.key)).not.toContain('payroll');
+    expect(navItems('special_sales', 0, { payroll: true }).map((i) => i.key)).not.toContain(
+      'payroll',
+    );
+  });
+});
+
+describe('daily rates (ATT-10)', () => {
+  it('lists active Sales and Special Sales with their rate, never the Owner or former staff', async () => {
+    render(withBranch(true));
+    const rates = await screen.findByRole('region', { name: 'Daily rates' });
+    expect(within(rates).getByText('Test Two')).toBeInTheDocument();
+    expect(within(rates).getByText('₱500.00 a day')).toBeInTheDocument();
+    expect(within(rates).getByText('Test Special 5')).toBeInTheDocument();
+    expect(within(rates).getByText('No rate yet')).toBeInTheDocument();
+    expect(within(rates).queryByText('Rosario')).not.toBeInTheDocument();
+    expect(within(rates).queryByText('Former One')).not.toBeInTheDocument();
+  });
+
+  it('sets a rate to the centavo', async () => {
+    const user = userEvent.setup();
+    render(withBranch(true));
+    await user.click(
+      await screen.findByRole('button', { name: "Set Test Special 5's daily rate" }),
+    );
+    await user.type(screen.getByLabelText('Pay for one whole day'), '612.50');
+    await user.click(screen.getByRole('button', { name: 'Save rate' }));
+    expect(db.rpc).toHaveBeenCalledWith('set_daily_rate', {
+      p_user: 'five',
+      p_rate: 612.5,
+      p_device_tag: expect.any(String),
+    });
+    expect(
+      await screen.findByText("Test Special 5's daily rate is now ₱612.50."),
+    ).toBeInTheDocument();
+  });
+
+  it('refuses a rate with a part of a centavo before sending it', async () => {
+    const user = userEvent.setup();
+    render(withBranch(true));
+    await user.click(await screen.findByRole('button', { name: "Change Test Two's daily rate" }));
+    const input = screen.getByLabelText('Pay for one whole day');
+    await user.clear(input);
+    await user.type(input, '500.005');
+    await user.click(screen.getByRole('button', { name: 'Save rate' }));
+    expect(screen.getByText('Enter the daily rate, for example 500.')).toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('cash advances (PAY-04)', () => {
+  it('lists open advances and keeps cancelled ones apart, with the reason', async () => {
+    render(withBranch(true));
+    const section = await screen.findByRole('region', { name: 'Cash advances (vale)' });
+    expect(within(section).getByText('Test Two · ₱1,000.00')).toBeInTheDocument();
+    expect(within(section).getByText('Dec 3, 2026 · ₱500.00 each pay run')).toBeInTheDocument();
+    expect(within(section).getByText('Cancelled (1)')).toBeInTheDocument();
+    expect(
+      within(section).getByText('Test Special 5 · ₱250.75 · Dec 1, 2026 · Reason: Duplicate'),
+    ).toBeInTheDocument();
+  });
+
+  it('records an advance split over pay runs', async () => {
+    const user = userEvent.setup();
+    render(withBranch(true));
+    await user.click(await screen.findByRole('button', { name: 'Add advance' }));
+    await user.selectOptions(screen.getByLabelText('Person'), 'five');
+    await user.type(screen.getByLabelText('Amount'), '1500');
+    await user.click(screen.getByRole('radio', { name: 'Split' }));
+    await user.type(screen.getByLabelText('Each pay run'), '2000');
+    await user.type(screen.getByLabelText('Note'), 'School fees');
+    await user.click(screen.getByRole('button', { name: 'Save advance' }));
+    expect(
+      screen.getByText('Enter how much comes off each pay run: more than ₱0, at most the advance.'),
+    ).toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText('Each pay run'));
+    await user.type(screen.getByLabelText('Each pay run'), '500');
+    await user.click(screen.getByRole('button', { name: 'Save advance' }));
+    expect(db.rpc).toHaveBeenCalledWith('add_cash_advance', {
+      p_user: 'five',
+      p_amount: 1500,
+      p_given_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      p_note: 'School fees',
+      p_per_run: 500,
+      p_device_tag: expect.any(String),
+    });
+    expect(
+      await screen.findByText('Advance of ₱1,500.00 for Test Special 5 recorded.'),
+    ).toBeInTheDocument();
+  });
+
+  it('needs a note', async () => {
+    const user = userEvent.setup();
+    render(withBranch(true));
+    await user.click(await screen.findByRole('button', { name: 'Add advance' }));
+    await user.type(screen.getByLabelText('Amount'), '300');
+    await user.click(screen.getByRole('button', { name: 'Save advance' }));
+    expect(screen.getByText('Add a note: what was it for?')).toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it('cancels an advance with a reason', async () => {
+    const user = userEvent.setup();
+    render(withBranch(true));
+    await user.click(
+      await screen.findByRole('button', { name: "Cancel Test Two's advance of ₱1,000.00" }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel advance' }));
+    expect(screen.getByText('Add the reason.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reason'), 'Paid back in cash');
+    await user.click(screen.getByRole('button', { name: 'Cancel advance' }));
+    expect(db.rpc).toHaveBeenCalledWith('cancel_cash_advance', {
+      p_id: 'a1',
+      p_reason: 'Paid back in cash',
+      p_device_tag: expect.any(String),
+    });
+  });
+
+  it('says plainly when the switch was turned off meanwhile', async () => {
+    db.rpc.mockResolvedValue({ data: null, error: { message: 'feature_off' } });
+    const user = userEvent.setup();
+    render(withBranch(true));
+    await user.click(await screen.findByRole('button', { name: "Change Test Two's daily rate" }));
+    await user.click(screen.getByRole('button', { name: 'Save rate' }));
+    expect(
+      await screen.findByText('Payroll is off. Turn it on in Settings > Features.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('audit log lines', () => {
+  const entry = (
+    action: string,
+    before: object | null,
+    after: object,
+    reason: string | null = null,
+  ) =>
+    ({
+      id: '1',
+      action,
+      actorId: 'owner',
+      targetId: 'two',
+      deviceTag: null,
+      before,
+      after,
+      reason,
+      createdAt: null,
+    }) as unknown as AuditRecord;
+
+  it('describes rate changes, advances and cancels in plain words', () => {
+    expect(
+      describeAudit(
+        entry(
+          'payroll.rate',
+          { name: 'Test Two', dailyRate: null },
+          { name: 'Test Two', dailyRate: 500 },
+        ),
+        'Test Two',
+      ),
+    ).toMatchObject({ what: "set Test Two's daily rate", change: 'none → ₱500.00' });
+    expect(
+      describeAudit(
+        entry('payroll.advance', null, {
+          name: 'Test Two',
+          amount: 1000,
+          perRun: 500,
+          givenOn: '2026-12-03',
+          note: 'Rent',
+        }),
+        'Test Two',
+      ),
+    ).toMatchObject({
+      what: 'recorded a cash advance of ₱1,000.00 for Test Two',
+      change: 'Given Dec 3 · ₱500.00 each pay run · Rent',
+    });
+    expect(
+      describeAudit(
+        entry(
+          'payroll.advanceCancel',
+          { name: 'Test Two', amount: 1000 },
+          { cancelled: true },
+          'Duplicate',
+        ),
+        'Test Two',
+      ),
+    ).toMatchObject({
+      what: "cancelled Test Two's cash advance of ₱1,000.00",
+      change: 'Reason: Duplicate',
+    });
+  });
+});
