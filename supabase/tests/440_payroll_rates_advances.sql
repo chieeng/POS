@@ -37,7 +37,7 @@ select is(tests.message('owner', format('select public.set_daily_rate(%L, 500)',
   'nor does someone of another store');
 
 select is(
-  (select string_agg(coalesce(before ->> 'dailyRate', '-') || '>' || (after ->> 'dailyRate'), ' ' order by created_at, id)
+  (select string_agg(coalesce(before ->> 'dailyRate', '-') || '>' || (after ->> 'dailyRate'), ' ' order by before ->> 'dailyRate' nulls first)
    from public.audit_logs where action = 'payroll.rate' and target_id = tests.uid('sales')::text),
   '->500 500.00>520',
   'each rate change is audit-logged with the old and new rate'
