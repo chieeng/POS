@@ -4,13 +4,13 @@ begin;
 select * from no_plan();
 select tests.fixture();
 
-select tests.run('owner', $$select public.set_feature('payroll', true)$$);
-select tests.run('owner', format('select public.set_daily_rate(%L, 500)', tests.uid('sales')));
-select tests.run('owner', format('select public.set_daily_rate(%L, 612.55)', tests.uid('special')));
-select tests.run('owner', format($$select public.add_cash_advance(%L, 1000, %L, 'Rent', 500)$$,
-  tests.uid('sales'), private.manila_today() - 20));
-select tests.run('owner', format($$select public.add_cash_advance(%L, 250.75, %L, 'Medicine')$$,
-  tests.uid('special'), private.manila_today() - 5));
+select is(tests.run('owner', $$select public.set_feature('payroll', true)$$), 'ok 1', 'setup: the Owner''s step works');
+select is(tests.run('owner', format('select public.set_daily_rate(%L, 500)', tests.uid('sales'))), 'ok 1', 'setup: the Owner''s step works');
+select is(tests.run('owner', format('select public.set_daily_rate(%L, 612.55)', tests.uid('special'))), 'ok 1', 'setup: the Owner''s step works');
+select is(tests.run('owner', format($$select public.add_cash_advance(%L, 1000, %L, 'Rent', 500)$$,
+  tests.uid('sales'), private.manila_today() - 20)), 'ok 1', 'setup: the Owner''s step works');
+select is(tests.run('owner', format($$select public.add_cash_advance(%L, 250.75, %L, 'Medicine')$$,
+  tests.uid('special'), private.manila_today() - 5)), 'ok 1', 'setup: the Owner''s step works');
 
 -- One attendance day, as the clock and the Owner's settings would have kept it.
 create function pg_temp.day(p_who text, p_days_ago int, p_type text, p_late int, p_rule text,
@@ -96,8 +96,8 @@ cross join unnest(array['payroll_runs', 'payslips', 'payslip_lines']) as t;
 select is(tests.run('owner', 'delete from public.payslips'), '42501', 'nobody writes payslips directly');
 
 -- ---- Recalculate after a new rate, and a cancelled advance -----------------------------------------
-select tests.run('owner', format('select public.set_daily_rate(%L, 520)', tests.uid('sales')));
-select tests.run('owner', format('select public.set_daily_rate(%L, 400)', tests.uid('former')));
+select is(tests.run('owner', format('select public.set_daily_rate(%L, 520)', tests.uid('sales'))), 'ok 1', 'setup: the Owner''s step works');
+select is(tests.run('owner', format('select public.set_daily_rate(%L, 400)', tests.uid('former'))), 'ok 1', 'setup: the Owner''s step works');
 select is(tests.run('owner', format('select public.recalculate_payroll_run(%L)', pg_temp.draft())), 'ok 1',
   'the Owner recalculates the draft');
 -- Sales: 2.5 x ₱520.00 = ₱1,300.00; net 1,300.00 - 50.00 - 500.00 = ₱750.00. Former: 1 x ₱400.00.
