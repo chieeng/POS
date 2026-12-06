@@ -133,6 +133,18 @@ export function describePayrollError(error: unknown): string {
       return 'This pay run is finalized and can’t be changed here.';
     case 'already_deducted':
       return 'Part of this advance was already taken off a finalized payslip, so it can’t be cancelled.';
+    case 'advance_line':
+      return 'A vale line comes from the cash advance. Cancel the advance on the Payroll page instead.';
+    case 'period_not_over':
+      return 'The last day of this pay run is today or later. Finalize it from tomorrow.';
+    case 'open_days':
+      return 'Someone has a day with no time out in this pay run. Fix the day in Attendance, then finalize.';
+    case 'pending_fixes':
+      return 'An attendance fix is still waiting in Approvals for a day in this pay run. Decide it first.';
+    case 'missing_rate':
+      return 'Someone who worked has no daily rate. Set it on the Payroll page, then recalculate.';
+    case 'not_finalized':
+      return 'This pay run is not finalized.';
     default:
       return 'Could not save. Check the connection and try again.';
   }
@@ -321,3 +333,80 @@ export function daysText(slip: Pick<Payslip, 'wholeDays' | 'halfDays'>): string 
 /** A net that may be below zero: "−₱500.00" (PAY-05 warns about it). */
 export const netText = (amount: number) =>
   amount < 0 ? `−${formatPeso(-amount)}` : formatPeso(amount);
+
+// ---- The Owner's lines, warnings, finalize and reopen (part 3: PAY-03, PAY-05, PAY-06) ---------------
+
+/** What the Owner may type: additions and deductions other than vale (it comes from the advances). */
+export const LINE_CATEGORIES = {
+  addition: [
+    { value: 'bonus', label: 'Bonus' },
+    { value: 'allowance', label: 'Allowance' },
+    { value: 'holiday', label: 'Holiday pay' },
+    { value: 'other', label: 'Other' },
+  ],
+  deduction: [
+    { value: 'shortage', label: 'Shortage' },
+    { value: 'other', label: 'Other' },
+  ],
+} as const;
+
+const CATEGORY_LABELS: Record<PayslipLine['category'], string> = {
+  bonus: 'Bonus',
+  allowance: 'Allowance',
+  holiday: 'Holiday pay',
+  advance: 'Vale',
+  shortage: 'Shortage',
+  other: 'Other',
+};
+
+export const lineLabel = (line: Pick<PayslipLine, 'category' | 'note'>) =>
+  `${CATEGORY_LABELS[line.category]}${line.note ? ` · ${line.note}` : ''}`;
+
+export const addPayslipLine = (line: {
+  payslipId: string;
+  kind: PayslipLine['kind'];
+  category: PayslipLine['category'];
+  amount: number;
+  note: string;
+}) =>
+  call('add_payslip_line', {
+    p_payslip: line.payslipId,
+    p_kind: line.kind,
+    p_category: line.category,
+    p_amount: line.amount,
+    p_note: line.note,
+  });
+
+export const removePayslipLine = (lineId: string) =>
+  call('remove_payslip_line', { p_line: lineId });
+
+/** PAY-05: attendance fix requests still waiting for a day in the run. */
+export async function payRunPendingFixes(runId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('payroll_pending_fixes', { p_run: runId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+/**
+ * PAY-06: finalize with the total the Owner was shown. 'changed': the server's numbers moved
+ * (a fixed day, a new rate or advance); nothing was finalized and the page shows the new ones.
+ */
+export async function finalizePayRun(
+  runId: string,
+  seenNet: number,
+): Promise<'finalized' | 'changed'> {
+  const { data, error } = await supabase.rpc('finalize_payroll_run', {
+    p_run: runId,
+    p_seen_net: Math.round(seenNet * 100) / 100,
+    p_device_tag: getDeviceTag(),
+  });
+  if (error) throw error;
+  return data === 'finalized' ? 'finalized' : 'changed';
+}
+
+export const reopenPayRun = (runId: string, reason: string) =>
+  call('reopen_payroll_run', { p_run: runId, p_reason: reason });
+
+/** The sum of the nets, to the centavo (no floating-point drift across many payslips). */
+export const runTotal = (slips: readonly Pick<Payslip, 'net'>[]) =>
+  slips.reduce((sum, slip) => sum + Math.round(slip.net * 100), 0) / 100;
