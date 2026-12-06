@@ -140,12 +140,13 @@ describe('Turnstile on the sign-in and unlock screens (SEC-06)', () => {
     render(<Screen />);
     await flush();
     const token = turnstile.getToken();
+    const outcome = expect(token).rejects.toMatchObject({ code: 'captcha_failed' });
     await flush();
     await act(async () => {
       widget.options?.['error-callback']();
       await vi.advanceTimersByTimeAsync(0);
     });
-    await expect(token).rejects.toMatchObject({ code: 'captcha_failed' });
+    await outcome;
 
     const retry = turnstile.getToken();
     await flush();
