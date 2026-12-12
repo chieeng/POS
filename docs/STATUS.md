@@ -31,7 +31,7 @@ Last updated: Dec 12, 2026.
 | Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)             |
 | Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                                       |
 | Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                                   |
-| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, date to be set)                              |
+| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0)                                              |
 | Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)            |
 | Feature checklist     | [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md) (every SRS requirement against what is built) |
 | Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions)           |
@@ -132,19 +132,24 @@ yet**.
 
 **Dates moved, test first (the owner, Dec 10, 2026; [GO-LIVE.md](GO-LIVE.md)).** The sign-in
 checks, the full test, the restore rehearsal and the release have not happened, and the store
-did not start on Dec 10. Every date below is to be set by the owner:
+did not start on Dec 10. **The store starts Thu Dec 17, 2026** (the owner, Dec 12); the other
+dates are proposed to fit it and wait for his yes:
 
-1. The owner's #193 sign-in checks (checks 1 to 7).
-2. Claude cuts `release/v1.4.0` from `dev`. Until then `dev` takes only fixes for bugs found in
-   testing, and docs.
-3. The owner's full test on staging.
-4. The restore rehearsal on staging ([RESTORE.md](RESTORE.md)).
-5. The release ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the pull request from
-   `release/v1.4.0` to `main`; the owner merges, tags and approves.
-6. Production setup, with the location check at the shop.
-7. The store start day: one full week beside the store's current way (the Phase 2 gate in SRS 8),
-   compared every day (cash, stock, attendance).
-8. The switch, if every day matched. If not, the week repeats after a fix.
+1. Done Dec 12: the owner's #193 sign-in checks (the speed in checks 1 and 2 wasn't measured yet).
+2. Done Dec 12: `release/v1.4.0` is cut from `dev`. Until the rehearsal passed, `dev` takes only
+   fixes for bugs found in testing, and docs; each also goes into `release/v1.4.0`, so staging
+   runs exactly what will be released.
+3. Sun Dec 13 (proposed): the owner's full test on staging (started Dec 12).
+4. Mon Dec 14 (proposed): the restore rehearsal on staging ([RESTORE.md](RESTORE.md)). After it
+   passed, and only on the owner's merge OK, payroll (#194, #195, #197, #199, #202) merges into
+   `dev`, so he can test it on staging before Thursday. Payroll is not in v1.4.0, and the
+   release and the store setup go first if time is short.
+5. Tue Dec 15 (proposed): the release ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the
+   pull request from `release/v1.4.0` to `main`; the owner merges, tags and approves.
+6. Dec 15 - 16 (proposed): production setup, with the location check at the shop.
+7. **Thu Dec 17: the store start day.** One full week beside the store's current way (the Phase 2
+   gate in SRS 8), compared every day (cash, stock, attendance).
+8. Thu Dec 24 (proposed): the switch, if every day matched. If not, the week repeats after a fix.
 9. After go-live: the switched-off parts, the Sale detail Deals/Discount lines, the archive of
    old sales (by the end of January 2027), then the rest.
 
@@ -163,7 +168,7 @@ Given by the owner on Dec 6, 2026:
 - **Late deduction:** None in production. **Overtime:** a setting only, none in production.
 - **The store owner does the Owner work on a phone.**
 - **First week:** one week beside the old way; the old way stops if every day matched.
-  Confirmed. The dates given then (Dec 10 and Dec 17) did not hold; new ones are to be set.
+  Confirmed. The dates given then moved: the start is now Thu Dec 17 (see "Next, in order").
 - **The accountant:** unofficial slips are OK. Senior/PWD discounts, VAT (stays off) and flat
   late deductions are still open.
 - **Still open:** work on a rest day; who approves when the Owner is away (the owner specifies it
