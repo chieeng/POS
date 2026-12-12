@@ -230,7 +230,7 @@ const toLine = (row: Row): PayslipLine => ({
   advanceId: typeof row.advance_id === 'string' ? row.advance_id : null,
 });
 
-const toPayslip = (row: Row): Payslip => ({
+export const toPayslip = (row: Row): Payslip => ({
   id: String(row.id ?? ''),
   userId: String(row.user_id ?? ''),
   userName: String(row.user_name ?? ''),
@@ -255,7 +255,7 @@ const toPayslip = (row: Row): Payslip => ({
   paidReference: typeof row.paid_reference === 'string' ? row.paid_reference : null,
 });
 
-const SLIP_COLUMNS =
+export const SLIP_COLUMNS =
   'id, run_id, user_id, user_name, role, daily_rate, whole_days, half_days, day_credit, open_days, late_days, late_minutes, overtime_minutes, gross, late_deduction, additions, deductions, net, paid_on, paid_method, paid_reference, payslip_lines (id, kind, category, amount, note, advance_id)';
 
 export function usePayRuns(branchId: string, version: number) {
@@ -270,6 +270,22 @@ export function usePayRuns(branchId: string, version: number) {
         .eq('branch_id', branchId)
         .order('period_end', { ascending: false })
         .limit(60),
+    map: toRun,
+  });
+}
+
+/** One run by its id, however old (the list above holds only the newest 60). */
+export function usePayRun(runId: string, version: number) {
+  return useLiveRows({
+    table: 'payroll_runs',
+    queryKey: `run:${runId}:${version}`,
+    live: false,
+    load: () =>
+      supabase
+        .from('payroll_runs')
+        .select('id, period_start, period_end, status, calculated_at, finalized_at')
+        .eq('id', runId)
+        .limit(1),
     map: toRun,
   });
 }

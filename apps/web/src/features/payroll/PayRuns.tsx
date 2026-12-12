@@ -31,6 +31,7 @@ import {
   removePayslipLine,
   reopenPayRun,
   runTotal,
+  usePayRun,
   usePayRuns,
   usePayslips,
   type PayRun,
@@ -98,6 +99,14 @@ export function PayRunsCard() {
               ? `Last finalized run: ${periodText(last.periodStart, last.periodEnd)}.`
               : 'No finalized pay run yet.'}
           </p>
+          {last && (
+            <Link
+              to="/payroll/history"
+              className="inline-flex min-h-11 items-center self-start rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
+            >
+              Pay history
+            </Link>
+          )}
         </>
       )}
       <Sheet open={open} onOpenChange={setOpen}>
@@ -206,9 +215,8 @@ export function PayRunPage() {
 
 function PayRunView({ runId }: { runId: string }) {
   const navigate = useNavigate();
-  const branchId = useSession((s) => s.user?.branchId ?? '');
   const [version, setVersion] = useState(0);
-  const runs = usePayRuns(branchId, version);
+  const runs = usePayRun(runId, version);
   const slips = usePayslips(runId, version);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -308,9 +316,10 @@ function PayRunView({ runId }: { runId: string }) {
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
       <PageTitle backTo="/payroll" backLabel="Back to Payroll" detail={draft ? 'Draft' : 'Final'}>
-        {periodText(run.periodStart, run.periodEnd)}
+        Pay run
       </PageTitle>
       <section className={card} aria-label="Totals">
+        <h2 className="text-[17px] font-semibold">{periodText(run.periodStart, run.periodEnd)}</h2>
         <p className="text-[14px] text-neutral-700">
           {plural(slips.data.length, 'person', 'people')} · net total
         </p>
