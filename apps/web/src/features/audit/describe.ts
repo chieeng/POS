@@ -26,6 +26,7 @@ import {
 import { ROLE_LABELS, type Role } from '@/features/auth/roles';
 import type { EntryReason } from '@/features/drawer/data';
 import { REASON_LABELS, shortDay } from '@/features/drawer/format';
+import { FEATURES, type FeatureKey } from '@/features/switches/keys';
 import type { AuditRecord } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
@@ -44,11 +45,13 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.create': 'Users added',
   'user.update': 'User edits',
   'user.setRole': 'Role changes',
+  'user.setOwnClockIn': 'Own latest time in changes',
   'user.deactivate': 'Deactivations',
   'user.reactivate': 'Reactivations',
   'user.signOutEverywhere': 'Sign-outs of all devices',
   'user.passwordResetLink': 'Password reset links',
   'branch.update': 'Store settings changes',
+  'branch.setFeature': 'Features turned on or off',
   'category.create': 'Categories added',
   'category.update': 'Category changes',
   'supplier.create': 'Suppliers added',
@@ -78,6 +81,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'deal.update': 'Deal changes',
   'sale.void': 'Sales voided',
   'sale.return': 'Returns and refunds',
+  'sale.duplicateReference': 'GCash/Maya references used twice',
   'attendance.fix': 'Attendance fixes',
   'attendance.mark': 'Days marked absent or rest',
   'attendance.restDay': 'Rest day changes',
@@ -111,7 +115,7 @@ const discountTarget = (appliesTo: unknown, categoryIds: unknown, productIds: un
 const providerText = (value: unknown) =>
   value === 'gcash' ? 'GCash' : value === 'maya' ? 'Maya' : 'payment';
 
-const FIELD_LABELS: Record<string, string> = {
+export const FIELD_LABELS: Record<string, string> = {
   displayName: 'Name',
   userCode: 'Code',
   name: 'Store name',
@@ -137,6 +141,9 @@ const FIELD_LABELS: Record<string, string> = {
   paid_minutes_per_day: 'Paid minutes per day',
   afternoon_day_credit: 'Afternoon-start day',
   owner_clocks_in: 'Owner clocks in',
+  earliest_out: 'Earliest time out',
+  afternoon_line: 'Afternoon half day if in at or after',
+  morning_out_line: 'Morning half day if out before',
 };
 
 const CATALOG_LABELS: Record<string, string> = {
@@ -186,10 +193,18 @@ function clockTime(value: string): string {
 const MONEY_KEYS = new Set(['late_penalty', 'sales_discount_limit', 'sell_price']);
 
 /** A settings value as the Owner would say it. */
+const TIME_KEYS = new Set([
+  'morning_clock_in',
+  'afternoon_clock_in',
+  'earliest_out',
+  'afternoon_line',
+  'morning_out_line',
+]);
+
 function settingText(key: string, value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (key.endsWith('_clock_in') && typeof value === 'string') return clockTime(value);
+  if (TIME_KEYS.has(key) && typeof value === 'string') return clockTime(value);
   if (key === 'late_deduction' && typeof value === 'string')
     return LATE_DEDUCTION_LABELS[value] ?? value;
   if (key === 'afternoon_day_credit') return Number(value) === 1 ? 'Full day' : 'Half day';
@@ -411,6 +426,24 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           )
           .join(' · '),
       };
+    case 'branch.setFeature': {
+      const key = Object.keys(after)[0] ?? '';
+      const on = after[key] === true;
+      return {
+        icon: Store,
+        what: `turned ${FEATURES[key as FeatureKey]?.label ?? key} ${on ? 'on' : 'off'}`,
+        change: on ? 'Off → On' : 'On → Off',
+      };
+    }
+    case 'user.setOwnClockIn': {
+      const time = (value: unknown, none: string) =>
+        typeof value === 'string' ? clockTime(value) : none;
+      return {
+        icon: UserPen,
+        what: `set ${target}’s own latest time in`,
+        change: `${time(before.clockIn, 'none')} → ${time(after.clockIn, 'back to the store’s time')}`,
+      };
+    }
     case 'stock.in': {
       const reference = typeof after.reference === 'string' ? ` “${after.reference}”` : '';
       const supplier = typeof after.supplier === 'string' ? ` from ${after.supplier}` : '';
@@ -632,6 +665,20 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           .filter(Boolean)
           .join(' · '),
       };
+    case 'sale.duplicateReference': {
+      const others = Array.isArray(after.others) ? after.others.map(text).join(', ') : '';
+      return {
+        icon: CircleAlert,
+        what: `sent offline sale ${text(after.receiptNo)} with a ${providerText(after.method)} reference already used`,
+        change: [
+          `Reference ${text(after.reference)}`,
+          formatPeso(Number(after.amount ?? 0)),
+          others && `also on sale ${others}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'sale.void': {
       const cash = Number(after.cash ?? 0);
       const ewallet = Number(after.ewallet ?? 0);
