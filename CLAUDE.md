@@ -194,10 +194,10 @@ Claude goes from task to task by itself and merges into `dev` (never `main`):
   empty production. Rules the store owner hasn't answered are settings with the safest default,
   never a guess in code, and are listed in docs/FEATURE-CHECKLIST.md under "Guessed, confirm at
   the demo". Each of these PRs touches money, stock, the drawer, sales or attendance, so it waits
-  for the owner's OK before merging. Merge freeze after Sat Dec 5, 2026 (the owner's dates of Dec 3: release Tue Dec 8):
-  only the sign-out fix and fixes for bugs found in testing merge after that; a part not
-  merged by then waits until after the release, its branch kept. The release takes all of
-  `dev`.
+  for the owner's OK before merging. Until `release/v1.4.0` is cut (see "Releases" above), only
+  fixes for bugs found in testing and docs merge into `dev`; the parts wait on their branches.
+  The release dates are set by the owner only (his decision of Dec 10, 2026; the order is in
+  docs/GO-LIVE.md).
 - **Always stop and ask** (collect every question into ONE Reviewer hand-off, never one by one):
   - anything on `main` or production: merging `dev` to `main`, tags, approving the production
     Deploy, `GO_LIVE`, production data or settings;

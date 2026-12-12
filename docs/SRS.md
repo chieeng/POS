@@ -205,7 +205,7 @@ A lightweight payroll turns attendance into payslips each pay period. Government
 | PAY-04 | Cash advances (vale): the Owner records an advance at any time, with an amount and note. It is deducted automatically in the next payroll run, in full or split across runs. | S |
 | PAY-05 | The run warns about pending attendance corrections in the period and about any payslip with negative net pay. | M |
 | PAY-06 | Finalizing locks the period's attendance and payslips. Reopening a finalized run is Owner-only and audit-logged. (The owner's decision, Dec 7, 2026:) finalizing is refused while a day in the period has no time out, an attendance fix for a day in it is waiting, or someone who worked has no daily rate; a net below zero is a warning only. | M |
-| PAY-07 | Mark each payslip paid with date, method (cash or GCash) and reference. | M |
+| PAY-07 | Mark each payslip paid with date, method (cash or GCash) and reference. (The owner's decision, Dec 10, 2026:) this is a record only: wages are not taken from the cash drawer. | M |
 | PAY-08 | Payslip shows period, days, daily rate, gross, each addition and deduction, and net pay. It can be shared as an image or PDF. Staff see only their own finalized payslips. | M |
 | PAY-09 | Payroll history per period and per person, with totals and CSV export. | M |
 

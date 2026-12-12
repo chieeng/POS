@@ -1,5 +1,8 @@
 # Demo checklist: the store owner, Sat Dec 5 - Sun Dec 6, 2026
 
+**Done (Dec 6, 2026).** Kept as it was used. The release, start and switch dates in it did not
+hold: the new ones are to be set ([GO-LIVE.md](GO-LIVE.md)).
+
 For the owner, to show the app to the store owner on staging (https://dev.pos-duz.pages.dev)
 right after "Round 3 done", and to bring back their answers. Use the test data already on
 staging; don't reset it (the restore rehearsal comes later, on Tue Dec 8). No passwords or
