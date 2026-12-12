@@ -88,6 +88,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'payroll.rate': 'Daily rate changes',
   'payroll.advance': 'Cash advances added',
   'payroll.advanceCancel': 'Cash advances cancelled',
+  'payroll.runCreate': 'Pay runs started',
+  'payroll.runDelete': 'Pay run drafts deleted',
 };
 
 /** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
@@ -854,6 +856,18 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         icon: Wallet,
         what: `cancelled ${text(before.name)}'s cash advance of ${formatPeso(Number(before.amount))}`,
         change: entry.reason ? `Reason: ${entry.reason}` : '',
+      };
+    case 'payroll.runCreate':
+      return {
+        icon: Wallet,
+        what: `started a pay run for ${shortDay(String(after.start))} – ${shortDay(String(after.end))}`,
+        change: `${text(after.people)} people · net ${formatPeso(Number(after.net))}`,
+      };
+    case 'payroll.runDelete':
+      return {
+        icon: Wallet,
+        what: `deleted the draft pay run for ${shortDay(String(before.start))} – ${shortDay(String(before.end))}`,
+        change: '',
       };
     default:
       return { icon: ScrollText, what: entry.action, change: '' };
