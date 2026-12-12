@@ -94,7 +94,7 @@ export const toBranch = (row: Row): BranchSettings => ({
 });
 
 // One string literal, so supabase-js can type the row it returns.
-const COLUMNS =
+export const COLUMNS =
   'id, name, address, contact, tin, receipt_footer, vat_registered, vat_rate, round_cash, return_window_days, idle_lock_minutes, store_lat, store_lng, radius_m, morning_clock_in, afternoon_clock_in, afternoon_line, morning_out_line, earliest_out, grace_minutes, late_deduction, late_penalty, paid_minutes_per_day, afternoon_day_credit, owner_clocks_in, features';
 
 /**
