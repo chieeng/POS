@@ -85,6 +85,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'attendance.fix': 'Attendance fixes',
   'attendance.mark': 'Days marked absent or rest',
   'attendance.restDay': 'Rest day changes',
+  'payroll.rate': 'Daily rate changes',
+  'payroll.advance': 'Cash advances added',
+  'payroll.advanceCancel': 'Cash advances cancelled',
 };
 
 /** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
@@ -828,6 +831,30 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
       return { icon: LogOut, what: `signed ${target} out of all devices`, change: '' };
     case 'user.passwordResetLink':
       return { icon: KeyRound, what: `made a password reset link for ${target}`, change: '' };
+    case 'payroll.rate':
+      return {
+        icon: Wallet,
+        what: `set ${text(after.name)}'s daily rate`,
+        change: `${before.dailyRate == null ? 'none' : formatPeso(Number(before.dailyRate))} → ${formatPeso(Number(after.dailyRate))}`,
+      };
+    case 'payroll.advance':
+      return {
+        icon: Wallet,
+        what: `recorded a cash advance of ${formatPeso(Number(after.amount))} for ${text(after.name)}`,
+        change: [
+          `Given ${shortDay(String(after.givenOn))}`,
+          after.perRun == null
+            ? 'all in the next pay run'
+            : `${formatPeso(Number(after.perRun))} each pay run`,
+          text(after.note),
+        ].join(' · '),
+      };
+    case 'payroll.advanceCancel':
+      return {
+        icon: Wallet,
+        what: `cancelled ${text(before.name)}'s cash advance of ${formatPeso(Number(before.amount))}`,
+        change: entry.reason ? `Reason: ${entry.reason}` : '',
+      };
     default:
       return { icon: ScrollText, what: entry.action, change: '' };
   }
