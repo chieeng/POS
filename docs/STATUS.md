@@ -5,7 +5,7 @@ history. **Update this file in every PR that changes the state** (a step done, a
 made, a date moved). Confirm it against `git log origin/dev` and `gh pr list` before acting:
 those win when they disagree with this file.
 
-Last updated: Dec 7, 2026.
+Last updated: Dec 12, 2026.
 
 ## Who does what
 
@@ -31,7 +31,7 @@ Last updated: Dec 7, 2026.
 | Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)             |
 | Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                                       |
 | Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                                   |
-| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, release Tue Dec 8)                           |
+| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0, date to be set)                              |
 | Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)            |
 | Feature checklist     | [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md) (every SRS requirement against what is built) |
 | Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions)           |
@@ -60,15 +60,15 @@ Last updated: Dec 7, 2026.
 Also after go-live, before step 12: **sale corrections** and the **archive of old sales**
 (SRS 7.1; the archive by the end of January 2027), both the owner's decision of Nov 19, 2026.
 
-## Open pull requests (Nov 23, 2026)
+## Open pull requests (Dec 12, 2026)
 
-| PR   | What                                                   | When to merge                                                    |
-| ---- | ------------------------------------------------------ | ---------------------------------------------------------------- |
-| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch (Dec 17), then check sign-in and settings forms |
-| #117 | Dependabot: dev-tooling group (tests and lint only)    | After the release (Dec 8)                                        |
-| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release (Dec 8)                                        |
-| #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch (Dec 17)                                        |
-| #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it                  |
+| PR   | What                                                   | When to merge                                           |
+| ---- | ------------------------------------------------------ | ------------------------------------------------------- |
+| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
+| #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
+| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
+| #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                        |
+| #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it         |
 
 The Dependabot ones change the same lock file: one at a time, green before the next; the
 others may need a rebase. #99 and #101 were closed by Dependabot (replaced by #119 and #120).
@@ -77,19 +77,18 @@ others may need a rebase. #99 and #101 were closed by Dependabot (replaced by #1
 release freeze):** the after-go-live parts are built now, each behind its own Owner switch that
 stays OFF (Settings > Features), and merged into `dev` with the owner's OK, so they ship with
 v1.4.0 switched off (CLAUDE.md, "Autonomous mode"). Order: a person's own clock-in time (#169),
-held sales, reports, physical count, sale corrections, utang, payroll. A part not ready by Mon
-Dec 7 waits for the owner's call. The design's Round 3 is part of the release too (the owner,
+held sales, reports, physical count, sale corrections, utang, payroll. The design's Round 3 is part of the release too (the owner,
 Nov 27).
 
 **Release first, features after (the owner's decision of Dec 7, 2026; it replaces the paragraph
 above for v1.4.0):** when the owner says the sign-in checks of #193 passed, Claude cuts
 `release/v1.4.0` from `dev` and the release PR goes from it to `main`. No feature PR merges into
 `dev` before the cut. After it, the switched-off parts merge into `dev` (staging) with the
-owner's OK and reach the store in a later release he picks (after Dec 17). Trial-week fixes go
-into both `release/v1.4.0` and `dev`. Order: payroll (#194, #195, then parts 3 to 5), held
+owner's OK and reach the store in a later release he picks (after the switch). Trial-week fixes go
+into both `release/v1.4.0` and `dev`. Order: payroll (#194, #195, #197, #199, then part 5), held
 sales, physical count, sale corrections, utang. The owner's answers on sale corrections (C1 to
 C5), utang (U1 to U6), held sales and the physical count are in SRS POS-05, POS-11, INV-07,
-CRED-02 and CRED-03; finalizing a pay run is blocked while something must be fixed (PAY-06),
+CRED-02 and CRED-03; wages marked paid are a record only, never taken from the drawer (PAY-07); finalizing a pay run is blocked while something must be fixed (PAY-06),
 and the physical count is blind (INV-07).
 
 **Round 3 done (the design session, Dec 6, 2026):** every page has its Round 3 look, all merged
@@ -97,8 +96,7 @@ into `dev` and on staging: navigation (#137), Sell, cart, Pay and slip (#141), t
 (#142), the slip's Deals and Discount lines (#143), attendance (#145, #147), the History pop-up
 (#174, #176), Products (#179, #180), Approvals and My requests (#182), Settings (#183), the Owner
 home (#184) and sign-in (#185). **Phone only** (the owner, Nov 29, 2026; SRS 7.2): one phone
-layout everywhere, centred on a laptop. The owner looks at the screens on Sun Dec 6; his
-adjustments come as one design pull request that evening. The board's "No time out" row on the
+layout everywhere, centred on a laptop. The board's "No time out" row on the
 Owner home was left out (it needs new data): after the release
 ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md)).
 
@@ -132,31 +130,23 @@ move about one week. The owner confirmed the dates below on Nov 27, with the dem
 after Round 3 ([GO-LIVE.md](GO-LIVE.md)). Staging keeps its test data; **no restore rehearsal
 yet**.
 
-**New dates (the owner, Dec 3, 2026; [GO-LIVE.md](GO-LIVE.md)):**
+**Dates moved, test first (the owner, Dec 10, 2026; [GO-LIVE.md](GO-LIVE.md)).** The sign-in
+checks, the full test, the restore rehearsal and the release have not happened, and the store
+did not start on Dec 10. Every date below is to be set by the owner:
 
-1. **Thu Dec 3:** the feature checklist is updated ([FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md));
-   the sign-out fix (security review L3) goes to the owner for his OK by Fri Dec 4.
-2. **Until Sun Dec 6:** the design session finishes Round 3, the product History pop-up first.
-3. **Sat Dec 5 - Sun Dec 6:** the owner's demo to the store owner on staging
-   ([DEMO-CHECKLIST.md](DEMO-CHECKLIST.md)).
-4. **Sat Dec 5: merge freeze.** After this, `dev` takes only the sign-out fix and fixes for bugs
-   found in testing, plus the sign-in speed fix (the owner's exception of Dec 6: the security
-   check starts when the screen opens, and the two account checks run at the same time; merged
-   only on his word after his check). A part built early (held sales, reports, ...) that isn't
-   merged by then, with the owner's OK, waits until after the release; its branch is kept.
-5. **Sun Dec 6:** Claude sends the restore rehearsal, release and production setup steps, in
-   order, for the hand-off chat to guide the owner.
-6. **Mon Dec 7:** the owner's full test on staging.
-7. **Tue Dec 8:** restore rehearsal on staging ([RESTORE.md](RESTORE.md)), then the release
-   ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude cuts `release/v1.4.0` from `dev` and opens its
-   pull request to `main`; the owner merges, tags and approves.
-8. **Tue Dec 8 - Wed Dec 9:** production setup, with the location check at the shop.
-9. **Thu Dec 10 - Wed Dec 16: the first week, beside the store's current way** (the owner, Dec 3;
-   the Phase 2 gate in SRS 8): both run and are compared every day (cash, stock, attendance).
-10. **Thu Dec 17: the switch**, if every day matched: the old way stops (to confirm with the store
-    owner at the demo, Dec 5-6). If not, the week repeats after a fix.
-11. After go-live: the parts not merged by Dec 5, the Sale detail Deals/Discount lines, the
-    archive of old sales (by the end of January 2027), then the rest.
+1. The owner's #193 sign-in checks (checks 1 to 7).
+2. Claude cuts `release/v1.4.0` from `dev`. Until then `dev` takes only fixes for bugs found in
+   testing, and docs.
+3. The owner's full test on staging.
+4. The restore rehearsal on staging ([RESTORE.md](RESTORE.md)).
+5. The release ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the pull request from
+   `release/v1.4.0` to `main`; the owner merges, tags and approves.
+6. Production setup, with the location check at the shop.
+7. The store start day: one full week beside the store's current way (the Phase 2 gate in SRS 8),
+   compared every day (cash, stock, attendance).
+8. The switch, if every day matched. If not, the week repeats after a fix.
+9. After go-live: the switched-off parts, the Sale detail Deals/Discount lines, the archive of
+   old sales (by the end of January 2027), then the rest.
 
 ## Answered: Q-ATT-1 (Nov 25, 2026)
 
@@ -172,8 +162,8 @@ Given by the owner on Dec 6, 2026:
   values entered at production setup, not code ([GO-LIVE.md](GO-LIVE.md)).
 - **Late deduction:** None in production. **Overtime:** a setting only, none in production.
 - **The store owner does the Owner work on a phone.**
-- **First week:** Thu Dec 10 beside the old way; the old way stops Thu Dec 17 if every day
-  matched. Confirmed.
+- **First week:** one week beside the old way; the old way stops if every day matched.
+  Confirmed. The dates given then (Dec 10 and Dec 17) did not hold; new ones are to be set.
 - **The accountant:** unofficial slips are OK. Senior/PWD discounts, VAT (stays off) and flat
   late deductions are still open.
 - **Still open:** work on a rest day; who approves when the Owner is away (the owner specifies it
@@ -181,7 +171,7 @@ Given by the owner on Dec 6, 2026:
 
 The questions as they were asked:
 
-- The switch: Thu Dec 17, after the first week beside the current way matched (the owner, Dec 3).
+- The switch: after the first week beside the current way matched (the owner, Dec 3).
 - Does the store owner do the Owner work on a phone or a laptop (the app is phone only since
   Nov 29, 2026; a laptop shows the phone layout).
 - Shift times and the late rule (latest time in, grace, late deduction: none, minutes or flat).
@@ -217,7 +207,7 @@ The questions as they were asked:
   manual production backup ran Nov 29 and `BACKUP_ENABLED` is `true`, so the nightly
   production backup runs every night; check its runs are green before the release. The owner
   saves the manual file offline and checks the backup key opens it. The restore rehearsal
-  (Dec 9) also opens the latest nightly production file ([RESTORE.md](RESTORE.md), step 7).
+  also opens the latest nightly production file ([RESTORE.md](RESTORE.md), step 7).
   `GO_LIVE` stays off until production setup.
 
 - **Design copy before Dec 14, 2026**, when standalone Claude Design closes: done Nov 27 (the

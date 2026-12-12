@@ -200,7 +200,7 @@ This proves the backups work and that you can follow the steps above. Staging ho
 test accounts, so nothing real can be lost. Plan about 45 minutes.
 
 **When:** after the step 11 staging test is finished and the store-owner demo, before the
-release (planned Tue Dec 8, 2026, the same day before the release; see [GO-LIVE.md](GO-LIVE.md)). The restore puts staging back to the backup's
+release, after the owner's full test (date to be set; see [GO-LIVE.md](GO-LIVE.md)). The restore puts staging back to the backup's
 moment, so any test data made after the backup is lost.
 
 **Before you start:** the backup key exists and the `backup-staging` environment is set up

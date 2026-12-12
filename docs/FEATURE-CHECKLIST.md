@@ -1,9 +1,9 @@
 # Feature checklist: every SRS requirement against what is built
 
 Draft of Sun Nov 29, 2026 (the owner asked for it before "Round 3 done"). Claude updates it on
-Thu Dec 3, 2026 (the owner's new dates: Round 3 finishes by Sun Dec 6, the owner's full test Mon
-Dec 7, the release Tue Dec 8, the store starts Thu Dec 10). The owner tests every **Built, not
-tested** item on Mon Dec 7, together with the step 11 re-test. Updated Sun Dec 6, 2026: Round 3
+Thu Dec 3, 2026. The owner tests every **Built, not tested** item in his full test, together with
+the step 11 re-test; the dates of the test, the release and the store start are to be set
+([GO-LIVE.md](GO-LIVE.md), the owner's decision of Dec 10, 2026). Updated Sun Dec 6, 2026: Round 3
 done, and the store owner's answers from the demo.
 
 **How to read it**
@@ -18,7 +18,7 @@ done, and the store owner's answers from the demo.
   is phone only since Nov 29, 2026).
 - **Round 3** (the design session) redid the look of every screen: **done Dec 6, 2026**, all
   merged into `dev` and on staging. Behaviour marked Tested stays tested; the owner looks at the
-  Round 3 screens on Sun Dec 6 and tests them on Mon Dec 7.
+  Round 3 screens in his full test (date to be set).
 
 ## 1. Accounts and sign-in (AUTH)
 
@@ -106,12 +106,12 @@ done, and the store owner's answers from the demo.
 
 ## 8. System (SYS)
 
-| ID     | Name              | P   | Status | Where to test                                                                                        |
-| ------ | ----------------- | --- | ------ | ---------------------------------------------------------------------------------------------------- |
-| SYS-01 | Store settings    | M   | Tested | Settings > Store; Owner                                                                              |
-| SYS-02 | Device tags       | M   | Tested | Settings > Users > a user (devices); Owner                                                           |
-| SYS-03 | Audit log         | M   | Tested | Settings > Audit log; Owner                                                                          |
-| SYS-04 | Encrypted backups | M   | Partly | Tested: the first production backup opened with the key (Nov 29). The restore rehearsal is Wed Dec 9 |
+| ID     | Name              | P   | Status | Where to test                                                                                           |
+| ------ | ----------------- | --- | ------ | ------------------------------------------------------------------------------------------------------- |
+| SYS-01 | Store settings    | M   | Tested | Settings > Store; Owner                                                                                 |
+| SYS-02 | Device tags       | M   | Tested | Settings > Users > a user (devices); Owner                                                              |
+| SYS-03 | Audit log         | M   | Tested | Settings > Audit log; Owner                                                                             |
+| SYS-04 | Encrypted backups | M   | Partly | Tested: the first production backup opened with the key (Nov 29). The restore rehearsal: date to be set |
 
 ## 9. Approvals (APPR)
 
@@ -137,7 +137,7 @@ done, and the store owner's answers from the demo.
 | ATT-08 | A person's own clock-in time                   | S   | Not tested              | Settings > Features > "Own clock-in times" on, then Settings > Users > a staff member > "Own latest time in"; Owner. Built Nov 30 (switch off by default) |
 | ATT-09 | Settings apply from the next clock-in          | M   | Tested                  | Settings > Attendance, then a new clock-in; Owner and Sales                                                                                               |
 | ATT-10 | Pay for a day                                  | M   | After go-live (step 14) | Today: day credit and the flat deduction show in Summary                                                                                                  |
-| ATT-11 | Fix requests and the Owner's fixes             | M   | Partly                  | Attendance > a day > Fix; Sales, then Approvals; Owner. Re-test #132 checks 5-7 (Dec 5-7)                                                                 |
+| ATT-11 | Fix requests and the Owner's fixes             | M   | Partly                  | Attendance > a day > Fix; Sales, then Approvals; Owner. Re-test #132 checks 5-7 (full test)                                                               |
 | ATT-12 | Clock taps work offline                        | M   | Tested                  | Attendance offline; Sales (sync count re-check on Mon Nov 30, check C)                                                                                    |
 | ATT-13 | Server computes distance, lateness, day credit | M   | Tested                  | Owner > Attendance > Days; Owner                                                                                                                          |
 | ATT-14 | Owner's board and Summary                      | M   | Tested                  | Owner > Attendance > Today and Summary (CSV passed Nov 29); Owner                                                                                         |
@@ -168,8 +168,8 @@ done, and the store owner's answers from the demo.
 | NFR-04 | Security on the server only           | M   | Tested                  | pgTAP tests in CI (every pull request)                                            |
 | NFR-05 | Sales and stock append-only           | M   | Tested                  | pgTAP tests in CI                                                                 |
 | NFR-06 | Every sensitive action traced         | M   | Tested                  | Settings > Audit log; Owner                                                       |
-| NFR-07 | Backup and restore                    | M   | Partly                  | Restore rehearsal on staging, Tue Dec 8                                           |
-| NFR-08 | Phone first, 360 px, 44 px targets    | M   | Not tested              | Every screen on a phone; Round 3 (phone only) done Dec 6, tested Mon Dec 7        |
+| NFR-07 | Backup and restore                    | M   | Partly                  | Restore rehearsal on staging, to be set                                           |
+| NFR-08 | Phone first, 360 px, 44 px targets    | M   | Not tested              | Every screen on a phone; Round 3 (phone only) done Dec 6, test to be set          |
 | NFR-09 | 20 users, 30 devices, 10,000 products | M   | Not tested              | Not load tested; the design was checked against the Free plan                     |
 | NFR-10 | No running costs                      | M   | Tested                  | Free plans only; nothing that can bill                                            |
 | NFR-11 | Customer data limited                 | M   | After go-live (step 12) | Customers come with utang                                                         |
@@ -193,7 +193,7 @@ done, and the store owner's answers from the demo.
 | SEC-12 | Web security headers                 | M   | Tested | Release check: `curl -I` on the site (README, release step 9)                                                                                                                                           |
 | SEC-13 | Lost device                          | M   | Tested | Sign out everywhere and the idle lock; Owner                                                                                                                                                            |
 | SEC-14 | Alerts to the Owner                  | M   | Partly | Owner home > "Needs a look"; Owner (built Nov 29, not tested yet). Failed sign-ins: the developer's weekly look at the Supabase sign-in logs, not the card (the owner, Nov 29)                          |
-| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal Tue Dec 8                                                                                                                                        |
+| SEC-15 | Encrypted backups, rehearsed restore | M   | Partly | Backup opened with the key (Nov 29); restore rehearsal to be set                                                                                                                                        |
 | SEC-16 | Security verification before go-live | M   | Partly | pgTAP covers every table and role (CI); OWASP Top 10 review done ([SECURITY-REVIEW.md](SECURITY-REVIEW.md), Nov 30: no high finding); Security Advisor and anon-key read at the release (README step 9) |
 
 ## Must haves not fully done before go-live
@@ -212,10 +212,10 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
    no high finding, four low ones. Left for the release: the Security Advisor and the anon-key
    read (README step 9). Suggested before go-live: L3, sign-out also clears the store's
    checkout notes on the device.
-3. **SYS-04, NFR-07, SEC-15: the restore rehearsal** on staging, Tue Dec 8 (planned).
+3. **SYS-04, NFR-07, SEC-15: the restore rehearsal** on staging (date to be set).
 4. **ATT-03: the location check at the shop** (one inside, one 200 m away), at production setup
    (planned).
-5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), Mon Dec 7 (planned).
+5. **ATT-11: the rest of the step 11 re-test** (#132 checks 5-7), in the owner's full test (date to be set).
 6. **SHIFT-01 and ATT-05: built, not tested yet** (see the next list).
 7. **Round 3 done (Dec 6, 2026), built, not tested yet:** PROD-05 and INV-06 (the History
    pop-up, #174 and #176) and NFR-08 (every screen phone only). The Sale detail page's own Deals
@@ -241,7 +241,7 @@ Not counting the ones moved after go-live by the owner's decisions (utang step 1
 time in 6:00 AM, earliest time out 6:00 PM, grace 15 minutes (setting values entered at
 production setup); the late deduction starts at None; overtime is a setting only, none in
 production; the store owner does the Owner work on a phone; the first week runs beside the old
-way from Thu Dec 10 and the old way stops Thu Dec 17 if every day matched; unofficial slips are
+way and the old way stops if every day matched (dates to be set); unofficial slips are
 OK. **Still open:** work on a rest day, who approves when the Owner is away (the owner specifies
 it after the UI work; nothing is built for it now), items sold in two units, paper sales entered
 later, Senior/PWD discounts, VAT (stays off), flat late deductions. The Reports rules below were
@@ -276,7 +276,7 @@ From [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) and SRS 8:
 5. P8: is work on a rest day late, or extra work? **Open.**
 6. Who approves when the Owner is away? **Open:** the owner specifies it after the UI work.
 7. Items sold in two units. **Open** (two products for now).
-8. The switch: Thu Dec 17, if the first week beside the current way (Dec 10-16) matched.
+8. The switch: after the first week beside the current way matched (dates to be set).
    **Confirmed.**
 9. Does the store owner use a phone or a laptop for the Owner work? **Answered:** a phone.
 10. Daily rates and holiday pay (payroll, step 14).
