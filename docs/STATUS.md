@@ -60,10 +60,12 @@ Last updated: Dec 12, 2026.
 Also after go-live, before step 12: **sale corrections** and the **archive of old sales**
 (SRS 7.1; the archive by the end of January 2027), both the owner's decision of Nov 19, 2026.
 
-## Open pull requests (Dec 12, 2026)
+## Open pull requests (Dec 14, 2026)
 
 | PR   | What                                                   | When to merge                                           |
 | ---- | ------------------------------------------------------ | ------------------------------------------------------- |
+| #205 | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                   |
+| #206 | A waiting cash return shows the cash really given back | On the owner's OK, before the release                   |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
 | #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
 | #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
@@ -132,24 +134,27 @@ yet**.
 
 **Dates moved, test first (the owner, Dec 10, 2026; [GO-LIVE.md](GO-LIVE.md)).** The sign-in
 checks, the full test, the restore rehearsal and the release have not happened, and the store
-did not start on Dec 10. **The store starts Thu Dec 17, 2026** (the owner, Dec 12); the other
-dates are proposed to fit it and wait for his yes:
+did not start on Dec 10. **The store starts Thu Dec 17, 2026** (the owner, Dec 12); he confirmed
+the other dates on Dec 13:
 
 1. Done Dec 12: the owner's #193 sign-in checks (the speed in checks 1 and 2 wasn't measured yet).
 2. Done Dec 12: `release/v1.4.0` is cut from `dev`. Until the rehearsal passed, `dev` takes only
    fixes for bugs found in testing, and docs; each also goes into `release/v1.4.0`, so staging
    runs exactly what will be released.
-3. Sun Dec 13 (proposed): the owner's full test on staging (started Dec 12).
-4. Mon Dec 14 (proposed): the restore rehearsal on staging ([RESTORE.md](RESTORE.md)). After it
+3. Done Dec 14: the owner's full test on staging passed, every amount matched. Still open: the
+   sign-in seconds on the phone (#193 check 1). It found two bugs, fixed in #205 (live updates
+   missed after a 2-step sign-in) and #206 (a waiting cash return showed the unrounded amount);
+   both wait for his merge OK, for `dev` and `release/v1.4.0`.
+4. Mon Dec 14: the restore rehearsal on staging ([RESTORE.md](RESTORE.md)). After it
    passed, and only on the owner's merge OK, payroll (#194, #195, #197, #199, #202) merges into
    `dev`, so he can test it on staging before Thursday. Payroll is not in v1.4.0, and the
    release and the store setup go first if time is short.
-5. Tue Dec 15 (proposed): the release ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the
+5. Tue Dec 15: the release ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the
    pull request from `release/v1.4.0` to `main`; the owner merges, tags and approves.
-6. Dec 15 - 16 (proposed): production setup, with the location check at the shop.
+6. Dec 15 - 16: production setup, with the location check at the shop.
 7. **Thu Dec 17: the store start day.** One full week beside the store's current way (the Phase 2
    gate in SRS 8), compared every day (cash, stock, attendance).
-8. Thu Dec 24 (proposed): the switch, if every day matched. If not, the week repeats after a fix.
+8. Thu Dec 24: the switch, if every day matched. If not, the week repeats after a fix.
 9. After go-live: the switched-off parts, the Sale detail Deals/Discount lines, the archive of
    old sales (by the end of January 2027), then the rest.
 
