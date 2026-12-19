@@ -121,6 +121,7 @@ export function HeldSales({
                   </div>
                   <div className="flex items-center gap-[8px]">
                     <Button
+                      variant="secondary"
                       size="md"
                       className="flex-1"
                       aria-label={`Resume the sale held ${when}`}
