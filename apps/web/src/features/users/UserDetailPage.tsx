@@ -253,7 +253,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         </>
       )}
 
-      <h3 className="mt-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
+      <h3 className="mt-[4px] font-body text-[15px] font-bold">
         Devices · {sortedDevices.length}
       </h3>
       {sortedDevices.length === 0 ? (
