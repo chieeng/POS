@@ -1,5 +1,6 @@
 import { useBranch } from '@/features/store/data';
 import { getDeviceTag } from '@/lib/device';
+import { reloadTable } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import type { FeatureKey } from './keys';
 
@@ -17,4 +18,5 @@ export async function setFeature(key: FeatureKey, on: boolean): Promise<void> {
     p_device_tag: getDeviceTag(),
   });
   if (error) throw error;
+  reloadTable('branches');
 }

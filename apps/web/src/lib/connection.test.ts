@@ -188,3 +188,14 @@ describe('the connection check', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
+
+// The review of Dec 19, 2026 (A6): the Supabase client ends the session on any refusal here.
+it('"too many requests" while renewing a session reads as a busy server, nothing else does', async () => {
+  const busy = () => Promise.resolve(new Response('{}', { status: 429 }));
+  fetchMock.mockImplementationOnce(busy as never);
+  const refresh = 'https://x.supabase.co/auth/v1/token?grant_type=refresh_token';
+  expect((await trackedFetch(refresh)).status).toBe(503);
+  fetchMock.mockImplementationOnce(busy as never);
+  const signIn = 'https://x.supabase.co/auth/v1/token?grant_type=password';
+  expect((await trackedFetch(signIn)).status).toBe(429);
+});

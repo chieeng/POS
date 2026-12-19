@@ -50,4 +50,12 @@ describe('new version bar', () => {
     expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
     expect(pwa.update).not.toHaveBeenCalled();
   });
+
+  // The review of Dec 19, 2026 (A4): the update may be what a refused sale needs.
+  it('sales the store refused do not hold back the reload; they stay on the phone', () => {
+    pwa.needRefresh = true;
+    outbox.needsAttention = 2;
+    render(<UpdateBanner />);
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
 });

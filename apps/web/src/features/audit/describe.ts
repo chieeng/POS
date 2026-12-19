@@ -1,5 +1,6 @@
 import {
   CircleAlert,
+  CircleCheck,
   ClipboardCheck,
   FileDown,
   KeyRound,
@@ -67,6 +68,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'approval.approve': 'Requests approved',
   'approval.reject': 'Requests rejected',
   'outbox.rejected': 'Offline entries not saved',
+  'outbox.resolved': 'Offline entries resolved',
   'drawer.open': 'Drawer opened',
   'drawer.close': 'Drawer counted and closed',
   'drawer.notCounted': 'Drawer not counted',
@@ -573,6 +575,18 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
               ? 'made a clock-out offline that could not be saved'
               : 'made a sale offline that could not be saved',
         change: `${text(entry.reason)} Kept on device ${text(entry.deviceTag ?? '—')}.`,
+      };
+    case 'outbox.resolved':
+      return {
+        icon: CircleCheck,
+        what: `resolved ${
+          after.kind === 'clock_in'
+            ? 'a clock-in'
+            : after.kind === 'clock_out'
+              ? 'a clock-out'
+              : 'a sale'
+        } made offline that could not be saved`,
+        change: `Reason: ${text(entry.reason)}`,
       };
     case 'drawer.open':
       return {
