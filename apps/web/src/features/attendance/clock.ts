@@ -206,6 +206,8 @@ export function refusalText(code: string): string {
       return 'The time out was before the time in.';
     case 'outside_radius':
       return 'The phone was too far from the store.';
+    case 'payroll_locked':
+      return 'The pay for that day was already finished. Tell the Owner.';
   }
   return code;
 }

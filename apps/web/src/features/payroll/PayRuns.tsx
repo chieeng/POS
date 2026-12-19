@@ -367,7 +367,9 @@ function PayRunView({ runId }: { runId: string }) {
         )}
         {draft && (
           <p className="text-[13px] text-neutral-700">
-            Recalculate after a fixed attendance day, a new rate or a new advance.
+            {run.reopenedAt
+              ? 'Reopened: it keeps the daily rates it was finished with. To use today’s rates, delete it and start the run again.'
+              : 'Recalculate after a fixed attendance day, a new rate or a new advance.'}
           </p>
         )}
         {!draft && (
