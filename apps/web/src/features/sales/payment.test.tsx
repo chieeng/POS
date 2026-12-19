@@ -1,4 +1,5 @@
-import { act, render, screen, within } from '@testing-library/react';
+import 'fake-indexeddb/auto';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -7,7 +8,13 @@ import type { DealRule } from '@/features/deals/rules';
 import type { DiscountRule } from '@/features/discounts/rules';
 import type { BranchSettings, PaymentAccount } from '@/features/store/data';
 import { BranchContext } from '@/features/store/data';
-import { addToOutbox, watchOutboxItem } from '@/lib/outbox';
+import {
+  addToOutbox,
+  resetOutboxForTests,
+  watchOutboxItem,
+  watchOutboxSales,
+  type OutboxItem,
+} from '@/lib/outbox';
 import { useSession } from '@/stores/session';
 import { useCart } from './cart';
 import {
@@ -161,8 +168,18 @@ async function cartWithRice(user: ReturnType<typeof userEvent.setup>) {
   return screen.getByRole('dialog');
 }
 
-beforeEach(() => {
+/** What this phone keeps right now. */
+const onPhone = () =>
+  new Promise<OutboxItem[]>((resolve) => {
+    const stop = watchOutboxSales('u1', (items) => {
+      resolve(items);
+      setTimeout(() => stop());
+    });
+  });
+
+beforeEach(async () => {
   vi.clearAllMocks();
+  await resetOutboxForTests();
   localStorage.clear();
   sessionStorage.clear();
   useCart.setState({ uid: null, lines: [] });
@@ -226,6 +243,7 @@ describe('cash (POS-04)', () => {
         lines: [{ product_id: 'p2', qty: 1.25, unit_price: 99 }],
         payments: [{ method: 'cash', amount: 500 }],
       }),
+      'u1',
     );
     const slip = await screen.findByRole('article', { name: /^Slip TT-/ });
     // Round 3: the change to give is the big number, first.
@@ -271,6 +289,7 @@ describe('cash (POS-04)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).toHaveBeenCalledWith(
       expect.objectContaining({ round_cash: false, vat_rate: 12, total: 123.75 }),
+      'u1',
     );
     const slip = await screen.findByRole('article', { name: /^Slip / });
     expect(within(slip).getByText('VAT 12% included')).toBeInTheDocument();
@@ -298,6 +317,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
         total: 123.75,
         payments: [{ method: 'gcash', amount: 123.75, reference: '1012345678', account_id: 'a1' }],
       }),
+      'u1',
     );
     const slip = await screen.findByRole('article', { name: /^Slip / });
     expect(within(slip).getByText('GCash · Main GCash · Ref 1012345678')).toBeInTheDocument();
@@ -323,6 +343,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
       expect.objectContaining({
         payments: [expect.objectContaining({ account_id: 'a2', reference: 'AB1234' })],
       }),
+      'u1',
     );
   });
 
@@ -387,6 +408,7 @@ describe('split (POS-04)', () => {
           { method: 'maya', amount: 50, reference: 'MY-7788', account_id: null },
         ],
       }),
+      'u1',
     );
   });
 });
@@ -488,6 +510,7 @@ describe('preset discounts (POS-03)', () => {
         lines: [{ product_id: 'p1', qty: 3, unit_price: 45, discount_id: 'd1', discount: 13.5 }],
         payments: [{ method: 'cash', amount: 122 }],
       }),
+      'u1',
     );
     const slip = within(await screen.findByRole('article', { name: /^Slip TT-/ }));
     expect(slip.getByText(/3 × ₱45.00 · Suki 10% −₱13.50/)).toBeInTheDocument();
@@ -611,6 +634,7 @@ describe('package deals (POS-03)', () => {
         total: 145,
         lines: [{ product_id: 'p1', qty: 4, unit_price: 45, deal_id: 'q1', discount: 35 }],
       }),
+      'u1',
     );
     const slip = within(await screen.findByRole('article', { name: /^Slip TT-/ }));
     expect(slip.getByText(/4 × ₱45.00 · Chips 3 for ₱100 −₱35.00/)).toBeInTheDocument();
@@ -719,7 +743,106 @@ describe('offline and lost connections (NFR-02, POS-06)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(await screen.findByText(/Saved on this phone/)).toBeInTheDocument();
     const sent = vi.mocked(completeSale).mock.calls[0]![0];
-    expect(addToOutbox).toHaveBeenCalledWith(expect.objectContaining({ id: sent.id }));
+    expect(await onPhone()).toMatchObject([
+      { id: sent.id, status: 'waiting', payload: { offline: true, total: 124 } },
+    ]);
+  });
+
+  // The review of Dec 19, 2026 (A2): staff saw "try again", and a second sale could be recorded.
+  test('a short server problem: the slip shows, and the sale waits on the phone once', async () => {
+    vi.mocked(completeSale).mockRejectedValue({ status: 503, message: 'Service Unavailable' });
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText(/Saved on this phone/)).toBeInTheDocument();
+    expect(await onPhone()).toHaveLength(1);
+  });
+});
+
+describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
+  test('it is on the phone first; Back and close do nothing; then it leaves the phone', async () => {
+    let answer!: () => void;
+    vi.mocked(completeSale).mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve({} as never);
+      }),
+    );
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(await within(sheet).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await waitFor(() => expect(completeSale).toHaveBeenCalled());
+    const sent = vi.mocked(completeSale).mock.calls[0]![0];
+    expect(await onPhone()).toMatchObject([{ id: sent.id, status: 'waiting' }]);
+
+    expect(within(sheet).getByRole('button', { name: 'Back to the cart' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+
+    act(() => answer());
+    await screen.findByRole('article', { name: /^Slip TT-/ });
+    expect(await onPhone()).toEqual([]);
+    expect(completeSale).toHaveBeenCalledTimes(1);
+  });
+
+  test('a refused reference is corrected with the customer there; nothing stays behind', async () => {
+    vi.mocked(completeSale).mockRejectedValueOnce({
+      status: 400,
+      code: 'P0001',
+      message: 'duplicate_reference',
+      details: '1012345678',
+    });
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('radio', { name: 'GCash' }));
+    const field = within(sheet).getByLabelText(/GCash reference no/);
+    await user.type(field, '1012345678');
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(await within(sheet).findByText(/is already on another sale/)).toBeInTheDocument();
+    expect(await onPhone()).toEqual([]);
+
+    await user.clear(field);
+    await user.type(field, '1012345679');
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    await screen.findByRole('article', { name: /^Slip TT-/ });
+    expect(await onPhone()).toEqual([]);
+  });
+
+  test('no answer, and the phone cannot keep it: trying again sends the very same sale', async () => {
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('full');
+    });
+    vi.mocked(completeSale).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(
+      await within(sheet).findByText(/This device couldn't keep the sale/),
+    ).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    await screen.findByRole('article', { name: /^Slip TT-/ });
+    put.mockRestore();
+    const [first, second] = vi.mocked(completeSale).mock.calls;
+    expect(second![0]).toEqual(first![0]);
+  });
+
+  test('the app closed while saving: the cart is emptied and staff are told', async () => {
+    const { addToOutbox: keep } =
+      await vi.importActual<typeof import('@/lib/outbox')>('@/lib/outbox');
+    setOnline(false);
+    await keep({ id: 's9', kind: 'sale', uid: 'u1', branchId: 'main', payload: { total: 45 } });
+    const { default: Dexie } = await import('dexie');
+    const db = await new Dexie('pos-outbox').open();
+    await db.table('items').update('s9', { busyUntil: Date.now() + 30_000 });
+    db.close();
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    renderSell();
+    expect(await screen.findByText(/The app closed during your last sale/)).toBeInTheDocument();
+    expect(useCart.getState().lines).toEqual([]);
+    expect(await onPhone()).toMatchObject([{ id: 's9', status: 'waiting' }]);
   });
 });
 
