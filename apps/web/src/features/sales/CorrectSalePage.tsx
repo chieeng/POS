@@ -363,7 +363,9 @@ function Editor({ sale }: { sale: SaleDetail }) {
                   onClick={() => add(product)}
                   className="flex min-h-[48px] w-full items-center justify-between gap-[12px] border-b border-divider px-[4px] text-left text-[14.5px] hover:bg-text/4"
                 >
-                  <span className="min-w-0 truncate font-semibold">{product.name}</span>
+                  <span className="min-w-0 py-[8px] font-semibold [overflow-wrap:anywhere]">
+                    {product.name}
+                  </span>
                   <span className="flex-none tabular-nums">{formatPeso(product.sellPrice)}</span>
                 </button>
               </li>
