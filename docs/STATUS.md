@@ -78,9 +78,9 @@ the Owner turns it on (Settings > Features), and the database tests prove that o
 | -     | #208, #209, #118, #119       | Dependabot                        | After the release, one at a time                           |
 | -     | #120                         | Dependabot: Supabase CLI 3        | HOLD until backup and deploy are tested with it            |
 
-Look-only PRs of the design session: #217 (payroll) goes right after #202, #218 (held sales,
-count) after #214, #221 (corrections) after #219, and the ones into `dev` (#211, #212, #213, #215,
-#216) after the release PRs above. A feature PR above one of them may then need a rebase.
+Look-only PRs of the design session: #213 and #215 after the release PRs, #217 (payroll) right
+after #202, #218 (held sales, count) after #214, #221 (corrections) after #219. #211, #212 and
+#216 conflict with the stack, so they go last, after #222, rebased by the design session.
 
 **The release and store dates below are out of date (Dec 19, 2026):** the rehearsal, the release
 and the store's start did not happen on them; the owner sets new ones.
