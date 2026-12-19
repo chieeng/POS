@@ -1697,6 +1697,10 @@ begin
   if v_credit = 0 and p_change ->> 'customerId' is not null then
     raise exception 'invalid_input' using errcode = '22023';
   end if;
+  -- With the switch off, an old utang sale can shrink but never grow.
+  if v_credit > v_old_credit and not private.feature_on(p_sale.branch_id, 'credit') then
+    raise exception 'feature_off' using errcode = 'P0001';
+  end if;
 
   -- Nothing changed: not a correction.
   if v_customer_id is not distinct from p_sale.customer_id and (
@@ -1778,6 +1782,12 @@ begin
     raise exception 'not_found' using errcode = 'P0002';
   end if;
   perform private.check_correctable(v_sale);
+  -- The request may be older than the switch: utang only grows or moves while it is on.
+  if ((v_credit ->> 'after')::numeric > (v_credit ->> 'before')::numeric
+      or v_to is distinct from v_sale.customer_id and v_to is not null)
+    and not private.feature_on(v_sale.branch_id, 'credit') then
+    raise exception 'feature_off' using errcode = 'P0001';
+  end if;
 
   if (p_plan ->> 'ewalletBack')::numeric > 0 then
     if nullif(trim(coalesce(p_refund_reference, '')), '') is null then

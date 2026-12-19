@@ -224,6 +224,15 @@ create function pg_temp.fix(p_n int, p_change text) returns text language sql as
   select format('select public.correct_sale(%L, %L, %L, null, %L)', pg_temp.sid(p_n), p_change, 'Typed wrong', 'A1B2');
 $$;
 select is(tests.message('owner', pg_temp.fix(12, '{"lines": [{"lineNo": 1, "qty": 3}]}')), 'refund_too_large', 'no cash was paid, so none goes back');
+-- With the switch off again an old utang sale can shrink, never grow: also a request made while on.
+select is(tests.run('sales', format($$select public.request_sale_correction(%L, '{"lines": [{"lineNo": 1, "qty": 5}], "difference": {"method": "credit"}}', 'One more')$$, pg_temp.sid(12))), 'ok 1', 'ON: staff ask for one pack more on utang');
+update public.branches set features = features || '{"credit": false}' where id = 'tmain';
+select is(tests.message('owner', pg_temp.decide('sale_correction', true)), 'feature_off', 'OFF: approving it adds no utang');
+select is(tests.message('sales', format($$select public.preview_sale_correction(%L, '{"lines": [{"lineNo": 1, "qty": 5}], "difference": {"method": "credit"}}')$$, pg_temp.sid(12))), 'feature_off', 'OFF: nor can it be asked');
+select is(tests.run('sales', format($$select public.preview_sale_correction(%L, '{"lines": [{"lineNo": 1, "qty": 3}], "difference": {"method": "credit"}}')$$, pg_temp.sid(12))), 'ok 1', 'OFF: less utang is fine');
+select is(pg_temp.balance('ben'), 350.00, 'OFF: what Ben owes did not move');
+update public.branches set features = features || '{"credit": true}' where id = 'tmain';
+select is(tests.run('owner', pg_temp.decide('sale_correction', false)), 'ok 1', 'ON again: the Owner says no to it');
 select is(tests.run('owner', pg_temp.fix(12, '{"lines": [{"lineNo": 1, "qty": 3}], "difference": {"method": "credit"}}')), 'ok 1', '3 packs, not 4');
 select is(pg_temp.balance('ben'), 300.00, '50 less is owed');
 select is((select (total, customer_name)::text from public.sales where correction_of = pg_temp.sid(12)), '(150.00,"Kuya Ben")', 'the corrected sale keeps the customer');
