@@ -256,6 +256,14 @@ export function PaymentSheet({
         setProblem(
           "This device couldn't keep the sale. Connect to the internet and try again, or record it on paper.",
         );
+      } else if (error instanceof CheckoutError && error.reason === 'unanswered') {
+        setProblem(
+          `The first try (receipt ${String(error.detail)}) has no answer yet, so it may be saved already. Connect to the internet, then press Complete sale again.`,
+        );
+      } else if (error instanceof CheckoutError && error.reason === 'first_saved') {
+        setProblem(
+          `The first try was saved after all: receipt ${String(error.detail)}. Look at it in Sales first; nothing new is recorded yet.`,
+        );
       } else if (error instanceof CheckoutError && error.reason === 'connection') {
         setProblem(
           'The connection dropped, so this utang sale may not be recorded yet. Change nothing and press Complete sale again: it is recorded only once.',

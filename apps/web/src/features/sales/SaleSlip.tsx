@@ -72,6 +72,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           )}
         </div>
 
+        {slip.firstTry && (
+          <PageNotice variant="warn">
+            <b>The first try was already saved{slip.customer ? ' as utang' : ''}.</b> Nothing new
+            was recorded. Don&apos;t take another payment; to change it, open it in Sales.
+          </PageNotice>
+        )}
         {sending === 'waiting' && (
           <PageNotice variant="offline" icon={CloudOff}>
             Saved on this phone. It is sent to the store as soon as there is a connection;

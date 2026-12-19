@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navItems } from '@/components/nav';
 import type { RequestContext } from '@/features/approvals/context';
 import type { ApprovalRequest } from '@/features/approvals/data';
@@ -12,6 +12,7 @@ import {
   checkout,
   CheckoutError,
   DEFAULT_SETTINGS,
+  type Slip,
   type SoldLine,
 } from '@/features/sales/checkout';
 import { PaymentSheet } from '@/features/sales/PaymentSheet';
@@ -76,12 +77,17 @@ const BEN = {
 };
 let people: Record<string, unknown>[];
 let sale: { data: unknown; error: unknown };
+/** Whether the server has the first try: its answer to sale_detail. */
+let detail: { data: unknown; error: unknown };
+const DROPPED = { data: null, error: { message: 'TypeError: Failed to fetch' } };
+const NOT_THERE = { data: null, error: { code: 'P0002', message: 'not_found' } };
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   people = [NENA, BEN];
   sale = { data: {}, error: null };
+  detail = NOT_THERE;
   db.keep.mockReset();
   db.rpc.mockReset();
   db.rpc.mockImplementation((name: string, params: Record<string, unknown>) => {
@@ -138,6 +144,7 @@ beforeEach(() => {
       });
     }
     if (name === 'complete_sale') return Promise.resolve(sale);
+    if (name === 'sale_detail') return Promise.resolve(detail);
     return Promise.resolve({ data: 'new-id', error: null });
   });
 });
@@ -439,6 +446,103 @@ describe('paying by utang', () => {
     // Once it is in, the same cart is a new sale.
     const next = await checkout({ ...input, online: true });
     expect(next.id).not.toBe(slip.id);
+  });
+});
+
+// Hand-off's review of Dec 19, 2026: utang got no answer, staff then picked cash, and both could
+// be saved.
+describe('utang with no answer, then another way to pay', () => {
+  const input = {
+    uid: 'u1',
+    branchId: 'main',
+    userCode: 'TT',
+    salesperson: 'Test Two',
+    settings: DEFAULT_SETTINGS,
+    lines: LINES,
+    online: true,
+  };
+  const utang = {
+    ...input,
+    payments: [{ method: 'credit' as const, amount: 90 }],
+    customer: { id: 'nena', name: 'Aling Nena Cruz' },
+  };
+  const cash = { ...input, payments: [{ method: 'cash' as const, amount: 100 }] };
+  const sales = () => db.rpc.mock.calls.filter(([name]) => name === 'complete_sale');
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    sale = DROPPED;
+    await expect(checkout(utang)).rejects.toMatchObject({ reason: 'connection' });
+    sale = { data: {}, error: null };
+  });
+  afterEach(() => vi.useRealTimers());
+  /** The server may still be busy with the first try, so the app looks again after a while. */
+  const after = async <T,>(work: Promise<T>) => {
+    const settled = work.then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error }),
+    );
+    await vi.advanceTimersByTimeAsync(30_000);
+    return settled;
+  };
+
+  it('it was saved: no second sale, and the slip is the one of the first try', async () => {
+    detail = { data: {}, error: null };
+    const { value } = (await after(checkout(cash))) as { value: Slip };
+    expect(sales()).toHaveLength(1);
+    expect(value).toMatchObject({
+      firstTry: true,
+      customer: 'Aling Nena Cruz',
+      change: 0,
+      payments: [{ method: 'credit', amount: 90 }],
+    });
+    // Settled: the next sale of the same items is a new one.
+    await after(checkout(cash));
+    expect(sales()).toHaveLength(2);
+  });
+
+  it('it never arrived: the cash sale goes on, with its own id', async () => {
+    const { value } = (await after(checkout(cash))) as { value: Slip };
+    expect(value.payments).toEqual([{ method: 'cash', amount: 90 }]);
+    expect(sales()).toHaveLength(2);
+    expect(sales()[1]![1].p_sale.id).not.toBe(sales()[0]![1].p_sale.id);
+  });
+
+  it('it arrives late, while the app is asking: still only one sale', async () => {
+    const work = checkout(cash);
+    await vi.advanceTimersByTimeAsync(1_000);
+    detail = { data: {}, error: null };
+    const { value } = (await after(work)) as { value: Slip };
+    expect(value.firstTry).toBe(true);
+    expect(sales()).toHaveLength(1);
+  });
+
+  it('nobody knows yet: the same items can’t be sold another way, also offline', async () => {
+    detail = DROPPED;
+    expect(await after(checkout(cash))).toMatchObject({ error: { reason: 'unanswered' } });
+    expect(await after(checkout({ ...cash, online: false }))).toMatchObject({
+      error: { reason: 'unanswered' },
+    });
+    expect(sales()).toHaveLength(1);
+    expect(db.keep).not.toHaveBeenCalled();
+  });
+
+  it('nobody knows yet: the next customer’s sale goes on, and the first try is not forgotten', async () => {
+    detail = DROPPED;
+    const other = { ...cash, lines: [{ ...LINES[0]!, qty: 1 }] };
+    expect(await after(checkout(other))).toHaveProperty('value');
+    expect(await after(checkout(cash))).toMatchObject({ error: { reason: 'unanswered' } });
+  });
+
+  it('it was saved and the cart has changed: staff are told before anything new is saved', async () => {
+    detail = { data: {}, error: null };
+    const more = {
+      ...cash,
+      lines: [{ ...LINES[0]!, qty: 3 }],
+      payments: [{ method: 'cash' as const, amount: 135 }],
+    };
+    expect(await after(checkout(more))).toMatchObject({ error: { reason: 'first_saved' } });
+    expect(sales()).toHaveLength(1);
   });
 });
 

@@ -209,6 +209,11 @@ The questions as they were asked:
 
 ## Other open items
 
+- **Refused and stuck offline sales, after v1.4.0** (Hand-off's review of #224, Dec 19, 2026):
+  (1) a sale still waiting on the phone of someone who was deactivated gets "no access" every
+  time, so it waits for ever and the Owner is not told; the Owner needs a way to see it. (2)
+  "Mark as resolved" only knows the audit entries on screen: with a filter on, or past the newest
+  200, a resolved entry can show the button again (harmless) and an old one can't be reached.
 - **SEC-14 "Needs a look"** (the owner's yes of Nov 29, 2026): a card on the Owner home from the
   last 7 days (role changes, an Owner's new device, 3+ void or return requests by one person in a
   day). Failed sign-ins stay off the card (the owner, Nov 29): the developer looks at the Supabase
