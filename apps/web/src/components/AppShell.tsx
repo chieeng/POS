@@ -183,7 +183,7 @@ export function AppShell() {
     // Phone only (the owner, Nov 29, 2026): one phone layout; #root centres it on wide screens.
     <div className="flex min-h-dvh flex-col">
       {/* Phone: top bar */}
-      <header className="flex min-h-[56px] flex-none items-center gap-[10px] px-[16px] py-[6px] md:hidden">
+      <header className="flex h-[56px] flex-none items-center gap-[10px] px-[16px] md:hidden">
         {/* The page's name (PageTitle); "POS" only while a page has none. */}
         <div
           ref={setTitleSlot}
