@@ -127,7 +127,10 @@ export function ReportsPage() {
       {valid ? (
         <ReportView key={`${days.from}|${days.to}`} from={days.from} to={days.to} />
       ) : (
-        <Alert variant="danger">The first day must be on or before the last day.</Alert>
+        <>
+          <Alert variant="danger">The first day must be on or before the last day.</Alert>
+          <StockValue />
+        </>
       )}
     </main>
   );
@@ -139,9 +142,13 @@ function ReportView({ from, to }: { from: string; to: string }) {
   if (report.loading) return <p className="text-neutral-700">Loading…</p>;
   if (report.error || !report.data) {
     return (
-      <PageNotice variant="danger">
-        Couldn&apos;t load the report. Reports need internet; a range is at most one year.
-      </PageNotice>
+      <>
+        <PageNotice variant="danger">
+          Couldn&apos;t load the report. Reports need internet; a range is at most one year.
+        </PageNotice>
+        {/* It doesn't depend on the days, so it stays when they can't load. */}
+        <StockValue />
+      </>
     );
   }
   const r = report.data;
@@ -218,7 +225,7 @@ function ReportView({ from, to }: { from: string; to: string }) {
             </OpenMore>
           </section>
         )}
-        {totals.count > 0 && (
+        {(totals.count > 0 || totals.refunds > 0) && (
           <section aria-label="Sales and refunds">
             <OpenMore title="Sales and refunds">
               <Rows>
