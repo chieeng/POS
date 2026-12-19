@@ -211,18 +211,12 @@ export const voidRefund = (request: ApprovalRequest) => ({
 });
 
 /** CRED-02: one utang sale over a customer's limit, as it was when asked. */
-export const overLimitRequest = (request: ApprovalRequest) => {
-  const balance = Number(request.before.balance ?? 0);
-  const limit = Number(request.before.creditLimit ?? 0);
-  const amount = Number(request.after.amount ?? 0);
-  return {
-    customer: String(request.after.customer ?? ''),
-    balance,
-    limit,
-    amount,
-    over: Math.round((balance + amount - limit) * 100) / 100,
-  };
-};
+export const overLimitRequest = (request: ApprovalRequest) => ({
+  customer: String(request.after.customer ?? ''),
+  balance: Number(request.before.balance ?? 0),
+  limit: Number(request.before.creditLimit ?? 0),
+  amount: Number(request.after.amount ?? 0),
+});
 
 /**
  * After a product change request is closed, deletes the photo files nothing shows any more:

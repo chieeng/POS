@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navItems } from '@/components/nav';
+import type { RequestContext } from '@/features/approvals/context';
+import type { ApprovalRequest } from '@/features/approvals/data';
+import { RequestDetails } from '@/features/approvals/RequestDetails';
 import { describeAudit } from '@/features/audit/describe';
 import { moneyMoves } from '@/features/sales/correction';
 import { checkout, CheckoutError, DEFAULT_SETTINGS } from '@/features/sales/checkout';
@@ -436,5 +439,34 @@ describe('around it', () => {
       what: 'took a utang payment from Nena',
       change: '₱240.00 cash, today’s drawer · owed ₱1,240.00 → ₱1,000.00',
     });
+  });
+});
+
+describe('the Owner decides on what is owed now, not when staff asked', () => {
+  const asked = (status: string) =>
+    ({
+      id: 'r1',
+      type: 'credit_over_limit',
+      status,
+      targetId: 'ben',
+      before: { balance: 0, creditLimit: 100 },
+      after: { customer: 'Kuya Ben', amount: 102.5, total: 102.5 },
+    }) as unknown as ApprovalRequest;
+  const show = (status: string) =>
+    render(
+      <RequestDetails request={asked(status)} context={{} as RequestContext} outdated={false} />,
+    );
+
+  it('waiting: today’s balance and how far over it goes', async () => {
+    show('pending');
+    expect(await screen.findByText('₱80.00 of the ₱100.00 limit')).toBeInTheDocument();
+    expect(screen.getByText('₱82.50 over the limit')).toBeInTheDocument();
+  });
+
+  it('decided: as it was when they asked', () => {
+    show('approved');
+    expect(screen.getByText('₱0.00 of the ₱100.00 limit')).toBeInTheDocument();
+    expect(screen.getByText('when they asked')).toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 });

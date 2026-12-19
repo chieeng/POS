@@ -1,3 +1,4 @@
+import { useCustomers } from '@/features/credit/data';
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
 import { CountDetails } from '@/features/stock/CountDetails';
 import { moneyMoves, toPlan, toShownSale } from '@/features/sales/correction';
@@ -70,6 +71,30 @@ function MoneyRow({
  * What a request asks for, whatever its type, as rows of the aligned grid (InfoList): the
  * same rows in the same order for the same kind of request.
  */
+/** CRED-02. While it waits: what the customer owes now, so the Owner decides on today's figure. */
+function OverLimitRows({ request }: { request: ApprovalRequest }) {
+  const pending = request.status === 'pending';
+  const asked = overLimitRequest(request);
+  const now = useCustomers(pending).data.find((each) => each.id === request.targetId);
+  const balance = pending && now ? now.balance : asked.balance;
+  const limit = pending && now ? now.creditLimit : asked.limit;
+  const over = Math.round((balance + asked.amount - limit) * 100) / 100;
+  return (
+    <>
+      <InfoRow
+        label="This sale"
+        big={pending}
+        note={over > 0 ? `${formatPeso(over)} over the limit` : 'within the limit now'}
+      >
+        {formatPeso(asked.amount)}
+      </InfoRow>
+      <InfoRow label="Owed" note={pending && now ? undefined : 'when they asked'}>
+        {formatPeso(balance)} of the {formatPeso(limit)} limit
+      </InfoRow>
+    </>
+  );
+}
+
 export function RequestDetails({
   request,
   context,
@@ -105,21 +130,7 @@ export function RequestDetails({
   }
 
   if (request.type === 'credit_over_limit') {
-    const { balance, limit, amount, over } = overLimitRequest(request);
-    return (
-      <>
-        <InfoRow
-          label="This sale"
-          big={request.status === 'pending'}
-          note={`${formatPeso(over)} over the limit`}
-        >
-          {formatPeso(amount)}
-        </InfoRow>
-        <InfoRow label="Owed" note={request.status === 'pending' ? undefined : 'when they asked'}>
-          {formatPeso(balance)} of the {formatPeso(limit)} limit
-        </InfoRow>
-      </>
-    );
+    return <OverLimitRows request={request} />;
   }
 
   if (request.type === 'attendance_fix') {
