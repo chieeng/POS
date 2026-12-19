@@ -11,7 +11,8 @@ export type RequestType =
   | 'stock_in_correction'
   | 'sale_void'
   | 'sale_return'
-  | 'attendance_fix';
+  | 'attendance_fix'
+  | 'stock_count';
 
 /** SRS 3.9: one approval request. */
 export interface ApprovalRequest {
@@ -46,6 +47,7 @@ const TYPES: RequestType[] = [
   'sale_void',
   'sale_return',
   'attendance_fix',
+  'stock_count',
 ];
 
 const toRequest = (row: Row): ApprovalRequest => ({

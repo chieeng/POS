@@ -37,16 +37,18 @@ type Decision = { request: ApprovalRequest; approve: boolean } | null;
  * request (the product or stock-in changed since, or the sale's drawer closed) can only be
  * rejected; for a void the server says so when Approve is tried.
  */
+const STOCK_TYPES = ['stock_adjustment', 'stock_in_correction', 'stock_count'];
+
 /** What an approval changes, by request type (the dialog named "the product" for every type). */
 function approvedThing(type: string): string {
   if (type === 'attendance_fix') return 'The day’s times change';
-  if (type === 'stock_adjustment' || type === 'stock_in_correction') return 'The stock changes';
+  if (STOCK_TYPES.includes(type)) return 'The stock changes';
   return 'The product changes';
 }
 
 function keptThing(type: string): string {
   if (type === 'attendance_fix') return 'The day stays';
-  if (type === 'stock_adjustment' || type === 'stock_in_correction') return 'The stock stays';
+  if (STOCK_TYPES.includes(type)) return 'The stock stays';
   return 'The product stays';
 }
 
