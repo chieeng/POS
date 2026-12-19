@@ -14,6 +14,7 @@ import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage'
 import { FeaturesPage } from '@/features/switches/FeaturesPage';
 import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { PayRunPage } from '@/features/payroll/PayRuns';
+import { MyPayslipsPage, PayslipPage } from '@/features/payroll/Payslips';
 import { ReportsPage } from '@/features/reports/ReportsPage';
 import { NewStockInPage } from '@/features/stock/NewStockInPage';
 import { StockInListPage } from '@/features/stock/StockInListPage';
@@ -124,8 +125,14 @@ export const routes: RouteObject[] = [
           {
             // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
             element: <RequireRole role={['special_sales', 'sales']} />,
-            children: [{ path: '/requests', element: <MyRequestsPage /> }],
+            children: [
+              { path: '/requests', element: <MyRequestsPage /> },
+              // PAY-08: their own finalized payslips, behind the Payroll switch.
+              { path: '/my-payslips', element: <MyPayslipsPage /> },
+            ],
           },
+          // PAY-08: one payslip; the Owner's any, staff only their own (Row Level Security).
+          { path: '/payslips/:payslipId', element: <PayslipPage /> },
         ],
       },
     ],

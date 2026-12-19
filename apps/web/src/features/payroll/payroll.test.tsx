@@ -106,12 +106,13 @@ describe('Payroll switch (PAY-01 to PAY-09)', () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
-  it('puts Payroll in the Owner’s menu only when it is on, and never in staff menus yet', () => {
+  it('puts Payroll in the menus only when it is on: Payroll for the Owner, My payslips for staff', () => {
     expect(navItems('owner', 0).map((i) => i.key)).not.toContain('payroll');
     expect(navItems('owner', 0, { payroll: true }).map((i) => i.key)).toContain('payroll');
-    expect(navItems('sales', 0, { payroll: true }).map((i) => i.key)).not.toContain('payroll');
-    expect(navItems('special_sales', 0, { payroll: true }).map((i) => i.key)).not.toContain(
-      'payroll',
+    expect(navItems('sales', 0).map((i) => i.key)).not.toContain('payroll');
+    expect(navItems('special_sales', 0).map((i) => i.key)).not.toContain('payroll');
+    expect(navItems('sales', 0, { payroll: true }).find((i) => i.key === 'payroll')?.to).toBe(
+      '/my-payslips',
     );
   });
 });

@@ -145,6 +145,14 @@ export function describePayrollError(error: unknown): string {
       return 'Someone who worked has no daily rate. Set it on the Payroll page, then recalculate.';
     case 'not_finalized':
       return 'This pay run is not finalized.';
+    case 'already_paid':
+      return 'This payslip is already marked paid.';
+    case 'nothing_to_pay':
+      return 'This payslip pays nothing (₱0.00 or less), so there is nothing to mark paid.';
+    case 'not_paid':
+      return 'This payslip is not marked paid.';
+    case 'has_paid':
+      return 'A payslip of this run is marked paid. Undo that mark first, then reopen.';
     default:
       return 'Could not save. Check the connection and try again.';
   }
@@ -198,6 +206,10 @@ export interface Payslip {
   deductions: number;
   net: number;
   lines: PayslipLine[];
+  /** PAY-07: set once the Owner marks it paid. */
+  paidOn: string | null;
+  paidMethod: 'cash' | 'gcash' | null;
+  paidReference: string | null;
 }
 
 const toRun = (row: Row): PayRun => ({
@@ -238,7 +250,13 @@ const toPayslip = (row: Row): Payslip => ({
   deductions: Number(row.deductions ?? 0),
   net: Number(row.net ?? 0),
   lines: Array.isArray(row.payslip_lines) ? (row.payslip_lines as Row[]).map(toLine) : [],
+  paidOn: typeof row.paid_on === 'string' ? row.paid_on : null,
+  paidMethod: row.paid_method === 'cash' || row.paid_method === 'gcash' ? row.paid_method : null,
+  paidReference: typeof row.paid_reference === 'string' ? row.paid_reference : null,
 });
+
+const SLIP_COLUMNS =
+  'id, run_id, user_id, user_name, role, daily_rate, whole_days, half_days, day_credit, open_days, late_days, late_minutes, overtime_minutes, gross, late_deduction, additions, deductions, net, paid_on, paid_method, paid_reference, payslip_lines (id, kind, category, amount, note, advance_id)';
 
 export function usePayRuns(branchId: string, version: number) {
   return useLiveRows({
@@ -264,9 +282,7 @@ export function usePayslips(runId: string, version: number) {
     load: () =>
       supabase
         .from('payslips')
-        .select(
-          'id, user_id, user_name, role, daily_rate, whole_days, half_days, day_credit, open_days, late_days, late_minutes, overtime_minutes, gross, late_deduction, additions, deductions, net, payslip_lines (id, kind, category, amount, note, advance_id)',
-        )
+        .select(SLIP_COLUMNS)
         .eq('run_id', runId)
         .order('user_name')
         .limit(200),
@@ -410,3 +426,114 @@ export const reopenPayRun = (runId: string, reason: string) =>
 /** The sum of the nets, to the centavo (no floating-point drift across many payslips). */
 export const runTotal = (slips: readonly Pick<Payslip, 'net'>[]) =>
   slips.reduce((sum, slip) => sum + Math.round(slip.net * 100), 0) / 100;
+
+// ---- Paid, the payslip itself, staff's own (part 4: PAY-07, PAY-08) ------------------------------------
+
+/** One payslip with its run's dates: the Owner's or the signed-in person's own, finalized. */
+export interface PayslipDoc extends Payslip {
+  runId: string;
+  periodStart: string;
+  periodEnd: string;
+  finalized: boolean;
+}
+
+const toDoc = (row: Row): PayslipDoc => {
+  const run = (row.payroll_runs ?? {}) as Row;
+  return {
+    ...toPayslip(row),
+    runId: String(row.run_id ?? ''),
+    periodStart: String(run.period_start ?? ''),
+    periodEnd: String(run.period_end ?? ''),
+    finalized: run.status === 'finalized',
+  };
+};
+
+const DOC_COLUMNS = `${SLIP_COLUMNS}, payroll_runs (period_start, period_end, status)`;
+
+export function usePayslipDoc(payslipId: string, version = 0) {
+  return useLiveRows({
+    table: 'payslips',
+    queryKey: `doc:${payslipId}:${version}`,
+    live: false,
+    load: () => supabase.from('payslips').select(DOC_COLUMNS).eq('id', payslipId).limit(1),
+    map: toDoc,
+  });
+}
+
+/** PAY-08: the signed-in person's finalized payslips (Row Level Security hides the rest). */
+export function useMyPayslips(userId: string) {
+  return useLiveRows({
+    table: 'payslips',
+    queryKey: `mine:${userId}`,
+    live: false,
+    load: () => supabase.from('payslips').select(DOC_COLUMNS).eq('user_id', userId).limit(100),
+    map: toDoc,
+  });
+}
+
+export const markPayslipPaid = (paid: {
+  payslipId: string;
+  paidOn: string;
+  method: 'cash' | 'gcash';
+  reference: string;
+}) =>
+  call('mark_payslip_paid', {
+    p_payslip: paid.payslipId,
+    p_paid_on: paid.paidOn,
+    p_method: paid.method,
+    p_reference: paid.reference.trim() || null,
+  });
+
+export const undoPayslipPaid = (payslipId: string, reason: string) =>
+  call('undo_payslip_paid', { p_payslip: payslipId, p_reason: reason });
+
+/** "Paid Dec 16, 2026 · GCash · GC-123", "Not paid yet". */
+export function paidText(slip: Pick<Payslip, 'paidOn' | 'paidMethod' | 'paidReference'>): string {
+  if (!slip.paidOn || !slip.paidMethod) return 'Not paid yet';
+  return [
+    `Paid ${dayText(slip.paidOn)}`,
+    slip.paidMethod === 'gcash' ? 'GCash' : 'Cash',
+    slip.paidReference,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export interface PayslipRow {
+  label: string;
+  /** Signed text, for example "₱1,500.00", "+₱100.00", "−₱50.00". */
+  amount: string;
+}
+
+/**
+ * PAY-08: the payslip's lines in order, the same on the screen, the image and the print: the
+ * days and the gross, each addition, the late deduction, each vale and other deduction.
+ */
+export function payslipRows(slip: Payslip): PayslipRow[] {
+  const rows: PayslipRow[] = [
+    {
+      label:
+        slip.dailyRate === null
+          ? `${daysText(slip)} (no daily rate)`
+          : `${daysText(slip)} × ${formatPeso(slip.dailyRate)}`,
+      amount: formatPeso(slip.gross),
+    },
+  ];
+  const own = slip.lines.filter((line) => line.category !== 'advance');
+  for (const line of own.filter((l) => l.kind === 'addition')) {
+    rows.push({ label: lineLabel(line), amount: `+${formatPeso(line.amount)}` });
+  }
+  if (slip.lateDeduction > 0) {
+    rows.push({
+      label: `Late (${plural(slip.lateDays, 'day')})`,
+      amount: `−${formatPeso(slip.lateDeduction)}`,
+    });
+  }
+  for (const line of slip.lines.filter((l) => l.category === 'advance')) {
+    rows.push({ label: lineLabel(line), amount: `−${formatPeso(line.amount)}` });
+  }
+  for (const line of own.filter((l) => l.kind === 'deduction')) {
+    rows.push({ label: lineLabel(line), amount: `−${formatPeso(line.amount)}` });
+  }
+  return rows;
+}
