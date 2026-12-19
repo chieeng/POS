@@ -373,7 +373,7 @@ function ProductItem({
           className="size-[40px] rounded-full md:size-[36px]"
         />
         <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-          <span className="truncate text-[15px] font-semibold md:whitespace-normal md:text-[14px] md:leading-[1.25]">
+          <span className="text-[15px] leading-[1.3] font-semibold [overflow-wrap:anywhere] md:text-[14px] md:leading-[1.25]">
             {product.name}
           </span>
           <span className="flex items-center gap-[6px] text-[12.5px] text-neutral-700">

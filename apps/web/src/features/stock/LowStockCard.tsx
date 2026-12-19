@@ -37,11 +37,16 @@ export function LowStockCard() {
                 key={product.id}
                 className="flex min-h-[48px] items-center gap-[10px] border-b border-divider py-[6px] text-[14.5px] last:border-b-0"
               >
-                <Link to={`/products/${product.id}`} className="min-w-0 flex-1 truncate">
+                <Link
+                  to={`/products/${product.id}`}
+                  className="min-w-0 flex-1 [overflow-wrap:anywhere]"
+                >
                   {product.name}
                 </Link>
-                <span className="font-semibold">{qtyWithUnit(product.stockQty, product.unit)}</span>
-                <span className="text-[12.5px] text-neutral-700">
+                <span className="flex-none font-semibold">
+                  {qtyWithUnit(product.stockQty, product.unit)}
+                </span>
+                <span className="flex-none text-[12.5px] text-neutral-700">
                   {product.reorderLevel > 0
                     ? `reorder at ${formatQty(product.reorderLevel)}`
                     : 'out of stock'}
