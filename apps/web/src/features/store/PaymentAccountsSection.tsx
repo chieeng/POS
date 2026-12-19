@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Tag } from '@/components/ui/tag';
@@ -60,14 +61,18 @@ export function PaymentAccountsSection() {
   return (
     <section className={sectionClass} aria-labelledby="accounts-heading">
       <h2 id="accounts-heading" className={headingClass}>
-        GCash and Maya accounts
+        GCash and Maya accounts{' '}
+        <InfoTip label="About GCash and Maya accounts">
+          An account is never deleted, so past sales keep pointing at it. Deactivate one the store
+          no longer uses.
+        </InfoTip>
       </h2>
       <p className="text-[13.5px] text-neutral-700">
         {active === 0
-          ? 'No account yet. GCash and Maya still work: staff type the reference number. Add the store’s numbers so each sale says which one was paid.'
+          ? 'No account yet. GCash and Maya still work.'
           : active === 1
-            ? 'Checkout picks this account automatically. Staff type the reference number.'
-            : 'Staff pick which account the customer paid, then type the reference number.'}
+            ? 'Checkout picks this account automatically.'
+            : 'Staff pick which account the customer paid.'}
       </p>
       {error && <Alert variant="danger">{error}</Alert>}
 
@@ -86,7 +91,7 @@ export function PaymentAccountsSection() {
               <li
                 key={account.id}
                 aria-label={`${PROVIDER_LABELS[account.provider]} ${account.label}`}
-                className="flex flex-col gap-[10px] border-b border-text/8 py-[10px] last:border-b-0"
+                className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
               >
                 {editingId === account.id ? (
                   <AccountForm
@@ -101,7 +106,9 @@ export function PaymentAccountsSection() {
                     </Tag>
                     <span
                       className={
-                        account.active ? 'min-w-0 flex-1' : 'min-w-0 flex-1 text-neutral-700'
+                        account.active
+                          ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
+                          : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
                       }
                     >
                       <b className="block text-[15px]">{account.label}</b>
@@ -156,10 +163,6 @@ export function PaymentAccountsSection() {
           Add account
         </Button>
       )}
-      <p className="text-[12.5px] text-neutral-700">
-        An account is never deleted, so past sales keep pointing at it. Deactivate one the store no
-        longer uses.
-      </p>
     </section>
   );
 }
@@ -212,7 +215,7 @@ function AccountForm({
       onSubmit={(event) => void onSubmit(event)}
       noValidate
       aria-label={account ? `Edit ${account.label}` : 'Add a payment account'}
-      className="flex flex-col gap-[12px] rounded-[22px] bg-bg px-[14px] py-[14px]"
+      className="flex flex-col gap-[12px] rounded-[12px] bg-bg px-[14px] py-[14px]"
     >
       {error && <Alert variant="danger">{error}</Alert>}
       {account ? (

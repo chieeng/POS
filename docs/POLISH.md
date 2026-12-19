@@ -4,6 +4,15 @@ Small wording and look findings that don't affect money, stock or security wait 
 of getting their own pull request (the owner's rule of Nov 21, 2026). Each line says where it
 was found. Anything that touches money, stock or security is fixed before go-live instead.
 
+Checked by the design session on Dec 19, 2026:
+
+- **Done:** "Ask to fix" now scrolls the form into view when it opens.
+- **Closed, nothing to change:** the laptop sidebar, and "on this phone". The app is for phones
+  only since Nov 29, 2026; the sidebar is not shown any more.
+- **Waits for the owner's word:** the backup sentence. SRS SYS-04 sets it word for word.
+- **Not look-only, for the build session:** the auto-close audit line (what is recorded),
+  Approvals stuck on "Loading..." offline (behaviour), and the "Fix asked" note (needs data).
+
 | Found                          | Screen      | Finding                                                                                                                                                                                                                          |
 | ------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nov 1, 2026 (drawer reopen)    | Audit log   | The auto-close line says "was never counted" even after a reopen whose drawer had been counted before.                                                                                                                           |

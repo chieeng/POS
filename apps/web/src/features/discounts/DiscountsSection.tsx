@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Tag } from '@/components/ui/tag';
@@ -28,8 +29,8 @@ import {
 import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
 const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 const KINDS = [
@@ -74,13 +75,13 @@ export function DiscountsSection() {
   return (
     <section className={sectionClass} aria-labelledby="discounts-heading">
       <h2 id="discounts-heading" className={headingClass}>
-        Preset discounts
+        Preset discounts{' '}
+        <InfoTip label="About preset discounts">
+          Staff never type a discount. They pick one of these on a cart line, one per line. A
+          percent comes off the line total to the centavo; a peso amount comes off each unit (each
+          kg or L) and is not offered on products priced at or below it.
+        </InfoTip>
       </h2>
-      <p className="text-[13.5px] text-neutral-700">
-        Staff never type a discount. They pick one of these on a cart line, one per line. A percent
-        comes off the line total to the centavo; a peso amount comes off each unit (each kg or L)
-        and is not offered on products priced at or below it.
-      </p>
       {error && <Alert variant="danger">{error}</Alert>}
 
       {discounts.error ? (
@@ -99,7 +100,7 @@ export function DiscountsSection() {
             <li
               key={rule.id}
               aria-label={rule.name}
-              className="flex flex-col gap-[10px] border-b border-text/8 py-[10px] last:border-b-0"
+              className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
             >
               {editingId === rule.id ? (
                 <DiscountForm
@@ -110,7 +111,11 @@ export function DiscountsSection() {
               ) : (
                 <div className="flex flex-wrap items-center gap-[10px]">
                   <span
-                    className={rule.active ? 'min-w-0 flex-1' : 'min-w-0 flex-1 text-neutral-700'}
+                    className={
+                      rule.active
+                        ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
+                        : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
+                    }
                   >
                     <b className="block text-[15px]">{rule.name}</b>
                     <span className="block text-[13.5px]">
@@ -166,8 +171,7 @@ export function DiscountsSection() {
         </Button>
       )}
       <p className="text-[12.5px] text-neutral-700">
-        Senior citizen and PWD discounts are not presets: they also change the VAT and need the
-        customer&apos;s ID, which comes later.
+        Not for Senior citizen or PWD discounts: those also change the VAT.
       </p>
     </section>
   );
@@ -246,7 +250,7 @@ function DiscountForm({
       onSubmit={(event) => void onSubmit(event)}
       noValidate
       aria-label={rule ? `Edit ${rule.name}` : 'Add a discount'}
-      className="flex flex-col gap-[12px] rounded-[22px] bg-bg px-[14px] py-[14px]"
+      className="flex flex-col gap-[12px] rounded-[12px] bg-bg px-[14px] py-[14px]"
     >
       {error && <Alert variant="danger">{error}</Alert>}
       <div>

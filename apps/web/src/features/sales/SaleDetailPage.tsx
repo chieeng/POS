@@ -373,7 +373,7 @@ function ActionRow({
       needsInternet
       disabled={disabled}
       onClick={onClick}
-      className="min-h-[64px] w-full justify-start gap-[12px] rounded-none border-b border-divider bg-transparent px-0 text-left text-[15px] font-bold hover:bg-text/4"
+      className="min-h-[64px] w-full justify-start gap-[12px] rounded-none border-0 border-b border-divider bg-transparent px-0 text-left text-[15px] font-bold hover:bg-text/4"
     >
       <span className="flex flex-1 flex-col gap-[2px]">
         <span>{label}</span>

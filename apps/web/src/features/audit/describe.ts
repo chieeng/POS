@@ -330,6 +330,10 @@ function photoText(old: unknown, next: unknown): string {
   return typeof old === 'string' ? 'Replace the photo' : 'Add a photo';
 }
 
+/** "Nov 24" for "2026-11-24". */
+const dayText = (value: unknown) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? shortDay(value) : text(value);
+
 /** What a request asks for, in plain words. */
 function requestChanges(after: Json): string[] {
   const changes = asObject(after.changes);
@@ -343,8 +347,8 @@ function requestChanges(after: Json): string[] {
     case 'attendance_fix':
       return [
         [
-          changes.in ? `in ${text(changes.in)}` : null,
-          changes.out ? `out ${text(changes.out)}` : null,
+          changes.in ? `in ${clockTime(String(changes.in))}` : null,
+          changes.out ? `out ${clockTime(String(changes.out))}` : null,
         ]
           .filter(Boolean)
           .join(', '),
@@ -618,7 +622,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
     case 'attendance.fix':
       return {
         icon: ClipboardCheck,
-        what: `fixed attendance for ${text(after.name)}, ${text(after.day)}`,
+        what: `fixed attendance for ${text(after.name)}, ${dayText(after.day)}`,
         change: [
           after.dayType ? String(after.dayType).replace('_', ' ') : 'no time out yet',
           Number(after.lateMinutes) > 0 ? `${text(after.lateMinutes)} min late` : null,
@@ -633,10 +637,10 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         icon: ClipboardCheck,
         what:
           after.kind === 'clear'
-            ? `cleared the mark on ${text(after.name)}, ${text(after.day)}`
+            ? `cleared the mark on ${text(after.name)}, ${dayText(after.day)}`
             : after.kind === 'replaced'
-              ? `clocked in on ${text(after.day)}, replacing the ${after.was === 'rest' ? 'Rest day' : 'Absent'} mark`
-              : `marked ${text(after.name)} ${after.kind === 'rest' ? 'on a rest day' : 'absent'}, ${text(after.day)}`,
+              ? `clocked in on ${dayText(after.day)}, replacing the ${after.was === 'rest' ? 'Rest day' : 'Absent'} mark`
+              : `marked ${text(after.name)} ${after.kind === 'rest' ? 'on a rest day' : 'absent'}, ${dayText(after.day)}`,
         change: entry.reason
           ? `${after.kind === 'replaced' ? 'The mark’s reason' : 'Reason'}: ${entry.reason}`
           : '',
