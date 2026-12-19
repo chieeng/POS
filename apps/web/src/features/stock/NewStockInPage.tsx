@@ -152,7 +152,7 @@ export function NewStockInPage() {
         alwaysBack
       />
 
-      <section className="grid gap-[14px] rounded-[30px] bg-surface px-[18px] py-[16px] sm:grid-cols-2 md:px-[22px]">
+      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[18px] py-[16px] sm:grid-cols-2 md:px-[22px]">
         <div>
           <Label htmlFor="stock-supplier" className="text-[13px]">
             Supplier (optional)
@@ -228,7 +228,7 @@ export function NewStockInPage() {
           </Button>
         </div>
         {search.trim() && (
-          <ul aria-label="Matching products" className="rounded-[22px] bg-surface p-[6px]">
+          <ul aria-label="Matching products" className="rounded-[12px] bg-surface p-[6px]">
             {inactiveMatches.map((product) => (
               <li key={product.id} className="px-[10px] py-[8px] text-[14px] text-warn-fg">
                 {product.name} ({product.sku}) is inactive. Ask the Owner to reactivate it.
@@ -278,11 +278,11 @@ export function NewStockInPage() {
             <li
               key={line.productId}
               aria-label={`Line ${index + 1}: ${line.name}`}
-              className="grid grid-cols-[28px_1fr_auto] items-center gap-x-[10px] gap-y-[8px] rounded-[22px] bg-surface px-[14px] py-[10px] md:grid-cols-[28px_1fr_110px_140px_110px_auto]"
+              className="grid grid-cols-[28px_1fr_auto] items-center gap-x-[10px] gap-y-[8px] rounded-[12px] bg-surface px-[14px] py-[10px] md:grid-cols-[28px_1fr_110px_140px_110px_auto]"
             >
               <span className="text-[13px] text-neutral-700">{index + 1}</span>
               <span className="min-w-0 leading-[1.25]">
-                <span className="block truncate text-[15px] font-semibold">{line.name}</span>
+                <span className="block text-[15px] break-words font-semibold">{line.name}</span>
                 <span className="block text-[12.5px] text-neutral-700">
                   {line.sku} · per {line.unit}
                 </span>

@@ -123,7 +123,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
         {doneLine}
         <section
           aria-label="Your adjustment request"
-          className="flex flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[14px] md:px-[22px]"
+          className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[18px] py-[14px] md:px-[22px]"
         >
           <p className="text-[15px]">
             <b>Your adjustment request is waiting for the Owner:</b>{' '}

@@ -152,11 +152,9 @@ export function SuppliersPage() {
           onSubmit={(event) => void add(event)}
           noValidate
           aria-label="New supplier"
-          className="flex flex-col gap-[12px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
+          className="flex flex-col gap-[12px] rounded-[12px] bg-surface px-[18px] py-[16px] md:px-[22px]"
         >
-          <h2 className="font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-            New supplier
-          </h2>
+          <h2 className="font-heading text-[16px]">New supplier</h2>
           <SupplierFieldset idPrefix="new-supplier" values={draft} onChange={setDraft} />
           {addError && <Alert variant="danger">{addError}</Alert>}
           <div className="flex flex-wrap gap-[10px]">
@@ -214,11 +212,11 @@ export function SuppliersPage() {
       ) : rows.length === 0 ? (
         <p className="text-neutral-700">No suppliers yet.</p>
       ) : (
-        <ul className="rounded-[30px] bg-surface px-[14px] py-[6px] md:px-[22px]">
+        <ul className="border-t border-divider">
           {rows.map((supplier) => (
             <li
               key={supplier.id}
-              className="flex min-h-[56px] flex-wrap items-center gap-[10px] border-b border-text/8 py-[8px] last:border-b-0"
+              className="flex min-h-[56px] flex-wrap items-center gap-[10px] border-b border-divider py-[8px]"
             >
               <span className={supplier.active ? 'min-w-0 flex-1' : 'min-w-0 flex-1 opacity-55'}>
                 <span className="block text-[15px]">{supplier.name}</span>
