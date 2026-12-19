@@ -229,13 +229,13 @@ export function ProductsPage() {
                         !product.active && 'opacity-55',
                       )}
                     >
-                      <span className="block truncate text-[15px] font-semibold">
+                      <span className="block text-[15px] font-semibold [overflow-wrap:anywhere]">
                         {product.name}
                       </span>
                       {/* The stock is the line that needs a look: red when out, amber when low. */}
                       <span
                         className={cn(
-                          'block truncate text-[13px]',
+                          'block text-[13px]',
                           out
                             ? 'font-bold text-danger-fg'
                             : low

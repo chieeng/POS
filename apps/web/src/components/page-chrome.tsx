@@ -16,8 +16,21 @@ interface PageTitleProps {
 }
 
 /**
+ * What fits beside the connection pill and the avatar on a 375 px phone: 13 letters after a
+ * back arrow, 16 without one. Longer page names step down, and a person's or product's full
+ * name steps down once more.
+ */
+function titleSize(title: ReactNode, back: boolean) {
+  const length = typeof title === 'string' ? title.length : 0;
+  if (length <= (back ? 13 : 16)) return 'font-heading text-[20px]';
+  if (length <= 24) return 'font-heading text-[16px]';
+  return 'font-heading text-[14px]';
+}
+
+/**
  * The page's name, in the top bar (the owner, Dec 6, 2026): no big heading on the page. A
- * sub-page shows a back arrow before it ("‹ Chips Classic"). One line; long names end in "…".
+ * sub-page shows a back arrow before it ("‹ Chips Classic"). Names are never cut (the owner,
+ * Dec 19, 2026): one that is too long for the bar is smaller and takes two lines.
  */
 export function PageTitle({ children, detail, backTo, backLabel }: PageTitleProps) {
   const { title: slot } = useContext(PageChromeContext);
@@ -35,8 +48,8 @@ export function PageTitle({ children, detail, backTo, backLabel }: PageTitleProp
       )}
       <h1
         className={cn(
-          'min-w-0 truncate leading-[1.2]',
-          inBar ? 'font-heading text-[20px]' : 'flex-1 text-[24px]',
+          'min-w-0 leading-[1.2] [overflow-wrap:anywhere]',
+          inBar ? titleSize(children, Boolean(backTo)) : 'flex-1 text-[24px]',
         )}
       >
         {children}

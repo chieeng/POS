@@ -153,7 +153,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         <Avatar name={user.displayName} className="size-[48px] text-[17px]" />
         <div className="flex min-w-0 flex-col gap-[4px] leading-[1.3]">
           <h2 className="sr-only">{user.displayName}</h2>
-          <div className="truncate text-[14px] text-neutral-800">{user.email}</div>
+          <div className="text-[14px] text-neutral-800 [overflow-wrap:anywhere]">{user.email}</div>
           <div className="flex flex-wrap gap-[6px]">
             <RoleTag role={user.role} />
             <StatusTag active={user.active} />
@@ -253,9 +253,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         </>
       )}
 
-      <h3 className="mt-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-        Devices · {sortedDevices.length}
-      </h3>
+      <h3 className="mt-[4px] font-body text-[15px] font-bold">Devices · {sortedDevices.length}</h3>
       {sortedDevices.length === 0 ? (
         <p className="text-[14px] text-neutral-700">No device has signed in yet.</p>
       ) : (
@@ -269,7 +267,9 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               >
                 <Icon size={20} strokeWidth={ICON_STROKE} aria-hidden />
                 <div className="min-w-0 flex-1 leading-[1.3]">
-                  <div className="truncate text-[14.5px] font-semibold">{device.label}</div>
+                  <div className="text-[14.5px] font-semibold [overflow-wrap:anywhere]">
+                    {device.label}
+                  </div>
                   <div className="text-[12.5px] text-neutral-700">
                     {describeLastSeen(device.lastSeenAt, { active: user.active })} · tag{' '}
                     {device.deviceTag}

@@ -35,8 +35,8 @@ function TopItemsToday() {
               key={item.productId}
               className="flex min-h-[48px] items-center gap-[10px] border-b border-divider py-[6px] text-[14.5px] last:border-b-0"
             >
-              <span className="min-w-0 flex-1 truncate">{item.name}</span>
-              <span className="text-[12.5px] text-neutral-700">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.name}</span>
+              <span className="flex-none text-[12.5px] text-neutral-700">
                 {formatQty(item.qty)} {item.unit}
               </span>
               <span className="font-semibold tabular-nums">{formatPeso(item.amount)}</span>
@@ -44,7 +44,7 @@ function TopItemsToday() {
           ))}
         </ul>
       )}
-      <Link to="/reports" className="text-[14px]">
+      <Link to="/reports" className="flex min-h-[44px] items-center text-[14px]">
         Open reports
       </Link>
     </section>
