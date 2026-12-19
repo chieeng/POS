@@ -38,7 +38,10 @@ function Differences({ countId }: { countId: string }) {
             <th scope="col" className="py-[4px] pr-[8px] font-semibold">
               Different
             </th>
-            <th scope="col" className="py-[4px] pr-[8px] text-right font-semibold">
+            <th
+              scope="col"
+              className="py-[4px] pr-[8px] text-right whitespace-nowrap font-semibold"
+            >
               On record
             </th>
             <th scope="col" className="py-[4px] pr-[8px] text-right font-semibold">
