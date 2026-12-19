@@ -1,6 +1,6 @@
 import { getDeviceTag } from '@/lib/device';
 import { registerSender, sendFailure, type OutboxItem, type SendResult } from '@/lib/outbox';
-import { supabase } from '@/lib/supabase';
+import { callAs } from '@/lib/sending';
 
 /**
  * A sale as complete_sale takes it (SRS 5.2). The device makes the id and the receipt number,
@@ -73,13 +73,12 @@ const toResult = (row: Record<string, unknown>): SaleResult => ({
   attached: row.attached === true,
 });
 
-/** POS-06: records the sale on the server, or returns it as first recorded. */
-export async function completeSale(payload: SalePayload): Promise<SaleResult> {
-  const { data, error } = await supabase.rpc('complete_sale', {
+/** POS-06: records this person's sale on the server, or returns it as first recorded. */
+export async function completeSale(payload: SalePayload, uid: string): Promise<SaleResult> {
+  const data = await callAs(uid, 'complete_sale', {
     p_sale: payload,
     p_device_tag: getDeviceTag(),
   });
-  if (error) throw error;
   return toResult((data ?? {}) as Record<string, unknown>);
 }
 
@@ -90,10 +89,12 @@ export async function completeSale(payload: SalePayload): Promise<SaleResult> {
  */
 export async function sendSale(item: OutboxItem): Promise<SendResult> {
   try {
-    await completeSale({ ...(item.payload as unknown as SalePayload), offline: true });
+    await completeSale({ ...(item.payload as unknown as SalePayload), offline: true }, item.uid);
     return { sent: true };
   } catch (error) {
-    return sendFailure(error);
+    const result = sendFailure(error);
+    // In words: staff read it on the phone, and the Owner in the audit log.
+    return 'rejected' in result ? { rejected: describeSaleError(error) } : result;
   }
 }
 
