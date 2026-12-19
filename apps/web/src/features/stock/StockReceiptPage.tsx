@@ -4,14 +4,6 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { useProducts, useSuppliers } from '@/features/catalog/data';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
@@ -148,52 +140,44 @@ export function StockReceiptPage() {
               No lines: this deletion took every quantity of the earlier stock-in back out of stock.
             </p>
           ) : (
-            <Card size="panel">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead numeric>Qty</TableHead>
-                    <TableHead numeric>Unit cost</TableHead>
-                    <TableHead numeric>Line total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {found.lines.map((line) => {
-                    const product = productById.get(line.productId);
-                    return (
-                      <TableRow key={line.lineNo}>
-                        <TableCell className="text-neutral-700">{line.lineNo}</TableCell>
-                        <TableCell className="min-w-[160px]">
-                          <Link to={`/products/${line.productId}`}>
-                            {product?.name ?? 'Product'}
-                          </Link>
-                          <span className="block text-[12px] text-neutral-700">{product?.sku}</span>
-                        </TableCell>
-                        <TableCell numeric>
-                          {formatQty(line.qty)} {product?.unit}
-                        </TableCell>
-                        <TableCell numeric>{formatPeso(line.unitCost)}</TableCell>
-                        <TableCell numeric className="font-semibold">
-                          {formatPeso(line.qty * line.unitCost)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-                <tfoot>
-                  <tr>
-                    <TableCell colSpan={4} numeric className="border-b-0 font-semibold">
-                      Total
-                    </TableCell>
-                    <TableCell numeric className="border-b-0 text-[16px] font-bold">
-                      {formatPeso(receiptTotal(found))}
-                    </TableCell>
-                  </tr>
-                </tfoot>
-              </Table>
-            </Card>
+            <section aria-label="Lines">
+              <ul className="border-t border-divider">
+                {found.lines.map((line) => {
+                  const product = productById.get(line.productId);
+                  return (
+                    <li
+                      key={line.lineNo}
+                      className="flex items-baseline gap-[12px] border-b border-divider py-[10px]"
+                    >
+                      <span className="min-w-0 flex-1 leading-[1.35]">
+                        <Link
+                          to={`/products/${line.productId}`}
+                          className="text-[15px] font-semibold [overflow-wrap:anywhere]"
+                        >
+                          {product?.name ?? 'Product'}
+                        </Link>
+                        <span className="block text-[13px] text-neutral-700 tabular-nums">
+                          <span>
+                            {formatQty(line.qty)} {product?.unit}
+                          </span>{' '}
+                          × {formatPeso(line.unitCost)}
+                          {product?.sku && ` · ${product.sku}`}
+                        </span>
+                      </span>
+                      <span className="flex-none text-[15px] font-semibold tabular-nums">
+                        {formatPeso(line.qty * line.unitCost)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="m-0 flex items-baseline justify-between gap-[12px] py-[12px] text-[15px] font-bold">
+                Total
+                <span className="font-heading text-[20px] tabular-nums">
+                  {formatPeso(receiptTotal(found))}
+                </span>
+              </p>
+            </section>
           )}
           {!correction && !found.isDeletion && (
             <CorrectionPanel
