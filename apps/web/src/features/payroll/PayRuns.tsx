@@ -440,7 +440,9 @@ function PayRunView({ runId }: { runId: string }) {
         )}
         <p className="text-[13px] text-neutral-700">
           {draft
-            ? 'Recalculate after a fixed attendance day, a new rate or a new advance.'
+            ? run.reopenedAt
+              ? 'Reopened: it keeps the daily rates it was finished with. To use today’s rates, delete it and start the run again.'
+              : 'Recalculate after a fixed attendance day, a new rate or a new advance.'
             : `Final: its attendance days and payslips are locked. Reopen it to change anything.${paidLine ? ` ${paidLine}` : ''}`}
         </p>
         {notice && <Alert variant="warn">{notice}</Alert>}

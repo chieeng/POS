@@ -219,7 +219,7 @@ function RunRow({ run }: { run: HistoryRun }) {
 function RowText({ title, detail }: { title: string; detail: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-semibold">{title}</span>
+      <span className="block break-words font-semibold">{title}</span>
       <span className="block text-[13px] text-neutral-700">{detail}</span>
     </span>
   );

@@ -86,6 +86,14 @@ function PayrollOn() {
         .sort((a, b) => a.displayName.localeCompare(b.displayName)),
     [users.data],
   );
+  // Someone who left can still be owed days in the next run, so their rate can be set too.
+  const former = useMemo(
+    () =>
+      users.data
+        .filter((user) => isStaff(user) && !user.active)
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    [users.data],
+  );
   const names = useMemo(
     () => new Map(users.data.map((user) => [user.uid, user.displayName])),
     [users.data],
@@ -97,6 +105,11 @@ function PayrollOn() {
   const open = advances.data.filter((advance) => !advance.cancelledAt && advance.left > 0);
   const paidBack = advances.data.filter((advance) => !advance.cancelledAt && advance.left <= 0);
   const cancelled = advances.data.filter((advance) => advance.cancelledAt);
+
+  const editRate = (user: UserRecord, current: number | null) => {
+    setDone(null);
+    setEditing({ kind: 'rate', user, current });
+  };
 
   const saved = (message: string) => {
     setBusy(false);
@@ -127,37 +140,15 @@ function PayrollOn() {
         ) : staff.length === 0 ? (
           <p className="text-neutral-700">No active Sales or Special Sales staff.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-divider">
-            {staff.map((user) => {
-              const rate = rateOf.get(user.uid) ?? null;
-              return (
-                <li key={user.uid} className="flex min-h-[56px] items-center gap-[10px] py-[6px]">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{user.displayName}</p>
-                    <p className="text-[13px] text-neutral-700">{ROLE_LABELS[user.role]}</p>
-                  </div>
-                  <p
-                    className={
-                      rate === null ? 'text-[14px] text-warn-fg' : 'font-heading text-[17px]'
-                    }
-                  >
-                    {rate === null ? 'No rate yet' : `${formatPeso(rate)} a day`}
-                  </p>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    aria-label={`${rate === null ? 'Set' : 'Change'} ${user.displayName}'s daily rate`}
-                    onClick={() => {
-                      setDone(null);
-                      setEditing({ kind: 'rate', user, current: rate });
-                    }}
-                  >
-                    {rate === null ? 'Set' : 'Change'}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+          <RateList people={staff} rateOf={rateOf} onEdit={editRate} />
+        )}
+        {former.length > 0 && !users.loading && !rates.loading && (
+          <details>
+            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
+              Former staff ({former.length})
+            </summary>
+            <RateList people={former} rateOf={rateOf} onEdit={editRate} />
+          </details>
         )}
       </section>
 
@@ -284,6 +275,43 @@ function PayrollOn() {
         </SheetContent>
       </Sheet>
     </main>
+  );
+}
+
+function RateList({
+  people,
+  rateOf,
+  onEdit,
+}: {
+  people: readonly UserRecord[];
+  rateOf: ReadonlyMap<string, number>;
+  onEdit: (user: UserRecord, current: number | null) => void;
+}) {
+  return (
+    <ul className="flex flex-col divide-y divide-divider">
+      {people.map((user) => {
+        const rate = rateOf.get(user.uid) ?? null;
+        return (
+          <li key={user.uid} className="flex min-h-[56px] items-center gap-[10px] py-[6px]">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{user.displayName}</p>
+              <p className="text-[13px] text-neutral-700">{ROLE_LABELS[user.role]}</p>
+            </div>
+            <p className={rate === null ? 'text-[14px] text-warn-fg' : 'font-heading text-[17px]'}>
+              {rate === null ? 'No rate yet' : `${formatPeso(rate)} a day`}
+            </p>
+            <Button
+              variant="secondary"
+              size="md"
+              aria-label={`${rate === null ? 'Set' : 'Change'} ${user.displayName}'s daily rate`}
+              onClick={() => onEdit(user, rate)}
+            >
+              {rate === null ? 'Set' : 'Change'}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

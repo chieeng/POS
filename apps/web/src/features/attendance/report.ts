@@ -28,6 +28,8 @@ export interface DayRow extends AttendanceRecord {
   /** The late rule kept on the day (ATT-09). */
   lateRule: 'none' | 'minutes' | 'flat';
   lateFlat: number;
+  /** The paid minutes of a whole day kept on the day, for "pay for the minutes only". */
+  paidMinutes: number;
 }
 
 export function toDayRow(row: Json): DayRow {
@@ -43,6 +45,7 @@ export function toDayRow(row: Json): DayRow {
     note: typeof row.note === 'string' ? row.note : null,
     lateRule: rules.lateRule === 'minutes' || rules.lateRule === 'flat' ? rules.lateRule : 'none',
     lateFlat: Number(rules.lateFlat ?? 0),
+    paidMinutes: Number(rules.paidMinutesPerDay ?? 0),
   };
 }
 
@@ -259,6 +262,31 @@ export function lateCost(row: DayRow | null, { open = false } = {}): LateCost {
   return { kind: 'none' };
 }
 
+/**
+ * ATT-14: a person's computed pay over these days, worked out as the payslip does (ATT-10):
+ * daily rate × days counted, less the late deductions; before vale and the Owner's additions
+ * and deductions. null without a daily rate.
+ */
+export function computedPay(
+  personId: string,
+  days: readonly PersonDay[],
+  rate: number | null,
+): number | null {
+  if (rate === null) return null;
+  const rateCents = Math.round(rate * 100);
+  let credit = 0;
+  let late = 0;
+  for (const { person, row, state } of days) {
+    if (person.id !== personId || state !== 'done' || !row) continue;
+    credit += row.dayCredit ?? 0;
+    const cost = lateCost(row);
+    if (cost.kind === 'flat') late += Math.round(cost.amount * 100);
+    if (cost.kind === 'minutes' && row.paidMinutes > 0)
+      late += Math.round((rateCents * cost.minutes) / row.paidMinutes);
+  }
+  return (Math.round(rateCents * credit) - late) / 100;
+}
+
 /** The flat late deduction of a finished day, in pesos (0 for none or minutes). */
 export const flatDeduction = (row: DayRow | null) => {
   const cost = lateCost(row);
@@ -452,9 +480,14 @@ export const SUMMARY_HEADERS = [
   'Late minutes to price in payroll',
 ];
 
-export function summaryCsv(totals: readonly Totals[], range: { from: string; to: string }): string {
+export function summaryCsv(
+  totals: readonly Totals[],
+  range: { from: string; to: string },
+  /** Each person's computed pay, with Payroll on; null: no daily rate. */
+  pay?: ReadonlyMap<string, number | null>,
+): string {
   return file(
-    SUMMARY_HEADERS,
+    pay ? [...SUMMARY_HEADERS, 'Pay before vale and additions'] : SUMMARY_HEADERS,
     totals.map((t) => [
       t.person.name,
       range.from,
@@ -475,6 +508,7 @@ export function summaryCsv(totals: readonly Totals[], range: { from: string; to:
       t.toReview,
       t.flatDeductions,
       t.minutesToPrice,
+      ...(pay ? [pay.get(t.person.id) ?? null] : []),
     ]),
   );
 }

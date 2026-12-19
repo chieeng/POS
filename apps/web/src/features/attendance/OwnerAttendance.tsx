@@ -19,6 +19,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { download } from '@/features/catalog/export';
+import { netText, usePayRates } from '@/features/payroll/data';
+import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
@@ -30,6 +32,7 @@ import { OwnerFixPanel } from './FixForms';
 import { useStaff } from './fixes';
 import {
   addDays,
+  computedPay,
   dayName,
   daysBetween,
   daysCsv,
@@ -487,6 +490,7 @@ const EVERYONE = 'all';
  * and then their days in the same row as the staff page, with "Fix ›" where a day needs it.
  */
 function Days({ staff, firstIns }: ViewProps) {
+  const payroll = useFeature('payroll');
   const [params, setParams] = useSearchParams();
   const me = useSession((s) => s.user);
   const today = manilaDay(new Date());
@@ -581,7 +585,11 @@ function Days({ staff, firstIns }: ViewProps) {
       {problem ? (
         <Alert variant="danger">{problem}</Alert>
       ) : person === EVERYONE ? (
-        <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+        payroll ? (
+          <SummaryWithPay key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+        ) : (
+          <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+        )
       ) : (
         <PersonDays
           key={`${person}|${from}|${to}`}
@@ -632,9 +640,11 @@ function CsvButtons({
   name,
   from,
   to,
+  pay,
 }: {
   className?: string;
   totals: Totals[];
+  pay?: ReadonlyMap<string, number | null>;
   days: PersonDay[];
   name: string;
   from: string;
@@ -647,7 +657,7 @@ function CsvButtons({
         onClick={() =>
           download(
             `attendance-summary-${name}${from}-to-${to}.csv`,
-            summaryCsv(totals, { from, to }),
+            summaryCsv(totals, { from, to }, pay),
           )
         }
       />
@@ -666,7 +676,7 @@ function PeriodLine({ from, to }: { from: string; to: string }) {
       {dayName(from)} – {dayName(to)} · {daysBetween(from, to).length} days
       <InfoTip label="How days are counted">
         Days counted: 1 for a whole day, ½ for a half day. A day with no time out counts once it is
-        fixed. Pay is worked out in payroll, after go-live.
+        fixed.
       </InfoTip>
     </p>
   );
@@ -678,7 +688,25 @@ const countMinutes = (count: number, minutes: number) =>
 /** P6 (SRS PAY-02): late minutes of days not closed yet, shown apart and never priced. */
 const openLateText = (t: Totals) => `+${minutesText(t.openLateMinutes)}, no time out yet`;
 
-function Summary({ staff, firstIns, today, from, to }: RangeProps) {
+/** ATT-14: with Payroll on, each person's computed pay for the range. */
+function SummaryWithPay(props: RangeProps) {
+  const branchId = useSession((s) => s.user?.branchId ?? '');
+  const rates = usePayRates(branchId, 0);
+  if (rates.error) return <NeedsInternet />;
+  if (rates.loading) return <Loading />;
+  return (
+    <Summary {...props} rates={new Map(rates.data.map((rate) => [rate.userId, rate.dailyRate]))} />
+  );
+}
+
+function Summary({
+  staff,
+  firstIns,
+  today,
+  from,
+  to,
+  rates,
+}: RangeProps & { rates?: ReadonlyMap<string, number> }) {
   const [, setParams] = useSearchParams();
   const rows = useDays(from, to);
   if (rows.error) return <NeedsInternet />;
@@ -686,6 +714,14 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
   const people = peopleIn(staff, rows.data);
   const days = personDays(people, rows.data, { from, to }, today, firstIns);
   const totals = people.map((person) => totalsFor(person, days));
+  const pay =
+    rates &&
+    new Map(
+      people.map((person) => [
+        person.id,
+        computedPay(person.id, days, rates.get(person.id) ?? null),
+      ]),
+    );
   const unfixed = totals.reduce((sum, t) => sum + t.noOut, 0);
   const stillOpen = to === today && days.some((d) => d.state === 'in');
   const open = (id: string) =>
@@ -701,6 +737,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
         {/* Phone: the files come after the list, so the people are on the first screen. */}
         <CsvButtons
           className="max-md:hidden"
+          pay={pay}
           totals={totals}
           days={days}
           name=""
@@ -738,6 +775,11 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                     {t.person.name}
                   </span>
                   <span className="text-[13px] text-neutral-700">{phoneLine(t)}</span>
+                  {pay && (
+                    <span className="text-[13px] font-semibold">
+                      {payText(pay.get(t.person.id) ?? null)}
+                    </span>
+                  )}
                 </span>
                 <span className="flex flex-col items-end">
                   <span className="font-heading text-[22px] leading-none tabular-nums">
@@ -801,8 +843,16 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
           </Table>
         </div>
       </section>
-      <CsvButtons className="md:hidden" totals={totals} days={days} name="" from={from} to={to} />
-      {totals.some((t) => t.minutesToPrice > 0) && (
+      <CsvButtons
+        className="md:hidden"
+        pay={pay}
+        totals={totals}
+        days={days}
+        name=""
+        from={from}
+        to={to}
+      />
+      {!pay && totals.some((t) => t.minutesToPrice > 0) && (
         <p className="m-0 text-[13px] text-neutral-700">
           Late minutes priced in payroll:{' '}
           {totals
@@ -827,6 +877,10 @@ const SUMMARY_COLUMNS = [
   'To review',
   'Late deductions',
 ];
+
+/** Before vale and the Owner's additions and deductions: the payslip has those. */
+const payText = (pay: number | null) =>
+  pay === null ? 'No daily rate' : `Pay ${netText(pay)} before vale`;
 
 /** The phone's line under a name: only what isn't zero, money last. */
 function phoneLine(t: Totals): string {

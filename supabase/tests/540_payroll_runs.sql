@@ -123,12 +123,13 @@ select is(tests.message('owner', format('select public.recalculate_payroll_run(%
 select is(tests.message('owner', format('select public.delete_payroll_draft(%L)',
   (select id from public.payroll_runs))), 'run_finalized', 'nor deleted');
 
--- A next run (tomorrow on): the last ₱500.00 of the vale comes off; no days yet.
+-- A next run (tomorrow on): no days yet, so nothing to take the last ₱500.00 of the vale from; it
+-- stays owed (changed Dec 19, 2026: before, it went to −₱500.00 and the vale was lost).
 update public.payroll_runs set period_end = private.manila_today() - 1, period_start = private.manila_today() - 10;
 select is(tests.message('owner', format('select public.create_payroll_run(%L, %L)', private.manila_today(),
   private.manila_today())), 'ok', 'a run for today only, after the finalized one');
-select is((select row(gross, deductions, net)::text from pg_temp.slip('sales')), '(0.00,500.00,-500.00)',
-  'the rest of the vale comes off: net -₱500.00 (a warning in part 3)');
+select is((select row(gross, deductions, net)::text from pg_temp.slip('sales')), '(0.00,0.00,0.00)',
+  'no pay, no vale: net ₱0.00');
 
 -- ---- Ranges ---------------------------------------------------------------------------------------
 select is(tests.run('owner', format('select public.delete_payroll_draft(%L)', pg_temp.draft())), 'ok 1',

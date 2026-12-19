@@ -7,6 +7,9 @@ import { useSession } from '@/stores/session';
 import { byPerson, historyCsv, payTotals, type HistoryRun } from './history';
 import { PayHistoryPage } from './PayHistoryPage';
 
+const thisYear = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 4);
+const in26 = (text: string) => (thisYear === '2026' ? text : `${text}, 2026`);
+
 const db = vi.hoisted(() => ({
   filters: [] as unknown[][],
   runs: [] as Record<string, unknown>[],
@@ -170,7 +173,7 @@ describe('pay history (PAY-09)', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/payslips/s3', '/payslips/s1']);
-    expect(within(slips).getByText('Paid Nov 16, 2026 · GCash · GC-1')).toBeInTheDocument();
+    expect(within(slips).getByText(`Paid ${in26('Nov 16')} · GCash · GC-1`)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Download CSV' }));
     const [name, text] = db.download.mock.calls[0] as [string, string];

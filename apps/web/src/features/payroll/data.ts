@@ -198,6 +198,8 @@ export interface PayRun {
   status: 'draft' | 'finalized';
   calculatedAt: Date | null;
   finalizedAt: Date | null;
+  /** PAY-06: finalized once and opened again; it keeps the daily rates it was finished with. */
+  reopenedAt: Date | null;
 }
 
 export interface PayslipLine {
@@ -241,6 +243,7 @@ const toRun = (row: Row): PayRun => ({
   status: row.status === 'finalized' ? 'finalized' : 'draft',
   calculatedAt: toDate(row.calculated_at),
   finalizedAt: toDate(row.finalized_at),
+  reopenedAt: toDate(row.reopened_at),
 });
 
 const toLine = (row: Row): PayslipLine => ({
@@ -288,7 +291,7 @@ export function usePayRuns(branchId: string, version: number) {
     load: () =>
       supabase
         .from('payroll_runs')
-        .select('id, period_start, period_end, status, calculated_at, finalized_at')
+        .select('id, period_start, period_end, status, calculated_at, finalized_at, reopened_at')
         .eq('branch_id', branchId)
         .order('period_end', { ascending: false })
         .limit(60),
@@ -305,7 +308,7 @@ export function usePayRun(runId: string, version: number) {
     load: () =>
       supabase
         .from('payroll_runs')
-        .select('id, period_start, period_end, status, calculated_at, finalized_at')
+        .select('id, period_start, period_end, status, calculated_at, finalized_at, reopened_at')
         .eq('id', runId)
         .limit(1),
     map: toRun,
