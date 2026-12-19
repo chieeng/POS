@@ -35,6 +35,7 @@ export function RecentDays({
   person,
   onAskFix,
   asking = null,
+  asked = [],
   fixForm = null,
 }: {
   uid: string;
@@ -45,6 +46,8 @@ export function RecentDays({
   onAskFix?: (day: string, anyDay?: boolean) => void;
   /** The day whose fix form is open: under that row, or under the list for "another day". */
   asking?: { day: string; anyDay: boolean } | null;
+  /** Days ("YYYY-MM-DD") with a fix request still waiting for the Owner. */
+  asked?: readonly string[];
   fixForm?: ReactNode;
 }) {
   const today = manilaDay(new Date());
@@ -95,7 +98,11 @@ export function RecentDays({
                 state={state}
                 row={row}
                 fix={
-                  onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
+                  asked.includes(day) ? (
+                    <span className="text-right text-[12.5px] leading-[1.2] text-neutral-700">
+                      Fix asked
+                    </span>
+                  ) : onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
                     <button
                       type="button"
                       onClick={() => onAskFix(day)}

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
 import type { StatusTone } from '@/components/ui/status-badge';
+import { useApprovalRequests } from '@/features/approvals/data';
 import { useOnline } from '@/hooks/useOnline';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
@@ -68,6 +69,12 @@ export function AttendancePage() {
   const state = useClockState(user?.uid, isOwner);
   // "Fix ›" on a day, or "Fix another day ›", opens the request form for that day.
   const [ask, setAsk] = useState<{ day: string; n: number; anyDay: boolean } | null>(null);
+  // The days they already asked to fix and the Owner hasn't answered (their own requests only:
+  // Row Level Security). The menu keeps the same live feed open, so this adds no Realtime load.
+  const requests = useApprovalRequests(1);
+  const asked = requests.data
+    .filter((request) => request.type === 'attendance_fix' && request.status === 'pending')
+    .map((request) => String(request.after.workDate ?? ''));
   return (
     <div
       className={cn(
@@ -101,6 +108,7 @@ export function AttendancePage() {
                   : undefined
               }
               asking={ask}
+              asked={asked}
               // The form opens where it was asked for: under the row, or under the list.
               fixForm={
                 ask && (

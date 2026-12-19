@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { fullPayment } from '@/features/credit/data';
 import { moneyMoves, toPlan } from '@/features/sales/correction';
 import { useUsers } from '@/features/users/data';
+import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
 import { useSession } from '@/stores/session';
 import {
@@ -59,6 +60,7 @@ function keptThing(type: string): string {
 export function ApprovalsPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const requests = useApprovalRequests();
+  const online = useOnline();
   const context = useRequestContext();
   const users = useUsers(branchId);
 
@@ -146,6 +148,10 @@ export function ApprovalsPage() {
       {requests.error ? (
         <PageNotice variant="danger">
           <b>Couldn&apos;t load the requests.</b> Check your connection and reload.
+        </PageNotice>
+      ) : loading && !online ? (
+        <PageNotice variant="offline">
+          Approvals need the internet. They show here once you are connected.
         </PageNotice>
       ) : loading ? (
         <p className="text-neutral-700" role="status">
