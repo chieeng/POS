@@ -167,6 +167,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           {slip.payments.map((payment, index) =>
             payment.method === 'cash' ? (
               <Row key={index} label="Cash" value={formatPeso(slip.tendered ?? payment.amount)} />
+            ) : payment.method === 'credit' ? (
+              <Row
+                key={index}
+                label={`Utang${slip.customer ? ` · ${slip.customer}` : ''}`}
+                value={formatPeso(payment.amount)}
+              />
             ) : (
               <Row
                 key={index}

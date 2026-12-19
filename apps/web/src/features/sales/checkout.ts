@@ -134,7 +134,7 @@ export function referenceUsedOnDevice(method: PaymentProvider, reference: string
 
 function rememberReferences(receiptNo: string, payments: PaymentEntry[]): void {
   const added = payments.flatMap((payment) =>
-    payment.method === 'cash'
+    payment.method === 'cash' || payment.method === 'credit'
       ? []
       : [{ method: payment.method, reference: normalizeReference(payment.reference), receiptNo }],
   );
@@ -152,6 +152,7 @@ function rememberReferences(receiptNo: string, payments: PaymentEntry[]): void {
 // ---- The sale ----------------------------------------------------------------------------------
 export type PaymentEntry =
   | { method: 'cash'; amount: number }
+  | { method: 'credit'; amount: number }
   | { method: PaymentProvider; amount: number; reference: string; accountId: string | null };
 
 export interface SoldLine {
@@ -193,8 +194,10 @@ export interface Slip {
   total: number;
   vatRate: number | null;
   vatAmount: number | null;
+  /** Whose utang it is (POS-04). */
+  customer?: string;
   payments: {
-    method: 'cash' | PaymentProvider;
+    method: 'cash' | 'credit' | PaymentProvider;
     amount: number;
     reference?: string;
     accountLabel?: string;
@@ -208,12 +211,20 @@ export interface Slip {
 
 export class CheckoutError extends Error {
   constructor(
-    readonly reason: 'no_user_code' | 'storage' | 'server',
+    readonly reason: 'no_user_code' | 'storage' | 'server' | 'connection',
     readonly detail?: unknown,
   ) {
     super(reason);
   }
 }
+
+/**
+ * The last utang sale whose answer never came. Utang never waits in the outbox (the limit must be
+ * checked first), so pressing Complete sale again sends the very same sale: the server records it
+ * once, whether or not the first one arrived (POS-06).
+ */
+let unanswered: { key: string; id: string; receiptNo: string; at: Date } | null = null;
+const UNANSWERED_MINUTES = 10;
 
 /**
  * Records the sale: online it goes straight to the server, so a refusal (a reused reference)
@@ -228,11 +239,23 @@ export async function checkout(input: {
   settings: CheckoutSettings;
   lines: SoldLine[];
   payments: PaymentEntry[];
+  /** With a 'credit' payment only. */
+  customer?: { id: string; name: string };
   online: boolean;
   now?: Date;
 }): Promise<Slip> {
   if (!input.userCode) throw new CheckoutError('no_user_code');
-  const now = input.now ?? new Date();
+  const onCredit = input.payments.some((payment) => payment.method === 'credit');
+  if (onCredit && !input.online) throw new CheckoutError('connection');
+  const key = JSON.stringify([input.uid, input.customer?.id, input.lines, input.payments]);
+  const clock = input.now ?? new Date();
+  const again =
+    onCredit &&
+    unanswered?.key === key &&
+    clock.getTime() - unanswered.at.getTime() < UNANSWERED_MINUTES * 60_000
+      ? unanswered
+      : null;
+  const now = again?.at ?? clock;
   const { settings } = input;
   const totals = saleTotals(
     totalsLines(input.lines),
@@ -241,8 +264,8 @@ export async function checkout(input: {
   );
   const cash = input.payments.find((payment) => payment.method === 'cash');
   const payload: SalePayload = {
-    id: crypto.randomUUID(),
-    receipt_no: receiptNumber(input.userCode, now),
+    id: again?.id ?? crypto.randomUUID(),
+    receipt_no: again?.receiptNo ?? receiptNumber(input.userCode, now),
     made_at: now.toISOString(),
     offline: !input.online,
     round_cash: settings.roundCash,
@@ -259,8 +282,8 @@ export async function checkout(input: {
           : {}),
     })),
     payments: input.payments.map((payment) =>
-      payment.method === 'cash'
-        ? { method: 'cash', amount: payment.amount }
+      payment.method === 'cash' || payment.method === 'credit'
+        ? { method: payment.method, amount: payment.amount }
         : {
             method: payment.method,
             amount: payment.amount,
@@ -268,6 +291,7 @@ export async function checkout(input: {
             account_id: payment.accountId,
           },
     ),
+    ...(onCredit && input.customer ? { customer_id: input.customer.id } : {}),
   };
 
   const accountLabel = (id: string | null) =>
@@ -314,15 +338,18 @@ export async function checkout(input: {
       settings.vatRate === null
         ? null
         : vatPart(totals.subtotal - totals.discountTotal, settings.vatRate),
+    ...(onCredit && input.customer ? { customer: input.customer.name } : {}),
     payments: input.payments.map((payment) =>
       payment.method === 'cash'
         ? { method: 'cash', amount: totals.cashDue }
-        : {
-            method: payment.method,
-            amount: payment.amount,
-            reference: normalizeReference(payment.reference),
-            accountLabel: accountLabel(payment.accountId),
-          },
+        : payment.method === 'credit'
+          ? { method: 'credit', amount: payment.amount }
+          : {
+              method: payment.method,
+              amount: payment.amount,
+              reference: normalizeReference(payment.reference),
+              accountLabel: accountLabel(payment.accountId),
+            },
     ),
     tendered: cash ? cash.amount : null,
     change: totals.change,
@@ -351,9 +378,15 @@ export async function checkout(input: {
   } catch (error) {
     // The connection dropped or the server is busy: the sale may or may not have reached it.
     // Its id makes sending it again from the outbox safe either way (POS-06).
-    if ('retry' in sendFailure(error)) return keep();
+    const dropped = 'retry' in sendFailure(error);
+    if (dropped && onCredit) {
+      unanswered = { key, id: payload.id, receiptNo: payload.receipt_no, at: now };
+      throw new CheckoutError('connection', error);
+    }
+    if (dropped) return keep();
     throw new CheckoutError('server', error);
   }
+  if (onCredit) unanswered = null;
   rememberReferences(slip.receiptNo, input.payments);
   return slip;
 }

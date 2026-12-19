@@ -116,6 +116,8 @@ export function toChange(
   pricing: Pricing,
   money: { paid: PayChoice } | { difference: PayChoice },
   total?: number,
+  /** Whose utang the corrected sale is (POS-04); none without a utang part. */
+  customerId?: string,
 ) {
   return {
     lines: lines.map((line) => {
@@ -133,6 +135,7 @@ export function toChange(
     }),
     ...money,
     ...(total === undefined ? {} : { total }),
+    ...(customerId ? { customerId } : {}),
   };
 }
 
@@ -151,6 +154,18 @@ export interface ShownSale {
     lineTotal: number;
   }[];
   payments: { method: PayMethod; amount: number; reference: string | null }[];
+  /** Whose utang it is, if any part of it is. */
+  customer?: string | null;
+}
+
+/** What a correction does to what customers owe: the sale's utang part before and after. */
+export interface CreditChange {
+  before: number;
+  after: number;
+  customerBefore: string | null;
+  customerAfter: string | null;
+  /** By how much the customer would be over their limit; the Owner decides. */
+  overLimit: number;
 }
 
 export interface CorrectionPlan extends ShownSale {
@@ -159,6 +174,7 @@ export interface CorrectionPlan extends ShownSale {
   ewallet: { method: 'gcash' | 'maya'; amount: number; reference: string | null }[];
   /** GCash/Maya the Owner sends back outside the app. */
   ewalletBack: number;
+  credit?: CreditChange | null;
 }
 
 type Json = Record<string, unknown>;
@@ -181,10 +197,25 @@ export const toShownSale = (raw: Json): ShownSale => ({
     amount: Number(payment.amount ?? 0),
     reference: typeof payment.reference === 'string' ? payment.reference : null,
   })),
+  customer: typeof raw.customer === 'string' ? raw.customer : null,
 });
+
+const toCreditChange = (raw: unknown): CreditChange | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const credit = raw as Json;
+  return {
+    before: Number(credit.before ?? 0),
+    after: Number(credit.after ?? 0),
+    customerBefore: typeof credit.customerBefore === 'string' ? credit.customerBefore : null,
+    customerAfter: typeof credit.customerAfter === 'string' ? credit.customerAfter : null,
+    overLimit: Number(credit.overLimit ?? 0),
+  };
+};
 
 export const toPlan = (raw: Json): CorrectionPlan => ({
   ...toShownSale(raw),
+  customer: toCreditChange(raw.credit)?.customerAfter ?? null,
+  credit: toCreditChange(raw.credit),
   cashChange: Number(raw.cashChange ?? 0),
   ewallet: rows(raw.ewallet).map((each) => ({
     method: each.method === 'maya' ? ('maya' as const) : ('gcash' as const),
@@ -202,12 +233,39 @@ export interface MoneyMove {
 
 const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
 
+/** Who owes more or less after the correction; moving it to someone else is two lines. */
+function creditMoves(credit: CreditChange | null | undefined): MoneyMove[] {
+  if (!credit) return [];
+  const { before, after, customerBefore, customerAfter, overLimit } = credit;
+  const over = overLimit > 0 ? `, ${formatPeso(overLimit)} over the limit` : '';
+  const moved = before > 0 && after > 0 && customerBefore !== customerAfter;
+  const parts = moved
+    ? [
+        { who: customerBefore, amount: -before, over: '' },
+        { who: customerAfter, amount: after, over },
+      ]
+    : [
+        {
+          who: customerAfter ?? customerBefore,
+          amount: Math.round((after - before) * 100) / 100,
+          over,
+        },
+      ];
+  return parts
+    .filter((part) => part.amount !== 0)
+    .map((part) => ({
+      label: 'Utang',
+      value: signed(part.amount),
+      note: `${part.who ?? 'the customer'} owes ${part.amount > 0 ? 'more' : 'less'}${part.over}`,
+    }));
+}
+
 /**
  * The money of a correction, in words staff can act on. When only the way it was paid was wrong
  * (`methodFixed`), nobody hands anything over: the records move.
  */
 export function moneyMoves(
-  plan: Pick<CorrectionPlan, 'cashChange' | 'ewallet' | 'ewalletBack'>,
+  plan: Pick<CorrectionPlan, 'cashChange' | 'ewallet' | 'ewalletBack' | 'credit'>,
   methodFixed: boolean,
 ): MoneyMove[] {
   const moves: MoneyMove[] = [];
@@ -226,6 +284,7 @@ export function moneyMoves(
         note: reference ? `ref ${reference}` : 'was not paid this way',
       });
     }
+    moves.push(...creditMoves(plan.credit));
     return moves;
   }
   if (plan.cashChange > 0) {
@@ -257,6 +316,7 @@ export function moneyMoves(
           },
     );
   }
+  moves.push(...creditMoves(plan.credit));
   return moves;
 }
 
@@ -315,7 +375,13 @@ export function describeCorrectionError(error: unknown): string {
   }
   switch (message) {
     case 'feature_off':
-      return 'Sale corrections are off. The Owner turns them on in Settings > Features.';
+      return 'This is off. The Owner turns it on in Settings > Features.';
+    case 'customer_required':
+      return 'Choose whose utang this is.';
+    case 'customer_not_found':
+      return 'This customer no longer exists. Choose another.';
+    case 'customer_inactive':
+      return 'This customer is switched off for new utang. Choose another.';
     case 'correction_same':
       return 'Nothing is different from the sale. Change something first.';
     case 'sale_not_completed':

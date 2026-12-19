@@ -6,7 +6,7 @@ import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
 import type { RequestContext } from './context';
-import { returnRefund, voidRefund, type ApprovalRequest } from './data';
+import { overLimitRequest, returnRefund, voidRefund, type ApprovalRequest } from './data';
 import { RequestChanges } from './RequestChanges';
 
 interface LineValue {
@@ -17,7 +17,7 @@ interface LineValue {
 
 const lines = (value: unknown): LineValue[] => (Array.isArray(value) ? (value as LineValue[]) : []);
 
-const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya' } as const;
+const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya', credit: 'off the utang' } as const;
 
 /**
  * The money row of a void or return. Waiting: the amount is the card's big number, with where
@@ -33,6 +33,21 @@ function MoneyRow({
   amount: number;
   method: keyof typeof METHODS;
 }) {
+  if (method === 'credit') {
+    return (
+      <InfoRow
+        label="Utang"
+        big={request.status === 'pending'}
+        note={
+          request.status === 'approved'
+            ? 'taken off what the customer owes'
+            : 'off what the customer owes; no cash moves'
+        }
+      >
+        −{formatPeso(amount)}
+      </InfoRow>
+    );
+  }
   if (request.status === 'pending') {
     return method === 'cash' ? (
       <InfoRow label="Cash back" big note="from today’s drawer">
@@ -86,6 +101,24 @@ export function RequestDetails({
         <CorrectionCompare before={toShownSale(request.before)} after={plan} />
         <CorrectionMoney moves={moneyMoves(plan, request.after.methodFixed === true)} />
       </div>
+    );
+  }
+
+  if (request.type === 'credit_over_limit') {
+    const { balance, limit, amount, over } = overLimitRequest(request);
+    return (
+      <>
+        <InfoRow
+          label="This sale"
+          big={request.status === 'pending'}
+          note={`${formatPeso(over)} over the limit`}
+        >
+          {formatPeso(amount)}
+        </InfoRow>
+        <InfoRow label="Owed" note={request.status === 'pending' ? undefined : 'when they asked'}>
+          {formatPeso(balance)} of the {formatPeso(limit)} limit
+        </InfoRow>
+      </>
     );
   }
 
@@ -170,7 +203,7 @@ export function RequestDetails({
   }
 
   if (request.type === 'sale_void') {
-    const { cash, ewallet } = voidRefund(request);
+    const { cash, ewallet, credit } = voidRefund(request);
     return (
       <>
         <InfoRow label="Sale">
@@ -187,6 +220,7 @@ export function RequestDetails({
               {formatPeso(ewallet)} GCash/Maya
             </InfoRow>
           ))}
+        {credit > 0 && <MoneyRow request={request} amount={credit} method="credit" />}
       </>
     );
   }

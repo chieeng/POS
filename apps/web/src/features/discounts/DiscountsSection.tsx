@@ -167,7 +167,7 @@ export function DiscountsSection() {
       )}
       <p className="text-[12.5px] text-neutral-700">
         Senior citizen and PWD discounts are not presets: they also change the VAT and need the
-        customer&apos;s ID, which comes later.
+        customer&apos;s ID, so don&apos;t add them here.
       </p>
     </section>
   );

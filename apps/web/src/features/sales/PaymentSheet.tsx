@@ -3,6 +3,7 @@ import {
   Banknote,
   CircleCheck,
   HandCoins,
+  NotebookPen,
   Plus,
   Smartphone,
   Split,
@@ -15,7 +16,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { useCustomers, utangAllowed } from '@/features/credit/data';
+import { UtangPart } from '@/features/credit/UtangPart';
 import { PROVIDER_LABELS, type PaymentProvider } from '@/features/store/data';
+import { useFeature } from '@/features/switches/data';
 import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -35,12 +39,13 @@ import {
 import { describeSaleError } from './data';
 import { quickCash, saleTotals, type SalePaymentInput } from './totals';
 
-type Method = 'cash' | PaymentProvider | 'split';
+type Method = 'cash' | PaymentProvider | 'credit' | 'split';
 
 const METHODS: { value: Method; label: string; icon: LucideIcon }[] = [
   { value: 'cash', label: 'Cash', icon: Banknote },
   { value: 'gcash', label: 'GCash', icon: Smartphone },
   { value: 'maya', label: 'Maya', icon: Smartphone },
+  { value: 'credit', label: 'Utang', icon: NotebookPen },
   { value: 'split', label: 'Split', icon: Split },
 ];
 
@@ -49,16 +54,17 @@ const pesoValue = (text: string) => (PESO.test(text.trim()) ? Number(text.trim()
 
 interface Row {
   key: number;
-  method: 'cash' | PaymentProvider;
+  method: 'cash' | 'credit' | PaymentProvider;
   amount: string;
   reference: string;
   accountId: string | null;
 }
 
 /**
- * Payment (POS-04): Cash with change, GCash or Maya with a reference, or a split of these.
- * Utang arrives in build step 12. Staff never type a discount (POS-03). A bottom sheet on
- * phones and a dialog from tablet width up, as the POS Payment design shows.
+ * Payment (POS-04): Cash with change, GCash or Maya with a reference, utang on a customer's
+ * account (behind the "Utang" switch), or a split of these. Staff never type a discount
+ * (POS-03). A bottom sheet on phones and a dialog from tablet width up, as the POS Payment
+ * design shows.
  */
 export function PaymentSheet({
   open,
@@ -83,6 +89,13 @@ export function PaymentSheet({
   const [problem, setProblem] = useState<string | null>(null);
   const [referenceProblem, setReferenceProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const creditOn = useFeature('credit');
+  const shownMethods = METHODS.filter(({ value }) => value !== 'credit' || creditOn);
+  const usesCredit =
+    method === 'credit' || (method === 'split' && rows.some((row) => row.method === 'credit'));
+  const customers = useCustomers(open && creditOn && usesCredit);
+  const [customerId, setCustomerId] = useState('');
+  const customer = customers.data.find((each) => each.id === customerId);
 
   const accountsFor = (provider: PaymentProvider) =>
     settings.accounts.filter((account) => account.provider === provider);
@@ -99,8 +112,8 @@ export function PaymentSheet({
       ? [{ method: 'cash', amount: pesoValue(tendered) ?? 0 }]
       : method === 'split'
         ? rows.map((row) =>
-            row.method === 'cash'
-              ? { method: 'cash', amount: pesoValue(row.amount) ?? 0 }
+            row.method === 'cash' || row.method === 'credit'
+              ? { method: row.method, amount: pesoValue(row.amount) ?? 0 }
               : {
                   method: row.method,
                   amount: pesoValue(row.amount) ?? 0,
@@ -108,7 +121,10 @@ export function PaymentSheet({
                   accountId: row.accountId,
                 },
           )
-        : [{ method, amount: exact, reference, accountId }];
+        : method === 'credit'
+          ? [{ method: 'credit', amount: exact }]
+          : [{ method, amount: exact, reference, accountId }];
+  const creditAmount = payments.find((payment) => payment.method === 'credit')?.amount ?? 0;
 
   const totals = saleTotals(
     totalsLines(lines),
@@ -150,6 +166,16 @@ export function PaymentSheet({
     if (!user) return;
     setProblem(null);
     setReferenceProblem(null);
+    if (usesCredit) {
+      if (!customer) {
+        setProblem('Choose whose utang this is.');
+        return;
+      }
+      if (!utangAllowed(customer, creditAmount, user.role === 'owner')) {
+        setProblem('This goes over the limit. Ask the Owner to allow it first.');
+        return;
+      }
+    }
     if (method === 'cash') {
       const amount = pesoValue(tendered);
       if (amount === null || amount < totals.cashDue) {
@@ -162,7 +188,7 @@ export function PaymentSheet({
           setProblem('Enter an amount on every line, or remove the line.');
           return;
         }
-        if (row.method !== 'cash') {
+        if (row.method !== 'cash' && row.method !== 'credit') {
           const message = checkReference(row.method, row.reference, row.accountId);
           if (message) {
             setProblem(message);
@@ -174,8 +200,16 @@ export function PaymentSheet({
         setProblem('Put all the cash on one line.');
         return;
       }
+      if (rows.filter((row) => row.method === 'credit').length > 1) {
+        setProblem('Put all the utang on one line.');
+        return;
+      }
       if (totals.problem === 'more_than_total') {
-        setProblem('GCash and Maya add up to more than the total.');
+        setProblem(
+          usesCredit
+            ? 'The lines add up to more than the total.'
+            : 'GCash and Maya add up to more than the total.',
+        );
         return;
       }
       if (totals.problem === 'cash_needed' || totals.problem === 'cash_short') {
@@ -183,10 +217,14 @@ export function PaymentSheet({
         return;
       }
       if (totals.problem === 'cash_not_needed') {
-        setProblem('GCash and Maya already cover the total: remove the cash line.');
+        setProblem(
+          usesCredit
+            ? 'The other lines already cover the total: remove the cash line.'
+            : 'GCash and Maya already cover the total: remove the cash line.',
+        );
         return;
       }
-    } else {
+    } else if (method !== 'credit') {
       const message = checkReference(method, reference, accountId);
       if (message) {
         setReferenceProblem(message);
@@ -204,6 +242,7 @@ export function PaymentSheet({
         settings,
         lines,
         payments: payments.filter((payment) => payment.amount > 0),
+        ...(usesCredit && customer ? { customer: { id: customer.id, name: customer.name } } : {}),
         online,
       });
       onDone(slip);
@@ -216,7 +255,12 @@ export function PaymentSheet({
         setProblem(
           "This device couldn't keep the sale. Connect to the internet and try again, or record it on paper.",
         );
+      } else if (error instanceof CheckoutError && error.reason === 'connection') {
+        setProblem(
+          'The connection dropped, so this utang sale may not be recorded yet. Change nothing and press Complete sale again: it is recorded only once.',
+        );
       } else {
+        if (usesCredit) void customers.reload();
         const cause = error instanceof CheckoutError ? error.detail : error;
         const { message } = (cause ?? {}) as { message?: unknown };
         const text = describeSaleError(cause);
@@ -265,9 +309,12 @@ export function PaymentSheet({
         <div
           role="radiogroup"
           aria-label="Payment method"
-          className="grid grid-cols-4 gap-[2px] rounded-[12px] bg-neutral-200 p-[3px]"
+          className={cn(
+            'grid gap-[2px] rounded-[12px] bg-neutral-200 p-[3px]',
+            creditOn ? 'grid-cols-5' : 'grid-cols-4',
+          )}
         >
-          {METHODS.map(({ value, label, icon: Icon }) => (
+          {shownMethods.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
               type="button"
@@ -281,7 +328,13 @@ export function PaymentSheet({
                   : 'text-neutral-700 hover:text-text',
               )}
             >
-              <Icon size={17} strokeWidth={ICON_STROKE} aria-hidden />
+              {/* Five words fit a phone only without their icons. */}
+              <Icon
+                size={17}
+                strokeWidth={ICON_STROKE}
+                className={creditOn ? 'hidden md:block' : undefined}
+                aria-hidden
+              />
               {label}
             </button>
           ))}
@@ -358,6 +411,13 @@ export function PaymentSheet({
           </>
         )}
 
+        {method === 'credit' && (
+          <div className="flex justify-between rounded-[12px] bg-neutral-200 px-[18px] py-[14px] text-[15px]">
+            <span>On utang</span>
+            <b>{formatPeso(exact)}</b>
+          </div>
+        )}
+
         {method === 'split' && (
           <div className="flex flex-col gap-[10px]">
             {rows.map((row, index) => (
@@ -377,7 +437,10 @@ export function PaymentSheet({
                             ? {
                                 ...r,
                                 method: next,
-                                accountId: next === 'cash' ? null : defaultAccount(next),
+                                accountId:
+                                  next === 'cash' || next === 'credit'
+                                    ? null
+                                    : defaultAccount(next),
                               }
                             : r,
                         ),
@@ -389,6 +452,7 @@ export function PaymentSheet({
                     <option value="cash">Cash</option>
                     <option value="gcash">GCash</option>
                     <option value="maya">Maya</option>
+                    {creditOn && <option value="credit">Utang</option>}
                   </select>
                   <Input
                     aria-label={`Amount, line ${index + 1}`}
@@ -416,7 +480,7 @@ export function PaymentSheet({
                     <X size={17} strokeWidth={ICON_STROKE} aria-hidden />
                   </Button>
                 </div>
-                {row.method !== 'cash' && (
+                {row.method !== 'cash' && row.method !== 'credit' && (
                   <>
                     <AccountPicker
                       provider={row.method}
@@ -508,16 +572,33 @@ export function PaymentSheet({
           </div>
         )}
 
+        {usesCredit && online && (
+          <UtangPart
+            customers={customers.data}
+            loading={customers.loading}
+            failed={customers.error}
+            customerId={customerId}
+            onCustomer={(id) => {
+              setCustomerId(id);
+              setProblem(null);
+            }}
+            amount={creditAmount}
+            total={totals.total}
+            reload={customers.reload}
+          />
+        )}
         {problem && <Alert variant="danger">{problem}</Alert>}
         {!online && (
           <Alert variant="offline">
-            Offline: the sale is kept on this phone and sent when the connection is back.
+            {usesCredit
+              ? 'Utang needs the internet, because the limit is checked first. Choose another way to pay, or connect.'
+              : 'Offline: the sale is kept on this phone and sent when the connection is back.'}
           </Alert>
         )}
         <Button
           variant="money"
           className="min-h-[58px] w-full text-[20px]"
-          disabled={busy || lines.length === 0}
+          disabled={busy || lines.length === 0 || (usesCredit && !online)}
           onClick={() => void complete()}
         >
           {busy ? 'Saving…' : 'Complete sale'}

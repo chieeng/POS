@@ -21,6 +21,7 @@ import {
   describeApprovalError,
   formatWhen,
   useApprovalRequests,
+  overLimitRequest,
   returnRefund,
   voidRefund,
   type ApprovalRequest,
@@ -107,6 +108,8 @@ export function ApprovalsPage() {
   // POS-10: approving a void of a sale paid partly by GCash/Maya records the refund's reference.
   const isVoid = decision?.request.type === 'sale_void';
   const isReturn = decision?.request.type === 'sale_return';
+  const over =
+    decision?.request.type === 'credit_over_limit' ? overLimitRequest(decision.request) : null;
   const ret = decision && isReturn ? returnRefund(decision.request) : null;
   const correction =
     decision?.request.type === 'sale_correction' ? toPlan(decision.request.after) : null;
@@ -117,7 +120,7 @@ export function ApprovalsPage() {
   const ewalletBack = decision
     ? isVoid
       ? voidRefund(decision.request).ewallet
-      : ret && ret.method !== 'cash'
+      : ret && ret.method !== 'cash' && ret.method !== 'credit'
         ? ret.refund
         : (correction?.ewalletBack ?? 0)
     : 0;
@@ -239,29 +242,35 @@ export function ApprovalsPage() {
                     ? 'Approve this return?'
                     : correction
                       ? 'Approve this correction?'
-                      : 'Approve this change?'
+                      : over
+                        ? 'Allow this utang?'
+                        : 'Approve this change?'
                 : 'Reject this request?'}
             </DialogTitle>
             <DialogDescription>
-              {correction
+              {over
                 ? decision.approve
-                  ? `The corrected sale takes its place now, and the stock moves by the difference. ${
-                      correctionMoney.length === 0
-                        ? 'No money moves.'
-                        : `${correctionMoney.map((move) => `${move.label} ${move.value} (${move.note})`).join('. ')}.`
-                    }`
-                  : 'The sale stays as it is.'
-                : ret
+                  ? `${nameOf(decision.request.requestedBy)} can complete one utang sale of up to ${formatPeso(over.amount)} for ${over.customer} in the next 24 hours. The limit itself stays the same.`
+                  : 'The sale can’t go on utang. The limit stays the same.'
+                : correction
                   ? decision.approve
-                    ? `The items are taken back now: back to stock or set aside as damaged.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ''}`
-                    : 'Nothing is returned.'
-                  : isVoid
+                    ? `The corrected sale takes its place now, and the stock moves by the difference. ${
+                        correctionMoney.length === 0
+                          ? 'No money moves.'
+                          : `${correctionMoney.map((move) => `${move.label} ${move.value} (${move.note})`).join('. ')}.`
+                      }`
+                    : 'The sale stays as it is.'
+                  : ret
                     ? decision.approve
-                      ? `The sale is voided now and its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}`
-                      : 'The sale stays as it is.'
-                    : decision.approve
-                      ? `${approvedThing(decision.request.type)} exactly as requested, now.`
-                      : `${keptThing(decision.request.type)} as it is.`}{' '}
+                      ? `The items are taken back now: back to stock or set aside as damaged.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ret.method === 'credit' ? ` ${formatPeso(ret.refund)} comes off the utang; no cash moves.` : ''}`
+                      : 'Nothing is returned.'
+                    : isVoid
+                      ? decision.approve
+                        ? `The sale is voided now and its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}${voidRefund(decision.request).credit > 0 ? ` ${formatPeso(voidRefund(decision.request).credit)} comes off what ${voidRefund(decision.request).customer} owes.` : ''}`
+                        : 'The sale stays as it is.'
+                      : decision.approve
+                        ? `${approvedThing(decision.request.type)} exactly as requested, now.`
+                        : `${keptThing(decision.request.type)} as it is.`}{' '}
               {nameOf(decision.request.requestedBy)} sees your decision and note.
             </DialogDescription>
             <div>
