@@ -230,6 +230,26 @@ select is(
   (select status from public.approval_requests where id = pg_temp.request(3)),
   'pending', 'and the request stays pending');
 
+-- ---- Cost prices are the Owner's only (NFR-04; the review of Dec 19, 2026, A7) ----------------
+select is(
+  tests.rows('sales', $$select * from public.approval_requests where type = 'sale_return'$$),
+  3::bigint, 'Sales reads their own return requests');
+select is(
+  tests.rows('sales', $$select * from public.approval_requests
+    where after::text ilike '%cost%' or before::text ilike '%cost%'$$),
+  0::bigint, 'and finds no cost price anywhere in them');
+select is(
+  tests.rows('special', $$select * from public.approval_requests
+    where after::text ilike '%cost%' or before::text ilike '%cost%'$$),
+  0::bigint, 'nor does Special Sales');
+select is(
+  (select r.after -> 'items' from public.approval_requests r where r.id = pg_temp.request(3)),
+  '[{"lineNo": 1, "productId": "00000000-0000-4000-8000-0000000000a1", "name": "Chips Classic", "unit": "pack", "qty": 1, "refund": 45.00, "condition": "damaged"}]'::jsonb,
+  'the rest of each line is kept');
+select is(
+  (select count(*) from public.returns r, jsonb_array_elements(r.items) i where (i ->> 'unitCost') is null),
+  0::bigint, 'the returns themselves keep it, for the Owner''s reports');
+
 -- ---- The return window setting ---------------------------------------------------------------
 select is(
   tests.run('owner', $$select public.update_branch_settings('{"return_window_days": 7}')$$),

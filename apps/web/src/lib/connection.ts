@@ -181,6 +181,12 @@ export const trackedFetch: typeof fetch = async (input, init) => {
   try {
     const response = await fetch(input, init);
     noteServerAnswer();
+    // "Too many requests" while renewing a session: the Supabase client would take any refusal
+    // here for the end of the session and sign the person out. 503 makes it try again (A6).
+    const url = input instanceof Request ? input.url : String(input);
+    if (response.status === 429 && url.includes('/auth/v1/token?grant_type=refresh_token')) {
+      return new Response(response.body, { status: 503, headers: response.headers });
+    }
     return response;
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) noteNetworkFailure();

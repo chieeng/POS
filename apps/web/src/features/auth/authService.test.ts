@@ -15,6 +15,8 @@ const mock = vi.hoisted(() => ({
   getUserCalls: 0,
   profileReads: 0,
   holdGetUser: null as Promise<void> | null,
+  /** What the live feed was told, in order: a token, a channel joining, the app opening. */
+  feed: [] as string[],
 }));
 
 vi.mock('@/lib/offlineCache', () => ({ clearOfflineCache: vi.fn(() => Promise.resolve()) }));
@@ -31,6 +33,7 @@ vi.mock('@/lib/supabase', () => {
     },
     subscribe: (callback: StatusCallback) => {
       mock.statusCallback = callback;
+      mock.feed.push('join');
       return channel;
     },
   };
@@ -50,6 +53,12 @@ vi.mock('@/lib/supabase', () => {
       from: () => query,
       channel: () => channel,
       removeChannel: vi.fn(() => Promise.resolve()),
+      realtime: {
+        setAuth: (token: string) => {
+          mock.feed.push(`token ${token}`);
+          return Promise.resolve();
+        },
+      },
       rpc: vi.fn(() => Promise.resolve({ error: null })),
       auth: {
         onAuthStateChange: (callback: AuthCallback) => {
@@ -232,6 +241,20 @@ describe('opening a session (AUTH-03, SEC-13)', () => {
     expect(useSession.getState().status).toBe('signedIn');
   });
 
+  test('after the 6-digit code, the live feed has the new token before any screen opens', async () => {
+    mock.feed = [];
+    const unsubscribe = useSession.subscribe((state) => {
+      if (state.status === 'signedIn') mock.feed.push('open');
+    });
+    mock.authCallback?.('MFA_CHALLENGE_VERIFIED', {
+      user: { id: 'u2', email: 'two@tests.pos' },
+      access_token: 'two-step',
+    });
+    await settle();
+    unsubscribe();
+    expect(mock.feed).toEqual(['token two-step', 'open', 'join']);
+  });
+
   test('a refused session is not opened, even with an active profile', async () => {
     mock.getUserError = { status: 403, message: 'Session not found' };
     mock.authCallback?.('SIGNED_IN', { user: { id: 'u2', email: 'two@tests.pos' } });
@@ -246,5 +269,81 @@ describe('opening a session (AUTH-03, SEC-13)', () => {
     await settle();
     expect(useSession.getState().status).toBe('signedOut');
     expect(useSession.getState().notice).toBe('no-access');
+  });
+});
+
+// The review of Dec 19, 2026 (A6): store internet down but Wi-Fi on signed staff out.
+describe('reopening the app without a working connection (NFR-02)', () => {
+  const USER = { user: { id: 'u2', email: 'two@tests.pos' } };
+  let stop: () => void;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    mock.profile = { ...ACTIVE };
+    mock.getUserError = null;
+    localStorage.setItem('test-auth', '{"refresh_token":"kept"}');
+    useSession.getState().setSignedOut();
+    stop = startAuthListener();
+    // Opened once while online, so this phone knows the person.
+    mock.authCallback?.('SIGNED_IN', USER);
+    await settle();
+    stop();
+    useSession.setState({ status: 'loading', user: null });
+    vi.mocked(clearOfflineCache).mockClear();
+    stop = startAuthListener();
+  });
+  afterEach(() => {
+    stop();
+    localStorage.clear();
+    vi.useRealTimers();
+  });
+
+  test('Wi-Fi on, internet down, the session expired: staff stay signed in', async () => {
+    expect(navigator.onLine).toBe(true);
+    mock.authCallback?.('INITIAL_SESSION', null);
+    await settle();
+    expect(useSession.getState()).toMatchObject({ status: 'signedIn', user: { uid: 'u2' } });
+    expect(clearOfflineCache).not.toHaveBeenCalled();
+  });
+
+  test('the server ended the session: signed out, and the product list goes', async () => {
+    // Supabase forgets its session when the server refuses it.
+    localStorage.removeItem('test-auth');
+    mock.authCallback?.('SIGNED_OUT', null);
+    await settle();
+    expect(useSession.getState().status).toBe('signedOut');
+    expect(clearOfflineCache).toHaveBeenCalled();
+  });
+
+  test.each([
+    ['the server is down', { status: 500, message: 'Internal error' }],
+    ['the gateway is down', { status: 503, message: 'Service Unavailable' }],
+    ['too many requests', { status: 429, message: 'Too many requests' }],
+    [
+      'no session for the moment, after a failed renewal',
+      { status: 400, name: 'AuthSessionMissingError', message: 'Auth session missing!' },
+    ],
+  ])('%s: staff stay signed in, on opening and at the minute check', async (_name, error) => {
+    mock.getUserError = error;
+    mock.authCallback?.('INITIAL_SESSION', USER);
+    await settle();
+    expect(useSession.getState().status).toBe('signedIn');
+
+    mock.getUserError = null;
+    mock.authCallback?.('TOKEN_REFRESHED', USER);
+    await settle();
+    mock.getUserError = error;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ACCESS_CHECK_MS);
+    });
+    expect(useSession.getState().status).toBe('signedIn');
+    expect(clearOfflineCache).not.toHaveBeenCalled();
+  });
+
+  test('a session the server refuses is signed out', async () => {
+    mock.getUserError = { status: 403, message: 'Session not found' };
+    mock.authCallback?.('INITIAL_SESSION', USER);
+    await settle();
+    expect(useSession.getState().status).toBe('signedOut');
   });
 });
