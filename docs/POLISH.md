@@ -6,7 +6,7 @@ was found. Anything that touches money, stock or security is fixed before go-liv
 
 Checked by the design session on Dec 19, 2026:
 
-- **Done:** "Ask to fix" opens as a sheet over the page, so it is no longer far from the row.
+- **Done:** "Ask to fix" now scrolls the form into view when it opens.
 - **Closed, nothing to change:** the laptop sidebar, and "on this phone". The app is for phones
   only since Nov 29, 2026; the sidebar is not shown any more.
 - **Waits for the owner's word:** the backup sentence. SRS SYS-04 sets it word for word.
