@@ -11,12 +11,14 @@ import { useSession } from '@/stores/session';
 import { netText, paidText, periodText, plural } from './data';
 import { byPerson, historyCsv, payTotals, usePayHistory, type HistoryRun } from './history';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
+const card =
+  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const heading = 'font-heading text-[16px] leading-[1.3]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
 const rowLink =
-  'flex min-h-[64px] items-center gap-[10px] rounded-[20px] bg-surface px-[16px] py-[12px] text-text no-underline';
+  'flex min-h-[60px] items-center gap-[10px] py-[10px] text-text no-underline hover:bg-text/5';
 
 const VIEWS = [
   { value: 'period', label: 'By period' },
@@ -127,18 +129,32 @@ function PayHistory() {
             <h2 id="history-totals" className={heading}>
               Total {year}
             </h2>
-            <p className="font-heading text-[28px]">{netText(totals.net)}</p>
+            <p className="font-heading text-[34px] leading-[1.15] tabular-nums">
+              {netText(totals.net)}
+            </p>
             <dl className="grid grid-cols-[1fr_auto] gap-x-[10px] gap-y-[4px] text-[14px]">
               <dt>Days paid</dt>
               <dd className="text-right tabular-nums">{totals.days}</dd>
               <dt>Gross pay</dt>
               <dd className="text-right tabular-nums">{formatPeso(totals.gross)}</dd>
-              <dt>Late</dt>
-              <dd className="text-right tabular-nums">{signed('−', totals.late)}</dd>
-              <dt>Additions</dt>
-              <dd className="text-right tabular-nums">{signed('+', totals.additions)}</dd>
-              <dt>Deductions</dt>
-              <dd className="text-right tabular-nums">{signed('−', totals.deductions)}</dd>
+              {totals.late > 0 && (
+                <>
+                  <dt>Late</dt>
+                  <dd className="text-right tabular-nums">{signed('−', totals.late)}</dd>
+                </>
+              )}
+              {totals.additions > 0 && (
+                <>
+                  <dt>Additions</dt>
+                  <dd className="text-right tabular-nums">{signed('+', totals.additions)}</dd>
+                </>
+              )}
+              {totals.deductions > 0 && (
+                <>
+                  <dt>Deductions</dt>
+                  <dd className="text-right tabular-nums">{signed('−', totals.deductions)}</dd>
+                </>
+              )}
               <dt>Marked paid</dt>
               <dd className="text-right tabular-nums">{formatPeso(totals.paid)}</dd>
               <dt>Still to pay</dt>
@@ -156,7 +172,10 @@ function PayHistory() {
           </section>
 
           {person ? (
-            <ul className="flex flex-col gap-[10px]" aria-label={`Payslips of ${person.name}`}>
+            <ul
+              className="flex flex-col divide-y divide-divider border-y border-divider"
+              aria-label={`Payslips of ${person.name}`}
+            >
               {person.slips.map(({ run, slip }) => (
                 <li key={slip.id}>
                   <Link to={`/payslips/${slip.id}`} className={rowLink}>
@@ -170,7 +189,10 @@ function PayHistory() {
               ))}
             </ul>
           ) : view === 'person' ? (
-            <ul className="flex flex-col gap-[10px]" aria-label="People">
+            <ul
+              className="flex flex-col divide-y divide-divider border-y border-divider"
+              aria-label="People"
+            >
               {people.map((p) => (
                 <li key={p.userId}>
                   <Link
@@ -184,7 +206,10 @@ function PayHistory() {
               ))}
             </ul>
           ) : (
-            <ul className="flex flex-col gap-[10px]" aria-label="Pay runs">
+            <ul
+              className="flex flex-col divide-y divide-divider border-y border-divider"
+              aria-label="Pay runs"
+            >
               {runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -219,7 +244,7 @@ function RunRow({ run }: { run: HistoryRun }) {
 function RowText({ title, detail }: { title: string; detail: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-semibold">{title}</span>
+      <span className="block font-semibold [overflow-wrap:anywhere]">{title}</span>
       <span className="block text-[13px] text-neutral-700">{detail}</span>
     </span>
   );
