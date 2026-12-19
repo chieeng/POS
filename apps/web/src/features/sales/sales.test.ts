@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { OutboxItem } from '@/lib/outbox';
-import { supabase } from '@/lib/supabase';
+import { rpcAnswer, sessionOf } from '@/test/rpc';
 import {
   completeSale,
   describeSaleError,
@@ -12,10 +12,15 @@ import {
 } from './data';
 import { lineTotalCents, roundToPesoCents, saleTotals } from './totals';
 
-vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc: vi.fn() } }));
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase', () => ({
+  env: {},
+  supabase: {
+    auth: { getSession: () => sessionOf('u1') },
+    rpc: (...args: unknown[]) => rpcAnswer(rpc(...args)),
+  },
+}));
 vi.mock('@/lib/device', () => ({ getDeviceTag: () => 'A1B2' }));
-
-const rpc = vi.mocked(supabase.rpc);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -154,7 +159,7 @@ describe('sending a sale', () => {
       },
       error: null,
     } as never);
-    await expect(completeSale(PAYLOAD)).resolves.toMatchObject({
+    await expect(completeSale(PAYLOAD, 'u1')).resolves.toMatchObject({
       receiptNo: 'JR-20261106-A1B2-1',
       change: 10,
       attached: false,
@@ -189,7 +194,9 @@ describe('sending a sale', () => {
       data: null,
       error: { code: '22023', message: 'invalid_input' },
     } as never);
-    await expect(sendSale(item())).resolves.toEqual({ rejected: 'invalid_input' });
+    await expect(sendSale(item())).resolves.toEqual({
+      rejected: 'This sale does not add up. Check the cart and payment.',
+    });
   });
 
   test('refusals read in plain words', () => {

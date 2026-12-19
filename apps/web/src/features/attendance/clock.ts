@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isNetworkError } from '@/features/auth/authErrors';
 import { currentLocation, OFFLINE_READING, ONLINE_READING, type Fix } from '@/features/store/geo';
 import { useOnline } from '@/hooks/useOnline';
 import { getDeviceTag } from '@/lib/device';
@@ -11,6 +10,7 @@ import {
   type OutboxItem,
   type SendResult,
 } from '@/lib/outbox';
+import { callAs } from '@/lib/sending';
 import { supabase } from '@/lib/supabase';
 import { CLOCK_KEY_PREFIX } from '@/lib/deviceNotes';
 
@@ -182,9 +182,8 @@ interface ClockPayload {
   accuracy: number | null;
 }
 
-async function callClock(kind: ClockKind, payload: ClockPayload): Promise<void> {
-  const { error } = await supabase.rpc(kind, { p: payload, p_device_tag: getDeviceTag() });
-  if (error) throw error;
+async function callClock(uid: string, kind: ClockKind, payload: ClockPayload): Promise<void> {
+  await callAs(uid, kind, { p: payload, p_device_tag: getDeviceTag() });
 }
 
 /**
@@ -215,7 +214,7 @@ export function refusalText(code: string): string {
 /** Sends a tap that waited in the outbox. */
 async function sendClock(item: OutboxItem): Promise<SendResult> {
   try {
-    await callClock(item.kind as ClockKind, item.payload as unknown as ClockPayload);
+    await callClock(item.uid, item.kind as ClockKind, item.payload as unknown as ClockPayload);
     return { sent: true };
   } catch (error) {
     const result = sendFailure(error);
@@ -286,11 +285,16 @@ export async function clock(
   };
   if (isOffline()) return save();
   try {
-    await callClock(kind, payload);
+    await callClock(who.uid, kind, payload);
     return { result: 'sent', located: fix !== null };
   } catch (error) {
-    if (isNetworkError(error)) return save();
-    const { message, details } = (error ?? {}) as { message?: unknown; details?: unknown };
+    const { code, message, details } = (error ?? {}) as {
+      code?: unknown;
+      message?: unknown;
+      details?: unknown;
+    };
+    // Sent with this person's own session, so "no access" here is about them, not the moment.
+    if (code !== '42501' && 'retry' in sendFailure(error)) return save();
     throw new ClockError(
       typeof message === 'string' ? message : 'unknown',
       message === 'outside_radius' && details !== undefined ? Number(details) : null,
