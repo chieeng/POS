@@ -14,6 +14,8 @@ export const UPDATE_CHECK_MS = 60 * 60 * 1000;
  * (NFR-03). When a new version has been deployed it waits, and one small bar at the top says so
  * (the owner's polish list, Nov 29, 2026). Nothing reloads by itself, and while sales or other
  * changes are still waiting on this phone the bar offers no reload at all: they are sent first.
+ * Sales the store refused don't hold it back: they stay on the phone through a reload, and the
+ * new version may be what they need (the review of Dec 19, 2026, A4).
  */
 export function UpdateBanner() {
   const {
@@ -28,7 +30,7 @@ export function UpdateBanner() {
     },
   });
   const outbox = useOutboxCounts();
-  const unsent = outbox.waiting + outbox.needsAttention;
+  const unsent = outbox.waiting;
   const slot = useNoticeSlot();
 
   if (!needRefresh) return null;

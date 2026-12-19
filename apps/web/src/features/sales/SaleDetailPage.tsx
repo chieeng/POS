@@ -27,6 +27,7 @@ import { fetchSaleDetail, METHOD_LABELS, type PayMethod, type SaleDetail } from 
 import {
   describeReturnError,
   leftOf,
+  handedBack,
   planRefund,
   refundableBy,
   requestSaleReturn,
@@ -343,7 +344,8 @@ function FixSection({
           <span>
             {sale.pendingReturn.mine ? (
               <>
-                <b>You asked for a return</b> ({formatPeso(sale.pendingReturn.refund)}{' '}
+                <b>You asked for a return</b> (
+                {formatPeso(handedBack(sale, sale.pendingReturn.refund, sale.pendingReturn.method))}{' '}
                 {METHOD_LABELS[sale.pendingReturn.method]}). Waiting for the Owner; you&apos;ll see
                 the answer under <Link to="/requests">My requests</Link>.
               </>
@@ -438,7 +440,7 @@ function ActionRow({
       needsInternet
       disabled={disabled}
       onClick={onClick}
-      className="min-h-[64px] w-full justify-start gap-[12px] rounded-none border-b border-divider bg-transparent px-0 text-left text-[15px] font-bold hover:bg-text/4"
+      className="min-h-[64px] w-full justify-start gap-[12px] rounded-none border-0 border-b border-divider bg-transparent px-0 text-left text-[15px] font-bold hover:bg-text/4"
     >
       <span className="flex flex-1 flex-col gap-[2px]">
         <span>{label}</span>
