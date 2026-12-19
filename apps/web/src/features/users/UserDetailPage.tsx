@@ -253,9 +253,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         </>
       )}
 
-      <h3 className="mt-[4px] font-body text-[15px] font-bold">
-        Devices · {sortedDevices.length}
-      </h3>
+      <h3 className="mt-[4px] font-body text-[15px] font-bold">Devices · {sortedDevices.length}</h3>
       {sortedDevices.length === 0 ? (
         <p className="text-[14px] text-neutral-700">No device has signed in yet.</p>
       ) : (
