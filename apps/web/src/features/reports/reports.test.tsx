@@ -168,6 +168,32 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     expect(document.body.textContent).not.toMatch(/₱0\.00|Refund|Discounts and deals/);
   });
 
+  it('still shows the refunds of a day with no sales', async () => {
+    rpc.mockResolvedValue({
+      data: {
+        ...ROW,
+        totals: { ...ROW.totals, count: 0, sales: 0, discounts: 0, refunds: 85, net: -85 },
+      },
+      error: null,
+    });
+    render(withBranch({ reports: true }, <ReportsPage />));
+    const detail = within(await screen.findByRole('region', { name: 'Sales and refunds' }));
+    expect(detail.getByText('−₱85.00')).toBeInTheDocument();
+  });
+
+  it('keeps the stock value when the report itself can’t load', async () => {
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve(
+        fn === 'owner_report'
+          ? { data: null, error: { message: 'range' } }
+          : { data: { products: 3, atCost: 2200, atPrice: 3290, withoutCost: 0 }, error: null },
+      ),
+    );
+    render(withBranch({ reports: true }, <ReportsPage />));
+    expect(await screen.findByText(/Couldn't load the report/)).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Stock value' })).toBeInTheDocument();
+  });
+
   it('warns on screen when sold items have no cost yet', async () => {
     rpc.mockResolvedValue({
       data: { ...ROW, profit: { ...ROW.profit, linesWithoutCost: 2 } },
