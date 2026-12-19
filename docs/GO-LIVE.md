@@ -8,18 +8,19 @@ today is in [STATUS.md](STATUS.md).
 
 The owner's decision of Dec 10, 2026, "move dates, test first": the release of Dec 8 and the
 store start of Dec 10 did not happen. On Dec 12 the owner decided the new start day: **Thu Dec 17,
-2026**. The other dates are proposed to fit it, and wait for his yes.
+2026**, and on Dec 13 he confirmed the other dates below. They are dates only: each merge, the
+release and payroll still wait for their own OK.
 
-| Step | What                                                                                                                                      | When                     |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| 1    | The #193 sign-in checks on staging (the owner)                                                                                            | Done Dec 12              |
-| 2    | Claude cuts `release/v1.4.0` from `dev`. No feature pull request merges into `dev` before this                                            | Done Dec 12              |
-| 3    | The owner's full test on staging (the "Built, not tested yet" items, #132 checks 5-7, Round 3)                                            | Sun Dec 13 (proposed)    |
-| 4    | Restore rehearsal on staging ([RESTORE.md](RESTORE.md))                                                                                   | Mon Dec 14 (proposed)    |
-| 5    | The release: `release/v1.4.0` to `main` (the owner only)                                                                                  | Tue Dec 15 (proposed)    |
-| 6    | Production setup, with the location check at the shop                                                                                     | Dec 15 - 16 (proposed)   |
-| 7    | **The store start day:** the store uses the app beside its current way for one full week, compared every day (cash, stock, attendance)    | **Thu Dec 17 (decided)** |
-| 8    | **The switch:** if every day of that week matched, the old way stops (confirmed at the demo, Dec 6); if not, the week repeats after a fix | Thu Dec 24 (proposed)    |
+| Step | What                                                                                                                                      | When                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 1    | The #193 sign-in checks on staging (the owner)                                                                                            | Done Dec 12         |
+| 2    | Claude cuts `release/v1.4.0` from `dev`. No feature pull request merges into `dev` before this                                            | Done Dec 12         |
+| 3    | The owner's full test on staging (the "Built, not tested yet" items, #132 checks 5-7, Round 3)                                            | Done Dec 14, passed |
+| 4    | Restore rehearsal on staging ([RESTORE.md](RESTORE.md))                                                                                   | Mon Dec 14          |
+| 5    | The release: `release/v1.4.0` to `main` (the owner only)                                                                                  | Tue Dec 15          |
+| 6    | Production setup, with the location check at the shop                                                                                     | Dec 15 - 16         |
+| 7    | **The store start day:** the store uses the app beside its current way for one full week, compared every day (cash, stock, attendance)    | **Thu Dec 17**      |
+| 8    | **The switch:** if every day of that week matched, the old way stops (confirmed at the demo, Dec 6); if not, the week repeats after a fix | Thu Dec 24          |
 
 Done: the demo to the store owner (Dec 5-6, [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md)) and Round 3
 (Dec 6).

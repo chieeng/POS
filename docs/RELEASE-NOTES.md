@@ -22,7 +22,7 @@ All of it is built in and **switched OFF**; the Owner turns each part on in Sett
 Small fixes: the menu keeps the store's name offline, "Fix asked" on a day with a request waiting,
 and Approvals says when it needs the internet.
 
-## v1.4.0: selling, cash drawer, returns and attendance (proposed Tue Dec 15, 2026)
+## v1.4.0: selling, cash drawer, returns and attendance (Tue Dec 15, 2026)
 
 Production is on v1.3.0 (build steps 0 to 5: sign-in, users, settings, products, approvals,
 stock-in, photos and CSV export). v1.4.0 adds build steps 7 to 11 and the new look. It is the
