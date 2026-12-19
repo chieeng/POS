@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useApprovalRequests } from '@/features/approvals/data';
 import { ROLE_LABELS } from '@/features/auth/roles';
+import { RefusedSheet } from '@/features/outbox/RefusedSheet';
 import { requestSignOut } from '@/features/outbox/signOut';
 import { useOutboxCounts } from '@/features/outbox/useOutboxCounts';
 import { KeepSellReady } from '@/features/sales/KeepSellReady';
@@ -15,6 +16,7 @@ import { isAtItem, navItems, phoneNav, type NavGroup, type NavItem } from './nav
 import { setNoticeSlot } from './notice-slot';
 import { PageNotice } from './page-chrome';
 import { PageChromeContext } from './page-chrome-context';
+import { AlertAction } from './ui/alert';
 import { ConnectionPill } from './ui/connection-pill';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 
@@ -156,6 +158,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [showRefused, setShowRefused] = useState(false);
   // The top bar holds the page's name; the area under it holds every notice (Dec 6, 2026).
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [noticeSlot, setNoticeSlotState] = useState<HTMLElement | null>(null);
@@ -266,12 +269,16 @@ export function AppShell() {
         />
         <PageChromeContext.Provider value={{ title: titleSlot, notices: noticeSlot }}>
           {outbox.needsAttention > 0 && (
-            <PageNotice variant="warn">
+            <PageNotice
+              variant="warn"
+              action={<AlertAction onClick={() => setShowRefused(true)}>Show</AlertAction>}
+            >
               {outbox.needsAttention === 1
                 ? "1 sale on this device couldn't be saved. It's kept here, and the Owner sees it in the audit log."
                 : `${outbox.needsAttention} sales on this device couldn't be saved. They're kept here, and the Owner sees them in the audit log.`}
             </PageNotice>
           )}
+          <RefusedSheet open={showRefused} onOpenChange={setShowRefused} />
           <Outlet />
           <KeepSellReady />
         </PageChromeContext.Provider>

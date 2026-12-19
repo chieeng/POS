@@ -232,7 +232,9 @@ export function PaymentSheet({
   const rowsCovered = method === 'split' && totals.problem === null && rows.length > 0;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    // While it is being saved, neither Back nor a tap outside closes it: the answer may be a
+    // reused reference, which is corrected here (the review of Dec 19, 2026, A5).
+    <Sheet open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <SheetContent
         aria-describedby={undefined}
         className="gap-[16px] md:w-[min(560px,calc(100vw-32px))]"
@@ -242,6 +244,7 @@ export function PaymentSheet({
             variant="secondary"
             size="icon"
             aria-label="Back to the cart"
+            disabled={busy}
             onClick={() => onOpenChange(false)}
           >
             <ArrowLeft size={18} strokeWidth={ICON_STROKE} aria-hidden />
