@@ -223,6 +223,14 @@ export class CheckoutError extends Error {
 let unanswered: { key: string; id: string; receiptNo: string; at: Date } | null = null;
 const UNANSWERED_MINUTES = 10;
 
+/** The same sale pressed again: what is sold, at what price, and how it is paid. Not the stock. */
+const attemptKey = (input: { uid: string; lines: SoldLine[]; payments: PaymentEntry[] }) =>
+  JSON.stringify([
+    input.uid,
+    input.lines.map((line) => [line.product.id, line.qty, line.product.sellPrice, line.discount]),
+    input.payments,
+  ]);
+
 /**
  * Records the sale: kept on the phone first, then online it goes straight to the server, so a
  * refusal (a reused reference) can be corrected with the customer still there. Without a
@@ -241,7 +249,7 @@ export async function checkout(input: {
 }): Promise<Slip> {
   if (!input.userCode) throw new CheckoutError('no_user_code');
   const clock = input.now ?? new Date();
-  const key = JSON.stringify([input.uid, input.lines, input.payments]);
+  const key = attemptKey(input);
   const again =
     unanswered?.key === key &&
     clock.getTime() - unanswered.at.getTime() < UNANSWERED_MINUTES * 60_000
