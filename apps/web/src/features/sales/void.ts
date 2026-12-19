@@ -8,10 +8,18 @@ export function voidAmounts(sale: Pick<SaleDetail, 'payments'>): { cash: number;
   let ewallet = 0;
   for (const payment of sale.payments) {
     if (payment.method === 'cash') cash += payment.amount;
-    else ewallet += payment.amount;
+    else if (payment.method !== 'credit') ewallet += payment.amount;
   }
   return { cash: Math.round(cash * 100) / 100, ewallet: Math.round(ewallet * 100) / 100 };
 }
+
+/** The sale's utang part: a void takes it off what the customer owes, and no money moves. */
+export const creditOf = (sale: Pick<SaleDetail, 'payments'>) =>
+  Math.round(
+    sale.payments
+      .filter((payment) => payment.method === 'credit')
+      .reduce((sum, payment) => sum + payment.amount, 0) * 100,
+  ) / 100;
 
 /** Special Sales and Sales: ask the Owner to void one of their own sales, with a reason. */
 export async function requestSaleVoid(saleId: string, reason: string): Promise<void> {

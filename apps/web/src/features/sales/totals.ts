@@ -2,7 +2,7 @@
  * A sale's totals, worked out on the device exactly as complete_sale works them out on the
  * server (POS-04, POS-07), in whole centavos so no rounding creeps in:
  *   line total = qty × unit price, to the centavo (half up);
- *   GCash and Maya are exact; the cash part is the rest, rounded to the peso when the store
+ *   GCash, Maya and utang are exact; the cash part is the rest, rounded to the peso when the store
  *   rounds cash (exactly ₱0.50 up, the owner's decision of Nov 4, 2026);
  *   total = subtotal − discounts + rounding; change = cash tendered − cash due.
  */
@@ -14,15 +14,15 @@ export interface SaleLineInput {
 }
 
 export interface SalePaymentInput {
-  method: 'cash' | 'gcash' | 'maya';
-  /** Cash: what the customer handed over. GCash and Maya: the exact amount sent. */
+  method: 'cash' | 'gcash' | 'maya' | 'credit';
+  /** Cash: what the customer handed over. GCash, Maya and utang: the exact amount. */
   amount: number;
 }
 
 export interface SaleTotals {
   subtotal: number;
   discountTotal: number;
-  /** What GCash and Maya cover. */
+  /** What GCash, Maya and utang cover. */
   nonCash: number;
   /** What is left for cash before rounding, and what cash is due after it. */
   cashPart: number;

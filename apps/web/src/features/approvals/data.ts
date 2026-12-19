@@ -13,7 +13,8 @@ export type RequestType =
   | 'sale_return'
   | 'attendance_fix'
   | 'stock_count'
-  | 'sale_correction';
+  | 'sale_correction'
+  | 'credit_over_limit';
 
 /** SRS 3.9: one approval request. */
 export interface ApprovalRequest {
@@ -50,6 +51,7 @@ const TYPES: RequestType[] = [
   'attendance_fix',
   'stock_count',
   'sale_correction',
+  'credit_over_limit',
 ];
 
 const toRequest = (row: Row): ApprovalRequest => ({
@@ -188,7 +190,7 @@ export const returnRefund = (request: ApprovalRequest) => ({
     request.after.cashRefund === null || request.after.cashRefund === undefined
       ? null
       : Number(request.after.cashRefund),
-  method: String(request.after.method ?? 'cash') as 'cash' | 'gcash' | 'maya',
+  method: String(request.after.method ?? 'cash') as 'cash' | 'gcash' | 'maya' | 'credit',
   defective: request.after.defective === true,
   late: request.after.late === true,
   items: (Array.isArray(request.after.items) ? request.after.items : []) as {
@@ -203,6 +205,17 @@ export const returnRefund = (request: ApprovalRequest) => ({
 export const voidRefund = (request: ApprovalRequest) => ({
   cash: Number(request.after.cash ?? 0),
   ewallet: Number(request.after.ewallet ?? 0),
+  /** Off what the customer owes; no money moves. */
+  credit: Number(request.after.credit ?? 0),
+  customer: typeof request.after.customer === 'string' ? request.after.customer : 'the customer',
+});
+
+/** CRED-02: one utang sale over a customer's limit, as it was when asked. */
+export const overLimitRequest = (request: ApprovalRequest) => ({
+  customer: String(request.after.customer ?? ''),
+  balance: Number(request.before.balance ?? 0),
+  limit: Number(request.before.creditLimit ?? 0),
+  amount: Number(request.after.amount ?? 0),
 });
 
 /**
@@ -227,6 +240,10 @@ export function describeApprovalError(error: unknown): string {
       return 'Change at least one thing, or close the form.';
     case 'request_pending':
       return 'You already have a pending request for this product. Withdraw it first to make a new one.';
+    case 'customer_inactive':
+      return 'This customer is switched off for new utang, so it can only be rejected.';
+    case 'feature_off':
+      return 'This part is switched off in Settings > Features. Turn it on first, or reject it.';
     case 'request_outdated':
       return 'This changed since the request was made, so it can only be rejected.';
     case 'duplicate_reference':

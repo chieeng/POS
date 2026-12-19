@@ -72,6 +72,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           )}
         </div>
 
+        {slip.firstTry && (
+          <PageNotice variant="warn">
+            <b>The first try was already saved{slip.customer ? ' as utang' : ''}.</b> Nothing new
+            was recorded. Don&apos;t take another payment; to change it, open it in Sales.
+          </PageNotice>
+        )}
         {sending === 'waiting' && (
           <PageNotice variant="offline" icon={CloudOff}>
             Saved on this phone. It is sent to the store as soon as there is a connection;
@@ -167,6 +173,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           {slip.payments.map((payment, index) =>
             payment.method === 'cash' ? (
               <Row key={index} label="Cash" value={formatPeso(slip.tendered ?? payment.amount)} />
+            ) : payment.method === 'credit' ? (
+              <Row
+                key={index}
+                label={`Utang${slip.customer ? ` · ${slip.customer}` : ''}`}
+                value={formatPeso(payment.amount)}
+              />
             ) : (
               <Row
                 key={index}

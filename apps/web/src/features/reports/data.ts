@@ -19,7 +19,7 @@ export interface Report {
     gross: number;
   };
   byDay: { day: string; count: number; sales: number }[];
-  byMethod: { method: 'cash' | 'gcash' | 'maya'; count: number; amount: number }[];
+  byMethod: { method: 'cash' | 'gcash' | 'maya' | 'credit'; count: number; amount: number }[];
   byPerson: { name: string; count: number; sales: number }[];
   items: {
     productId: string;
@@ -69,7 +69,7 @@ export function toReport(row: Json): Report {
       sales: num(d.sales),
     })),
     byMethod: list(row.byMethod).map((m) => ({
-      method: m.method as 'cash' | 'gcash' | 'maya',
+      method: m.method as 'cash' | 'gcash' | 'maya' | 'credit',
       count: num(m.count),
       amount: num(m.amount),
     })),

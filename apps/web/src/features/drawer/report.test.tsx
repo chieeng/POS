@@ -115,6 +115,8 @@ const NO_SALES: DrawerSales = {
   corrections: [],
   voids: [],
   returns: [],
+  utangCash: 0,
+  utangPayments: [],
   methods: [],
   salespeople: [],
   flaggedCount: 0,
@@ -133,6 +135,8 @@ const SALES: DrawerSales = {
   corrections: [],
   voids: [],
   returns: [],
+  utangCash: 0,
+  utangPayments: [],
   methods: [
     { method: 'cash', count: 5, amount: 318 },
     { method: 'gcash', count: 1, amount: 90 },
@@ -288,6 +292,8 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
         total: 90,
         cash: 45,
         ewallet: 45,
+        credit: 0,
+        customer: null,
         refundReference: 'GCREF01',
         at: new Date('2026-11-08T10:05:00+08:00'),
         by: 'Owner',
@@ -684,6 +690,48 @@ describe('a drawer that was reopened (SHIFT-04)', () => {
     expect(screen.getByText('Not counted again after the reopen')).toBeInTheDocument();
     expect(screen.getByText(/Nobody counted this drawer again/)).toBeInTheDocument();
     expect(screen.queryByText('Never counted')).toBeNull();
+  });
+});
+
+describe('utang on the drawer report (CRED-03)', () => {
+  const PAID: DrawerSales = {
+    ...SALES,
+    methods: [...SALES.methods, { method: 'credit', count: 1, amount: 50 }],
+    utangCash: 240,
+    utangPayments: [
+      {
+        id: 'u1',
+        at: new Date('2026-11-08T10:05:00+08:00'),
+        customer: 'Aling Nena',
+        method: 'cash',
+        amount: 240,
+        reference: null,
+        by: 'Test Two',
+      },
+      {
+        id: 'u2',
+        at: new Date('2026-11-08T11:05:00+08:00'),
+        customer: 'Kuya Ben',
+        method: 'gcash',
+        amount: 100,
+        reference: 'GC7730',
+        by: 'Test Two',
+      },
+    ],
+  };
+
+  it('adds only the cash to what the drawer should hold', () => {
+    const before = expectedFrom(OPEN, [], 318).expected;
+    expect(expectedFrom(OPEN, [], 318, 0, 0, PAID.utangCash).expected).toBe(before + 240);
+  });
+
+  it('names each payment in the CSV, and the utang sold as not in the drawer', () => {
+    const csv = drawerCsv(OPEN, [], [], PAID);
+    expect(csv).toContain('Utang paid by Aling Nena');
+    expect(csv).toContain('cash, into the drawer');
+    expect(csv).toContain('GCash · ref GC7730');
+    expect(csv).toContain('not in the drawer');
+    expect(drawerCsv(OPEN, [], [], SALES)).not.toContain('Utang');
   });
 });
 

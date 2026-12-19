@@ -6,7 +6,7 @@ type Cell = string | number | null;
 const file = (rows: Cell[][]) =>
   `${BOM}${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
 
-const METHOD = { cash: 'Cash', gcash: 'GCash', maya: 'Maya' } as const;
+const METHOD = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', credit: 'Utang' } as const;
 
 export function summaryCsv(report: Report): string {
   const { totals, profit } = report;

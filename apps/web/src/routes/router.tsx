@@ -12,6 +12,8 @@ import { SuppliersPage } from '@/features/catalog/SuppliersPage';
 import { BackupsPage } from '@/features/backups/BackupsPage';
 import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
 import { FeaturesPage } from '@/features/switches/FeaturesPage';
+import { CustomerPage } from '@/features/credit/CustomerPage';
+import { CustomersPage } from '@/features/credit/CustomersPage';
 import { PayHistoryPage } from '@/features/payroll/PayHistoryPage';
 import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { PayRunPage } from '@/features/payroll/PayRuns';
@@ -126,6 +128,9 @@ export const routes: RouteObject[] = [
           { path: '/attendance', element: <AttendancePage /> },
           // The staff homes before build step 9, kept for bookmarks and installed apps.
           { path: '/special-sales', element: <Navigate to="/sell" replace /> },
+          // CRED-01 to CRED-05, behind the Utang switch: every role (SRS 6.1).
+          { path: '/customers', element: <CustomersPage /> },
+          { path: '/customers/:customerId', element: <CustomerPage /> },
           { path: '/sales', element: <SalesHistoryPage /> },
           { path: '/sales/:saleId', element: <SaleDetailPage /> },
           // POS-11, behind the Sale corrections switch.

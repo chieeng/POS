@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
@@ -35,7 +36,14 @@ import {
   type ReturnCondition,
   type ReturnPick,
 } from './returns';
-import { describeVoidError, requestSaleVoid, VOID_BLOCKED, voidAmounts, voidSale } from './void';
+import {
+  creditOf,
+  describeVoidError,
+  requestSaleVoid,
+  VOID_BLOCKED,
+  voidAmounts,
+  voidSale,
+} from './void';
 import { PageTitle, PageNotice } from '@/components/page-chrome';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
 
@@ -126,6 +134,7 @@ export function SaleDetailPage() {
 
 function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
   const cash = sale.payments.find((payment) => payment.method === 'cash');
+  const creditOn = useFeature('credit');
   return (
     <>
       {/* The sale's details as aligned rows (the owner, Dec 6, 2026). */}
@@ -134,6 +143,15 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
           <span className="break-all">{sale.receiptNo}</span>
         </InfoRow>
         {isOwner && <InfoRow label="Sold by">{sale.salesperson}</InfoRow>}
+        {sale.customer && (
+          <InfoRow label="Customer">
+            {creditOn ? (
+              <Link to={`/customers/${sale.customer.id}`}>{sale.customer.name}</Link>
+            ) : (
+              sale.customer.name
+            )}
+          </InfoRow>
+        )}
         {(sale.status === 'voided' ||
           sale.status === 'corrected' ||
           (sale.status === 'completed' && sale.returns.length > 0)) && (
@@ -479,7 +497,9 @@ function ReturnsMade({ sale }: { sale: SaleDetail }) {
             </span>
           ))}
           <span>
-            Refund {formatPeso(ret.refund)} {METHOD_LABELS[ret.method]}
+            {ret.method === 'credit'
+              ? `${formatPeso(ret.refund)} off the utang`
+              : `Refund ${formatPeso(ret.refund)} ${METHOD_LABELS[ret.method]}`}
             {ret.cashRefund !== null && ret.cashRefund !== ret.refund
               ? ` (${formatPeso(ret.cashRefund)} from the drawer)`
               : ''}
@@ -537,7 +557,7 @@ function ReturnSheet({
   });
   const plan = planRefund(sale, picks, method);
   const left = methods.find((m) => m.method === method)?.left ?? 0;
-  const ewallet = method !== 'cash';
+  const ewallet = method !== 'cash' && method !== 'credit';
 
   const submit = async () => {
     setError(null);
@@ -695,14 +715,20 @@ function ReturnSheet({
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] border-b border-divider pb-[12px] [font-variant-numeric:tabular-nums]">
           <span className="flex flex-col">
             <span className="text-[14.5px] font-semibold">
-              {method === 'cash' ? 'Cash back' : METHOD_LABELS[method]}
+              {method === 'cash'
+                ? 'Cash back'
+                : method === 'credit'
+                  ? 'Off the utang'
+                  : METHOD_LABELS[method]}
             </span>
             <span className="text-[12.5px] text-neutral-700">
               {method === 'cash'
                 ? 'from today’s drawer'
-                : isOwner
-                  ? 'you send it back'
-                  : 'the Owner sends it back'}
+                : method === 'credit'
+                  ? `${sale.customer?.name ?? 'the customer'} owes less; no cash moves`
+                  : isOwner
+                    ? 'you send it back'
+                    : 'the Owner sends it back'}
             </span>
           </span>
           <span className="font-heading text-[28px] leading-none whitespace-nowrap">
@@ -787,8 +813,9 @@ function VoidSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { cash, ewallet } = voidAmounts(sale);
+  const credit = creditOf(sale);
   const ewalletName = sale.payments
-    .filter((payment) => payment.method !== 'cash')
+    .filter((payment) => payment.method !== 'cash' && payment.method !== 'credit')
     .map((payment) => METHOD_LABELS[payment.method])
     .filter((name, index, all) => all.indexOf(name) === index)
     .join(' and ');
@@ -851,6 +878,13 @@ function VoidSheet({
                   : `${ewalletName}: the Owner sends it back`
               }
               value={formatPeso(ewallet)}
+              big
+            />
+          )}
+          {credit > 0 && (
+            <Row
+              label={`Off what ${sale.customer?.name ?? 'the customer'} owes`}
+              value={formatPeso(credit)}
               big
             />
           )}
