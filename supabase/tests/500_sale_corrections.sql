@@ -233,13 +233,24 @@ select is(
   'each correction names the original sale');
 select is(pg_temp.report(pg_temp.drawer()) -> 'total', '265.00'::jsonb, 'the drawer''s sales are the sales as first entered (90 + 85 + 90), never counted twice');
 
+-- ---- Stock below zero, and a reference freed by a correction ------------------------------------
+update public.products set stock_qty = 0 where id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.sale(71, 'sales', 0, 45), pg_temp.line(71, 1, 'a1', 'pack', 1, 45), pg_temp.pay(71, 1, 'gcash', 45);
+select pg_temp.sale(72, 'sales', 0, 45), pg_temp.line(72, 1, 'a1', 'pack', 1, 45), pg_temp.pay(72, 1, 'cash', 45);
+select is(tests.message('owner', pg_temp.own(72, '{"lines": [{"lineNo": 1, "qty": 1}], "paid": {"method": "gcash", "reference": "REF-71100"}}')), 'duplicate_reference', 'sale 71 holds this reference');
+select is(tests.run('owner', pg_temp.own(71, '{"lines": [{"lineNo": 1, "qty": 2}], "paid": {"method": "cash"}}')), 'ok 1', 'sale 71 was really cash, and two packs');
+select is(tests.run('owner', pg_temp.own(72, '{"lines": [{"lineNo": 1, "qty": 1}], "paid": {"method": "gcash", "reference": "REF-71100"}}')), 'ok 1', 'so the reference can go to the sale it belongs to');
+select is(
+  (select jsonb_agg(jsonb_build_array(f -> 'receiptNo', f -> 'flags')) from jsonb_array_elements(pg_temp.report(pg_temp.drawer()) -> 'flagged') f),
+  '[["S1-20261120-A1B2-71-C", ["stock_negative"]]]'::jsonb, 'stock below zero after a correction is among the sales to check');
+
 -- ---- No drawer, no cash -----------------------------------------------------------------------
 select pg_temp.sale(9, 'sales', 0, 45), pg_temp.line(9, 1, 'a1', 'pack', 1, 45), pg_temp.pay(9, 1, 'cash', 45);
 update public.drawer_sessions set status = 'not_counted', closed_at = now() where id = pg_temp.drawer();
 select is(tests.message('owner', pg_temp.own(9, '{"lines": [{"lineNo": 1, "qty": 2}]}')), 'drawer_not_open', 'a cash difference needs today''s drawer');
 
 -- ---- Who reads corrections --------------------------------------------------------------------
-select is(tests.rows('owner', 'select * from public.sale_corrections'), 4::bigint, 'the Owner reads them');
+select is(tests.rows('owner', 'select * from public.sale_corrections'), 6::bigint, 'the Owner reads them');
 select is(tests.rows('sales', 'select * from public.sale_corrections'), 0::bigint, 'staff see them on their sale page only');
 select is(tests.run('owner', $$delete from public.sale_corrections$$), '42501', 'nobody deletes them');
 

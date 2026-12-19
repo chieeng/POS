@@ -380,9 +380,11 @@ begin
   end if;
   v_total := v_goods + v_rounding;
 
-  -- POS-13: a new reference that is already on another sale.
+  -- POS-13: a new reference that is already on another sale. A corrected sale's copy has the
+  -- references that still stand.
   if v_ref is not null and exists (
     select 1 from public.sale_payments p
+    join public.sales o on o.id = p.sale_id and o.status <> 'corrected'
     where p.branch_id = p_sale.branch_id and p.method = v_method and p.reference = v_ref
       and (p.sale_id <> p_sale.id or not v_paid)
   ) then
@@ -493,6 +495,7 @@ begin
     select 1 from jsonb_array_elements(p_plan -> 'payments') n
     join public.sale_payments p on p.branch_id = v_sale.branch_id and p.method = n ->> 'method'
       and p.reference = n ->> 'reference' and p.sale_id <> v_sale.id
+    join public.sales other on other.id = p.sale_id and other.status <> 'corrected'
     where not exists (
       select 1 from public.sale_payments o
       where o.sale_id = v_sale.id and o.method = n ->> 'method' and o.reference = n ->> 'reference'
@@ -849,6 +852,12 @@ begin
         and (c.session_id = p_session_id
           or (c.session_id is null and (c.created_at at time zone 'Asia/Manila')::date = v_day))
     ),
+    -- The sales to check: this drawer's, and the corrected copies of the corrections above (POS-09).
+    flagged as (
+      select * from sold where flags <> '{}'
+      union all
+      select sa.* from fixed join public.sales sa on sa.id = fixed.new_sale_id where sa.flags <> '{}'
+    ),
     returned as (
       select r.*, sa.receipt_no, sa.salesperson_name
       from public.returns r
@@ -889,14 +898,14 @@ begin
           from sold group by salesperson_id, salesperson_name
         ) x
       ), '[]'::jsonb),
-      'flaggedCount', (select count(*) from sold where flags <> '{}'),
+      'flaggedCount', (select count(*) from flagged),
       'flagged', coalesce((
         select jsonb_agg(f order by f."madeAt")
         from (
           select id, receipt_no as "receiptNo", salesperson_name as salesperson,
             created_at as "madeAt", synced_at as "syncedAt", total, flags,
             made_offline as "madeOffline"
-          from sold where flags <> '{}'
+          from flagged
           order by created_at
           limit 200
         ) f

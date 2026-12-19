@@ -63,7 +63,11 @@ const product = (id: string, name: string, sellPrice: number, unit = 'pack') => 
 vi.mock('@/features/catalog/data', async (original) => ({
   ...(await original<object>()),
   useProducts: () => ({
-    data: [product('chips', 'Chips', 50), product('cola', 'Cola', 40, 'bottle')],
+    data: [
+      product('chips', 'Chips', 50),
+      product('cola', 'Cola', 40, 'bottle'),
+      product('rice', 'Rice', 60, 'kg'),
+    ],
     loading: false,
     error: false,
   }),
@@ -362,6 +366,33 @@ describe('Correct this sale (POS-11)', () => {
       lines: [{ productId: 'cola', qty: 1 }],
       difference: { method: 'cash' },
     });
+  });
+
+  it('an item taken off by mistake comes back as it was sold, not at today’s price', async () => {
+    const user = show();
+    await user.click(await screen.findByRole('button', { name: 'Take off Chips' }));
+    await user.type(screen.getByLabelText('Add an item'), 'chips');
+    await user.click(within(screen.getByRole('list', { name: 'Found' })).getByRole('button'));
+    expect(screen.getByText('₱45.00 each')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Check it' }));
+    await waitFor(() => expect(calls('preview_sale_correction')).toHaveLength(1));
+    expect(calls('preview_sale_correction')[0]!.args.p_change).toMatchObject({
+      lines: [{ lineNo: 1, qty: 2 }],
+    });
+  });
+
+  it('a weighed item added again starts over, whatever was typed before', async () => {
+    const user = show();
+    const add = async () => {
+      await user.type(await screen.findByLabelText('Add an item'), 'rice');
+      await user.click(within(screen.getByRole('list', { name: 'Found' })).getByRole('button'));
+    };
+    await add();
+    await user.clear(screen.getByLabelText('Rice: kg'));
+    await user.type(screen.getByLabelText('Rice: kg'), '2.5');
+    await user.click(screen.getByRole('button', { name: 'Take off Rice' }));
+    await add();
+    expect(screen.getByLabelText('Rice: kg')).toHaveValue('1');
   });
 
   it('can’t be sent with nothing left on it', async () => {

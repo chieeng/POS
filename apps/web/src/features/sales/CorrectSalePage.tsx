@@ -127,10 +127,20 @@ function Editor({ sale }: { sale: SaleDetail }) {
     setLines((all) =>
       all.map((line) => (line.productId === productId ? { ...line, ...next } : line)),
     );
+  const takeOff = (productId: string) => {
+    setLines((all) => all.filter((line) => line.productId !== productId));
+    setTyped((all) => {
+      const rest = { ...all };
+      delete rest[productId];
+      return rest;
+    });
+  };
   const add = (product: Product) => {
+    // Taken off by mistake: it comes back as it was sold.
+    const was = editLines(sale).find((line) => line.productId === product.id);
     setLines((all) => [
       ...all,
-      {
+      was ?? {
         productId: product.id,
         name: product.name,
         unit: product.unit,
@@ -245,9 +255,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
                     variant="ghost"
                     size="icon"
                     aria-label={`Take off ${line.name}`}
-                    onClick={() =>
-                      setLines((all) => all.filter((each) => each.productId !== line.productId))
-                    }
+                    onClick={() => takeOff(line.productId)}
                   >
                     <Trash2 size={18} strokeWidth={ICON_STROKE} aria-hidden />
                   </Button>
