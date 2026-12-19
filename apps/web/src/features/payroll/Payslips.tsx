@@ -17,7 +17,9 @@ import {
 } from './data';
 import { payslipImage, shareOrDownload } from './payslipImage';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
+/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
+const card =
+  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
 
 function Off({ title, backTo }: { title: string; backTo: string }) {
   return (
@@ -55,12 +57,15 @@ function MyPayslips({ uid }: { uid: string }) {
           No payslips yet. They show here once the Owner finalizes a pay run.
         </p>
       ) : (
-        <ul className="flex flex-col gap-[10px]" aria-label="Payslips">
+        <ul
+          className="flex flex-col divide-y divide-divider border-y border-divider"
+          aria-label="Payslips"
+        >
           {sorted.map((slip) => (
             <li key={slip.id}>
               <Link
                 to={`/payslips/${slip.id}`}
-                className="flex min-h-[64px] items-center gap-[10px] rounded-[20px] bg-surface px-[16px] py-[12px] text-text no-underline"
+                className="flex min-h-[64px] items-center gap-[10px] py-[12px] text-text no-underline"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
@@ -180,7 +185,7 @@ function PayslipDocument({
         </ul>
         <div className="flex items-baseline gap-[10px]">
           <p className="flex-1 font-semibold">Net pay</p>
-          <p className={`font-heading text-[26px] ${slip.net < 0 ? 'text-danger-fg' : ''}`}>
+          <p className={`font-heading text-[30px] ${slip.net < 0 ? 'text-danger-fg' : ''}`}>
             {netText(slip.net)}
           </p>
         </div>
