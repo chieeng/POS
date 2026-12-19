@@ -8,12 +8,18 @@ import type { ApprovalRequest } from '@/features/approvals/data';
 import { RequestDetails } from '@/features/approvals/RequestDetails';
 import { describeAudit } from '@/features/audit/describe';
 import { moneyMoves } from '@/features/sales/correction';
-import { checkout, CheckoutError, DEFAULT_SETTINGS } from '@/features/sales/checkout';
+import {
+  checkout,
+  CheckoutError,
+  DEFAULT_SETTINGS,
+  type SoldLine,
+} from '@/features/sales/checkout';
 import { PaymentSheet } from '@/features/sales/PaymentSheet';
 import { creditOf, voidAmounts } from '@/features/sales/void';
 import { BranchContext, type BranchSettings } from '@/features/store/data';
 import type { AuditRecord } from '@/features/users/data';
 import { useSession } from '@/stores/session';
+import { rpcAnswer, sessionOf } from '@/test/rpc';
 import { CustomerPage } from './CustomerPage';
 import { CustomersPage } from './CustomersPage';
 import { agingCsv, fullPayment, overBy, roomLeft, toCustomer, utangAllowed } from './data';
@@ -27,7 +33,8 @@ vi.mock('@/lib/supabase', () => {
   return {
     env: {},
     supabase: {
-      rpc: db.rpc,
+      auth: { getSession: () => sessionOf('u1') },
+      rpc: (...args: unknown[]) => rpcAnswer(db.rpc(...args)),
       from: () => query,
       channel: () => ({ on: () => ({ subscribe: () => ({}) }), subscribe: () => ({}) }),
       removeChannel: () => undefined,
@@ -72,6 +79,7 @@ let sale: { data: unknown; error: unknown };
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   people = [NENA, BEN];
   sale = { data: {}, error: null };
   db.keep.mockReset();
@@ -160,7 +168,7 @@ const wrap = (credit: boolean, path: string, node: React.ReactNode) => (
 const LINES = [
   { product: { id: 'p1', name: 'Chips', unit: 'pc' as const, sellPrice: 45 }, qty: 2 },
 ];
-const sheet = (credit: boolean, onDone = vi.fn()) =>
+const sheet = (credit: boolean, onDone = vi.fn(), lines: SoldLine[] = LINES) =>
   render(
     wrap(
       credit,
@@ -168,7 +176,7 @@ const sheet = (credit: boolean, onDone = vi.fn()) =>
       <PaymentSheet
         open
         onOpenChange={() => undefined}
-        lines={LINES}
+        lines={lines}
         settings={DEFAULT_SETTINGS}
         onDone={onDone}
       />,
@@ -346,6 +354,28 @@ describe('paying by utang', () => {
     expect(JSON.stringify(params)).toContain('"customer_id":"nena"');
     expect(done.mock.calls[0]![0]).toMatchObject({ customer: 'Aling Nena Cruz', change: 0 });
   });
+
+  // The review of Dec 19, 2026 (A1): the price before the discount was asked, and checked.
+  it.each(['preset', 'deal'] as const)(
+    'with a %s: what is owed, and checked against the limit, is after the discount',
+    async (kind) => {
+      signIn('sales');
+      const done = vi.fn();
+      // ₱90.00 less ₱70.00 is ₱20.00, exactly what Kuya Ben has left.
+      const discount = { kind, id: 'd1', name: 'Promo', amount: 70 };
+      sheet(true, done, [{ ...LINES[0]!, discount }]);
+      await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
+      await screen.findByRole('option', { name: 'Kuya Ben' });
+      await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'ben');
+      expect(screen.queryByText(/over the limit/)).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+      await waitFor(() => expect(done).toHaveBeenCalled());
+      const [, params] = db.rpc.mock.calls.find(([name]) => name === 'complete_sale')!;
+      expect(params).toMatchObject({
+        p_sale: { total: 20, payments: [{ method: 'credit', amount: 20 }] },
+      });
+    },
+  );
 
   it('over the limit: staff ask the Owner, the Owner may go on', async () => {
     signIn('sales');

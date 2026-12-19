@@ -3,7 +3,7 @@ import type { DealRule } from '@/features/deals/rules';
 import type { DiscountRule } from '@/features/discounts/rules';
 import type { BranchSettings, PaymentAccount, PaymentProvider } from '@/features/store/data';
 import { CHECKOUT_SETTINGS_KEY } from '@/lib/deviceNotes';
-import { addToOutbox, sendFailure } from '@/lib/outbox';
+import { addToOutbox, NotKept, sendFirst } from '@/lib/outbox';
 import { vatPart } from '@/lib/money';
 import { completeSale, receiptNumber, type SalePayload } from './data';
 import { lineTotalCents, saleTotals, type SalePaymentInput } from './totals';
@@ -219,17 +219,57 @@ export class CheckoutError extends Error {
 }
 
 /**
- * The last utang sale whose answer never came. Utang never waits in the outbox (the limit must be
- * checked first), so pressing Complete sale again sends the very same sale: the server records it
- * once, whether or not the first one arrived (POS-06).
+ * The last sale nobody knows the end of: no answer came, and it is not waiting on the phone.
+ * Pressing Complete sale again sends the very same sale, so the server records it once, whether
+ * or not the first one arrived (POS-06). Either the phone couldn't keep it, or it is utang, which
+ * never waits on the phone (the limit must be checked first).
  */
-let unanswered: { key: string; id: string; receiptNo: string; at: Date } | null = null;
+interface Unanswered {
+  key: string;
+  id: string;
+  receiptNo: string;
+  at: string;
+}
+// Beside the cart (sessionStorage), so it also holds when the page reloads while saving.
+const UNANSWERED_KEY = 'pos.unanswered';
 const UNANSWERED_MINUTES = 10;
 
+function readUnanswered(): Unanswered | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(UNANSWERED_KEY) ?? 'null') as Unanswered | null;
+  } catch {
+    return null;
+  }
+}
+
+function setUnanswered(sale: Unanswered | null) {
+  try {
+    if (sale) sessionStorage.setItem(UNANSWERED_KEY, JSON.stringify(sale));
+    else sessionStorage.removeItem(UNANSWERED_KEY);
+  } catch {
+    // No storage at all: nothing to remember it with.
+  }
+}
+
+/** The same sale pressed again: who, what is sold, at what price, and how it is paid. Not the stock. */
+const attemptKey = (input: {
+  uid: string;
+  customer?: { id: string };
+  lines: SoldLine[];
+  payments: PaymentEntry[];
+}) =>
+  JSON.stringify([
+    input.uid,
+    input.customer?.id,
+    input.lines.map((line) => [line.product.id, line.qty, line.product.sellPrice, line.discount]),
+    input.payments,
+  ]);
+
 /**
- * Records the sale: online it goes straight to the server, so a refusal (a reused reference)
- * can be fixed with the customer still there; without a connection, or if the connection drops
- * on the way, it waits in the outbox and syncs later (NFR-02).
+ * Records the sale: kept on the phone first, then online it goes straight to the server, so a
+ * refusal (a reused reference) can be corrected with the customer still there. Without a
+ * connection, or with no answer in time, it waits in the outbox and syncs later (NFR-02).
+ * Utang is the one that is not kept on the phone.
  */
 export async function checkout(input: {
   uid: string;
@@ -247,15 +287,15 @@ export async function checkout(input: {
   if (!input.userCode) throw new CheckoutError('no_user_code');
   const onCredit = input.payments.some((payment) => payment.method === 'credit');
   if (onCredit && !input.online) throw new CheckoutError('connection');
-  const key = JSON.stringify([input.uid, input.customer?.id, input.lines, input.payments]);
   const clock = input.now ?? new Date();
+  const key = attemptKey(input);
+  const unanswered = readUnanswered();
   const again =
-    onCredit &&
     unanswered?.key === key &&
-    clock.getTime() - unanswered.at.getTime() < UNANSWERED_MINUTES * 60_000
+    clock.getTime() - Date.parse(unanswered.at) < UNANSWERED_MINUTES * 60_000
       ? unanswered
       : null;
-  const now = again?.at ?? clock;
+  const now = again ? new Date(again.at) : clock;
   const { settings } = input;
   const totals = saleTotals(
     totalsLines(input.lines),
@@ -356,37 +396,40 @@ export async function checkout(input: {
     status: 'sent',
   };
 
-  const keep = async () => {
-    try {
-      await addToOutbox({
-        id: payload.id,
-        kind: 'sale',
-        uid: input.uid,
-        branchId: input.branchId,
-        payload: { ...payload, offline: true } as unknown as Record<string, unknown>,
-      });
-    } catch (error) {
-      throw new CheckoutError('storage', error);
-    }
-    rememberReferences(slip.receiptNo, input.payments);
-    return { ...slip, status: 'waiting' as const };
+  const item = {
+    id: payload.id,
+    kind: 'sale' as const,
+    uid: input.uid,
+    branchId: input.branchId,
+    // If the outbox has to send it, the customer is gone by then (see sendSale).
+    payload: { ...payload, offline: true } as unknown as Record<string, unknown>,
   };
-
-  if (!input.online) return keep();
+  const attempt = {
+    key,
+    id: payload.id,
+    receiptNo: payload.receipt_no,
+    at: now.toISOString(),
+  };
+  let status: Slip['status'] = 'waiting';
   try {
-    await completeSale(payload);
-  } catch (error) {
-    // The connection dropped or the server is busy: the sale may or may not have reached it.
-    // Its id makes sending it again from the outbox safe either way (POS-06).
-    const dropped = 'retry' in sendFailure(error);
-    if (dropped && onCredit) {
-      unanswered = { key, id: payload.id, receiptNo: payload.receipt_no, at: now };
-      throw new CheckoutError('connection', error);
+    if (input.online) {
+      if (onCredit) setUnanswered(attempt);
+      status = await sendFirst(item, () => completeSale(payload, input.uid), {
+        onPhone: !onCredit,
+      });
+    } else {
+      await addToOutbox(item);
     }
-    if (dropped) return keep();
+  } catch (error) {
+    if (!input.online) throw new CheckoutError('storage', error);
+    if (error instanceof NotKept) {
+      setUnanswered(attempt);
+      throw new CheckoutError(onCredit ? 'connection' : 'storage');
+    }
+    setUnanswered(null);
     throw new CheckoutError('server', error);
   }
-  if (onCredit) unanswered = null;
+  setUnanswered(null);
   rememberReferences(slip.receiptNo, input.payments);
-  return slip;
+  return { ...slip, status };
 }

@@ -13,6 +13,8 @@ import { SellPage } from './SellPage';
 
 const state = vi.hoisted(() => ({
   products: [] as Product[],
+  loading: false,
+  error: false,
   deals: [] as DealRule[],
 }));
 const rpc = vi.hoisted(() => vi.fn());
@@ -36,7 +38,11 @@ vi.mock('@/features/attendance/clock', async (importOriginal) => ({
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc } }));
 vi.mock('@/features/catalog/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/catalog/data')>()),
-  useProducts: () => ({ data: state.products, loading: false, error: false }),
+  useProducts: () => ({
+    data: state.products,
+    loading: state.loading,
+    error: state.error,
+  }),
   useCategories: () => ({ data: [], loading: false, error: false }),
 }));
 vi.mock('@/features/store/data', async (importOriginal) => ({
@@ -115,6 +121,8 @@ beforeEach(() => {
   useCart.setState({ uid: null, lines: [] });
   useHeldSales.setState({ uid: null, held: [] });
   state.products = [CHIPS, COLA];
+  state.loading = false;
+  state.error = false;
   state.deals = [];
   signInAs();
 });
@@ -147,6 +155,33 @@ describe('held sales (POS-05)', () => {
     expect((await cartSheet()).getByLabelText('Quantity of Chips Classic')).toHaveTextContent('2');
     expect(screen.queryByRole('button', { name: /^Held sales/ })).toBeNull();
     expect(heldFor(useHeldSales.getState(), 'u1')).toHaveLength(0);
+  });
+
+  // The review of Dec 19, 2026: the held sale was removed and the cart came back empty.
+  test.each([
+    ['still loading', { loading: true, error: false }],
+    ['failed to load', { loading: false, error: true }],
+  ])('no Resume while the products are %s; the held sale stays', async (_name, products) => {
+    useHeldSales
+      .getState()
+      .hold('u1', [{ productId: 'p1', qty: 2, name: 'Chips Classic', price: 45 }], 90);
+    Object.assign(state, products, { products: [] });
+    const user = userEvent.setup();
+    const { rerender } = render(page(true));
+    await user.click(screen.getByRole('button', { name: 'Held sales · 1' }));
+    const sheet = within(await screen.findByRole('dialog'));
+    const resume = sheet.getByRole('button', { name: /^Resume/ });
+    expect(resume).toBeDisabled();
+    expect(sheet.getByText('You can resume once the products have loaded.')).toBeInTheDocument();
+    // What it was when held, not ₱0.00.
+    expect(sheet.getByText('₱90.00')).toBeInTheDocument();
+    await user.click(resume);
+    expect(heldFor(useHeldSales.getState(), 'u1')).toHaveLength(1);
+
+    Object.assign(state, { products: [CHIPS, COLA], loading: false, error: false });
+    rerender(page(true));
+    await user.click(sheet.getByRole('button', { name: /^Resume/ }));
+    expect((await cartSheet()).getByLabelText('Quantity of Chips Classic')).toHaveTextContent('2');
   });
 
   test("today's price applies, and the changed price is shown before and after resuming", async () => {

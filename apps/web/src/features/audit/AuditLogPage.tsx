@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/features/settings/PageHeader';
-import { AUDIT_MAX, AUDIT_PAGE_SIZE, useAuditLogs, useUsers } from '@/features/users/data';
+import {
+  AUDIT_MAX,
+  AUDIT_PAGE_SIZE,
+  useAuditLogs,
+  useUsers,
+  type AuditRecord,
+} from '@/features/users/data';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { ACTION_LABELS, describeAudit } from './describe';
 import { PageNotice } from '@/components/page-chrome';
+import { ResolveSheet } from './ResolveSheet';
 
 const selectClass =
   'h-[44px] w-full min-w-0 truncate rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] text-text hover:border-text/45';
@@ -31,6 +38,7 @@ export function AuditLogPage() {
   const [person, setPerson] = useState('');
   const [action, setAction] = useState('');
   const logs = useAuditLogs(branchId, count);
+  const [resolving, setResolving] = useState<AuditRecord | null>(null);
   const users = useUsers(branchId);
 
   const names = useMemo(
@@ -38,6 +46,11 @@ export function AuditLogPage() {
     [users.data],
   );
   const nameOf = (uid: string) => names.get(uid) ?? 'Unknown user';
+
+  // A refused offline entry keeps its button until it is resolved (NFR-02).
+  const resolved = new Set(
+    logs.data.filter((entry) => entry.action === 'outbox.resolved').map((entry) => entry.targetId),
+  );
 
   const shown = logs.data.filter(
     (entry) =>
@@ -126,11 +139,23 @@ export function AuditLogPage() {
                     Device {entry.deviceTag}
                   </span>
                 )}
+                {entry.action === 'outbox.rejected' && !resolved.has(entry.targetId) && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="col-span-2 col-start-2 mt-[6px] justify-self-start"
+                    onClick={() => setResolving(entry)}
+                  >
+                    Mark as resolved
+                  </Button>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+
+      <ResolveSheet entry={resolving} onClose={() => setResolving(null)} />
 
       {canLoadMore && (
         <Button

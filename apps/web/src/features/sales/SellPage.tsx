@@ -9,9 +9,9 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
@@ -27,6 +27,7 @@ import { shortDay } from '@/features/drawer/format';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
+import { takeCutOffSale } from '@/lib/outbox';
 import { formatQty, isSoldByMeasure, MAX_QTY, minQty, parseQty, qtyWithUnit } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
@@ -106,6 +107,18 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
   const [shown, setShown] = useState(PAGE);
   const [weighing, setWeighing] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  // The app closed while a sale was being saved: the sale is safe on this phone, so the cart it
+  // came from is emptied, and one line says so (the review of Dec 19, 2026, A5).
+  const [cutOff, setCutOff] = useState(false);
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    void takeCutOffSale(uid).then((found) => {
+      if (!found) return;
+      useCart.getState().clear();
+      setCutOff(true);
+    });
+  }, [uid]);
   const [paying, setPaying] = useState(false);
   const [slip, setSlip] = useState<Slip | null>(null);
   // A new search or category starts again from the top.
@@ -177,8 +190,9 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
       totalCents / 100,
       replacing,
     );
+  const productsReady = products.data.length > 0;
   const resume = (sale: HeldSale) => {
-    if (!user) return;
+    if (!user || !productsReady) return;
     const back = resumeLines(sale, byId);
     const notes: string[] = [];
     // The sale already in the cart takes the resumed one's place, so nothing is lost.
@@ -263,10 +277,20 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           </div>
         </div>
         {waitingIn && <ClockWaiting at={waitingIn} />}
+        {cutOff && (
+          <PageNotice
+            variant="info"
+            action={<AlertAction onClick={() => setCutOff(false)}>OK</AlertAction>}
+          >
+            The app closed during your last sale. It is saved; check it in My sales before you ring
+            it up again.
+          </PageNotice>
+        )}
         <DrawerBanner />
         <HeldSales
           held={held}
           byId={byId}
+          ready={productsReady}
           discounts={settings.discounts}
           deals={settings.deals}
           onResume={resume}
