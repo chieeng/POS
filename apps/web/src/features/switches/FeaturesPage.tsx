@@ -41,19 +41,18 @@ export function FeaturesPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[14px] pt-[14px] pb-[24px] md:px-[22px] md:pt-[22px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[22px] md:pt-[22px]">
       <PageTitle backTo="/settings" backLabel="Back to settings">
         Features
       </PageTitle>
       <p className="m-0 text-[14px] text-neutral-700">
-        Parts of the app that are ready but not in use yet. Each stays off until you turn it on;
-        while it is off, nothing of it shows anywhere.
+        Each stays off, and hidden from staff, until you turn it on.
       </p>
       {!online && <PageNotice variant="offline">Needs internet to change.</PageNotice>}
       {problem && <Alert variant="danger">{problem}</Alert>}
       <section
         aria-label="Features"
-        className="flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]"
+        className="flex flex-col gap-[14px] rounded-[12px] bg-surface p-[16px]"
       >
         {FEATURE_KEYS.map((key) => {
           const { label, detail } = FEATURES[key];
