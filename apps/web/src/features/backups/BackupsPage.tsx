@@ -1,4 +1,5 @@
 import { PageHeader } from '@/features/settings/PageHeader';
+import { isStaging } from './staging';
 import { backupStatus, describeDaysAgo, formatBackupTime, useBackups } from './data';
 import { PageNotice } from '@/components/page-chrome';
 
@@ -30,7 +31,8 @@ export function BackupsPage() {
           <>
             {status.overdue && (
               <PageNotice variant="warn">
-                Data backup is overdue. Your system administrator has been notified.
+                Data backup is overdue.
+                {!isStaging() && ' Your system administrator has been notified.'}
               </PageNotice>
             )}
             {/* Round 3: how long ago is the big figure, at the right; the date at the left. */}
