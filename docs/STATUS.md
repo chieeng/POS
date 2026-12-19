@@ -5,7 +5,7 @@ history. **Update this file in every PR that changes the state** (a step done, a
 made, a date moved). Confirm it against `git log origin/dev` and `gh pr list` before acting:
 those win when they disagree with this file.
 
-Last updated: Dec 12, 2026.
+Last updated: Dec 19, 2026.
 
 ## Who does what
 
@@ -41,34 +41,49 @@ Last updated: Dec 12, 2026.
 
 ## Build steps (SRS 8, "Build order")
 
-| Step | What                                                               | State                                                         |
-| ---- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| 1-4  | Settings, catalog, approvals, stock-in                             | Done, in production (v1.3.0)                                  |
-| 5    | Product photos, CSV export                                         | Done, in production (v1.3.0)                                  |
-| 6    | Push notifications                                                 | Dropped (Oct 31, 2026)                                        |
-| 7    | Installable app, offline product list                              | Done on staging, not released                                 |
-| 8    | Cash drawer (blind count, auto-close, overnight count)             | Done on staging, not released                                 |
-| 9    | Checkout, offline outbox, payments, slip, discounts, package deals | Done on staging, not released                                 |
-| 10   | Voids, returns, refunds, damaged items, drawer report lines        | Done and tested on staging                                    |
-| 11   | Attendance (#108-#113, #115, #124-#125; #110 drawer report fix)    | Tested Nov 27 (A-F pass); fixes pull request and re-test next |
-| -    | New look "price card and peso note" (#92 and fixes)                | Done on staging                                               |
-| 12   | Customer credit (utang)                                            | After go-live                                                 |
-| 13   | Owner dashboard and reports                                        | After go-live                                                 |
-| 14   | Payroll (computed pay, overtime pay)                               | After go-live                                                 |
-| 15   | Polish: held sales, physical count, CSV import, the POLISH.md list | After go-live                                                 |
+| Step | What                                                               | State                                                                |
+| ---- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 1-4  | Settings, catalog, approvals, stock-in                             | Done, in production (v1.3.0)                                         |
+| 5    | Product photos, CSV export                                         | Done, in production (v1.3.0)                                         |
+| 6    | Push notifications                                                 | Dropped (Oct 31, 2026)                                               |
+| 7    | Installable app, offline product list                              | Done on staging, not released                                        |
+| 8    | Cash drawer (blind count, auto-close, overnight count)             | Done on staging, not released                                        |
+| 9    | Checkout, offline outbox, payments, slip, discounts, package deals | Done on staging, not released                                        |
+| 10   | Voids, returns, refunds, damaged items, drawer report lines        | Done and tested on staging                                           |
+| 11   | Attendance (#108-#113, #115, #124-#125; #110 drawer report fix)    | Tested Nov 27 (A-F pass); fixes pull request and re-test next        |
+| -    | New look "price card and peso note" (#92 and fixes)                | Done on staging                                                      |
+| 12   | Customer credit (utang)                                            | Built, switched off; waiting to merge (#220)                         |
+| 13   | Owner dashboard and reports                                        | Built, switched off, in `dev`; the utang total comes with #220       |
+| 14   | Payroll (computed pay; overtime is not computed)                   | Built, switched off; waiting to merge (#194, #195, #197, #199, #202) |
+| 15   | Polish: held sales, physical count, the POLISH.md list             | Built; waiting to merge (#210, #214, #222)                           |
 
 Also after go-live, before step 12: **sale corrections** and the **archive of old sales**
 (SRS 7.1; the archive by the end of January 2027), both the owner's decision of Nov 19, 2026.
 
-## Open pull requests (Dec 12, 2026)
+## Open pull requests (Dec 19, 2026)
 
-| PR   | What                                                   | When to merge                                           |
-| ---- | ------------------------------------------------------ | ------------------------------------------------------- |
-| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
-| #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
-| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
-| #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                        |
-| #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it         |
+The feature ones are a stack: merge them in this order, each after the one above it, and only
+after the restore rehearsal passed and on the owner's merge OK. Every part is switched off until
+the Owner turns it on (Settings > Features), and the database tests prove that off changes nothing.
+
+| Order | PR                           | What                              | Waits for                                                  |
+| ----- | ---------------------------- | --------------------------------- | ---------------------------------------------------------- |
+| 1     | #205, #206, #207             | Fixes for v1.4.0 and the dates    | The rehearsal (merge OK given); also into `release/v1.4.0` |
+| 2     | #194, #195, #197, #199, #202 | Payroll                           | The rehearsal and the owner's OK                           |
+| 3     | #210                         | Held sales                        | The same                                                   |
+| 4     | #214                         | Physical count                    | The same                                                   |
+| 5     | #219                         | Sale corrections                  | The same                                                   |
+| 6     | #220                         | Utang                             | The same                                                   |
+| 7     | #222                         | The POLISH.md list and these docs | The same                                                   |
+| -     | #208, #209, #118, #119       | Dependabot                        | After the release, one at a time                           |
+| -     | #120                         | Dependabot: Supabase CLI 3        | HOLD until backup and deploy are tested with it            |
+
+Look-only PRs of the design session: #217 (payroll) goes right after #202, #218 (held sales,
+count) after #214, #221 (corrections) after #219, and the ones into `dev` (#211, #212, #213, #215,
+#216) after the release PRs above. A feature PR above one of them may then need a rebase.
+
+**The release and store dates below are out of date (Dec 19, 2026):** the rehearsal, the release
+and the store's start did not happen on them; the owner sets new ones.
 
 The Dependabot ones change the same lock file: one at a time, green before the next; the
 others may need a rebase. #99 and #101 were closed by Dependabot (replaced by #119 and #120).

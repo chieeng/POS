@@ -4,12 +4,19 @@ Small wording and look findings that don't affect money, stock or security wait 
 of getting their own pull request (the owner's rule of Nov 21, 2026). Each line says where it
 was found. Anything that touches money, stock or security is fixed before go-live instead.
 
-| Found                          | Screen      | Finding                                                                                                                                                                                                                          |
-| ------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nov 1, 2026 (drawer reopen)    | Audit log   | The auto-close line says "was never counted" even after a reopen whose drawer had been counted before.                                                                                                                           |
-| Nov 24, 2026 (offline test)    | Sidebar     | Offline, the laptop sidebar shows "POS" instead of the store name; keep the last known store name on the device.                                                                                                                 |
-| Nov 25, 2026 (step 11 re-test) | Attendance  | On a phone, "Ask to fix" opens the request form at the top of the page, far from the row tapped: scroll it into view.                                                                                                            |
-| Nov 25, 2026 (step 11 re-test) | Sell, clock | Offline notes say "on this phone" also on a laptop: say "on this device".                                                                                                                                                        |
-| Nov 25, 2026 (step 11 re-test) | Approvals   | Offline, the first time stayed on "Loading..." instead of saying it needs internet (later it showed the offline copy).                                                                                                           |
-| Nov 24, 2026 (#121 test)       | Attendance  | Staff "Last 7 days": a day with a fix request waiting shows no "Fix asked" note; it needs the requests on that screen.                                                                                                           |
-| Nov 29, 2026 (backup check)    | Owner home  | On staging, "Data backup is overdue. Your system administrator has been notified." is not true: nobody is emailed on staging (only production, once `GO_LIVE` is on). Say so on staging, or leave the second sentence out there. |
+## Done on Dec 19, 2026 (#222)
+
+| Found                          | Screen     | What changed                                                                                  |
+| ------------------------------ | ---------- | --------------------------------------------------------------------------------------------- |
+| Nov 1, 2026 (drawer reopen)    | Audit log  | The auto-close line says "was closed without a count", which is true after a reopen too.      |
+| Nov 24, 2026 (offline test)    | Menu       | Offline, the menu shows the store's last known name, kept on the phone until sign-out.        |
+| Nov 25, 2026 (step 11 re-test) | Approvals  | Offline the first time: "Approvals need the internet. They show here once you are connected." |
+| Nov 24, 2026 (#121 test)       | Attendance | Staff "Last 7 days": a day with a fix request waiting shows "Fix asked" instead of "Fix".     |
+| Nov 29, 2026 (backup check)    | Backups    | On staging the second sentence ("has been notified") is left out; production keeps it.        |
+
+## Nothing left to do
+
+| Found                          | Screen      | Why                                                                                                                                              |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nov 25, 2026 (step 11 re-test) | Attendance  | "Fix" already opens the form under the day tapped and scrolls to it (Round 3, #145 and #147).                                                    |
+| Nov 25, 2026 (step 11 re-test) | Sell, clock | "On this phone" stays: the app is for phones only since Nov 29, 2026 (SRS 7.2). It is wording only, so the design session decides if it changes. |
