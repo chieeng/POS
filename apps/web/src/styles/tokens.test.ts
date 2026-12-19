@@ -46,6 +46,9 @@ describe('design tokens', () => {
       .sort();
     expect(users).toEqual([
       'components/ui/button.tsx',
+      // The approved Customers board draws "Record a payment" in lime: the store takes money.
+      'features/credit/CustomerPage.tsx',
+      'features/credit/PaySheet.tsx',
       'features/drawer/CountDrawerPage.tsx',
       // Round 3: Close drawer sits inside the open drawer's card.
       'features/drawer/DrawerPage.tsx',

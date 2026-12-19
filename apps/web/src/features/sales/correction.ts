@@ -375,7 +375,7 @@ export function describeCorrectionError(error: unknown): string {
   }
   switch (message) {
     case 'feature_off':
-      return 'This is off. The Owner turns it on in Settings > Features.';
+      return 'Sale corrections are off. The Owner turns them on in Settings > Features.';
     case 'customer_required':
       return 'Choose whose utang this is.';
     case 'customer_not_found':
