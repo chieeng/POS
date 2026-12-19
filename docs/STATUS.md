@@ -66,17 +66,18 @@ The feature ones are a stack: merge them in this order, each after the one above
 after the restore rehearsal passed and on the owner's merge OK. Every part is switched off until
 the Owner turns it on (Settings > Features), and the database tests prove that off changes nothing.
 
-| Order | PR                           | What                              | Waits for                                                  |
-| ----- | ---------------------------- | --------------------------------- | ---------------------------------------------------------- |
-| 1     | #205, #206, #207             | Fixes for v1.4.0 and the dates    | The rehearsal (merge OK given); also into `release/v1.4.0` |
-| 2     | #194, #195, #197, #199, #202 | Payroll                           | The rehearsal and the owner's OK                           |
-| 3     | #210                         | Held sales                        | The same                                                   |
-| 4     | #214                         | Physical count                    | The same                                                   |
-| 5     | #219                         | Sale corrections                  | The same                                                   |
-| 6     | #220                         | Utang                             | The same                                                   |
-| 7     | #222                         | The POLISH.md list and these docs | The same                                                   |
-| -     | #208, #209, #118, #119       | Dependabot                        | After the release, one at a time                           |
-| -     | #120                         | Dependabot: Supabase CLI 3        | HOLD until backup and deploy are tested with it            |
+| Order | PR                           | What                                               | Waits for                                                                       |
+| ----- | ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1     | #205, #206, #207             | Fixes for v1.4.0 and the dates                     | The rehearsal (merge OK given); also into `release/v1.4.0`                      |
+| 1b    | #223, #224                   | The seven fixes of the code review of Dec 19, 2026 | The rehearsal and the owner's OK; also into `release/v1.4.0` before the release |
+| 2     | #194, #195, #197, #199, #202 | Payroll                                            | The rehearsal and the owner's OK                                                |
+| 3     | #210                         | Held sales                                         | The same                                                                        |
+| 4     | #214                         | Physical count                                     | The same                                                                        |
+| 5     | #219                         | Sale corrections                                   | The same                                                                        |
+| 6     | #220                         | Utang                                              | The same                                                                        |
+| 7     | #222                         | The POLISH.md list and these docs                  | The same                                                                        |
+| -     | #208, #209, #118, #119       | Dependabot                                         | After the release, one at a time                                                |
+| -     | #120                         | Dependabot: Supabase CLI 3                         | HOLD until backup and deploy are tested with it                                 |
 
 Look-only PRs of the design session: #213 and #215 after the release PRs, #217 (payroll) right
 after #202, #218 (held sales, count) after #214, #221 (corrections) after #219. #211, #212 and

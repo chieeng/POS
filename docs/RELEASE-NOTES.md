@@ -77,6 +77,15 @@ first release with selling.
   (sales, profit, best and slow sellers, stock value, CSV) and a person's own clock-in time.
   While a switch is off, nothing of it shows anywhere.
 
+### Fixed after the code review of Dec 19, 2026 (#223, #224)
+
+- GCash and Maya ask for the total after the discount or deal.
+- A sale made with a bad connection is never lost, never recorded twice, and never signs staff
+  out. It is kept on the phone before it is sent.
+- A sale the store refused can be tried again, or the Owner marks it resolved in the audit log,
+  with a reason.
+- Return requests no longer carry the cost of the items.
+
 ### What changes in production when it is released
 
 - The database gets every migration since v1.3.0 (about 22 files: drawer, sales, returns,
