@@ -9,7 +9,7 @@ import {
   supabase,
 } from '@/lib/supabase';
 import { useSession, type SessionUser, type SignInNotice } from '@/stores/session';
-import { APP_ERROR, isNetworkError } from './authErrors';
+import { APP_ERROR, isSessionRefused } from './authErrors';
 import { clearIdleState } from './idleStorage';
 import { forgetOfflineUnlock, rememberPassword } from './offlineUnlock';
 import { parseProfileAccess } from './roles';
@@ -275,6 +275,15 @@ function clearCachedSession() {
   }
 }
 
+/** Supabase still keeps a session on this device, perhaps an expired one. */
+function holdsSession(): boolean {
+  try {
+    return localStorage.getItem(AUTH_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 interface Resolved {
   user: SessionUser;
   /** The account has an authenticator app, and this session has not passed it yet. */
@@ -380,8 +389,7 @@ export async function recheckAccess(): Promise<void> {
   const checked = await supabase.auth.getUser();
   if (watchedUid !== uid || !checked.error) return;
   // Only a refusal ends the session here; a network or server error is tried again later.
-  const status = (checked.error as { status?: number }).status ?? 0;
-  if (status >= 400 && status < 500) void signOutUser();
+  if (isSessionRefused(checked.error)) void signOutUser();
 }
 
 function check() {
@@ -439,8 +447,11 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
   const store = useSession.getState();
 
   if (!session) {
-    // Offline with an expired token: open from the last verified session (NFR-02).
-    const cached = navigator.onLine ? null : readCachedSession();
+    // An expired token that can't be renewed now: open from the last verified session (NFR-02).
+    // Wi-Fi without internet counts too, where the browser says online. Supabase forgets its
+    // session only when the server refuses it, so while the phone still holds one, nobody has
+    // been signed out (the review of Dec 19, 2026, A6).
+    const cached = !navigator.onLine || holdsSession() ? readCachedSession() : null;
     if (cached) {
       store.setSignedIn(cached);
       return;
@@ -473,12 +484,17 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
       await signOutUser();
       return;
     }
+    // Before any screen opens its live feed: the Supabase client hands a new token to Realtime
+    // on a sign-in or a refresh, but not after the 6-digit code. A feed that joins with the
+    // password-only token is connected and gets no changes at all (RLS, SEC-05), and a better
+    // token sent later doesn't help it.
+    supabase.realtime.setAuth(session.access_token).catch(() => undefined);
     cacheSession(resolved.user);
     store.setSignedIn(resolved.user);
     watchProfile(resolved.user.uid);
   } catch (error) {
     if (run !== latest) return;
-    const cached = isNetworkError(error) ? readCachedSession(session.user.id) : null;
+    const cached = isSessionRefused(error) ? null : readCachedSession(session.user.id);
     if (cached) store.setSignedIn(cached);
     else await signOutUser();
   }
