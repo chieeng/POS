@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession, type SessionUser } from '@/stores/session';
+import { rpcAnswer, sessionOf } from '@/test/rpc';
 import { AttendancePage, ClockPanel } from './AttendancePage';
 import { clockText, manilaDay, refusalText, toRecord, toToday, type ClockState } from './clock';
 import { describeFixError } from './fixes';
@@ -12,7 +13,8 @@ type Json = Record<string, unknown>;
 const server = vi.hoisted(() => ({
   today: null as Json | null,
   calls: [] as { fn: string; args: Json }[],
-  error: null as { message: string; details?: string } | null,
+  error: null as { message: string; details?: string; code?: string } | null,
+  status: 400,
   queued: [] as Json[],
   outbox: [] as Json[],
   /** Attendance days the tables return (any filters). */
@@ -61,13 +63,16 @@ vi.mock('@/lib/supabase', () => ({
       };
       return chain;
     },
+    auth: { getSession: () => sessionOf(useSession.getState().user?.uid) },
     rpc: (fn: string, args: Json) => {
       server.calls.push({ fn, args });
       if (fn === 'attendance_today') return Promise.resolve({ data: server.today, error: null });
       // Each person's first clock-in: a list, as the real function returns.
       if (fn === 'attendance_first_days') return Promise.resolve({ data: [], error: null });
-      if (server.error) return Promise.resolve({ data: null, error: server.error });
-      return Promise.resolve({ data: {}, error: null });
+      if (server.error) {
+        return rpcAnswer({ data: null, error: server.error, status: server.status });
+      }
+      return rpcAnswer({ data: {}, error: null, status: 200 });
     },
   },
 }));
