@@ -39,8 +39,17 @@ export function planRefund(
     total += refund;
     return [{ lineNo: line.lineNo, refund: refund / 100 }];
   });
-  const handed = method === 'cash' && sale.roundCash ? roundToPesoCents(total) : total;
-  return { refund: total / 100, handed: handed / 100, lines };
+  const refund = total / 100;
+  return { refund, handed: handedBack(sale, refund, method), lines };
+}
+
+/** What the customer really gets: cash is rounded to the peso when the store rounds cash. */
+export function handedBack(
+  sale: Pick<SaleDetail, 'roundCash'>,
+  refund: number,
+  method: PayMethod,
+): number {
+  return method === 'cash' && sale.roundCash ? roundToPesoCents(cents(refund)) / 100 : refund;
 }
 
 /** What can still be given back by each method the sale was paid with. */

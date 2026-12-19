@@ -3,19 +3,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addToOutbox,
   countWaiting,
+  NotKept,
+  ODD_LIMIT,
   registerSender,
   resetOutboxForTests,
+  retryRefused,
+  sendFirst,
   sendFailure,
   syncOutbox,
+  takeCutOffSale,
   watchOutbox,
   watchOutboxItem,
+  watchRefused,
   type OutboxCounts,
+  type OutboxItem,
   type SendResult,
 } from './outbox';
 import { clearOfflineCache } from './offlineCache';
+import { rpcAnswer, sessionOf } from '@/test/rpc';
 
 const rpc = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
+const live = vi.hoisted(() => ({ uid: 'u1' as string | undefined }));
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    auth: { getSession: () => sessionOf(live.uid) },
+    rpc: (...args: unknown[]) => rpcAnswer(rpc(...args)),
+  },
+}));
 vi.mock('@/lib/device', () => ({ getDeviceTag: () => 'A1B2' }));
 
 const sale = (id: string, uid = 'u1') => ({
@@ -111,7 +125,7 @@ describe('the device outbox (NFR-02)', () => {
 
     // Reported once: a later run does not report it again.
     await syncOutbox('u1');
-    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls.filter(([fn]) => fn === 'report_unsent')).toHaveLength(1);
   });
 
   it('tries the report again later if it could not be sent', async () => {
@@ -159,10 +173,190 @@ describe('sendFailure', () => {
     expect(sendFailure({ status: 401, message: 'JWT expired' })).toEqual({ retry: true });
   });
 
-  it('treats a refusal from the database as final, with its message', () => {
-    expect(sendFailure({ status: 400, code: 'P0001', message: 'The drawer is closed.' })).toEqual({
-      rejected: 'The drawer is closed.',
+  // The review of Dec 19, 2026 (A2): only the refusals the server is known to give are final.
+  it('treats a known refusal as final, with its code', () => {
+    expect(sendFailure({ status: 400, code: 'P0001', message: 'cash_short' })).toEqual({
+      rejected: 'cash_short',
     });
-    expect(sendFailure({ status: 403, message: '' })).toEqual({ rejected: 'Refused.' });
+  });
+  it('tries again when nobody was signed in, or the answer is unknown', () => {
+    expect(sendFailure({ status: 403, code: '42501', message: 'No access.' })).toEqual({
+      retry: true,
+    });
+    expect(sendFailure({ status: 400, message: 'New rule.' })).toEqual({
+      retry: true,
+      odd: 'New rule.',
+    });
+  });
+});
+
+/** The phone's items the server refused, right now. */
+const refused = () =>
+  new Promise<OutboxItem[]>((resolve) => {
+    const unwatch = watchRefused((items) => {
+      resolve(items);
+      setTimeout(() => unwatch());
+    });
+  });
+
+describe('an answer nobody knows (A2)', () => {
+  it('does not hold back the next sale, and is given up on after a while, never dropped', async () => {
+    await addToOutbox(sale('odd'));
+    await addToOutbox(sale('fine'));
+    const sent: string[] = [];
+    stop = registerSender('sale', async (item) => {
+      if (item.id === 'odd') return { retry: true, odd: 'division by zero' };
+      sent.push(item.id);
+      return { sent: true };
+    });
+    goOnline();
+    await syncOutbox('u1');
+    expect(sent).toEqual(['fine']);
+    expect(await countWaiting('u1')).toBe(1);
+    for (let i = 1; i < ODD_LIMIT; i += 1) await syncOutbox('u1');
+    // It no longer keeps the person from signing out, and the Owner is told.
+    expect(await countWaiting('u1')).toBe(0);
+    expect(await refused()).toMatchObject([{ id: 'odd', error: 'division by zero' }]);
+    expect(rpc).toHaveBeenCalledWith(
+      'report_unsent',
+      expect.objectContaining({ p_item_id: 'odd' }),
+    );
+  });
+
+  it('a server that is down for hours never counts as a refusal', async () => {
+    await addToOutbox(sale('s1'));
+    stop = registerSender('sale', async () => ({ retry: true }));
+    goOnline();
+    for (let i = 0; i < ODD_LIMIT + 5; i += 1) await syncOutbox('u1');
+    expect(await countWaiting('u1')).toBe(1);
+  });
+
+  it('a time out never goes before its time in', async () => {
+    await addToOutbox({ ...sale('in'), kind: 'clock_in' });
+    await addToOutbox({ ...sale('out'), kind: 'clock_out' });
+    const out = vi.fn(async (): Promise<SendResult> => ({ sent: true }));
+    const stopIn = registerSender('clock_in', async () => ({ retry: true, odd: 'x' }));
+    const stopOut = registerSender('clock_out', out);
+    goOnline();
+    await syncOutbox('u1');
+    expect(out).not.toHaveBeenCalled();
+    stopIn();
+    stopOut();
+  });
+});
+
+describe('a way out for what the server refused (A4)', () => {
+  async function refuse(id: string) {
+    await addToOutbox(sale(id));
+    const off = registerSender('sale', async () => ({ rejected: 'Refused.' }));
+    goOnline();
+    await syncOutbox('u1');
+    off();
+  }
+
+  it('try again sends it, and it leaves the phone', async () => {
+    await refuse('s1');
+    const [item] = await refused();
+    stop = registerSender('sale', async () => ({ sent: true }));
+    rpc.mockResolvedValue({ data: [], error: null });
+    await retryRefused(item!);
+    expect(await refused()).toEqual([]);
+    expect(await countWaiting('u1')).toBe(0);
+  });
+
+  it('what the Owner marked resolved leaves the phone and is never sent again', async () => {
+    await refuse('s1');
+    const [item] = await refused();
+    const send = vi.fn(async (): Promise<SendResult> => ({ sent: true }));
+    stop = registerSender('sale', send);
+    rpc.mockResolvedValue({ data: ['s1'], error: null });
+    await retryRefused(item!);
+    expect(rpc).toHaveBeenLastCalledWith('resolved_unsent', { p_item_ids: ['s1'] });
+    expect(send).not.toHaveBeenCalled();
+    expect(await refused()).toEqual([]);
+    expect(await countWaiting('u1')).toBe(0);
+  });
+
+  it('if the phone cannot ask, a retried item waits, and new sales still go', async () => {
+    await refuse('s1');
+    const [item] = await refused();
+    await addToOutbox(sale('new'));
+    const sent: string[] = [];
+    stop = registerSender('sale', async (each) => {
+      sent.push(each.id);
+      return { sent: true };
+    });
+    rpc.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' }, status: 0 });
+    await retryRefused(item!);
+    expect(sent).toEqual(['new']);
+    expect(await countWaiting('u1')).toBe(1);
+  });
+});
+
+describe('a sale on its way (A5)', () => {
+  const held = async (id: string) => {
+    let found: unknown;
+    const unwatch = watchOutboxItem(id, (item) => (found = item));
+    await vi.waitFor(() => expect(found).not.toBeUndefined());
+    unwatch();
+    return found;
+  };
+
+  it('is on the phone before it is sent, and the outbox leaves it alone meanwhile', async () => {
+    goOnline();
+    const background = vi.fn(async (): Promise<SendResult> => ({ sent: true }));
+    stop = registerSender('sale', background);
+    const result = await sendFirst(sale('s1'), async () => {
+      expect(await held('s1')).toMatchObject({ status: 'waiting' });
+      await syncOutbox('u1');
+      // Being sent by this page: not cut off.
+      expect(await takeCutOffSale('u1')).toBe(false);
+    });
+    expect(result).toBe('sent');
+    expect(background).not.toHaveBeenCalled();
+    expect(await held('s1')).toBeNull();
+  });
+
+  it('no answer: it waits, and the outbox takes it over at once', async () => {
+    goOnline();
+    const background = vi.fn(async (): Promise<SendResult> => ({ sent: true }));
+    stop = registerSender('sale', background);
+    const result = await sendFirst(sale('s1'), () =>
+      Promise.reject(new TypeError('Failed to fetch')),
+    );
+    expect(result).toBe('waiting');
+    await vi.waitFor(() => expect(background).toHaveBeenCalledTimes(1));
+  });
+
+  it('refused: nothing is kept, and the caller gets the reason', async () => {
+    goOnline();
+    const error = { status: 400, message: 'duplicate_reference' };
+    await expect(sendFirst(sale('s1'), () => Promise.reject(error))).rejects.toBe(error);
+    expect(await held('s1')).toBeNull();
+  });
+
+  it('utang never waits on the phone: no answer says so, and nothing is kept or sent later', async () => {
+    goOnline();
+    const background = vi.fn(async (): Promise<SendResult> => ({ sent: true }));
+    stop = registerSender('sale', background);
+    await expect(
+      sendFirst(sale('s1'), () => Promise.reject(new TypeError('Failed to fetch')), {
+        onPhone: false,
+      }),
+    ).rejects.toBeInstanceOf(NotKept);
+    expect(await held('s1')).toBeNull();
+    expect(background).not.toHaveBeenCalled();
+  });
+
+  it('a phone that cannot keep anything still sells online, but says when it is unsure', async () => {
+    goOnline();
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('full');
+    });
+    await expect(sendFirst(sale('s1'), async () => undefined)).resolves.toBe('sent');
+    await expect(
+      sendFirst(sale('s2'), () => Promise.reject(new TypeError('Failed to fetch'))),
+    ).rejects.toBeInstanceOf(NotKept);
+    put.mockRestore();
   });
 });

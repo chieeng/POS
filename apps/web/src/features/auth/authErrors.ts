@@ -107,6 +107,27 @@ export function isNetworkError(error: unknown): boolean {
   return typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message);
 }
 
+// Codes by which Supabase Auth says the session or the account is over.
+const ENDED = new Set([
+  'session_not_found',
+  'session_expired',
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+  'user_not_found',
+  'user_banned',
+]);
+
+/**
+ * The server said no to this session: ended ("sign out everywhere"), or the account is gone.
+ * Only this signs a person out (the review of Dec 19, 2026, A6). A server that is down, slow or
+ * busy, or Wi-Fi without internet, says nothing about the session.
+ */
+export function isSessionRefused(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { status } = error as { status?: unknown };
+  return status === 401 || status === 403 || ENDED.has(errorCodeOf(error) ?? '');
+}
+
 function tooManyRequests(error: unknown): boolean {
   return (
     typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 429
