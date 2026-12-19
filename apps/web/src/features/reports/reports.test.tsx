@@ -1,8 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navItems } from '@/components/nav';
 import { BranchContext, type BranchSettings } from '@/features/store/data';
+import { download } from '@/features/catalog/export';
 import { itemsCsv, periodsCsv, summaryCsv } from './csv';
 import { groupDays, rangeDays, toReport, weekStart } from './data';
 import { ReportsPage } from './ReportsPage';
@@ -10,6 +12,10 @@ import { TopItemsCard } from './TopItemsCard';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc } }));
+vi.mock('@/features/catalog/export', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/catalog/export')>()),
+  download: vi.fn(),
+}));
 vi.mock('@/features/catalog/data', () => ({
   useProducts: () => ({
     data: [
@@ -54,6 +60,9 @@ const ROW = {
   ],
 };
 
+/** Every peso amount on the page, signs left out: the old page wrote refunds without one. */
+const amounts = (el: Element) => [...new Set(el.textContent?.match(/₱[\d,]+\.\d\d/g))].sort();
+
 const withBranch = (features: BranchSettings['features'], children: React.ReactNode) => (
   <BranchContext.Provider
     value={{ data: [{ id: 'main', features } as BranchSettings], loading: false, error: false }}
@@ -88,8 +97,12 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
   it('shows the totals, methods, people, profit, sellers and stock value', async () => {
     render(withBranch({ reports: true }, <ReportsPage />));
     const totals = within(await screen.findByRole('region', { name: 'Totals' }));
-    expect(totals.getByText('₱334.00')).toBeInTheDocument();
     expect(totals.getByText('₱249.00')).toBeInTheDocument();
+    expect(totals.getByText('Gross profit').nextSibling).toHaveTextContent('₱41.25');
+    expect(totals.getByText('Number of sales').nextSibling).toHaveTextContent('3');
+    const detail = within(screen.getByRole('region', { name: 'Sales and refunds' }));
+    expect(detail.getByText('₱334.00')).toBeInTheDocument();
+    expect(detail.getByText('−₱85.00')).toBeInTheDocument();
     const methods = within(screen.getByRole('region', { name: 'By method' }));
     expect(methods.getByText('Cash · 2')).toBeInTheDocument();
     expect(methods.getByText('₱214.00')).toBeInTheDocument();
@@ -102,11 +115,98 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
       '5 pack sold',
     ]);
     const stock = within(await screen.findByRole('region', { name: 'Stock value' }));
-    expect(stock.getByText('₱2,200.00')).toBeInTheDocument();
+    expect(stock.getByText('At cost').nextSibling).toHaveTextContent('₱2,200.00');
     expect(rpc).toHaveBeenCalledWith(
       'owner_report',
       expect.objectContaining({ p_from: expect.any(String) }),
     );
+  });
+
+  // Round 3 polish (Dec 19): the page was redrawn, so this list is what the old page showed for
+  // the same report. An amount that goes missing or changes fails here.
+  it('shows every amount the page showed before the redesign', async () => {
+    render(withBranch({ reports: true }, <ReportsPage />));
+    await screen.findByRole('region', { name: 'Stock value' });
+    expect(amounts(document.body)).toEqual([
+      '₱120.00',
+      '₱123.75',
+      '₱124.00',
+      '₱15.00',
+      '₱2,200.00',
+      '₱210.00',
+      '₱214.00',
+      '₱237.50',
+      '₱244.00',
+      '₱249.00',
+      '₱3,290.00',
+      '₱30.00',
+      '₱333.75',
+      '₱334.00',
+      '₱41.25',
+      '₱85.00',
+      '₱90.00',
+    ]);
+  });
+
+  it('shows no raw dates, and leaves out lines that are zero', async () => {
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        data:
+          fn === 'owner_report'
+            ? {
+                ...ROW,
+                totals: { ...ROW.totals, discounts: 0, refunds: 0, net: 334 },
+                profit: { ...ROW.profit, returnedRefunds: 0, returnedCost: 0, gross: 96.25 },
+              }
+            : { products: 3, atCost: 2200, atPrice: 3290, withoutCost: 0 },
+        error: null,
+      }),
+    );
+    render(withBranch({ reports: true }, <ReportsPage />));
+    await screen.findByRole('region', { name: 'Stock value' });
+    expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(document.body.textContent).not.toMatch(/₱0\.00|Refund|Discounts and deals/);
+  });
+
+  it('warns on screen when sold items have no cost yet', async () => {
+    rpc.mockResolvedValue({
+      data: { ...ROW, profit: { ...ROW.profit, linesWithoutCost: 2 } },
+      error: null,
+    });
+    render(withBranch({ reports: true }, <ReportsPage />));
+    const totals = within(await screen.findByRole('region', { name: 'Totals' }));
+    expect(totals.getByText(/Real profit is lower: 2 sold items have no cost yet\./)).toBeVisible();
+  });
+
+  it('puts every file behind one Download button', async () => {
+    render(withBranch({ reports: true }, <ReportsPage />));
+    await screen.findByRole('region', { name: 'Totals' });
+    expect(screen.queryByRole('button', { name: /CSV/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Summary',
+      'Sales by day',
+      'Sales by week',
+      'Sales by month',
+      'Items sold',
+    ]);
+    await userEvent.click(sheet.getByRole('button', { name: 'Sales by day' }));
+    expect(vi.mocked(download)).toHaveBeenCalledWith(
+      expect.stringMatching(/^report-day-/),
+      periodsCsv(groupDays(toReport(ROW).byDay, 'day'), 'day'),
+    );
+  });
+
+  it('draws the 7 days up to the last day shown, with exact amounts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T10:00:00+08:00') });
+    render(withBranch({ reports: true }, <ReportsPage />));
+    const chart = within(await screen.findByRole('region', { name: 'Sales, 7 days' }));
+    expect(chart.getAllByRole('button')).toHaveLength(7);
+    expect(chart.getByText('₱244.00')).toBeInTheDocument();
+    fireEvent.click(chart.getByRole('button', { name: 'Wed, Dec 2: ₱90.00, 1 sale' }));
+    expect(chart.getByText('₱90.00')).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('lists today’s top items on the Owner home when the switch is on', async () => {
