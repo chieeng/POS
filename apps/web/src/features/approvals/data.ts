@@ -229,6 +229,8 @@ export function describeApprovalError(error: unknown): string {
       return 'Type the reference of the GCash or Maya refund you sent.';
     case 'out_before_in':
       return 'The time out must be after the time in.';
+    case 'payroll_locked':
+      return 'This day is in a finalized pay run. Reopen the pay run on the Payroll page first.';
     case 'drawer_not_open':
       return 'This cash refund comes out of today’s drawer. Open today’s drawer first, then approve.';
     case 'stock_negative':

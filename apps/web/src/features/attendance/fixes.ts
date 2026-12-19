@@ -70,6 +70,8 @@ export function describeFixError(error: unknown): string {
       return 'Give a time in (or keep the one recorded), the times in order, and a reason.';
     case 'out_before_in':
       return 'The time out must be after the time in.';
+    case 'payroll_locked':
+      return 'This day is in a finalized pay run. Reopen the pay run on the Payroll page first.';
     case 'future_time':
       return 'That time hasn’t happened yet. Give the real time in and time out.';
     case 'too_old':

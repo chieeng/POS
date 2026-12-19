@@ -284,3 +284,183 @@ describe('a draft pay run (PAY-02, PAY-04, ATT-10)', () => {
     expect(within(slip).getByText('−₱500.00', { selector: 'p' })).toHaveClass('text-danger-fg');
   });
 });
+
+describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, PAY-06)', () => {
+  const PAST = run('r2', '2026-10-01', '2026-10-15', 'draft');
+  const closed = (slip: typeof SALES) => ({ ...slip, open_days: 0 });
+  const answer =
+    (results: Record<string, unknown>) =>
+    (fn: string): Promise<{ data: unknown; error: null }> =>
+      Promise.resolve({ data: results[fn] ?? null, error: null });
+
+  it('warns before finalizing and keeps Finalize off while something must be fixed', async () => {
+    db.runs = [...db.runs, run('r1', '2026-12-01', '2026-12-15', 'draft')];
+    db.slips = [FORMER, SALES, SPECIAL];
+    db.rpc.mockImplementation(answer({ payroll_pending_fixes: 2 }));
+    const user = userEvent.setup();
+    render(shell(null, '/payroll/runs/r1'));
+    const warnings = await screen.findByRole('region', { name: 'Before you finalize' });
+    expect(
+      await within(warnings).findByText(
+        '2 attendance fixes waiting in Approvals for days in this run. Decide them first.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(warnings).getByText(
+        '1 day with no time out. Fix them in Attendance, then recalculate.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(warnings).getByText('No daily rate: Former One. Set it, then recalculate.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finalize' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Finalize' })).toBeDisabled();
+    expect(db.rpc).not.toHaveBeenCalledWith('finalize_payroll_run', expect.anything());
+  });
+
+  it('finalizes with the total shown, and shows new numbers when they changed', async () => {
+    db.runs = [...db.runs, PAST];
+    db.slips = [closed(SALES), SPECIAL];
+    db.rpc.mockImplementation(answer({ finalize_payroll_run: 'changed' }));
+    const user = userEvent.setup();
+    render(shell(null, '/payroll/runs/r2'));
+    expect(await screen.findByText('₱1,329.80')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Before you finalize' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finalize' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('2 people · net total ₱1,329.80')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Finalize' }));
+    expect(db.rpc).toHaveBeenCalledWith('finalize_payroll_run', {
+      p_run: 'r2',
+      p_seen_net: 1329.8,
+      p_device_tag: expect.any(String),
+    });
+    expect(
+      await screen.findByText(
+        'The numbers changed since this page was opened (a fixed day, a new rate or advance). Check them, then finalize again.',
+      ),
+    ).toBeInTheDocument();
+
+    db.rpc.mockImplementation(answer({ finalize_payroll_run: 'finalized' }));
+    db.runs = [
+      run('r0', '2026-11-16', '2026-11-30', 'finalized'),
+      { ...PAST, status: 'finalized', finalized_at: '2026-10-16T01:00:00Z' },
+    ];
+    await user.click(screen.getByRole('button', { name: 'Finalize' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Finalize' }));
+    expect(
+      await screen.findByText('Pay run finalized. Its days and payslips are locked.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add or deduct' })).not.toBeInTheDocument();
+  });
+
+  it('asks plainly before finalizing a net below zero', async () => {
+    db.runs = [...db.runs, PAST];
+    db.slips = [{ ...closed(SALES), gross: '0.00', late_deduction: '0.00', net: '-500.00' }];
+    const user = userEvent.setup();
+    render(shell(null, '/payroll/runs/r2'));
+    await user.click(await screen.findByRole('button', { name: 'Finalize' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Net below zero: Test Two −₱500.00.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Finalize, net below zero' })).toBeEnabled();
+  });
+
+  it("adds a deduction with a note, and removes one of the Owner's lines", async () => {
+    db.runs = [...db.runs, PAST];
+    db.slips = [
+      {
+        ...closed(SALES),
+        additions: '200.00',
+        net: '900.00',
+        payslip_lines: [
+          ...SALES.payslip_lines,
+          {
+            id: 'l9',
+            kind: 'addition',
+            category: 'bonus',
+            amount: '200.00',
+            note: 'Christmas',
+            advance_id: null,
+          },
+        ],
+      },
+    ];
+    const user = userEvent.setup();
+    render(shell(null, '/payroll/runs/r2'));
+    const slip = await screen.findByRole('listitem', { name: 'Test Two, net ₱900.00' });
+    expect(within(slip).getByText('Bonus · Christmas: +₱200.00')).toBeInTheDocument();
+    expect(
+      within(slip).queryByRole('button', { name: 'Remove Vale · Rent from Test Two' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(slip).getByRole('button', { name: 'Remove Bonus · Christmas from Test Two' }),
+    );
+    expect(db.rpc).toHaveBeenCalledWith('remove_payslip_line', {
+      p_line: 'l9',
+      p_device_tag: expect.any(String),
+    });
+
+    await user.click(within(slip).getByRole('button', { name: 'Add or deduct' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Deduct' }));
+    expect(within(dialog).getByLabelText('What for')).toHaveValue('shortage');
+    await user.type(within(dialog).getByLabelText('Amount'), '120.25');
+    await user.click(within(dialog).getByRole('button', { name: 'Deduct from pay' }));
+    expect(within(dialog).getByText('Add a note: what is it for?')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Note'), 'Drawer short Dec 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Deduct from pay' }));
+    expect(db.rpc).toHaveBeenCalledWith('add_payslip_line', {
+      p_payslip: 's1',
+      p_kind: 'deduction',
+      p_category: 'shortage',
+      p_amount: 120.25,
+      p_note: 'Drawer short Dec 2',
+      p_device_tag: expect.any(String),
+    });
+    expect(await screen.findByText("Deducted ₱120.25 from Test Two's pay.")).toBeInTheDocument();
+  });
+
+  it('reopens a finalized run only with a reason', async () => {
+    db.slips = [closed(SALES)];
+    const user = userEvent.setup();
+    render(shell(null, '/payroll/runs/r0'));
+    expect(await screen.findByText('Final')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Finalize' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reopen' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
+    expect(within(dialog).getByText('Give a reason.')).toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalledWith('reopen_payroll_run', expect.anything());
+    await user.type(within(dialog).getByLabelText('Reason'), 'Wrong bonus');
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
+    expect(db.rpc).toHaveBeenCalledWith('reopen_payroll_run', {
+      p_run: 'r0',
+      p_reason: 'Wrong bonus',
+      p_device_tag: expect.any(String),
+    });
+  });
+
+  it('says plainly why finalizing was refused', async () => {
+    db.runs = [...db.runs, PAST];
+    db.slips = [closed(SALES)];
+    db.rpc.mockImplementation((fn: string) =>
+      Promise.resolve(
+        fn === 'finalize_payroll_run'
+          ? { data: null, error: { message: 'pending_fixes' } }
+          : { data: null, error: null },
+      ),
+    );
+    const user = userEvent.setup();
+    render(shell(null, '/payroll/runs/r2'));
+    await user.click(await screen.findByRole('button', { name: 'Finalize' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Finalize' }));
+    expect(
+      await screen.findByText(
+        'An attendance fix is still waiting in Approvals for a day in this pay run. Decide it first.',
+      ),
+    ).toBeInTheDocument();
+  });
+});
