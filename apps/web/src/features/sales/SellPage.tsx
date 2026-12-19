@@ -177,8 +177,9 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
       totalCents / 100,
       replacing,
     );
+  const productsReady = products.data.length > 0;
   const resume = (sale: HeldSale) => {
-    if (!user) return;
+    if (!user || !productsReady) return;
     const back = resumeLines(sale, byId);
     const notes: string[] = [];
     // The sale already in the cart takes the resumed one's place, so nothing is lost.
@@ -267,6 +268,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         <HeldSales
           held={held}
           byId={byId}
+          ready={productsReady}
           discounts={settings.discounts}
           deals={settings.deals}
           onResume={resume}

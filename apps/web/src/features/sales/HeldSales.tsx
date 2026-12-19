@@ -55,6 +55,7 @@ export function HoldButton({ full, onHold }: { full: boolean; onHold: () => void
 export function HeldSales({
   held,
   byId,
+  ready,
   discounts,
   deals,
   onResume,
@@ -62,6 +63,8 @@ export function HeldSales({
 }: {
   held: HeldSale[];
   byId: Map<string, Product>;
+  /** The products are here. Without them a sale can't be priced or put back in the cart. */
+  ready: boolean;
   discounts: DiscountRule[];
   deals: DealRule[];
   onResume: (sale: HeldSale) => void;
@@ -90,11 +93,18 @@ export function HeldSales({
               Today’s prices and deals apply when you resume.
             </InfoTip>
           </SheetTitle>
+          {!ready && (
+            <p role="status" className="m-0 text-[13px] text-neutral-700">
+              You can resume once the products have loaded.
+            </p>
+          )}
           <ul aria-label="Held sales" className="flex flex-col">
             {held.map((sale) => {
               const { lines } = resumeLines(sale, byId);
               const pricing = priceCart(lines, byId, discounts, deals);
-              const now = (pricing.subtotalCents - pricing.discountCents) / 100;
+              const now = ready
+                ? (pricing.subtotalCents - pricing.discountCents) / 100
+                : sale.total;
               const when = heldTime(sale.heldAt);
               return (
                 <li
@@ -123,6 +133,7 @@ export function HeldSales({
                     <Button
                       size="md"
                       className="flex-1"
+                      disabled={!ready}
                       aria-label={`Resume the sale held ${when}`}
                       onClick={() => {
                         setOpen(false);
