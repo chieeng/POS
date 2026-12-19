@@ -20,6 +20,8 @@ import { MyRequestsPage } from './MyRequestsPage';
 import { RequestChangePanel } from './RequestChangePanel';
 
 const state = vi.hoisted(() => ({
+  loading: false,
+  online: true,
   requests: [] as ApprovalRequest[],
   products: [] as Product[],
   categories: [] as Category[],
@@ -28,9 +30,10 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
+vi.mock('@/hooks/useOnline', () => ({ useOnline: () => state.online }));
 vi.mock('./data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data')>()),
-  useApprovalRequests: () => ({ data: state.requests, loading: false, error: false }),
+  useApprovalRequests: () => ({ data: state.requests, loading: state.loading, error: false }),
   requestProductChange: vi.fn(),
   withdrawRequest: vi.fn(),
   decideApproval: vi.fn(),
@@ -148,6 +151,19 @@ describe('outdated (decision 3)', () => {
 });
 
 describe('Approvals (Owner)', () => {
+  test('offline with nothing loaded yet says it needs the internet, not "Loading…"', () => {
+    state.loading = true;
+    state.online = false;
+    try {
+      renderPage(<ApprovalsPage />);
+      expect(screen.getByText(/Approvals need the internet/)).toBeInTheDocument();
+      expect(screen.queryByText('Loading…')).toBeNull();
+    } finally {
+      state.loading = false;
+      state.online = true;
+    }
+  });
+
   test('shows a pending request: who, what changes, the reason', () => {
     renderPage(<ApprovalsPage />);
     expect(screen.getByText('Waiting for you · 1')).toBeInTheDocument();

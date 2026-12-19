@@ -4,7 +4,25 @@ What each production release changes for the store, in plain words. The release 
 (`dev` to `main`) copies its section. How to release is in [GO-LIVE.md](GO-LIVE.md),
 "Release".
 
-## v1.4.0: selling, cash drawer, returns and attendance (proposed Tue Dec 15, 2026)
+## After v1.4.0 (not released; the owner picks the release)
+
+All of it is built in and **switched OFF**; the Owner turns each part on in Settings > Features.
+
+- **Payroll:** daily rates, pay runs worked out from attendance (no overtime pay), additions,
+  deductions and vale, finalizing, marking as paid (a record only) and payslips, with history and
+  CSV. Owner only.
+- **Held sales:** put a sale aside on the phone and take it up again later, up to 10.
+- **Physical count:** a blind count by the Owner or Special Sales; stock changes when the Owner
+  approves it.
+- **Sale corrections:** staff ask the Owner to correct a sale entered wrong; the Owner sees before
+  and after side by side, with the money to give or collect.
+- **Utang:** customers with a limit, selling on utang or part utang, payments, each customer's
+  ledger, and how old the balances are.
+
+Small fixes: the menu keeps the store's name offline, "Fix asked" on a day with a request waiting,
+and Approvals says when it needs the internet.
+
+## v1.4.0: selling, cash drawer, returns and attendance (Tue Dec 15, 2026)
 
 Production is on v1.3.0 (build steps 0 to 5: sign-in, users, settings, products, approvals,
 stock-in, photos and CSV export). v1.4.0 adds build steps 7 to 11 and the new look. It is the
@@ -58,6 +76,15 @@ first release with selling.
 - **Built in, switched OFF** (Settings > Features, the Owner turns each on later): Reports
   (sales, profit, best and slow sellers, stock value, CSV) and a person's own clock-in time.
   While a switch is off, nothing of it shows anywhere.
+
+### Fixed after the code review of Dec 19, 2026 (#223, #224)
+
+- GCash and Maya ask for the total after the discount or deal.
+- A sale made with a bad connection is never lost, never recorded twice, and never signs staff
+  out. It is kept on the phone before it is sent.
+- A sale the store refused can be tried again, or the Owner marks it resolved in the audit log,
+  with a reason.
+- Return requests no longer carry the cost of the items.
 
 ### What changes in production when it is released
 

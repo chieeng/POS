@@ -660,8 +660,8 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
     case 'drawer.notCounted':
       return {
         icon: Wallet,
-        what: `opened today's drawer; the drawer for ${drawerDay(after.businessDate)} was never counted`,
-        change: `Expected ${formatPeso(Number(after.expected))}, not counted`,
+        what: `opened today's drawer; the drawer for ${drawerDay(after.businessDate)} was closed without a count`,
+        change: `Expected ${formatPeso(Number(after.expected))}`,
       };
     case 'drawer.reopen':
       return {
