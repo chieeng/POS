@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
@@ -37,9 +38,12 @@ import {
   rulesFor,
   type DiscountRule,
 } from '@/features/discounts/rules';
+import { useFeature } from '@/features/switches/data';
 import { cartLinesFor, useCart, type CartLine } from './cart';
 import type { Slip, SoldLine } from './checkout';
 import { useCheckoutSettings } from './useCheckoutSettings';
+import { heldFor, MAX_HELD, resumeLines, useHeldSales, type HeldSale } from './held';
+import { HeldSales, HoldButton } from './HeldSales';
 import { PaymentSheet } from './PaymentSheet';
 import { cartSummary, priceCart, type Pricing } from './pricing';
 import { SaleSlip } from './SaleSlip';
@@ -56,8 +60,8 @@ const PAGE = 60;
 /**
  * Sell (POS-01, POS-02): find products by name, SKU or category and build the cart. Works
  * offline from the product list saved on this device (NFR-01, NFR-02); payment and the slip
- * too (POS-04, POS-07). No Hold yet (step 15), and no typed discounts: staff never type one
- * (POS-03); preset deals arrive later in step 9.
+ * too (POS-04, POS-07). Staff never type a discount (POS-03). Hold and Held sales show only
+ * with the Owner's Held sales switch on (POS-05).
  */
 /**
  * ATT-16: staff clock in before the first sale of the day. Until they do, Sell shows the clock
@@ -156,6 +160,45 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     return [{ product, qty: line.qty, ...(discount ? { discount } : {}) }];
   });
   const totalCents = pricing.subtotalCents - pricing.discountCents;
+
+  // POS-05: held sales, on this phone only.
+  const holding = useFeature('heldSales');
+  const heldSales = useHeldSales();
+  const held = holding ? heldFor(heldSales, user?.uid) : [];
+  const [resumeNotes, setResumeNotes] = useState<string[]>([]);
+  const holdCart = (replacing?: string) =>
+    !!user &&
+    heldSales.hold(
+      user.uid,
+      lines.flatMap((line) => {
+        const product = byId.get(line.productId);
+        return product ? [{ ...line, name: product.name, price: product.sellPrice }] : [];
+      }),
+      totalCents / 100,
+      replacing,
+    );
+  const resume = (sale: HeldSale) => {
+    if (!user) return;
+    const back = resumeLines(sale, byId);
+    const notes: string[] = [];
+    // The sale already in the cart takes the resumed one's place, so nothing is lost.
+    if (lines.length > 0 && holdCart(sale.id)) notes.push('The sale in the cart was held.');
+    else heldSales.remove(sale.id);
+    const now = priceCart(back.lines, byId, settings.discounts, settings.deals);
+    if (
+      back.lines.some(
+        (line) => (line.dealId ?? line.discountId) && !now.perLine.has(line.productId),
+      )
+    ) {
+      notes.push('A deal or discount on this sale is no longer on.');
+    }
+    if (back.leftOut.length > 0) {
+      notes.push(`Left out, no longer sold: ${back.leftOut.join(', ')}.`);
+    }
+    cart.resume(user.uid, back.lines);
+    setResumeNotes(notes);
+    setCartOpen(true);
+  };
   const cartProps = {
     lines,
     byId,
@@ -163,6 +206,18 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     pricing,
     roundCash: settings.roundCash,
     onPay: () => startPayment(),
+    notes: resumeNotes,
+    hold: holding
+      ? {
+          full: held.length >= MAX_HELD,
+          onHold: () => {
+            if (!holdCart()) return;
+            cart.clear();
+            setResumeNotes([]);
+            setCartOpen(false);
+          },
+        }
+      : null,
   };
   const startPayment = () => {
     setCartOpen(false);
@@ -209,6 +264,14 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         </div>
         {waitingIn && <ClockWaiting at={waitingIn} />}
         <DrawerBanner />
+        <HeldSales
+          held={held}
+          byId={byId}
+          discounts={settings.discounts}
+          deals={settings.deals}
+          onResume={resume}
+          onDelete={heldSales.remove}
+        />
         {chips.length > 0 && (
           <FilterChips label="Categories">
             <FilterChip selected={categoryId === null} onClick={() => changeCategory(null)}>
@@ -338,6 +401,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           settings={settings}
           onDone={(done) => {
             cart.clear();
+            setResumeNotes([]);
             setPaying(false);
             setSlip(done);
           }}
@@ -426,6 +490,8 @@ function CartContents({
   pricing,
   roundCash,
   onPay,
+  notes,
+  hold,
 }: {
   lines: CartLine[];
   byId: Map<string, Product>;
@@ -433,6 +499,10 @@ function CartContents({
   pricing: Pricing;
   roundCash: boolean;
   onPay: () => void;
+  /** POS-05: what changed on a resumed sale. */
+  notes: string[];
+  /** POS-05: null with the Held sales switch off. */
+  hold: { full: boolean; onHold: () => void } | null;
 }) {
   const { subtotalCents } = pricing;
   const summary = cartSummary(pricing, roundCash);
@@ -458,15 +528,19 @@ function CartContents({
 
   if (lines.length === 0) {
     return (
-      <p className="py-[20px] text-[14px] text-neutral-700">
-        The cart is empty. Tap a product to add it.
-      </p>
+      <>
+        <ResumeNotes notes={notes} />
+        <p className="py-[20px] text-[14px] text-neutral-700">
+          The cart is empty. Tap a product to add it.
+        </p>
+      </>
     );
   }
 
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto">
+        <ResumeNotes notes={notes} />
         {/* Round 3: flat hairline rows; each keeps −/+, Discount and remove (round 1). */}
         <ul aria-label="Cart lines" className="flex flex-col">
           {lines.map((line) => {
@@ -490,6 +564,12 @@ function CartContents({
                     </div>
                     <div className="text-[13px] text-neutral-700">
                       {formatPeso(product.sellPrice)} {weighed ? `per ${product.unit}` : 'each'}
+                      {line.wasPrice !== undefined && line.wasPrice !== product.sellPrice && (
+                        <span className="font-semibold text-warn-fg">
+                          {' '}
+                          · was {formatPeso(line.wasPrice)} when held
+                        </span>
+                      )}
                     </div>
                     {price && !inDealLine && price.amount > 0 && (
                       <div className="text-[13px] font-semibold text-accent-2-700">
@@ -691,6 +771,7 @@ function CartContents({
         >
           Pay {formatPeso(summary.totalCents / 100)}
         </Button>
+        {hold && <HoldButton {...hold} />}
       </div>
       {weighing && (
         <WeighDialog
@@ -717,6 +798,16 @@ function CartContents({
         />
       )}
     </>
+  );
+}
+
+/** POS-05: what is different from when the sale was held. */
+function ResumeNotes({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <Alert variant="warn">
+      <span>{notes.join(' ')}</span>
+    </Alert>
   );
 }
 
