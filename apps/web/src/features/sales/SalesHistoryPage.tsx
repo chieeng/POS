@@ -228,7 +228,10 @@ export function SalesHistoryPage() {
                           )
                         }
                       />
-                      <Amount value={sale.total} struck={sale.status === 'voided'} />
+                      <Amount
+                        value={sale.total}
+                        struck={sale.status === 'voided' || sale.status === 'corrected'}
+                      />
                       <SaleBadge sale={sale} />
                     </Link>
                   </li>
@@ -305,6 +308,8 @@ function SaleBadge({ sale }: { sale: HistorySale }) {
       <StatusBadge tone="pending">Returned</StatusBadge>
     ) : sale.returned === 'some' ? (
       <StatusBadge tone="pending">Part returned</StatusBadge>
+    ) : sale.correction ? (
+      <StatusBadge tone="pending">After correction</StatusBadge>
     ) : null;
   return badge && <span className="col-start-1">{badge}</span>;
 }

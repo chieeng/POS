@@ -12,7 +12,8 @@ export type RequestType =
   | 'sale_void'
   | 'sale_return'
   | 'attendance_fix'
-  | 'stock_count';
+  | 'stock_count'
+  | 'sale_correction';
 
 /** SRS 3.9: one approval request. */
 export interface ApprovalRequest {
@@ -48,6 +49,7 @@ const TYPES: RequestType[] = [
   'sale_return',
   'attendance_fix',
   'stock_count',
+  'sale_correction',
 ];
 
 const toRequest = (row: Row): ApprovalRequest => ({
@@ -227,6 +229,8 @@ export function describeApprovalError(error: unknown): string {
       return 'You already have a pending request for this product. Withdraw it first to make a new one.';
     case 'request_outdated':
       return 'This changed since the request was made, so it can only be rejected.';
+    case 'duplicate_reference':
+      return 'Its GCash or Maya reference is now on another sale. Reject it; they can ask again.';
     case 'refund_reference_required':
       return 'Type the reference of the GCash or Maya refund you sent.';
     case 'out_before_in':
@@ -234,7 +238,7 @@ export function describeApprovalError(error: unknown): string {
     case 'payroll_locked':
       return 'This day is in a finalized pay run. Reopen the pay run on the Payroll page first.';
     case 'drawer_not_open':
-      return 'This cash refund comes out of today’s drawer. Open today’s drawer first, then approve.';
+      return 'This moves cash in today’s drawer. Open today’s drawer first, then approve.';
     case 'stock_negative':
       return 'Approving this would take stock below zero. Reject it, or adjust the stock first.';
     case 'request_closed':

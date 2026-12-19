@@ -84,6 +84,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'deal.update': 'Deal changes',
   'sale.void': 'Sales voided',
   'sale.return': 'Returns and refunds',
+  'sale.correct': 'Sale corrections',
   'sale.duplicateReference': 'GCash/Maya references used twice',
   'attendance.fix': 'Attendance fixes',
   'attendance.mark': 'Days marked absent or rest',
@@ -352,6 +353,10 @@ function requestChanges(after: Json): string[] {
   switch (after.type) {
     case 'stock_count':
       return [];
+    case 'sale_correction':
+      return [
+        `${formatPeso(Number(before.total ?? 0))} → ${formatPeso(Number(changes.total ?? 0))}`,
+      ];
     case 'sale_void':
       return [`Void the sale of ${formatPeso(Number(changes.total ?? 0))}`];
     case 'sale_return':
@@ -531,9 +536,11 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             ? `asked for a return on sale ${receipt}`
             : after.type === 'attendance_fix'
               ? `asked to fix attendance (${text(after.label)})`
-              : after.type === 'stock_count'
-                ? `sent ${text(after.label)}`
-                : `requested a change to ${product}`;
+              : after.type === 'sale_correction'
+                ? `asked to correct sale ${receipt}`
+                : after.type === 'stock_count'
+                  ? `sent ${text(after.label)}`
+                  : `requested a change to ${product}`;
       const subject =
         after.type === 'sale_void'
           ? `the void of sale ${receipt}`
@@ -541,9 +548,11 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             ? `the return on sale ${receipt}`
             : after.type === 'attendance_fix'
               ? `the attendance fix (${text(after.label)})`
-              : after.type === 'stock_count'
-                ? text(after.label)
-                : `a request for ${product}`;
+              : after.type === 'sale_correction'
+                ? `the correction of sale ${receipt}`
+                : after.type === 'stock_count'
+                  ? text(after.label)
+                  : `a request for ${product}`;
       const what = {
         'approval.request': asked,
         'approval.withdraw': `withdrew ${subject}`,
@@ -711,6 +720,32 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           .filter(Boolean)
           .join(' · '),
       };
+    case 'sale.correct': {
+      const items = (Array.isArray(after.items) ? after.items : []) as Record<string, unknown>[];
+      const ewallet = (Array.isArray(after.ewallet) ? after.ewallet : []) as Record<
+        string,
+        unknown
+      >[];
+      const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
+      const cash = Number(after.cash ?? 0);
+      return {
+        icon: Wallet,
+        what: `corrected sale ${text(after.receiptNo)} by ${text(after.salesperson)}`,
+        change: [
+          `${formatPeso(Number(after.totalBefore ?? 0))} → ${formatPeso(Number(after.totalAfter ?? 0))}`,
+          ...items.map((item) => `${text(item.name)} ${qtyText(item.from)} → ${qtyText(item.to)}`),
+          cash !== 0 ? `${signed(cash)} cash, today’s drawer` : null,
+          ...ewallet.map(
+            (each) =>
+              `${signed(Number(each.amount ?? 0))} ${providerText(each.method)}${each.reference ? `, ref ${text(each.reference)}` : ''}`,
+          ),
+          after.requestId ? 'approved request' : 'by the Owner directly',
+          entry.reason ? `Reason: ${entry.reason}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'sale.duplicateReference': {
       const others = Array.isArray(after.others) ? after.others.map(text).join(', ') : '';
       return {

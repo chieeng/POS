@@ -263,6 +263,23 @@ export interface DrawerReturn {
   }[];
 }
 
+/** POS-11: a correction whose cash moved in this drawer, or one without cash on its day. */
+export interface DrawerCorrection {
+  id: string;
+  /** The original sale. */
+  receiptNo: string;
+  salesperson: string;
+  at: Date;
+  by: string;
+  reason: string;
+  totalBefore: number;
+  totalAfter: number;
+  /** Into the drawer (+) or out of it (−). */
+  cash: number;
+  ewallet: { method: 'gcash' | 'maya'; amount: number; reference: string | null }[];
+  items: { name: string; unit: string; from: number; to: number }[];
+}
+
 /** SHIFT-04: one drawer's sales, summed on the server (the Owner only). */
 export interface DrawerSales {
   count: number;
@@ -275,6 +292,9 @@ export interface DrawerSales {
   presetDiscounts: number;
   /** Cash handed back from this drawer for returns (POS-10). */
   cashRefunds: number;
+  /** Cash that corrections of sales put in (+) or took out (−) (POS-11). */
+  cashCorrections: number;
+  corrections: DrawerCorrection[];
   voids: DrawerVoid[];
   returns: DrawerReturn[];
   /** Cash is what went into the drawer; a split sale counts under each of its methods. */
@@ -292,6 +312,29 @@ const toDrawerSales = (row: Row): DrawerSales => ({
   dealDiscounts: Number(row.dealDiscounts ?? 0),
   presetDiscounts: Number(row.presetDiscounts ?? 0),
   cashRefunds: Number(row.cashRefunds ?? 0),
+  cashCorrections: Number(row.cashCorrections ?? 0),
+  corrections: ((row.corrections ?? []) as Row[]).map((c) => ({
+    id: String(c.id),
+    receiptNo: String(c.receiptNo ?? ''),
+    salesperson: String(c.salesperson ?? ''),
+    at: new Date(String(c.at)),
+    by: String(c.by ?? ''),
+    reason: String(c.reason ?? ''),
+    totalBefore: Number(c.totalBefore ?? 0),
+    totalAfter: Number(c.totalAfter ?? 0),
+    cash: Number(c.cash ?? 0),
+    ewallet: ((c.ewallet ?? []) as Row[]).map((e) => ({
+      method: e.method === 'maya' ? ('maya' as const) : ('gcash' as const),
+      amount: Number(e.amount ?? 0),
+      reference: text(e.reference),
+    })),
+    items: ((c.items ?? []) as Row[]).map((i) => ({
+      name: String(i.name ?? ''),
+      unit: String(i.unit ?? ''),
+      from: Number(i.from ?? 0),
+      to: Number(i.to ?? 0),
+    })),
+  })),
   voids: ((row.voids ?? []) as Row[]).map((v) => ({
     id: String(v.id),
     receiptNo: String(v.receiptNo ?? ''),
@@ -356,6 +399,32 @@ export const refundedBy = (sales: DrawerSales | null, method: 'gcash' | 'maya') 
       .reduce((sum, ret) => sum + ret.refund, 0) * 100,
   ) / 100;
 
+/** GCash or Maya that corrections added (+) or took off (−) on this drawer's day (POS-11). */
+export const correctedBy = (sales: DrawerSales | null, method: 'gcash' | 'maya') =>
+  Math.round(
+    (sales?.corrections ?? [])
+      .flatMap((fix) => fix.ewallet)
+      .filter((each) => each.method === method)
+      .reduce((sum, each) => sum + each.amount, 0) * 100,
+  ) / 100;
+
+const signedPeso = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
+
+/** "Chips Classic 2 → 3, Cola 0 → 1", and the money: "+₱130.00 cash", "−₱45.00 GCash, ref GC1". */
+export const correctionWords = (fix: DrawerCorrection) => ({
+  items: fix.items.map((item) => `${item.name} ${item.from} → ${item.to}`).join(', '),
+  money:
+    [
+      fix.cash !== 0 ? `${signedPeso(fix.cash)} cash` : null,
+      ...fix.ewallet.map(
+        (each) =>
+          `${signedPeso(each.amount)} ${METHOD_NAMES[each.method]}${each.reference ? `, ref ${each.reference}` : ''}`,
+      ),
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'No money moved',
+});
+
 /** The amount paid by one method, 0 when none. */
 export const paidBy = (sales: DrawerSales | null, method: 'cash' | 'gcash' | 'maya') =>
   sales?.methods.find((m) => m.method === method)?.amount ?? 0;
@@ -380,7 +449,7 @@ export function useDrawerSales(sessionId: string | undefined) {
 }
 
 /**
- * Opening + cash sales + cash in − cash out − cash refunds: what the drawer should hold, as the
+ * Opening + cash sales + cash in − cash out − cash refunds ± corrections: what the drawer should hold, as the
  * server works it out (utang payments join later).
  */
 export function expectedFrom(
@@ -388,6 +457,7 @@ export function expectedFrom(
   entries: DrawerEntryRecord[],
   cashSales = 0,
   cashRefunds = 0,
+  cashCorrections = 0,
 ) {
   const cashIn = entries.filter((e) => e.type === 'cash_in').reduce((s, e) => s + e.amount, 0);
   const cashOut = entries.filter((e) => e.type === 'cash_out').reduce((s, e) => s + e.amount, 0);
@@ -396,7 +466,8 @@ export function expectedFrom(
     cashOut,
     cashSales,
     cashRefunds,
-    expected: record.openingCash + cashSales + cashIn - cashOut - cashRefunds,
+    cashCorrections,
+    expected: record.openingCash + cashSales + cashIn - cashOut - cashRefunds + cashCorrections,
   };
 }
 
@@ -637,7 +708,13 @@ export function drawerSummary(
 ): { type: string; note: string; amount: number | null }[] {
   const expected =
     record.expectedCash ??
-    expectedFrom(record, entries, paidBy(sales, 'cash'), sales?.cashRefunds ?? 0).expected;
+    expectedFrom(
+      record,
+      entries,
+      paidBy(sales, 'cash'),
+      sales?.cashRefunds ?? 0,
+      sales?.cashCorrections ?? 0,
+    ).expected;
   const counted = record.status === 'closed' ? record.countedCash : null;
   const overShort = record.status === 'closed' ? record.overShort : null;
   const missing =
@@ -711,6 +788,30 @@ export function drawerSummary(
           ),
           amount: -ret.refund,
         })),
+        ...sales.corrections.map((fix) => {
+          const words = correctionWords(fix);
+          return {
+            type: `Corrected ${fix.receiptNo}`,
+            note: noteOf(
+              fix.salesperson,
+              `${formatPeso(fix.totalBefore)} → ${formatPeso(fix.totalAfter)}`,
+              words.items || null,
+              words.money,
+              `by ${fix.by}`,
+              `Reason: ${fix.reason}`,
+            ),
+            amount: Math.round((fix.totalAfter - fix.totalBefore) * 100) / 100,
+          };
+        }),
+        ...(sales.cashCorrections !== 0
+          ? [
+              {
+                type: 'Cash from corrections',
+                note: sales.cashCorrections > 0 ? 'Into the drawer' : 'Out of the drawer',
+                amount: sales.cashCorrections,
+              },
+            ]
+          : []),
         ...(sales.cashRefunds > 0
           ? [{ type: 'Cash refunds', note: 'Out of the drawer', amount: -sales.cashRefunds }]
           : []),

@@ -37,7 +37,8 @@ export type MovementType =
   | 'void'
   | 'return'
   | 'damaged'
-  | 'count';
+  | 'count'
+  | 'correction';
 
 export const MOVEMENT_LABELS: Record<MovementType, string> = {
   stock_in: 'Stock-in',
@@ -48,6 +49,7 @@ export const MOVEMENT_LABELS: Record<MovementType, string> = {
   return: 'Return',
   damaged: 'Damaged',
   count: 'Count',
+  correction: 'Sale corrected',
 };
 
 /** INV-06: one line of a product's stock history. */
