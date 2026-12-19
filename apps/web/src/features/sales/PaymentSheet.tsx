@@ -527,7 +527,7 @@ export function PaymentSheet({
   );
 }
 
-function AccountPicker({
+export function AccountPicker({
   provider,
   accounts,
   value,
@@ -574,7 +574,7 @@ function AccountPicker({
   );
 }
 
-function ReferenceField({
+export function ReferenceField({
   id,
   provider,
   value,

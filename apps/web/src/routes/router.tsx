@@ -29,6 +29,7 @@ import { CountDrawerPage } from '@/features/drawer/CountDrawerPage';
 import { DrawerPage } from '@/features/drawer/DrawerPage';
 import { DrawerReportPage } from '@/features/drawer/DrawerReportPage';
 import { HomePage } from '@/features/home/HomePage';
+import { CorrectSalePage } from '@/features/sales/CorrectSalePage';
 import { SaleDetailPage } from '@/features/sales/SaleDetailPage';
 import { SalesHistoryPage } from '@/features/sales/SalesHistoryPage';
 import { AttendancePage } from '@/features/attendance/AttendancePage';
@@ -127,6 +128,8 @@ export const routes: RouteObject[] = [
           { path: '/special-sales', element: <Navigate to="/sell" replace /> },
           { path: '/sales', element: <SalesHistoryPage /> },
           { path: '/sales/:saleId', element: <SaleDetailPage /> },
+          // POS-11, behind the Sale corrections switch.
+          { path: '/sales/:saleId/correct', element: <CorrectSalePage /> },
           {
             // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
             element: <RequireRole role={['special_sales', 'sales']} />,

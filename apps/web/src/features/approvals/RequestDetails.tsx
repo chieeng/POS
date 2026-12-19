@@ -1,5 +1,7 @@
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
 import { CountDetails } from '@/features/stock/CountDetails';
+import { moneyMoves, toPlan, toShownSale } from '@/features/sales/correction';
+import { CorrectionCompare, CorrectionMoney } from '@/features/sales/CorrectionCompare';
 import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
@@ -75,6 +77,16 @@ export function RequestDetails({
 
   if (request.type === 'stock_count') {
     return <CountDetails countId={request.targetId} total={Number(request.after.products ?? 0)} />;
+  }
+
+  if (request.type === 'sale_correction') {
+    const plan = toPlan(request.after);
+    return (
+      <div className="col-span-2 flex flex-col gap-[10px]">
+        <CorrectionCompare before={toShownSale(request.before)} after={plan} />
+        <CorrectionMoney moves={moneyMoves(plan, request.after.methodFixed === true)} />
+      </div>
+    );
   }
 
   if (request.type === 'attendance_fix') {
