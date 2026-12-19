@@ -12,6 +12,7 @@ import { SuppliersPage } from '@/features/catalog/SuppliersPage';
 import { BackupsPage } from '@/features/backups/BackupsPage';
 import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
 import { FeaturesPage } from '@/features/switches/FeaturesPage';
+import { PayHistoryPage } from '@/features/payroll/PayHistoryPage';
 import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { PayRunPage } from '@/features/payroll/PayRuns';
 import { MyPayslipsPage, PayslipPage } from '@/features/payroll/Payslips';
@@ -61,6 +62,7 @@ export const routes: RouteObject[] = [
               // PAY-01 to PAY-09, behind the Payroll switch (the owner, Dec 6, 2026).
               { path: '/payroll', element: <PayrollPage /> },
               { path: '/payroll/runs/:runId', element: <PayRunPage /> },
+              { path: '/payroll/history', element: <PayHistoryPage /> },
               // SHIFT-04: the Owner's daily drawer report.
               { path: '/drawer/report', element: <DrawerReportPage /> },
               {

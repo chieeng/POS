@@ -96,6 +96,36 @@ beforeEach(() => {
   });
 });
 
+describe('what is still owed, and people who left (the Dec 19, 2026 review)', () => {
+  it('shows what is still owed, offers no Cancel once part was paid, and moves settled ones away', async () => {
+    const advance = db.advances[0];
+    db.advances = [advance!, { ...advance, id: 'a3', amount: '80.00', note: 'Load' }];
+    db.rpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        data:
+          fn === 'advance_balances'
+            ? [
+                { id: 'a1', left_amount: '500.00' },
+                { id: 'a3', left_amount: '0.00' },
+              ]
+            : null,
+        error: null,
+      }),
+    );
+    render(withBranch(true));
+    expect(await screen.findByText('Still owed ₱500.00')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Cancel/ })).toBeNull();
+    expect(screen.getByText('Paid back (1)')).toBeInTheDocument();
+  });
+
+  it('lists former staff so their last days can be paid', async () => {
+    render(withBranch(true));
+    expect(await screen.findByText('Former staff (1)')).toBeInTheDocument();
+    expect(screen.getByText('Former One')).toBeInTheDocument();
+    expect(screen.getByLabelText("Set Former One's daily rate")).toBeInTheDocument();
+  });
+});
+
 describe('Payroll switch (PAY-01 to PAY-09)', () => {
   it('shows nothing of payroll while the switch is off', () => {
     render(withBranch(false));
@@ -118,15 +148,17 @@ describe('Payroll switch (PAY-01 to PAY-09)', () => {
 });
 
 describe('daily rates (ATT-10)', () => {
-  it('lists active Sales and Special Sales with their rate, never the Owner or former staff', async () => {
+  it('lists active Sales and Special Sales with their rate, never the Owner; former staff apart', async () => {
     render(withBranch(true));
     const rates = await screen.findByRole('region', { name: 'Daily rates' });
     expect(within(rates).getByText('Test Two')).toBeInTheDocument();
     expect(within(rates).getByText('₱500.00 a day')).toBeInTheDocument();
     expect(within(rates).getByText('Test Special 5')).toBeInTheDocument();
-    expect(within(rates).getByText('No rate yet')).toBeInTheDocument();
+    const [active, former] = within(rates).getAllByRole('list') as [HTMLElement, HTMLElement];
+    expect(within(active).getByText('No rate yet')).toBeInTheDocument();
     expect(within(rates).queryByText('Rosario')).not.toBeInTheDocument();
-    expect(within(rates).queryByText('Former One')).not.toBeInTheDocument();
+    expect(within(active).queryByText('Former One')).not.toBeInTheDocument();
+    expect(within(former).getByText('Former One')).toBeInTheDocument();
   });
 
   it('sets a rate to the centavo', async () => {
@@ -156,7 +188,7 @@ describe('daily rates (ATT-10)', () => {
     await user.type(input, '500.005');
     await user.click(screen.getByRole('button', { name: 'Save rate' }));
     expect(screen.getByText('Enter the daily rate, for example 500.')).toBeInTheDocument();
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalledWith('set_daily_rate', expect.anything());
   });
 });
 
@@ -185,7 +217,7 @@ describe('cash advances (PAY-04)', () => {
     expect(
       screen.getByText('Enter how much comes off each pay run: more than ₱0, at most the advance.'),
     ).toBeInTheDocument();
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalledWith('add_cash_advance', expect.anything());
 
     await user.clear(screen.getByLabelText('Each pay run'));
     await user.type(screen.getByLabelText('Each pay run'), '500');
@@ -210,7 +242,7 @@ describe('cash advances (PAY-04)', () => {
     await user.type(screen.getByLabelText('Amount'), '300');
     await user.click(screen.getByRole('button', { name: 'Save advance' }));
     expect(screen.getByText('Add a note: what was it for?')).toBeInTheDocument();
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalledWith('add_cash_advance', expect.anything());
   });
 
   it('cancels an advance with a reason', async () => {
