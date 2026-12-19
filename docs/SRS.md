@@ -131,7 +131,7 @@ Requirements are numbered by module. Priority: **M** = must have for launch, **S
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | CRED-01 | Manage credit customers: name, phone, address, credit limit, active flag. | M |
-| CRED-02 | A credit sale needs a selected customer; sales beyond the credit limit need a Owner approval. (The owner's decisions, Dec 7, 2026:) Sales and Special Sales may sell on credit within the customer's limit; the Owner sets every limit (₱0 until set); a sale may be paid part cash, part utang; no due dates, interest or penalties; customers belong to one store. | M |
+| CRED-02 | A credit sale needs a selected customer; sales beyond the credit limit need a Owner approval. (The owner's decisions, Dec 7, 2026:) Sales and Special Sales may sell on credit within the customer's limit; the Owner sets every limit (₱0 until set); a sale may be paid part cash, part utang; no due dates, interest or penalties; customers belong to one store. A utang sale needs internet. When it gets no answer, the same items can't be sold another way until the app knows whether the first try was saved (Dec 19, 2026). | M |
 | CRED-03 | Record payments against a customer's balance (cash, GCash, Maya), with an on-screen acknowledgment. (The owner's decision, Dec 7, 2026:) cash payments go into today's open drawer; GCash and Maya payments carry a typed reference and are not in a drawer. | M |
 | CRED-04 | Each customer has a ledger of charges and payments with a running balance. | M |
 | CRED-05 | Aging report: balances grouped by 0–30, 31–60, 61–90 and 90+ days. | S |
