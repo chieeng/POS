@@ -17,6 +17,7 @@ import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { PayRunPage } from '@/features/payroll/PayRuns';
 import { MyPayslipsPage, PayslipPage } from '@/features/payroll/Payslips';
 import { ReportsPage } from '@/features/reports/ReportsPage';
+import { CountPage } from '@/features/stock/CountPage';
 import { NewStockInPage } from '@/features/stock/NewStockInPage';
 import { StockInListPage } from '@/features/stock/StockInListPage';
 import { StockReceiptPage } from '@/features/stock/StockReceiptPage';
@@ -104,6 +105,8 @@ export const routes: RouteObject[] = [
                   { path: 'new', element: <AddProductPage /> },
                   { path: 'categories', element: <CategoriesPage /> },
                   { path: 'suppliers', element: <SuppliersPage /> },
+                  // INV-07, behind the Physical count switch.
+                  { path: 'count', element: <CountPage /> },
                 ],
               },
               { path: ':productId', element: <ProductDetailPage /> },

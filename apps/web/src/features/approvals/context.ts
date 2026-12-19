@@ -41,6 +41,9 @@ export function useRequestContext() {
             to: '/attendance',
           };
         }
+        if (request.type === 'stock_count') {
+          return { label: 'Physical count', to: '/products/count' };
+        }
         if (request.type === 'sale_return') {
           return {
             label: `Return · ${String(request.after.receiptNo ?? '')}`,

@@ -63,6 +63,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'stock.in': 'Stock-ins',
   'stock.adjust': 'Stock adjustments',
   'stock.correct': 'Stock-in corrections',
+  'stock.count': 'Physical counts',
   'approval.request': 'Change requests',
   'approval.withdraw': 'Requests withdrawn',
   'approval.approve': 'Requests approved',
@@ -349,6 +350,8 @@ function requestChanges(after: Json): string[] {
   const before = asObject(after.before);
   const names = asObject(after.names);
   switch (after.type) {
+    case 'stock_count':
+      return [];
     case 'sale_void':
       return [`Void the sale of ${formatPeso(Number(changes.total ?? 0))}`];
     case 'sale_return':
@@ -500,6 +503,20 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           .join(' · '),
       };
     }
+    case 'stock.count': {
+      const items = (Array.isArray(after.items) ? after.items : []) as Record<string, unknown>[];
+      return {
+        icon: PackagePlus,
+        what: `corrected the stock from ${text(after.by)}’s count of ${plural(after.products, 'product')}`,
+        change: [
+          ...items.map((item) => `${text(item.name)} ${signedQty(Number(item.qty))}`),
+          items.length === 0 ? 'Nothing was different' : null,
+          entry.reason,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'approval.request':
     case 'approval.withdraw':
     case 'approval.approve':
@@ -514,7 +531,9 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             ? `asked for a return on sale ${receipt}`
             : after.type === 'attendance_fix'
               ? `asked to fix attendance (${text(after.label)})`
-              : `requested a change to ${product}`;
+              : after.type === 'stock_count'
+                ? `sent ${text(after.label)}`
+                : `requested a change to ${product}`;
       const subject =
         after.type === 'sale_void'
           ? `the void of sale ${receipt}`
@@ -522,7 +541,9 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             ? `the return on sale ${receipt}`
             : after.type === 'attendance_fix'
               ? `the attendance fix (${text(after.label)})`
-              : `a request for ${product}`;
+              : after.type === 'stock_count'
+                ? text(after.label)
+                : `a request for ${product}`;
       const what = {
         'approval.request': asked,
         'approval.withdraw': `withdrew ${subject}`,
