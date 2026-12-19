@@ -1,13 +1,27 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BranchContext, type BranchSettings } from '@/features/store/data';
+import { BranchContext, useBranchQuery, type BranchSettings } from '@/features/store/data';
 import { FeaturesPage } from './FeaturesPage';
 import { FEATURE_KEYS, FEATURES, toFeatures } from './keys';
 
 const rpc = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc } }));
+const server = vi.hoisted(() => ({ features: {} as Record<string, boolean> }));
+vi.mock('@/lib/supabase', () => {
+  // A live feed that connects and never sends a change.
+  const channel = { on: () => channel, subscribe: () => channel };
+  const query = {
+    select: () => query,
+    eq: () => query,
+    limit: () =>
+      Promise.resolve({ data: [{ id: 'main', features: { ...server.features } }], error: null }),
+  };
+  return {
+    env: {},
+    supabase: { rpc, from: () => query, channel: () => channel, removeChannel: vi.fn() },
+  };
+});
 vi.mock('@/lib/device', () => ({ getDeviceTag: () => 'A1B2' }));
 
 const branch = (features: BranchSettings['features'] = {}) =>
@@ -51,6 +65,26 @@ describe('feature switches (the owner, Nov 29, 2026)', () => {
       p_on: true,
       p_device_tag: 'A1B2',
     });
+  });
+
+  it('moves the switch as soon as the save succeeds, even when the live feed is silent', async () => {
+    server.features = {};
+    rpc.mockImplementation(() => {
+      server.features = { reports: true };
+      return Promise.resolve({ data: {}, error: null });
+    });
+    function Live() {
+      return (
+        <BranchContext.Provider value={useBranchQuery('main')}>
+          <MemoryRouter>
+            <FeaturesPage />
+          </MemoryRouter>
+        </BranchContext.Provider>
+      );
+    }
+    render(<Live />);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Reports' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Reports' })).toBeChecked());
   });
 
   it('shows what is on, and says when a change did not save', async () => {

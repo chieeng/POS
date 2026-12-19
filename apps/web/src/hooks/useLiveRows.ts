@@ -83,6 +83,7 @@ export function useLiveRows<T>({
     let run = 0;
     let loading = false;
     let changedWhileLoading = false;
+    let resyncWhileLoading = false;
     // The server's list has arrived; the saved copy may no longer replace it.
     let fresh = false;
     let savedAt: Date | null = null;
@@ -97,8 +98,9 @@ export function useLiveRows<T>({
     };
     const failed = () => {
       if (cancelled) return;
-      // Offline with a saved copy: keep showing it, with its date.
-      if (savedAt) show();
+      // Offline with a saved copy: keep showing it, with its date. A reload that fails (a phone
+      // just woken up) keeps the list it already has.
+      if (savedAt || fresh) show();
       else setState({ data: [], loading: false, error: true });
     };
     const refresh = () => {
@@ -117,12 +119,22 @@ export function useLiveRows<T>({
           savedAt = null;
           show();
           void saved?.replace(entries.map((entry) => entry.item));
+          if (resyncWhileLoading) {
+            resyncWhileLoading = false;
+            refresh();
+          }
         },
         () => {
           if (mine === run) loading = false;
           failed();
         },
       );
+    };
+
+    // The first list shows as soon as it arrives; a resync asked for meanwhile follows it.
+    const resync = () => {
+      if (loading) resyncWhileLoading = true;
+      else refresh();
     };
 
     const applyChange = (change: Change) => {
@@ -157,7 +169,7 @@ export function useLiveRows<T>({
     }
     refresh();
     const stop = live
-      ? watchTable(table, filter, { change: applyChange, resync: refresh })
+      ? watchTable(table, filter, { change: applyChange, resync })
       : () => undefined;
     return () => {
       cancelled = true;
