@@ -3,8 +3,10 @@ import { useLocation } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { OpenMore } from '@/components/ui/open-more';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { manilaDay } from '@/features/attendance/clock';
@@ -27,8 +29,8 @@ import {
 } from './data';
 import { PayRunsCard } from './PayRuns';
 
-const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+const flat = 'flex flex-col gap-[8px]';
+const heading = 'font-heading text-[16px] leading-[1.3]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
 
@@ -121,7 +123,7 @@ function PayrollOn() {
   const failed = users.error || rates.error || advances.error;
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[22px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Payroll</PageTitle>
       {failed && (
         <PageNotice variant="danger">Could not load payroll. Check the connection.</PageNotice>
@@ -130,11 +132,10 @@ function PayrollOn() {
 
       <PayRunsCard />
 
-      <section className={card} aria-labelledby="rates-heading">
+      <section className={flat} aria-labelledby="rates-heading">
         <h2 id="rates-heading" className={heading}>
-          Daily rates
+          Daily rates <InfoTip label="About daily rates">Only you see these.</InfoTip>
         </h2>
-        <p className="text-[13px] text-neutral-700">Only you see these.</p>
         {users.loading || rates.loading ? (
           <p className="text-neutral-700">Loading…</p>
         ) : staff.length === 0 ? (
@@ -143,41 +144,39 @@ function PayrollOn() {
           <RateList people={staff} rateOf={rateOf} onEdit={editRate} />
         )}
         {former.length > 0 && !users.loading && !rates.loading && (
-          <details>
-            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
-              Former staff ({former.length})
-            </summary>
+          <OpenMore title={`Former staff (${former.length})`}>
             <RateList people={former} rateOf={rateOf} onEdit={editRate} />
-          </details>
+          </OpenMore>
         )}
       </section>
 
-      <section className={card} aria-labelledby="advances-heading">
+      <section className={flat} aria-labelledby="advances-heading">
         <div className="flex items-center gap-[10px]">
           <h2 id="advances-heading" className={`${heading} flex-1`}>
-            Cash advances (vale)
+            Cash advances (vale){' '}
+            <InfoTip label="About cash advances">
+              Each advance comes off the next pay runs: all at once, or a set amount each run.
+            </InfoTip>
           </h2>
           <Button
             variant="secondary"
             size="md"
+            aria-label="Add advance"
             disabled={staff.length === 0}
             onClick={() => {
               setDone(null);
               setEditing({ kind: 'advance' });
             }}
           >
-            Add advance
+            Add
           </Button>
         </div>
-        <p className="text-[13px] text-neutral-700">
-          Each advance comes off the next pay runs: all at once, or a set amount each run.
-        </p>
         {advances.loading ? (
           <p className="text-neutral-700">Loading…</p>
         ) : open.length === 0 ? (
           <p className="text-neutral-700">No open advances.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-divider">
+          <ul className="flex flex-col divide-y divide-divider border-y border-divider">
             {open.map((advance) => {
               const name = names.get(advance.userId) ?? 'Former staff';
               return (
@@ -218,10 +217,7 @@ function PayrollOn() {
           </ul>
         )}
         {paidBack.length > 0 && (
-          <details>
-            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
-              Paid back ({paidBack.length})
-            </summary>
+          <OpenMore title={`Paid back (${paidBack.length})`}>
             <ul className="flex flex-col gap-[8px]">
               {paidBack.map((advance) => (
                 <li key={advance.id} className="text-[13px] text-neutral-700">
@@ -230,13 +226,10 @@ function PayrollOn() {
                 </li>
               ))}
             </ul>
-          </details>
+          </OpenMore>
         )}
         {cancelled.length > 0 && (
-          <details>
-            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
-              Cancelled ({cancelled.length})
-            </summary>
+          <OpenMore title={`Cancelled (${cancelled.length})`}>
             <ul className="flex flex-col gap-[8px]">
               {cancelled.map((advance) => (
                 <li key={advance.id} className="text-[13px] text-neutral-700">
@@ -245,7 +238,7 @@ function PayrollOn() {
                 </li>
               ))}
             </ul>
-          </details>
+          </OpenMore>
         )}
       </section>
 
@@ -288,18 +281,20 @@ function RateList({
   onEdit: (user: UserRecord, current: number | null) => void;
 }) {
   return (
-    <ul className="flex flex-col divide-y divide-divider">
+    <ul className="flex flex-col divide-y divide-divider border-y border-divider">
       {people.map((user) => {
         const rate = rateOf.get(user.uid) ?? null;
         return (
           <li key={user.uid} className="flex min-h-[56px] items-center gap-[10px] py-[6px]">
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{user.displayName}</p>
-              <p className="text-[13px] text-neutral-700">{ROLE_LABELS[user.role]}</p>
+              <p className="font-semibold [overflow-wrap:anywhere]">{user.displayName}</p>
+              <p className="text-[13px] text-neutral-700">
+                {ROLE_LABELS[user.role]} ·{' '}
+                <span className={rate === null ? 'font-bold text-warn-fg' : 'font-bold text-text'}>
+                  {rate === null ? 'No rate yet' : `${formatPeso(rate)} a day`}
+                </span>
+              </p>
             </div>
-            <p className={rate === null ? 'text-[14px] text-warn-fg' : 'font-heading text-[17px]'}>
-              {rate === null ? 'No rate yet' : `${formatPeso(rate)} a day`}
-            </p>
             <Button
               variant="secondary"
               size="md"

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
@@ -42,10 +43,12 @@ import {
   undoPayslipPaid,
 } from './data';
 
-const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
+/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
+const card =
+  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+const heading = 'font-heading text-[16px] leading-[1.3]';
 const grey = 'text-[13.5px] text-neutral-700';
 
 /**
@@ -82,14 +85,14 @@ export function PayRunsCard() {
           {draft && (
             <Link
               to={`/payroll/runs/${draft.id}`}
-              className="flex min-h-[56px] items-center gap-[10px] rounded-[16px] bg-bg px-[14px] py-[10px] text-text no-underline"
+              className="flex min-h-[56px] items-center gap-[10px] rounded-[12px] bg-bg px-[14px] py-[10px] text-text no-underline"
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">
                   Draft · {periodText(draft.periodStart, draft.periodEnd)}
                 </span>
                 <span className="block text-[13px] text-neutral-700">
-                  Not finalized yet. Open it to check each payslip.
+                  Check each payslip, then finalize it.
                 </span>
               </span>
               <span aria-hidden className="text-[20px]">
@@ -105,7 +108,7 @@ export function PayRunsCard() {
           {last && (
             <Link
               to="/payroll/history"
-              className="inline-flex min-h-11 items-center self-start rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
+              className="inline-flex min-h-11 items-center self-start rounded-[12px] border border-divider px-4 font-semibold text-[14px] text-text no-underline hover:bg-text/7"
             >
               Pay history
             </Link>
@@ -398,11 +401,11 @@ function PayRunView({ runId }: { runId: string }) {
       </PageTitle>
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <section className={card} aria-label="Totals">
-        <h2 className="text-[17px] font-semibold">{period}</h2>
+        <h2 className="font-body text-[15px] font-semibold">{period}</h2>
         <p className="text-[14px] text-neutral-700">
           {plural(slips.data.length, 'person', 'people')} · net total
         </p>
-        <p className="font-heading text-[28px]">{netText(total)}</p>
+        <p className="font-heading text-[34px] leading-[1.15] tabular-nums">{netText(total)}</p>
         {draft ? (
           <div className="flex flex-wrap gap-[8px]">
             <Button
@@ -450,7 +453,10 @@ function PayRunView({ runId }: { runId: string }) {
       </section>
 
       {draft && warnings.length > 0 && (
-        <section className={card} aria-labelledby="warnings-heading">
+        <section
+          className="flex flex-col gap-[8px] rounded-[12px] bg-warn-bg p-[14px]"
+          aria-labelledby="warnings-heading"
+        >
           <h2 id="warnings-heading" className={heading}>
             Before you finalize
           </h2>
@@ -467,7 +473,10 @@ function PayRunView({ runId }: { runId: string }) {
       ) : slips.data.length === 0 ? (
         <p className="text-neutral-700">No staff in this pay run.</p>
       ) : (
-        <ul className="flex flex-col gap-[10px]" aria-label="Payslips">
+        <ul
+          className="flex flex-col divide-y divide-divider border-y border-divider"
+          aria-label="Payslips"
+        >
           {slips.data.map((slip) => (
             <PayslipCard
               key={slip.id}
@@ -706,9 +715,12 @@ function PayslipCard({
     </li>
   );
   return (
-    <li className={card} aria-label={`${slip.userName}, net ${netText(slip.net)}`}>
+    <li
+      className="flex flex-col gap-[8px] py-[14px]"
+      aria-label={`${slip.userName}, net ${netText(slip.net)}`}
+    >
       <div className="flex items-baseline gap-[10px]">
-        <p className="min-w-0 flex-1 truncate font-semibold">{slip.userName}</p>
+        <p className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{slip.userName}</p>
         <p className={`font-heading text-[20px] ${slip.net < 0 ? 'text-danger-fg' : ''}`}>
           {netText(slip.net)}
         </p>
@@ -764,13 +776,13 @@ function PayslipCard({
           <div className="flex flex-wrap gap-[8px]">
             <Link
               to={`/payslips/${slip.id}`}
-              className="inline-flex min-h-11 items-center rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
+              className="inline-flex min-h-11 items-center rounded-[12px] border border-divider px-4 font-semibold text-[14px] text-text no-underline hover:bg-text/7"
             >
               Open payslip
             </Link>
             {slip.paidOn === null ? (
               slip.net > 0 && (
-                <Button size="md" disabled={busy} onClick={() => onPaid(false)}>
+                <Button variant="secondary" size="md" disabled={busy} onClick={() => onPaid(false)}>
                   Mark paid
                 </Button>
               )
