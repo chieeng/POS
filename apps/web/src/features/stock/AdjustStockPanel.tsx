@@ -108,7 +108,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
     return (
       <section
         aria-label="Your adjustment request"
-        className="flex flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[14px] md:px-[22px]"
+        className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[18px] py-[14px] md:px-[22px]"
       >
         <p className="text-[15px]">
           <b>Your adjustment request is waiting for the Owner:</b>{' '}
@@ -172,7 +172,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
       onSubmit={(event) => void submit(event)}
       noValidate
       aria-label={isOwner ? 'Adjust stock' : 'Request an adjustment'}
-      className="flex flex-col gap-[12px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
+      className="flex flex-col gap-[12px] rounded-[12px] bg-surface px-[18px] py-[16px] md:px-[22px]"
     >
       <h2 className="text-[18px]">{isOwner ? 'Adjust stock' : 'Request an adjustment'}</h2>
       <p className="text-[13.5px] text-neutral-700">
