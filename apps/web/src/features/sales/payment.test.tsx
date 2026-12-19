@@ -391,6 +391,17 @@ describe('split (POS-04)', () => {
   });
 });
 
+const THREE_FOR_100: DealRule = {
+  id: 'q1',
+  name: 'Chips 3 for ₱100',
+  kind: 'quantity',
+  price: 100,
+  setSize: 3,
+  productIds: ['p1'],
+  qtys: [],
+  active: true,
+};
+
 describe('preset discounts (POS-03)', () => {
   const SUKI: DiscountRule = {
     id: 'd1',
@@ -486,6 +497,48 @@ describe('preset discounts (POS-03)', () => {
     expect(slip.getByText('Total').nextSibling).toHaveTextContent('₱122.00');
     // Exact cash: the big text says "No change", where staff look for the change (Nov 29).
     expect(screen.getByText('No change')).toBeInTheDocument();
+  });
+
+  // The review of Dec 19, 2026 (A1): GCash and Maya asked for the price before the discount.
+  test.each([
+    ['GCash', 'gcash', 'online', 'discount', 121.5, 13.5],
+    ['GCash', 'gcash', 'offline', 'discount', 121.5, 13.5],
+    ['Maya', 'maya', 'online', 'discount', 121.5, 13.5],
+    ['Maya', 'maya', 'offline', 'discount', 121.5, 13.5],
+    ['GCash', 'gcash', 'online', 'deal', 100, 35],
+    ['GCash', 'gcash', 'offline', 'deal', 100, 35],
+    ['Maya', 'maya', 'online', 'deal', 100, 35],
+    ['Maya', 'maya', 'offline', 'deal', 100, 35],
+  ] as const)('%s (%s) %s with a %s asks for what is due after it', async (...row) => {
+    const [label, method, connection, kind, due, off] = row;
+    setOnline(connection === 'online');
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    act(() => useCart.getState().setQty('p1', 3));
+    if (kind === 'discount') {
+      state.discounts = [SUKI];
+      act(() => useCart.getState().setDiscount('p1', 'd1'));
+    } else {
+      state.deals = [THREE_FOR_100];
+      act(() => useCart.getState().applyDeal('q1', ['p1']));
+    }
+    const user = renderSell();
+    await user.click(await screen.findByRole('button', { name: `Pay ₱${due.toFixed(2)}` }));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getByRole('radio', { name: label }));
+    expect(sheet.getByLabelText(`Total to pay ₱${due.toFixed(2)}`)).toBeInTheDocument();
+    expect(sheet.getByText(`${label} amount`).nextSibling).toHaveTextContent(`₱${due.toFixed(2)}`);
+    await user.type(sheet.getByLabelText(/reference no/), '1012345678');
+    await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
+    await screen.findByRole('article', { name: /^Slip TT-/ });
+    const sent =
+      connection === 'online'
+        ? vi.mocked(completeSale).mock.calls[0]![0]
+        : vi.mocked(addToOutbox).mock.calls[0]![0].payload;
+    expect(sent).toMatchObject({
+      total: due,
+      lines: [{ product_id: 'p1', qty: 3, unit_price: 45, discount: off }],
+      payments: [{ method, amount: due, reference: '1012345678' }],
+    });
   });
 
   test('VAT is of what the customer pays for the goods, after the discount', async () => {

@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { QueryState } from '@/hooks/useLiveRows';
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
+import { reloadTable } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { toFeatures, type FeatureKey } from '@/features/switches/keys';
 
@@ -159,6 +160,7 @@ export async function updateBranchSettings(changes: BranchChanges): Promise<void
     p_device_tag: getDeviceTag(),
   });
   if (error) throw error;
+  reloadTable('branches');
 }
 
 export function describeSaveError(error: unknown): string {

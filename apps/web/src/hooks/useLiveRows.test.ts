@@ -1,5 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  CONFIRM_WAIT_MS,
+  FALLBACK_RELOAD_MS,
+  PRODUCTS_RETURN_RELOAD_MS,
+  reloadTable,
+} from '@/lib/realtime';
 import { useLiveRows } from './useLiveRows';
 
 type Row = Record<string, unknown>;
@@ -12,6 +18,7 @@ const realtime = vi.hoisted(() => ({
     config: Row;
     onChange: ChangeHandler;
     onStatus: StatusHandler;
+    onSystem: ChangeHandler;
     removed: boolean;
   }[],
 }));
@@ -24,11 +31,16 @@ vi.mock('@/lib/supabase', () => ({
         config: {} as Row,
         onChange: (() => undefined) as ChangeHandler,
         onStatus: (() => undefined) as StatusHandler,
+        onSystem: (() => undefined) as ChangeHandler,
         removed: false,
       };
       realtime.channels.push(entry);
       const channel = {
-        on: (_type: string, config: Row, handler: ChangeHandler) => {
+        on: (type: string, config: Row, handler: ChangeHandler) => {
+          if (type === 'system') {
+            entry.onSystem = handler;
+            return channel;
+          }
           entry.config = config;
           entry.onChange = handler;
           return channel;
@@ -108,11 +120,16 @@ describe('useLiveRows with apply (SRS 7.1)', () => {
     const { load, hook } = setup([{ id: 'b', name: 'Bread' }], { apply: true });
     await waitFor(() => expect(hook.result.current.loading).toBe(false));
     const channel = feed();
-    act(() => channel.onStatus('SUBSCRIBED'));
-    expect(load).toHaveBeenCalledTimes(1);
+    const join = () => {
+      act(() => channel.onStatus('SUBSCRIBED'));
+      act(() => channel.onSystem({ extension: 'postgres_changes', status: 'ok' }));
+    };
+    join();
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
     act(() => channel.onStatus('CHANNEL_ERROR'));
-    act(() => channel.onStatus('SUBSCRIBED'));
-    expect(load).toHaveBeenCalledTimes(2);
+    join();
+    expect(load).toHaveBeenCalledTimes(3);
   });
 
   it('loads once more when a change arrives while the list is loading', async () => {
@@ -220,5 +237,110 @@ describe('useLiveRows with a saved copy (NFR-02)', () => {
     expect(cache.put).toHaveBeenCalledWith({ id: 'b', name: 'Bun' });
     act(() => feed().onChange({ eventType: 'DELETE', new: {}, old: { id: 'b' } }));
     expect(cache.remove).toHaveBeenCalledWith('b');
+  });
+});
+
+describe('changes the live feed missed (found Dec 14, 2026)', () => {
+  const receiving = () =>
+    act(() => {
+      feed().onStatus('SUBSCRIBED');
+      feed().onSystem({ extension: 'postgres_changes', status: 'ok' });
+    });
+  const names = (hook: ReturnType<typeof setup>['hook']) =>
+    hook.result.current.data.map((item) => item.name);
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows a change made between the first load and the feed starting', async () => {
+    const rows = [{ id: 'b', name: 'Bread' }];
+    const { load, hook } = setup(rows, { apply: true });
+    await advance(0);
+    rows[0] = { id: 'b', name: 'Bun' };
+    receiving();
+    await advance(0);
+    expect(names(hook)).toEqual(['Bun']);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    // Later confirmations (the token is renewed every hour) don't load anything.
+    act(() => feed().onSystem({ extension: 'postgres_changes', status: 'ok' }));
+    await advance(0);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a missed change when the app comes back to the front, or back online', async () => {
+    const rows = [{ id: 'b', name: 'Bread' }];
+    const { load, hook } = setup(rows, { apply: true });
+    receiving();
+    await advance(0);
+    const before = load.mock.calls.length;
+
+    // Straight back: nothing to load yet.
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(load).toHaveBeenCalledTimes(before);
+
+    await advance(PRODUCTS_RETURN_RELOAD_MS);
+    rows[0] = { id: 'b', name: 'Bun' };
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await advance(0);
+    expect(names(hook)).toEqual(['Bun']);
+
+    await advance(PRODUCTS_RETURN_RELOAD_MS);
+    rows[0] = { id: 'b', name: 'Bagel' };
+    act(() => void window.dispatchEvent(new Event('online')));
+    await advance(0);
+    expect(names(hook)).toEqual(['Bagel']);
+  });
+
+  it('loads every few minutes only while the feed is not receiving', async () => {
+    const { load } = setup([{ id: 'b', name: 'Bread' }], { apply: true });
+    receiving();
+    await advance(0);
+    const before = load.mock.calls.length;
+    await advance(FALLBACK_RELOAD_MS * 2);
+    expect(load).toHaveBeenCalledTimes(before);
+
+    act(() => feed().onStatus('CHANNEL_ERROR'));
+    await advance(FALLBACK_RELOAD_MS);
+    expect(load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('loads anyway when the server never confirms the feed', async () => {
+    const { load } = setup([{ id: 'b', name: 'Bread' }], { apply: true });
+    await advance(0);
+    act(() => feed().onStatus('SUBSCRIBED'));
+    await advance(CONFIRM_WAIT_MS);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the list when loading it again fails', async () => {
+    const { load, hook } = setup([{ id: 'b', name: 'Bread' }], { apply: true });
+    await advance(PRODUCTS_RETURN_RELOAD_MS);
+    load.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')));
+    act(() => void window.dispatchEvent(new Event('online')));
+    await advance(0);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.error).toBe(false);
+    expect(names(hook)).toEqual(['Bread']);
+  });
+
+  it('loads a table again after this device saved to it', async () => {
+    const rows = [{ id: 'b', name: 'Bread' }];
+    const { load, hook } = setup(rows, { apply: true });
+    await advance(0);
+    act(() => reloadTable('branches'));
+    expect(load).toHaveBeenCalledTimes(1);
+    rows[0] = { id: 'b', name: 'Bun' };
+    act(() => reloadTable('products'));
+    await advance(0);
+    expect(names(hook)).toEqual(['Bun']);
   });
 });
