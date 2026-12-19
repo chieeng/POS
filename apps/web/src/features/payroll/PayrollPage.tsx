@@ -24,6 +24,7 @@ import {
   usePayRates,
   type CashAdvance,
 } from './data';
+import { PayRunsCard } from './PayRuns';
 
 const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
 const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
@@ -103,6 +104,8 @@ function PayrollOn() {
           {done}
         </p>
       )}
+
+      <PayRunsCard />
 
       <section className={card} aria-labelledby="rates-heading">
         <h2 id="rates-heading" className={heading}>

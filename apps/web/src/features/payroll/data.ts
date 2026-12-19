@@ -1,5 +1,6 @@
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
+import { formatPeso } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 
 /** ATT-10: one daily rate per staff member. Read by the Owner only (Row Level Security). */
@@ -123,7 +124,15 @@ export function describePayrollError(error: unknown): string {
     case 'already_cancelled':
       return 'This advance was already cancelled.';
     case 'invalid_input':
-      return 'Check the amounts, the date and the note.';
+      return 'Check the amounts, the dates and the note.';
+    case 'draft_exists':
+      return 'There is already a draft pay run. Finish or delete it first.';
+    case 'overlaps_finalized':
+      return 'These days are already in a finalized pay run. Start after its last day.';
+    case 'run_finalized':
+      return 'This pay run is finalized and can’t be changed here.';
+    case 'already_deducted':
+      return 'Part of this advance was already taken off a finalized payslip, so it can’t be cancelled.';
     default:
       return 'Could not save. Check the connection and try again.';
   }
@@ -137,3 +146,178 @@ export const dayText = (day: string) =>
     year: 'numeric',
     timeZone: 'Asia/Manila',
   });
+
+// ---- Pay runs (part 2: PAY-01, PAY-02) ------------------------------------------------------------
+
+export interface PayRun {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  status: 'draft' | 'finalized';
+  calculatedAt: Date | null;
+  finalizedAt: Date | null;
+}
+
+export interface PayslipLine {
+  id: string;
+  kind: 'addition' | 'deduction';
+  category: 'bonus' | 'allowance' | 'holiday' | 'advance' | 'shortage' | 'other';
+  amount: number;
+  note: string | null;
+  advanceId: string | null;
+}
+
+export interface Payslip {
+  id: string;
+  userId: string;
+  userName: string;
+  role: 'sales' | 'special_sales';
+  dailyRate: number | null;
+  wholeDays: number;
+  halfDays: number;
+  dayCredit: number;
+  openDays: number;
+  lateDays: number;
+  lateMinutes: number;
+  overtimeMinutes: number;
+  gross: number;
+  lateDeduction: number;
+  additions: number;
+  deductions: number;
+  net: number;
+  lines: PayslipLine[];
+}
+
+const toRun = (row: Row): PayRun => ({
+  id: String(row.id ?? ''),
+  periodStart: String(row.period_start ?? ''),
+  periodEnd: String(row.period_end ?? ''),
+  status: row.status === 'finalized' ? 'finalized' : 'draft',
+  calculatedAt: toDate(row.calculated_at),
+  finalizedAt: toDate(row.finalized_at),
+});
+
+const toLine = (row: Row): PayslipLine => ({
+  id: String(row.id ?? ''),
+  kind: row.kind === 'addition' ? 'addition' : 'deduction',
+  category: String(row.category ?? 'other') as PayslipLine['category'],
+  amount: Number(row.amount ?? 0),
+  note: typeof row.note === 'string' ? row.note : null,
+  advanceId: typeof row.advance_id === 'string' ? row.advance_id : null,
+});
+
+const toPayslip = (row: Row): Payslip => ({
+  id: String(row.id ?? ''),
+  userId: String(row.user_id ?? ''),
+  userName: String(row.user_name ?? ''),
+  role: row.role === 'special_sales' ? 'special_sales' : 'sales',
+  dailyRate:
+    row.daily_rate === null || row.daily_rate === undefined ? null : Number(row.daily_rate),
+  wholeDays: Number(row.whole_days ?? 0),
+  halfDays: Number(row.half_days ?? 0),
+  dayCredit: Number(row.day_credit ?? 0),
+  openDays: Number(row.open_days ?? 0),
+  lateDays: Number(row.late_days ?? 0),
+  lateMinutes: Number(row.late_minutes ?? 0),
+  overtimeMinutes: Number(row.overtime_minutes ?? 0),
+  gross: Number(row.gross ?? 0),
+  lateDeduction: Number(row.late_deduction ?? 0),
+  additions: Number(row.additions ?? 0),
+  deductions: Number(row.deductions ?? 0),
+  net: Number(row.net ?? 0),
+  lines: Array.isArray(row.payslip_lines) ? (row.payslip_lines as Row[]).map(toLine) : [],
+});
+
+export function usePayRuns(branchId: string, version: number) {
+  return useLiveRows({
+    table: 'payroll_runs',
+    queryKey: `${branchId}:${version}`,
+    live: false,
+    load: () =>
+      supabase
+        .from('payroll_runs')
+        .select('id, period_start, period_end, status, calculated_at, finalized_at')
+        .eq('branch_id', branchId)
+        .order('period_end', { ascending: false })
+        .limit(60),
+    map: toRun,
+  });
+}
+
+export function usePayslips(runId: string, version: number) {
+  return useLiveRows({
+    table: 'payslips',
+    queryKey: `${runId}:${version}`,
+    live: false,
+    load: () =>
+      supabase
+        .from('payslips')
+        .select(
+          'id, user_id, user_name, role, daily_rate, whole_days, half_days, day_credit, open_days, late_days, late_minutes, overtime_minutes, gross, late_deduction, additions, deductions, net, payslip_lines (id, kind, category, amount, note, advance_id)',
+        )
+        .eq('run_id', runId)
+        .order('user_name')
+        .limit(200),
+    map: toPayslip,
+  });
+}
+
+/** PAY-01: the first day of the next run, the day after the last run's end. */
+export function nextRunStart(runs: readonly PayRun[]): string | null {
+  const last = runs.reduce<string | null>(
+    (latest, run) => (latest === null || run.periodEnd > latest ? run.periodEnd : latest),
+    null,
+  );
+  if (!last) return null;
+  const next = new Date(`${last}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+export async function createPayRun(start: string, end: string): Promise<string> {
+  const { data, error } = await supabase.rpc('create_payroll_run', {
+    p_start: start,
+    p_end: end,
+    p_device_tag: getDeviceTag(),
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function recalculatePayRun(runId: string): Promise<void> {
+  const { error } = await supabase.rpc('recalculate_payroll_run', { p_run: runId });
+  if (error) throw error;
+}
+
+export const deletePayRunDraft = (runId: string) => call('delete_payroll_draft', { p_run: runId });
+
+/** "Dec 1 – 15, 2026", "Nov 16 – Dec 15, 2026", "Dec 16, 2026 – Jan 15, 2027". */
+export function periodText(start: string, end: string): string {
+  const [sy, sm] = start.split('-');
+  const [ey, em] = end.split('-');
+  const md = (day: string) =>
+    new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'Asia/Manila',
+    });
+  if (start === end) return dayText(start);
+  if (sy !== ey) return `${dayText(start)} – ${dayText(end)}`;
+  if (sm === em) return `${md(start)} – ${Number(end.slice(8))}, ${ey}`;
+  return `${md(start)} – ${md(end)}, ${ey}`;
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "2 whole + 1 half day", "3 whole days", "1 half day", "No days". */
+export function daysText(slip: Pick<Payslip, 'wholeDays' | 'halfDays'>): string {
+  const { wholeDays: whole, halfDays: half } = slip;
+  if (whole && half) return `${whole} whole + ${plural(half, 'half day')}`;
+  if (whole) return plural(whole, 'whole day');
+  if (half) return plural(half, 'half day');
+  return 'No days';
+}
+
+/** A net that may be below zero: "−₱500.00" (PAY-05 warns about it). */
+export const netText = (amount: number) =>
+  amount < 0 ? `−${formatPeso(-amount)}` : formatPeso(amount);
