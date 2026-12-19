@@ -822,6 +822,9 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     expect(
       await within(sheet).findByText(/This device couldn't keep the sale/),
     ).toBeInTheDocument();
+    // It did arrive: the stock on the screen went down meanwhile. It is still the same sale.
+    state.products = [{ ...RICE, stockQty: RICE.stockQty - 1 }, CHIPS];
+    act(() => useCart.setState((cart) => ({ lines: [...cart.lines] })));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     await screen.findByRole('article', { name: /^Slip TT-/ });
     put.mockRestore();
