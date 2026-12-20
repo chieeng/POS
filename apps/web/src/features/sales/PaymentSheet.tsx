@@ -92,7 +92,8 @@ export function PaymentSheet({
     return list.length === 1 ? list[0]!.id : null;
   };
 
-  const exact = saleTotals(totalsLines(lines), [], false).subtotal;
+  // What GCash or Maya must send: after discounts and deals, to the centavo.
+  const exact = saleTotals(totalsLines(lines), [], false).total;
 
   const payments: PaymentEntry[] =
     method === 'cash'
