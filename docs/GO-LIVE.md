@@ -16,7 +16,7 @@ release and payroll still wait for their own OK.
 | 1    | The #193 sign-in checks on staging (the owner)                                                                                            | Done Dec 12         |
 | 2    | Claude cuts `release/v1.4.0` from `dev`. No feature pull request merges into `dev` before this                                            | Done Dec 12         |
 | 3    | The owner's full test on staging (the "Built, not tested yet" items, #132 checks 5-7, Round 3)                                            | Done Dec 14, passed |
-| 4    | Restore rehearsal on staging ([RESTORE.md](RESTORE.md))                                                                                   | Mon Dec 14          |
+| 4    | Restore rehearsal on staging ([RESTORE.md](RESTORE.md))                                                                                   | Done Dec 20, passed |
 | 5    | The release: `release/v1.4.0` to `main` (the owner only)                                                                                  | Tue Dec 15          |
 | 6    | Production setup, with the location check at the shop                                                                                     | Dec 15 - 16         |
 | 7    | **The store start day:** the store uses the app beside its current way for one full week, compared every day (cash, stock, attendance)    | **Thu Dec 17**      |
@@ -30,7 +30,7 @@ Done: the demo to the store owner (Dec 5-6, [DEMO-CHECKLIST.md](DEMO-CHECKLIST.m
 - [x] The D-H attendance fixes merged (#115).
 - [x] The offline indicator fix merged (#122, Nov 24, after step 11 test part E).
 - [ ] Every step up to step 11 tested on staging, and the step 11 test's fixes merged.
-- [ ] Restore rehearsal done on staging (see [RESTORE.md](RESTORE.md), "Restore rehearsal on
+- [x] Restore rehearsal done on staging (see [RESTORE.md](RESTORE.md), "Restore rehearsal on
       staging"), when the owner says so, after the step 11 test. It goes back only to a backup
       taken minutes before, so only the rehearsal's own test change is undone.
 - [ ] Dependabot: #100 (jsdom, tests only) merged from Nov 27, after the step 11 fixes; the others wait until after the
