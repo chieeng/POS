@@ -15,6 +15,8 @@ const mock = vi.hoisted(() => ({
   getUserCalls: 0,
   profileReads: 0,
   holdGetUser: null as Promise<void> | null,
+  /** What the live feed was told, in order: a token, a channel joining, the app opening. */
+  feed: [] as string[],
 }));
 
 vi.mock('@/lib/offlineCache', () => ({ clearOfflineCache: vi.fn(() => Promise.resolve()) }));
@@ -31,6 +33,7 @@ vi.mock('@/lib/supabase', () => {
     },
     subscribe: (callback: StatusCallback) => {
       mock.statusCallback = callback;
+      mock.feed.push('join');
       return channel;
     },
   };
@@ -50,6 +53,12 @@ vi.mock('@/lib/supabase', () => {
       from: () => query,
       channel: () => channel,
       removeChannel: vi.fn(() => Promise.resolve()),
+      realtime: {
+        setAuth: (token: string) => {
+          mock.feed.push(`token ${token}`);
+          return Promise.resolve();
+        },
+      },
       rpc: vi.fn(() => Promise.resolve({ error: null })),
       auth: {
         onAuthStateChange: (callback: AuthCallback) => {
@@ -230,6 +239,20 @@ describe('opening a session (AUTH-03, SEC-13)', () => {
     release();
     await settle();
     expect(useSession.getState().status).toBe('signedIn');
+  });
+
+  test('after the 6-digit code, the live feed has the new token before any screen opens', async () => {
+    mock.feed = [];
+    const unsubscribe = useSession.subscribe((state) => {
+      if (state.status === 'signedIn') mock.feed.push('open');
+    });
+    mock.authCallback?.('MFA_CHALLENGE_VERIFIED', {
+      user: { id: 'u2', email: 'two@tests.pos' },
+      access_token: 'two-step',
+    });
+    await settle();
+    unsubscribe();
+    expect(mock.feed).toEqual(['token two-step', 'open', 'join']);
   });
 
   test('a refused session is not opened, even with an active profile', async () => {
