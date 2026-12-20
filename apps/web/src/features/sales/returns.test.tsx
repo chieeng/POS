@@ -323,6 +323,30 @@ describe('returning items', () => {
     expect(screen.queryByRole('button', { name: /Return items/ })).toBeNull();
   });
 
+  it.each([
+    { method: 'cash', roundCash: true, text: /₱101\.00 Cash/ },
+    { method: 'cash', roundCash: false, text: /₱100\.80 Cash/ },
+    { method: 'gcash', roundCash: true, text: /₱100\.80 GCash/ },
+  ])('a waiting return shows the money really given back: $method', async (given) => {
+    server.details = [
+      detail({
+        roundCash: given.roundCash,
+        pendingReturn: {
+          id: 'r1',
+          mine: true,
+          reason: 'Wrong flavour',
+          refund: 100.8,
+          method: given.method,
+        },
+      }),
+    ];
+    renderSale();
+    expect(
+      (await screen.findByText(/You asked for a return/)).closest('[role=alert], [role=status]') ??
+        document.body,
+    ).toHaveTextContent(given.text);
+  });
+
   it('after a partial return: the tag, and what is left to refund on each line', async () => {
     server.details = [
       detail({
