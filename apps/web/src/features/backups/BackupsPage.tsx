@@ -38,9 +38,12 @@ export function BackupsPage() {
               aria-label="Last backup"
               className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
             >
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px]">
-                <div className="flex min-w-0 flex-col gap-[2px]">
-                  <h2 className="font-body text-[15px] font-semibold">Last backup</h2>
+              {/* The label stays whole; when the figure has no room beside it, it moves under (QA row 37). */}
+              <div className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px]">
+                <div className="flex flex-col gap-[2px]">
+                  <h2 className="font-body text-[15px] font-semibold whitespace-nowrap">
+                    Last backup
+                  </h2>
                   {status.lastManual && (
                     <span className="text-[13px] text-neutral-700">
                       {formatBackupTime(status.lastManual.createdAt)}

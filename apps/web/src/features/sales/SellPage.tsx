@@ -29,6 +29,7 @@ import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
 import { takeCutOffSale } from '@/lib/outbox';
 import { formatQty, isSoldByMeasure, MAX_QTY, minQty, parseQty, qtyWithUnit } from '@/lib/quantity';
+import { Whole } from '@/components/ui/whole';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { dealSummary, inDeal, type DealRule } from '@/features/deals/rules';
@@ -397,7 +398,7 @@ function ProductItem({
         />
         <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
           <span className="truncate text-[15px] font-semibold md:whitespace-normal md:text-[14px] md:leading-[1.25]">
-            {product.name}
+            <Whole>{product.name}</Whole>
           </span>
           <span className="flex items-center gap-[6px] text-[12.5px] text-neutral-700">
             <span className="md:hidden">{product.sku} ·</span>
@@ -509,7 +510,7 @@ function CartContents({
                 <div className="flex items-start gap-[10px]">
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] leading-[1.3] font-semibold md:text-[14.5px]">
-                      {product.name}
+                      <Whole>{product.name}</Whole>
                     </div>
                     <div className="text-[13px] text-neutral-700">
                       {formatPeso(product.sellPrice)} {weighed ? `per ${product.unit}` : 'each'}
