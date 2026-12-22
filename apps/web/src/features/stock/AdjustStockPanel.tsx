@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import {
   describeApprovalError,
   useApprovalRequests,
@@ -150,8 +151,8 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
     );
   }
 
-  if (!open) {
-    return (
+  return (
+    <>
       <div className="flex flex-col gap-[6px]">
         {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         <Button
@@ -167,95 +168,101 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
           {isOwner ? 'Adjust stock' : 'Request an adjustment'}
         </Button>
       </div>
-    );
-  }
-
-  return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      noValidate
-      aria-label={isOwner ? 'Adjust stock' : 'Request an adjustment'}
-      className="flex flex-col gap-[12px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
-    >
-      <h2 className="text-[18px]">{isOwner ? 'Adjust stock' : 'Request an adjustment'}</h2>
-      <p className="text-[13.5px] text-neutral-700">
-        Now {qtyWithUnit(product.stockQty, product.unit)} in stock.
-        {!isOwner && ' Nothing changes until the Owner approves.'}
-      </p>
-      <Segmented
-        label="Direction"
-        options={[
-          { value: 'out', label: 'Take out of stock' },
-          { value: 'in', label: 'Add to stock' },
-        ]}
-        value={direction}
-        onChange={(next) => {
-          setDirection(next);
-          if (type && !adjustmentFits(type, next)) setType('');
+      {/* The owner's request of Dec 20, 2026 (point 3): a bottom sheet over the page, which
+          keeps its shape; closing returns to the same place. */}
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
         }}
-      />
-      <div className="grid gap-[12px] sm:grid-cols-2">
-        <div>
-          <Label htmlFor="adjust-type" className="text-[13px]">
-            Why
-          </Label>
-          <select
-            id="adjust-type"
-            className={selectClass}
-            value={type}
-            onChange={(event) => setType(event.target.value as AdjustmentType | '')}
-          >
-            <option value="">Choose…</option>
-            {ADJUSTMENTS_BY_DIRECTION[direction].map((value) => (
-              <option key={value} value={value}>
-                {ADJUSTMENT_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label htmlFor="adjust-qty" className="text-[13px]">
-            Quantity ({product.unit})
-          </Label>
-          <Input
-            id="adjust-qty"
-            inputMode={qtyInputMode(product.unit)}
-            autoComplete="off"
-            value={qty}
-            onChange={(event) => setQty(event.target.value)}
-            className="min-h-[48px] bg-bg text-[15px]"
-          />
-        </div>
-      </div>
-      <div>
-        <Label htmlFor="adjust-reason" className="text-[13px]">
-          Reason
-        </Label>
-        <Input
-          id="adjust-reason"
-          value={reason}
-          maxLength={200}
-          autoComplete="off"
-          placeholder="For example: crushed in delivery"
-          onChange={(event) => setReason(event.target.value)}
-          className="min-h-[48px] bg-bg text-[15px]"
-        />
-      </div>
-      {error && <Alert variant="danger">{error}</Alert>}
-      <div className="flex flex-wrap gap-[10px]">
-        <Button needsInternet type="submit" className="min-h-[46px] px-[20px]" disabled={busy}>
-          {busy ? 'Saving…' : isOwner ? 'Save adjustment' : 'Send request'}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-[46px] px-[18px]"
-          disabled={busy}
-          onClick={() => setOpen(false)}
-        >
-          Cancel
-        </Button>
-      </div>
-    </form>
+      >
+        <SheetContent aria-describedby={undefined}>
+          {open && (
+            <form
+              onSubmit={(event) => void submit(event)}
+              noValidate
+              className="flex flex-col gap-[14px]"
+            >
+              <SheetTitle>{isOwner ? 'Adjust stock' : 'Request an adjustment'}</SheetTitle>
+              <p className="text-[13.5px] text-neutral-700">
+                Now {qtyWithUnit(product.stockQty, product.unit)} in stock.
+                {!isOwner && ' Nothing changes until the Owner approves.'}
+              </p>
+              <Segmented
+                label="Direction"
+                options={[
+                  { value: 'out', label: 'Take out of stock' },
+                  { value: 'in', label: 'Add to stock' },
+                ]}
+                value={direction}
+                onChange={(next) => {
+                  setDirection(next);
+                  if (type && !adjustmentFits(type, next)) setType('');
+                }}
+              />
+              <div className="grid gap-[12px] sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="adjust-type" className="text-[13px]">
+                    Why
+                  </Label>
+                  <select
+                    id="adjust-type"
+                    className={selectClass}
+                    value={type}
+                    onChange={(event) => setType(event.target.value as AdjustmentType | '')}
+                  >
+                    <option value="">Choose…</option>
+                    {ADJUSTMENTS_BY_DIRECTION[direction].map((value) => (
+                      <option key={value} value={value}>
+                        {ADJUSTMENT_LABELS[value]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="adjust-qty" className="text-[13px]">
+                    Quantity ({product.unit})
+                  </Label>
+                  <Input
+                    id="adjust-qty"
+                    inputMode={qtyInputMode(product.unit)}
+                    autoComplete="off"
+                    value={qty}
+                    onChange={(event) => setQty(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="adjust-reason" className="text-[13px]">
+                  Reason
+                </Label>
+                <Input
+                  id="adjust-reason"
+                  value={reason}
+                  maxLength={200}
+                  autoComplete="off"
+                  placeholder="For example: crushed in delivery"
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </div>
+              {error && <Alert variant="danger">{error}</Alert>}
+              <Button needsInternet type="submit" size="lg" className="w-full" disabled={busy}>
+                {busy ? 'Saving…' : isOwner ? 'Save adjustment' : 'Send request'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="w-full"
+                disabled={busy}
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+            </form>
+          )}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
