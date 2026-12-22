@@ -53,7 +53,16 @@ select is(
   caller || ' finds no table called ' || missing
 )
 from unnest(array['anon', 'sales', 'owner']) as caller
-cross join unnest(array['customers', 'credit_ledger', 'pay_rates']) as missing;
+cross join unnest(array['pay_rates']) as missing;
+
+-- Customer names and phones (Data Privacy Act): no client role reads the tables, only the calls.
+select is(
+  tests.run(caller, 'select * from public.' || quote_ident(closed)),
+  '42501',
+  caller || ' cannot read the table ' || closed
+)
+from unnest(array['anon', 'sales', 'special', 'owner']) as caller
+cross join unnest(array['customers', 'credit_ledger']) as closed;
 
 -- Nothing new is ever open by accident: a table created later starts with no API access.
 create table public.later_table (id int primary key);

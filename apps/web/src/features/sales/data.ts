@@ -31,7 +31,10 @@ export interface SalePayload {
   payments: (
     | { method: 'cash'; amount: number }
     | { method: 'gcash' | 'maya'; amount: number; reference: string; account_id?: string | null }
+    | { method: 'credit'; amount: number }
   )[];
+  /** Whose utang it is; only with a 'credit' payment (POS-04). */
+  customer_id?: string;
 }
 
 export type SaleFlag =
@@ -146,6 +149,13 @@ export function describeSaleError(error: unknown): string {
     const reference = typeof details === 'string' && details ? `${details} ` : '';
     return `Reference ${reference}is already on another sale. Check the number on the customer's phone.`;
   }
+  if (message === 'over_limit') {
+    return 'This goes over the customer’s limit. Ask the Owner to allow it first.';
+  }
+  if (message === 'customer_inactive') return 'This customer is switched off for new utang.';
+  if (message === 'customer_not_found') return 'This customer no longer exists. Choose another.';
+  if (message === 'credit_offline') return 'Utang needs the internet. Connect and try again.';
+  if (message === 'feature_off') return 'Utang is off. Choose another way to pay.';
   if (message === 'cash_short') return 'The cash given is less than what is due.';
   if (message === 'receipt_taken') return 'This receipt number is already used. Try again.';
   if (message === 'not_found') return 'A product or account in this sale no longer exists.';

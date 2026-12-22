@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApprovalRequests } from '@/features/approvals/data';
 import { BackupReminder } from '@/features/backups/BackupReminder';
+import { OwedCard } from '@/features/credit/OwedCard';
 import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
 import { TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
@@ -61,6 +62,7 @@ export function HomePage() {
       </section>
 
       <LowStockCard />
+      <OwedCard />
       <TopItemsCard />
     </main>
   );

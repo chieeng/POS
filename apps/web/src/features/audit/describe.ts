@@ -21,6 +21,7 @@ import {
   UserCheck,
   UserPlus,
   UserX,
+  Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -85,6 +86,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'sale.void': 'Sales voided',
   'sale.return': 'Returns and refunds',
   'sale.correct': 'Sale corrections',
+  'customer.create': 'Customers added',
+  'customer.edit': 'Customer and limit changes',
+  'credit.payment': 'Utang payments',
   'sale.duplicateReference': 'GCash/Maya references used twice',
   'attendance.fix': 'Attendance fixes',
   'attendance.mark': 'Days marked absent or rest',
@@ -322,11 +326,19 @@ function returnItemsText(items: unknown): string {
 function refundText(value: Json): string {
   const method = { cash: 'cash', gcash: 'GCash', maya: 'Maya' }[String(value.method)] ?? '';
   const refund = formatPeso(Number(value.refund ?? 0));
+  if (value.method === 'credit') return `${refund} off the utang`;
   if (value.method === 'cash') {
     return `Refund ${refund} cash (${formatPeso(Number(value.cashRefund ?? value.refund ?? 0))} from the drawer)`;
   }
   return `Refund ${refund} ${method}${typeof value.refundReference === 'string' ? `, ref ${value.refundReference}` : ''}`;
 }
+
+/** "Utang ₱100.00 (Aling Nena) → ₱80.00 (Aling Nena)". */
+const creditText = (credit: Json): string => {
+  const part = (amount: unknown, who: unknown) =>
+    `${formatPeso(Number(amount ?? 0))}${typeof who === 'string' ? ` (${who})` : ''}`;
+  return `Utang ${part(credit.before, credit.customerBefore)} → ${part(credit.after, credit.customerAfter)}`;
+};
 
 /** A photo change in plain words (the keys themselves mean nothing to a person). */
 function photoText(old: unknown, next: unknown): string {
@@ -349,6 +361,10 @@ function requestChanges(after: Json): string[] {
     case 'sale_correction':
       return [
         `${formatPeso(Number(before.total ?? 0))} → ${formatPeso(Number(changes.total ?? 0))}`,
+      ];
+    case 'credit_over_limit':
+      return [
+        `${formatPeso(Number(changes.amount ?? 0))} on top of ${formatPeso(Number(before.balance ?? 0))}, limit ${formatPeso(Number(before.creditLimit ?? 0))}`,
       ];
     case 'sale_void':
       return [`Void the sale of ${formatPeso(Number(changes.total ?? 0))}`];
@@ -531,9 +547,11 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
               ? `asked to fix attendance (${text(after.label)})`
               : after.type === 'sale_correction'
                 ? `asked to correct sale ${receipt}`
-                : after.type === 'stock_count'
-                  ? `sent ${text(after.label)}`
-                  : `requested a change to ${product}`;
+                : after.type === 'credit_over_limit'
+                  ? `asked for ${text(after.label)} over the limit`
+                  : after.type === 'stock_count'
+                    ? `sent ${text(after.label)}`
+                    : `requested a change to ${product}`;
       const subject =
         after.type === 'sale_void'
           ? `the void of sale ${receipt}`
@@ -543,9 +561,11 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
               ? `the attendance fix (${text(after.label)})`
               : after.type === 'sale_correction'
                 ? `the correction of sale ${receipt}`
-                : after.type === 'stock_count'
-                  ? text(after.label)
-                  : `a request for ${product}`;
+                : after.type === 'credit_over_limit'
+                  ? `${text(after.label)} over the limit`
+                  : after.type === 'stock_count'
+                    ? text(after.label)
+                    : `a request for ${product}`;
       const what = {
         'approval.request': asked,
         'approval.withdraw': `withdrew ${subject}`,
@@ -713,6 +733,43 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           .filter(Boolean)
           .join(' · '),
       };
+    case 'customer.create':
+      return {
+        icon: Users,
+        what: `added customer “${text(after.name)}”`,
+        change: `Utang limit ${formatPeso(Number(after.creditLimit ?? 0))}`,
+      };
+    case 'customer.edit':
+      return {
+        icon: Users,
+        what: `changed customer “${text(after.name)}”`,
+        change: [
+          before.name !== after.name ? `Name: ${text(before.name)} → ${text(after.name)}` : null,
+          Number(before.creditLimit ?? 0) !== Number(after.creditLimit ?? 0)
+            ? `Utang limit: ${formatPeso(Number(before.creditLimit ?? 0))} → ${formatPeso(Number(after.creditLimit ?? 0))}`
+            : null,
+          before.active !== after.active
+            ? after.active === false
+              ? 'Switched off for new utang'
+              : 'Switched on for new utang'
+            : null,
+          after.contactChanged === true ? 'Phone or address' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'credit.payment':
+      return {
+        icon: Wallet,
+        what: `took a utang payment from ${text(after.name)}`,
+        change: [
+          `${formatPeso(Number(after.paid ?? 0))} ${after.method === 'cash' ? 'cash, today’s drawer' : providerText(after.method)}`,
+          after.reference ? `ref ${text(after.reference)}` : null,
+          `owed ${formatPeso(Number(after.balanceBefore ?? 0))} → ${formatPeso(Number(after.balanceAfter ?? 0))}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
     case 'sale.correct': {
       const items = (Array.isArray(after.items) ? after.items : []) as Record<string, unknown>[];
       const ewallet = (Array.isArray(after.ewallet) ? after.ewallet : []) as Record<
@@ -732,6 +789,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             (each) =>
               `${signed(Number(each.amount ?? 0))} ${providerText(each.method)}${each.reference ? `, ref ${text(each.reference)}` : ''}`,
           ),
+          after.credit ? creditText(asObject(after.credit)) : null,
           after.requestId ? 'approved request' : 'by the Owner directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
@@ -764,6 +822,9 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           cash > 0 ? `${formatPeso(cash)} cash out of the drawer` : null,
           ewallet > 0
             ? `${formatPeso(ewallet)} GCash/Maya sent back, ref ${text(after.refundReference)}`
+            : null,
+          Number(after.credit ?? 0) > 0
+            ? `${formatPeso(Number(after.credit))} off what ${text(after.customer)} owes`
             : null,
           after.requestId ? 'approved request' : 'by the Owner directly',
           entry.reason ? `Reason: ${entry.reason}` : null,

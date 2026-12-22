@@ -8,6 +8,7 @@ import {
   Send,
   Settings,
   ShoppingCart,
+  Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -112,7 +113,7 @@ const PHONE_SLOTS = 5;
 export function navItems(
   role: Role,
   pending: number,
-  features: { reports?: boolean } = {},
+  features: { reports?: boolean; credit?: boolean } = {},
 ): NavItem[] {
   // INV-02: the Owner and Special Sales also stock in, so their item names both.
   const stocksIn = role === 'owner' || role === 'special_sales';
@@ -156,6 +157,8 @@ export function navItems(
       badge: pending,
     },
     drawer: { to: '/drawer', label: 'Cash drawer', short: 'Drawer', icon: Wallet },
+    // CRED-01: every role sees the customers and takes their payments.
+    customers: { to: '/customers', label: 'Customers', short: 'Customers', icon: Users },
     reports: { to: '/reports', label: 'Reports', short: 'Reports', icon: BarChart3 },
     settings: { to: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
   };
@@ -166,13 +169,30 @@ export function navItems(
       'approvals',
       'sales',
       'drawer',
+      ...(features.credit ? (['customers'] as const) : []),
       ...(features.reports ? (['reports'] as const) : []),
       'products',
       'attendance',
       'settings',
     ],
-    special_sales: ['sell', 'sales', 'drawer', 'attendance', 'products', 'requests'],
-    sales: ['sell', 'sales', 'drawer', 'attendance', 'products', 'requests'],
+    special_sales: [
+      'sell',
+      'sales',
+      'drawer',
+      'attendance',
+      ...(features.credit ? (['customers'] as const) : []),
+      'products',
+      'requests',
+    ],
+    sales: [
+      'sell',
+      'sales',
+      'drawer',
+      'attendance',
+      ...(features.credit ? (['customers'] as const) : []),
+      'products',
+      'requests',
+    ],
   };
   return NAV_ORDER[role]
     .filter((key) => available[role].includes(key) && built[key])

@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
  * a sale's cost; the server holds staff to their own 30 days whatever the screen asks.
  */
 export type SaleStatus = 'completed' | 'voided' | 'corrected';
-export type PayMethod = 'cash' | 'gcash' | 'maya';
+export type PayMethod = 'cash' | 'gcash' | 'maya' | 'credit';
 
 export interface HistorySale {
   id: string;
@@ -84,6 +84,8 @@ export interface SaleDetail {
     reference: string | null;
     accountLabel: string | null;
   }[];
+  /** Whose utang it is, for a sale with a utang part (POS-04). */
+  customer?: { id: string; name: string } | null;
   /** 'ok', or why a void can't be asked for now (POS-10). */
   voidable: Voidable;
   /** 'ok', or why it can't be corrected now; 'feature_off' with the switch off (POS-11). */
@@ -162,6 +164,7 @@ export const METHOD_LABELS: Record<PayMethod, string> = {
   cash: 'Cash',
   gcash: 'GCash',
   maya: 'Maya',
+  credit: 'Utang',
 };
 
 const num = (value: unknown) => Number(value ?? 0);
@@ -247,6 +250,13 @@ export function toSaleDetail(raw: unknown): SaleDetail {
       reference: text(p.reference),
       accountLabel: text(p.accountLabel),
     })),
+    customer:
+      s.customer && typeof s.customer === 'object'
+        ? {
+            id: String((s.customer as Json).id),
+            name: String((s.customer as Json).name ?? ''),
+          }
+        : null,
     voidable: VOIDABLE.includes(s.voidable as Voidable)
       ? (s.voidable as Voidable)
       : 'drawer_closed',

@@ -18,7 +18,7 @@ select is(
 
 select tables_are(
   'public',
-  array['branches', 'profiles', 'devices', 'audit_logs', 'backup_log', 'categories', 'suppliers', 'products', 'price_changes', 'approval_requests', 'product_costs', 'stock_receipts', 'stock_receipt_items', 'stock_movements', 'stock_adjustments', 'stock_counts', 'stock_count_items', 'drawer_sessions', 'drawer_entries', 'payment_accounts', 'sales', 'sale_items', 'sale_payments', 'discounts', 'deals', 'returns', 'attendance', 'sale_corrections'],
+  array['branches', 'profiles', 'devices', 'audit_logs', 'backup_log', 'categories', 'suppliers', 'products', 'price_changes', 'approval_requests', 'product_costs', 'stock_receipts', 'stock_receipt_items', 'stock_movements', 'stock_adjustments', 'stock_counts', 'stock_count_items', 'drawer_sessions', 'drawer_entries', 'payment_accounts', 'sales', 'sale_items', 'sale_payments', 'discounts', 'deals', 'returns', 'attendance', 'sale_corrections', 'customers', 'credit_ledger'],
   'public holds exactly the expected tables'
 );
 
@@ -96,7 +96,7 @@ select is(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
   ),
-  'adjust_stock attendance_first_days attendance_today clock_in clock_out close_drawer complete_sale correct_sale correct_stock_in create_category create_deal create_discount create_payment_account create_product create_supplier decide_approval drawer_expected_cash drawer_sales drawer_today fix_attendance mark_attendance_day open_drawer owner_needs_a_look owner_report owner_stock_value preview_sale_correction product_stock_history record_account_event record_drawer_entry record_product_export record_sign_in record_stock_in reopen_drawer report_unsent request_attendance_fix request_product_change request_sale_correction request_sale_return request_sale_void request_stock_adjustment request_stock_in_correction resolve_unsent resolved_unsent return_sale sale_detail sales_history set_feature set_own_clock_in set_product_photo set_rest_weekday submit_stock_count update_branch_settings update_category update_deal update_discount update_payment_account update_product update_supplier void_sale withdraw_request',
+  'adjust_stock attendance_first_days attendance_today clock_in clock_out close_drawer complete_sale correct_sale correct_stock_in create_category create_customer create_deal create_discount create_payment_account create_product create_supplier credit_customer credit_customers credit_summary decide_approval drawer_expected_cash drawer_sales drawer_today fix_attendance mark_attendance_day open_drawer owner_needs_a_look owner_report owner_stock_value preview_sale_correction product_stock_history record_account_event record_credit_payment record_drawer_entry record_product_export record_sign_in record_stock_in reopen_drawer report_unsent request_attendance_fix request_credit_over_limit request_product_change request_sale_correction request_sale_return request_sale_void request_stock_adjustment request_stock_in_correction resolve_unsent resolved_unsent return_sale sale_detail sales_history set_feature set_own_clock_in set_product_photo set_rest_weekday submit_stock_count update_branch_settings update_category update_customer update_deal update_discount update_payment_account update_product update_supplier void_sale withdraw_request',
   'only the API functions in public are callable by a signed-in user'
 );
 
