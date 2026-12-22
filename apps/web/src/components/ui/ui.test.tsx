@@ -115,6 +115,18 @@ describe('Sheet', () => {
     expect(dialog.className).toContain('bg-bg');
   });
 
+  // Dec 22, 2026: #241 raised the pop-ups' dimmed layer to z-[60], and the sheet used the same
+  // layer under its z-50 content, so every tap on a sheet hit the dimmed layer and closed it.
+  it('keeps its dimmed layer under the sheet, so the sheet can be tapped', () => {
+    setWide(false);
+    render(<Demo />);
+    const dialog = screen.getByRole('dialog', { name: 'Adjust stock' });
+    const scrim = dialog.previousElementSibling as HTMLElement;
+    expect(scrim.className).toContain('bg-scrim');
+    expect(scrim.className).toContain('z-40');
+    expect(dialog.className).toContain('z-50');
+  });
+
   it('is a centered dialog from tablet width up', () => {
     setWide(true);
     render(<Demo />);
