@@ -322,6 +322,9 @@ describe('My attendance (ATT-01)', () => {
     await user.click(dialog.getByRole('button', { name: 'Clock out' }));
     expect(calls('clock_out')).toHaveLength(1);
     expect(await screen.findByText('Whole day')).toBeInTheDocument();
+    // One tag, then "+N" with the rest behind it (QA row 31).
+    expect(screen.getByText('Late 16 min')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1 more for today' }));
     expect(screen.getByText('Early out 30 min')).toBeInTheDocument();
     // "Done for today" is behind the card's (i) (Round 3, set 5).
     expect(screen.queryByRole('button', { name: 'Clock out' })).toBeNull();
@@ -596,8 +599,10 @@ describe('fixing a day (ATT-11)', () => {
       in_accuracy_m: 41.6,
     });
     renderPage();
+    // The reason is behind "+1" on today's card (QA row 31).
+    await userEvent.setup().click(await screen.findByRole('button', { name: '1 more for today' }));
     expect(
-      await screen.findByText('Location not verified: 230 m away, accuracy 42 m'),
+      screen.getByText('Location not verified: 230 m away, accuracy 42 m'),
     ).toBeInTheDocument();
   });
 });

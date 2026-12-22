@@ -536,7 +536,8 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
 
     db.attendance.push(worked('two', TODAY, '09:59', null));
     act(() => db.watched[0]!.change({ eventType: 'INSERT', new: {}, old: {} } as never));
-    await vi.waitFor(() => expect(counts).toHaveTextContent('Not in yet 0'));
+    // A zero says nothing (QA row 35).
+    await vi.waitFor(() => expect(counts).not.toHaveTextContent('Not in yet'));
     expect(counts).toHaveTextContent(/2\s*of 2 in/);
   });
 
