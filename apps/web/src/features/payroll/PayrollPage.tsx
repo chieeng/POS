@@ -287,7 +287,7 @@ function RateList({
         return (
           <li key={user.uid} className="flex min-h-[56px] items-center gap-[10px] py-[6px]">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold [overflow-wrap:anywhere]">{user.displayName}</p>
+              <p className="font-semibold break-words">{user.displayName}</p>
               <p className="text-[13px] text-neutral-700">
                 {ROLE_LABELS[user.role]} ·{' '}
                 <span className={rate === null ? 'font-bold text-warn-fg' : 'font-bold text-text'}>

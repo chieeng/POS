@@ -720,7 +720,7 @@ function PayslipCard({
       aria-label={`${slip.userName}, net ${netText(slip.net)}`}
     >
       <div className="flex items-baseline gap-[10px]">
-        <p className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{slip.userName}</p>
+        <p className="min-w-0 flex-1 font-semibold break-words">{slip.userName}</p>
         <p className={`font-heading text-[20px] ${slip.net < 0 ? 'text-danger-fg' : ''}`}>
           {netText(slip.net)}
         </p>
