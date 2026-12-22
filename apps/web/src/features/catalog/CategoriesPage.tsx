@@ -120,7 +120,7 @@ export function CategoriesPage() {
             autoComplete="off"
             placeholder="For example Snacks"
             onChange={(event) => setName(event.target.value)}
-            className="min-h-[46px] min-w-0 flex-1 bg-bg text-[15px]"
+            className="min-h-[48px] min-w-0 flex-1 bg-bg text-[15px]"
             aria-invalid={!!addError || undefined}
             aria-describedby={addError ? 'new-category-error' : undefined}
           />
@@ -226,7 +226,7 @@ export function CategoriesPage() {
                     maxLength={NAME_MAX}
                     autoComplete="off"
                     onChange={(event) => setNewName(event.target.value)}
-                    className="min-h-[46px] bg-bg text-[15px]"
+                    className="min-h-[48px] bg-bg text-[15px]"
                   />
                 </div>
                 {dialogError && <Alert variant="danger">{dialogError}</Alert>}

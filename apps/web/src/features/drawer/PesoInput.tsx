@@ -13,7 +13,7 @@ export const PesoInput = React.forwardRef<HTMLInputElement, PesoInputProps>(
   ({ size = 'lg', warn = false, className, ...props }, ref) => (
     <div
       className={cn(
-        'flex items-center gap-[6px] rounded-full border-2 bg-surface px-[22px] font-heading has-[:focus-visible]:border-accent',
+        'flex items-center gap-[6px] rounded-[12px] border-2 bg-surface px-[22px] font-heading has-[:focus-visible]:border-accent',
         size === 'lg' ? 'h-[66px] text-[32px]' : 'h-[62px] text-[30px]',
         warn ? 'border-warn-fg' : 'border-transparent',
         className,

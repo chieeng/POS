@@ -11,8 +11,9 @@ const inputVariants = cva(
   {
     variants: {
       size: {
-        default: 'min-h-[36px] px-[14px] py-[6px] text-[14px]',
-        // Phone and tablet forms.
+        // Phone only (SRS 7.2): every input is 48 px with 15 px text (QA, Dec 21).
+        default: 'min-h-[48px] px-4 py-[6px] text-[15px]',
+        // The same; older forms still pass it.
         touch: 'min-h-[48px] px-4 py-[6px] text-[15px]',
       },
     },
