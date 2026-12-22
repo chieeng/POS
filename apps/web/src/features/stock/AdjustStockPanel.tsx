@@ -111,50 +111,58 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
     }
   };
 
+  // The result line belongs to this panel, not to one of its views: when the request's live row
+  // swaps the button for the waiting block, "Request sent" stays its full time (Hand-off's test
+  // of #237, Dec 22, 2026).
+  const doneLine = notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>;
+
   if (pending) {
     const signed = Number(pending.after.qty);
     return (
-      <section
-        aria-label="Your adjustment request"
-        className="flex flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[14px] md:px-[22px]"
-      >
-        <p className="text-[15px]">
-          <b>Your adjustment request is waiting for the Owner:</b>{' '}
-          {ADJUSTMENT_LABELS[pending.after.type as AdjustmentType] ?? String(pending.after.type)}{' '}
-          {signedQty(signed)} {product.unit}.
-        </p>
-        {error && <Alert variant="danger">{error}</Alert>}
-        <div className="flex flex-wrap items-center gap-[12px]">
-          <Button
-            needsInternet
-            variant="secondary"
-            className="min-h-[44px] px-[18px]"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await withdrawRequest(pending.id);
-              } catch (caught) {
-                setError(describeApprovalError(caught));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Withdraw
-          </Button>
-          <Link to="/requests" className="text-[14px]">
-            All my requests
-          </Link>
-        </div>
-      </section>
+      <>
+        {doneLine}
+        <section
+          aria-label="Your adjustment request"
+          className="flex flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[14px] md:px-[22px]"
+        >
+          <p className="text-[15px]">
+            <b>Your adjustment request is waiting for the Owner:</b>{' '}
+            {ADJUSTMENT_LABELS[pending.after.type as AdjustmentType] ?? String(pending.after.type)}{' '}
+            {signedQty(signed)} {product.unit}.
+          </p>
+          {error && <Alert variant="danger">{error}</Alert>}
+          <div className="flex flex-wrap items-center gap-[12px]">
+            <Button
+              needsInternet
+              variant="secondary"
+              className="min-h-[44px] px-[18px]"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await withdrawRequest(pending.id);
+                } catch (caught) {
+                  setError(describeApprovalError(caught));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Withdraw
+            </Button>
+            <Link to="/requests" className="text-[14px]">
+              All my requests
+            </Link>
+          </div>
+        </section>
+      </>
     );
   }
 
   return (
     <>
       <div className="flex flex-col gap-[6px]">
-        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+        {doneLine}
         <Button
           needsInternet
           variant="secondary"
