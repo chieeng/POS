@@ -23,19 +23,19 @@ import {
 } from '@/lib/quantity';
 import {
   ADJUSTMENT_LABELS,
-  ADJUSTMENT_TYPES,
   adjustStock,
+  adjustmentFits,
+  ADJUSTMENTS_BY_DIRECTION,
   describeStockError,
   requestStockAdjustment,
   type AdjustmentType,
+  type Direction,
 } from './data';
-
-type Direction = 'out' | 'in';
 
 /**
  * INV-04 on a product's page: the Owner adjusts stock directly; Special Sales asks the Owner.
- * Damage, loss, expiry, found, store use (items taken for the store's or owner's own use) or
- * other, with a quantity (whole, or up to 3 decimals in kg or L) and a reason. Stock never
+ * First the direction, then why: adding is Found or Other; taking out is Damage, Loss, Expiry,
+ * Store use (items taken for the store's or owner's own use) or Other. With a quantity (whole, or up to 3 decimals in kg or L) and a reason. Stock never
  * goes below zero.
  */
 export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwner: boolean }) {
@@ -50,7 +50,9 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
       );
 
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<AdjustmentType>('damage');
+  // The owner's decision of Dec 20, 2026: the direction first, then only the reasons that fit,
+  // and no reason chosen in advance, so "Damage" is never saved by accident.
+  const [type, setType] = useState<AdjustmentType | ''>('');
   const [direction, setDirection] = useState<Direction>('out');
   const [qty, setQty] = useState('');
   const [reason, setReason] = useState('');
@@ -59,7 +61,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
   const [busy, setBusy] = useState(false);
 
   const reset = () => {
-    setType('damage');
+    setType('');
     setDirection('out');
     setQty('');
     setReason('');
@@ -73,6 +75,10 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
     if (amount === null || amount < minQty(product.unit) || amount > MAX_QTY) {
       const rule = qtyRule(product.unit);
       setError(rule.charAt(0).toUpperCase() + rule.slice(1));
+      return;
+    }
+    if (!type) {
+      setError('Choose why.');
       return;
     }
     if (!reason.trim()) {
@@ -179,6 +185,18 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
         Now {qtyWithUnit(product.stockQty, product.unit)} in stock.
         {!isOwner && ' Nothing changes until the Owner approves.'}
       </p>
+      <Segmented
+        label="Direction"
+        options={[
+          { value: 'out', label: 'Take out of stock' },
+          { value: 'in', label: 'Add to stock' },
+        ]}
+        value={direction}
+        onChange={(next) => {
+          setDirection(next);
+          if (type && !adjustmentFits(type, next)) setType('');
+        }}
+      />
       <div className="grid gap-[12px] sm:grid-cols-2">
         <div>
           <Label htmlFor="adjust-type" className="text-[13px]">
@@ -188,13 +206,10 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
             id="adjust-type"
             className={selectClass}
             value={type}
-            onChange={(event) => {
-              const next = event.target.value as AdjustmentType;
-              setType(next);
-              setDirection(next === 'found' ? 'in' : 'out');
-            }}
+            onChange={(event) => setType(event.target.value as AdjustmentType | '')}
           >
-            {ADJUSTMENT_TYPES.map((value) => (
+            <option value="">Choose…</option>
+            {ADJUSTMENTS_BY_DIRECTION[direction].map((value) => (
               <option key={value} value={value}>
                 {ADJUSTMENT_LABELS[value]}
               </option>
@@ -215,15 +230,6 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
           />
         </div>
       </div>
-      <Segmented
-        label="Direction"
-        options={[
-          { value: 'out', label: 'Take out of stock' },
-          { value: 'in', label: 'Add to stock' },
-        ]}
-        value={direction}
-        onChange={setDirection}
-      />
       <div>
         <Label htmlFor="adjust-reason" className="text-[13px]">
           Reason

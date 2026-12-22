@@ -192,7 +192,7 @@ select is(
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'private'
-      and p.proname in ('end_sessions', 'owner_branch', 'valid_device_tag')
+      and p.proname in ('end_sessions', 'owner_branch', 'require_adjustment_direction', 'valid_device_tag')
       and has_function_privilege('authenticated', p.oid, 'execute')
   ),
   '',
