@@ -206,8 +206,10 @@ function Report({
     sales?.cashRefunds ?? 0,
     sales?.cashCorrections ?? 0,
     sales?.utangCash ?? 0,
+    sales?.utangBackCash ?? 0,
   );
   const utangCash = sales?.utangCash ?? 0;
+  const utangBackCash = sales?.utangBackCash ?? 0;
   // A closed drawer keeps the server's figure; an open one waits for its sales.
   const expected = record.expectedCash ?? (sales ? expectedNow : null);
   const pending = salesFailed ? 'Needs internet' : '…';
@@ -246,8 +248,8 @@ function Report({
                 <InfoTip
                   label={record.status === 'open' ? 'About expected so far' : 'About expected'}
                 >
-                  Opening + cash sales{utangCash > 0 && ' + utang paid in cash'} + cash in − cash
-                  out − refunds
+                  Opening + cash sales{utangCash > 0 && ' + utang paid in cash'}
+                  {utangBackCash > 0 && ' − utang money given back'} + cash in − cash out − refunds
                   {cashCorrections !== 0 && ' ± sale corrections'}
                 </InfoTip>
               </span>
@@ -344,6 +346,9 @@ function Report({
           <Line label="Opening cash" value={formatPeso(record.openingCash)} />
           <Line label="Cash sales" value={sales ? formatPeso(cashSales) : pending} />
           {utangCash > 0 && <Line label="Utang paid in cash" value={formatPeso(utangCash)} />}
+          {utangBackCash > 0 && (
+            <Line label="Utang money given back" value={`−${formatPeso(utangBackCash)}`} />
+          )}
           <Line label="Cash in" value={formatPeso(cashIn)} />
           <Line
             label="Cash out"
@@ -406,6 +411,7 @@ function Report({
       </div>
 
       {sales && <UtangPaidSection sales={sales} />}
+      {sales && <UtangBackSection sales={sales} />}
       {sales && <FixesSection sales={sales} />}
       {sales && <CorrectionsSection sales={sales} />}
 
@@ -462,6 +468,37 @@ function UtangPaidSection({ sales }: { sales: DrawerSales }) {
               </span>
             </span>
             <span className="font-semibold tabular-nums">{formatPeso(payment.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Utang money given back on the drawer's day (Dec 23, 2026). Shown only when there is any. */
+function UtangBackSection({ sales }: { sales: DrawerSales }) {
+  if (sales.utangBack.length === 0) return null;
+  return (
+    <section
+      aria-label="Utang money given back"
+      className="flex flex-col gap-[6px] rounded-[16px] bg-surface p-[22px] text-[14.5px]"
+    >
+      <h2 className="mb-[4px] text-[20px]">Utang money given back · {sales.utangBack.length}</h2>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {sales.utangBack.map((back) => (
+          <li
+            key={back.id}
+            className="flex items-baseline justify-between gap-[12px] border-b border-divider py-[8px] last:border-b-0"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="font-semibold [overflow-wrap:anywhere]">{back.customer}</span>
+              <span className="text-[12.5px] [overflow-wrap:anywhere] text-neutral-700">
+                {METHOD_LABELS[back.method]}
+                {back.reference ? `, ref ${back.reference}` : ', out of the drawer'} ·{' '}
+                {madeLabel(back.at)} · approved by {back.by}
+              </span>
+            </span>
+            <span className="font-semibold tabular-nums">−{formatPeso(back.amount)}</span>
           </li>
         ))}
       </ul>

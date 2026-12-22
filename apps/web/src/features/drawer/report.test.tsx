@@ -117,6 +117,8 @@ const NO_SALES: DrawerSales = {
   returns: [],
   utangCash: 0,
   utangPayments: [],
+  utangBackCash: 0,
+  utangBack: [],
   methods: [],
   salespeople: [],
   flaggedCount: 0,
@@ -137,6 +139,8 @@ const SALES: DrawerSales = {
   returns: [],
   utangCash: 0,
   utangPayments: [],
+  utangBackCash: 0,
+  utangBack: [],
   methods: [
     { method: 'cash', count: 5, amount: 318 },
     { method: 'gcash', count: 1, amount: 90 },
@@ -732,6 +736,37 @@ describe('utang on the drawer report (CRED-03)', () => {
     expect(csv).toContain('GCash · ref GC7730');
     expect(csv).toContain('not in the drawer');
     expect(drawerCsv(OPEN, [], [], SALES)).not.toContain('Utang');
+  });
+
+  // Ritchie's decision of Dec 23, 2026: what the store owed is given back with the Owner's OK.
+  const BACK: DrawerSales = {
+    ...SALES,
+    utangBackCash: 101,
+    utangBack: [
+      {
+        id: 'b1',
+        at: new Date('2026-11-08T12:05:00+08:00'),
+        customer: 'Ate Joy',
+        method: 'cash',
+        amount: 101,
+        reference: null,
+        by: 'Ritchie',
+      },
+    ],
+  };
+
+  it('takes the cash given back out of what the drawer should hold', () => {
+    const before = expectedFrom(OPEN, [], 318).expected;
+    expect(expectedFrom(OPEN, [], 318, 0, 0, 240, BACK.utangBackCash).expected).toBe(
+      before + 240 - 101,
+    );
+  });
+
+  it('names the money given back in the CSV, with who approved it', () => {
+    const csv = drawerCsv(OPEN, [], [], BACK);
+    expect(csv).toContain('Utang money given back to Ate Joy');
+    expect(csv).toContain('cash, out of the drawer · approved by Ritchie');
+    expect(csv).toContain('-101');
   });
 });
 

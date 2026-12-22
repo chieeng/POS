@@ -320,11 +320,25 @@ export interface DrawerSales {
   /** Utang payments: the cash is in this drawer, GCash and Maya are not (CRED-03). */
   utangCash: number;
   utangPayments: UtangPayment[];
+  /** Utang money the store owed and gave back (Dec 23, 2026): the cash came out of this drawer. */
+  utangBackCash: number;
+  utangBack: UtangPayment[];
   salespeople: { name: string; count: number; total: number }[];
   flaggedCount: number;
   /** The first 200 flagged sales, oldest first. */
   flagged: FlaggedSale[];
 }
+
+const toUtangList = (part: Row): UtangPayment[] =>
+  ((part.list as Row[] | undefined) ?? []).map((p) => ({
+    id: String(p.id),
+    at: new Date(String(p.at)),
+    customer: String(p.customer ?? ''),
+    method: p.method as UtangPayment['method'],
+    amount: Number(p.amount ?? 0),
+    reference: text(p.reference),
+    by: String(p.by ?? ''),
+  }));
 
 const toDrawerSales = (row: Row): DrawerSales => ({
   count: Number(row.count ?? 0),
@@ -400,15 +414,9 @@ const toDrawerSales = (row: Row): DrawerSales => ({
     amount: Number(m.amount ?? 0),
   })),
   utangCash: Number(((row.utangPaid ?? {}) as Row).cash ?? 0),
-  utangPayments: ((((row.utangPaid ?? {}) as Row).list as Row[] | undefined) ?? []).map((p) => ({
-    id: String(p.id),
-    at: new Date(String(p.at)),
-    customer: String(p.customer ?? ''),
-    method: p.method as UtangPayment['method'],
-    amount: Number(p.amount ?? 0),
-    reference: text(p.reference),
-    by: String(p.by ?? ''),
-  })),
+  utangPayments: toUtangList((row.utangPaid ?? {}) as Row),
+  utangBackCash: Number(((row.utangBack ?? {}) as Row).cash ?? 0),
+  utangBack: toUtangList((row.utangBack ?? {}) as Row),
   salespeople: ((row.salespeople ?? []) as Row[]).map((p) => ({
     name: String(p.name ?? ''),
     count: Number(p.count ?? 0),
@@ -493,7 +501,8 @@ export function useDrawerSales(sessionId: string | undefined) {
 }
 
 /**
- * Opening + cash sales + utang paid in cash + cash in − cash out − cash refunds ± corrections:
+ * Opening + cash sales + utang paid in cash − utang cash given back + cash in − cash out − cash
+ * refunds ± corrections:
  * what the drawer should hold, as the server works it out.
  */
 export function expectedFrom(
@@ -503,6 +512,7 @@ export function expectedFrom(
   cashRefunds = 0,
   cashCorrections = 0,
   utangCash = 0,
+  utangBackCash = 0,
 ) {
   const cashIn = entries.filter((e) => e.type === 'cash_in').reduce((s, e) => s + e.amount, 0);
   const cashOut = entries.filter((e) => e.type === 'cash_out').reduce((s, e) => s + e.amount, 0);
@@ -513,7 +523,14 @@ export function expectedFrom(
     cashRefunds,
     cashCorrections,
     expected:
-      record.openingCash + cashSales + utangCash + cashIn - cashOut - cashRefunds + cashCorrections,
+      record.openingCash +
+      cashSales +
+      utangCash -
+      utangBackCash +
+      cashIn -
+      cashOut -
+      cashRefunds +
+      cashCorrections,
   };
 }
 
@@ -763,6 +780,7 @@ export function drawerSummary(
       sales?.cashRefunds ?? 0,
       sales?.cashCorrections ?? 0,
       sales?.utangCash ?? 0,
+      sales?.utangBackCash ?? 0,
     ).expected;
   const counted = record.status === 'closed' ? record.countedCash : null;
   const overShort = record.status === 'closed' ? record.overShort : null;
@@ -819,6 +837,15 @@ export function drawerSummary(
             `taken by ${payment.by}`,
           ),
           amount: payment.amount,
+        })),
+        ...sales.utangBack.map((back) => ({
+          type: `Utang money given back to ${back.customer}`,
+          note: noteOf(
+            back.method === 'cash' ? 'cash, out of the drawer' : METHOD_NAMES[back.method],
+            back.reference && `ref ${back.reference}`,
+            `approved by ${back.by}`,
+          ),
+          amount: -back.amount,
         })),
         ...sales.salespeople.map((person) => ({
           type: `Sold by ${person.name}`,
