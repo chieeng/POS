@@ -72,8 +72,12 @@ Done on the Owner's **phone** (the store owner does the Owner work on a phone, t
 Dec 6, 2026), in the installed app (the app is made for phones only since the
 owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also works).
 
-1. [ ] The store owner's Owner account. Production already has an Owner (the owner's own,
-       from v1.3.0): he signs in as that Owner and adds the store owner in Settings > Users
+1. [ ] The store owner's Owner account. **Found on Dec 22, 2026, after the release:
+       production had no users at all**, so no Owner (the Dec 6 note that it had one was wrong).
+       The owner's own first Owner is made once with the one-time script (SEC-03), taken back
+       from git history for that one run on the owner's PC and deleted again; it is never
+       committed, and the service role key is typed only into that terminal (README, "The first
+       Owner"). Then he signs in as that Owner and adds the store owner in Settings > Users
        with the role Owner (the owner's answer of Dec 6, 2026). He keeps his own Owner account
        through the first week and decides after the switch. On the store owner's phone, set up the
        authenticator on the same phone with "Copy key" (paste it into the authenticator app) or
