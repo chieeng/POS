@@ -125,6 +125,7 @@ describe('Adjust stock (INV-04)', () => {
   test('the Owner writes off damaged stock directly', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    await user.selectOptions(screen.getByLabelText('Why'), 'damage');
     await user.type(screen.getByLabelText('Quantity (pack)'), '2');
     await user.type(screen.getByLabelText('Reason'), 'Crushed in delivery');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
@@ -132,22 +133,61 @@ describe('Adjust stock (INV-04)', () => {
     expect(await screen.findByText('Stock adjusted: −2 pack.')).toBeInTheDocument();
   });
 
-  test('"found" adds to stock; "store use" takes from it', async () => {
+  // The owner's decision of Dec 20, 2026: the direction first, then only the reasons that fit.
+  test('direction first; each direction offers only the reasons that fit', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    const why = () =>
+      Array.from((screen.getByLabelText('Why') as HTMLSelectElement).options).map((o) => o.text);
+    expect(why()).toEqual(['Choose…', 'Damage', 'Loss', 'Expiry', 'Store use', 'Other']);
+    await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
+    expect(why()).toEqual(['Choose…', 'Found', 'Other']);
     await user.selectOptions(screen.getByLabelText('Why'), 'found');
-    expect(screen.getByRole('radio', { name: 'Add to stock' })).toBeChecked();
+    await user.type(screen.getByLabelText('Quantity (pack)'), '3');
+    await user.type(screen.getByLabelText('Reason'), 'Behind the shelf');
+    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    expect(adjustStock).toHaveBeenCalledWith('p1', 'found', 3, 'Behind the shelf');
+  });
+
+  test('changing the direction clears a reason that no longer fits, and keeps Other', async () => {
+    const user = panel(true);
+    await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     await user.selectOptions(screen.getByLabelText('Why'), 'store_use');
-    expect(screen.getByRole('radio', { name: 'Take out of stock' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
+    expect(screen.getByLabelText('Why')).toHaveValue('');
+    await user.selectOptions(screen.getByLabelText('Why'), 'other');
+    await user.click(screen.getByRole('radio', { name: 'Take out of stock' }));
+    expect(screen.getByLabelText('Why')).toHaveValue('other');
+  });
+
+  test('no reason is chosen in advance', async () => {
+    const user = panel(true);
+    await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    expect(screen.getByLabelText('Why')).toHaveValue('');
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
     await user.type(screen.getByLabelText('Reason'), 'Snack for the meeting');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
-    expect(adjustStock).toHaveBeenCalledWith('p1', 'store_use', -1, 'Snack for the meeting');
+    expect(screen.getByText('Choose why.')).toBeInTheDocument();
+    expect(adjustStock).not.toHaveBeenCalled();
+  });
+
+  test('a pair the server refuses is explained', async () => {
+    vi.mocked(adjustStock).mockRejectedValue({ message: 'wrong_direction' });
+    const user = panel(true);
+    await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    await user.selectOptions(screen.getByLabelText('Why'), 'loss');
+    await user.type(screen.getByLabelText('Quantity (pack)'), '1');
+    await user.type(screen.getByLabelText('Reason'), 'Missing');
+    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    expect(
+      await screen.findByText('That reason doesn’t fit the direction. Choose it again.'),
+    ).toBeInTheDocument();
   });
 
   test('needs a whole quantity and a reason', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    await user.selectOptions(screen.getByLabelText('Why'), 'loss');
     await user.type(screen.getByLabelText('Quantity (pack)'), '1.5');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(screen.getByText('Enter a whole quantity of at least 1.')).toBeInTheDocument();
@@ -168,6 +208,7 @@ describe('Adjust stock (INV-04)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     expect(screen.getByText('Now 5 kg in stock.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Why'), 'damage');
     const qty = screen.getByLabelText('Quantity (kg)');
     expect(qty).toHaveAttribute('inputmode', 'decimal');
     await user.type(qty, '0.0005');
@@ -190,6 +231,7 @@ describe('Adjust stock (INV-04)', () => {
     });
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    await user.selectOptions(screen.getByLabelText('Why'), 'loss');
     await user.type(screen.getByLabelText('Quantity (pack)'), '11');
     await user.type(screen.getByLabelText('Reason'), 'Missing');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));

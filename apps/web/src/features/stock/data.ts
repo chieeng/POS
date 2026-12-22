@@ -242,6 +242,20 @@ export const ADJUSTMENT_LABELS: Record<AdjustmentType, string> = {
   other: 'Other',
 };
 
+export type Direction = 'out' | 'in';
+
+/**
+ * The reasons that fit each direction (SRS INV-04, the owner's decision of Dec 20, 2026). The
+ * server refuses a pair that doesn't fit ("wrong_direction").
+ */
+export const ADJUSTMENTS_BY_DIRECTION: Record<Direction, readonly AdjustmentType[]> = {
+  out: ['damage', 'loss', 'expiry', 'store_use', 'other'],
+  in: ['found', 'other'],
+};
+
+export const adjustmentFits = (type: AdjustmentType, direction: Direction) =>
+  ADJUSTMENTS_BY_DIRECTION[direction].includes(type);
+
 async function call(fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await supabase.rpc(fn, { ...args, p_device_tag: getDeviceTag() });
   if (error) throw error;
@@ -318,6 +332,9 @@ export function describeStockError(error: unknown, productName: (id: string) => 
     return `${productName(String(details))} is inactive and cannot be stocked in.`;
   }
   if (message === 'supplier_inactive') return 'This supplier is inactive. Choose another.';
+  if (message === 'wrong_direction') {
+    return 'That reason doesn’t fit the direction. Choose it again.';
+  }
   if (message === 'stock_negative') {
     try {
       const detail = JSON.parse(String(details)) as {
