@@ -43,6 +43,21 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Maven Central sometimes refuses GitHub's shared runners (429, Too Many Requests). What was
+      # downloaded is kept, so another try goes further; after one success the cache has it all.
+      - name: Download the build tools
+        working-directory: apps/mobile
+        env:
+          POS_TARGET: staging
+        run: |
+          npx cap sync android
+          cd android
+          for wait in 60 120 180; do
+            ./gradlew assembleDebug --dry-run --quiet && exit 0
+            echo "::notice::Download failed; trying again in ${wait} s."
+            sleep "$wait"
+          done
+
       - name: Build the staging app
         env:
           VERSION_CODE: ${{ github.run_number }}
