@@ -22,7 +22,7 @@ import {
   type Supplier,
   type SupplierFields,
 } from './data';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
 const EMPTY: SupplierFields = { name: '', contact_person: '', phone: '', address: '' };
 
@@ -196,11 +196,7 @@ export function SuppliersPage() {
         </Button>
       )}
 
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {!isOwner && (
         <p className="px-[4px] text-[13px] text-neutral-700">
           To change or deactivate a supplier, ask the Owner.

@@ -7,6 +7,12 @@ import { createContext } from 'react';
 export interface PageChromeSlots {
   title: HTMLElement | null;
   notices: HTMLElement | null;
+  /** The green "done" line: it floats at the top of the screen for a few seconds. */
+  done: HTMLElement | null;
 }
 
-export const PageChromeContext = createContext<PageChromeSlots>({ title: null, notices: null });
+export const PageChromeContext = createContext<PageChromeSlots>({
+  title: null,
+  notices: null,
+  done: null,
+});

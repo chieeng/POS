@@ -11,7 +11,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
 import { attendanceSchema, LATE_DEDUCTION_OPTIONS, type AttendanceValues } from './schemas';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -373,11 +373,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         >
           {isSubmitting ? 'Saving…' : 'Save attendance rules'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );

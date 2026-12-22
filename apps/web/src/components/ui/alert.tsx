@@ -1,6 +1,13 @@
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { CircleAlert, CloudOff, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  CloudOff,
+  Info,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import * as React from 'react';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
@@ -10,6 +17,8 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
+        // Green is done: something was saved, sent or removed (the owner, Dec 20, 2026).
+        done: 'bg-accent-2-100 text-accent-2-800',
         danger: 'bg-danger-bg text-danger-fg',
         warn: 'bg-warn-bg text-warn-fg',
         // Grey is information: offline, a new version ready, a neutral note.
@@ -21,7 +30,13 @@ const alertVariants = cva(
   },
 );
 
-const icons = { danger: CircleAlert, warn: TriangleAlert, offline: CloudOff, info: Info };
+const icons = {
+  done: CircleCheck,
+  danger: CircleAlert,
+  warn: TriangleAlert,
+  offline: CloudOff,
+  info: Info,
+};
 
 export interface AlertProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof alertVariants> {
@@ -33,8 +48,8 @@ export interface AlertProps
 
 export function Alert({ className, variant, icon, action, children, ...props }: AlertProps) {
   const Icon = icon ?? icons[variant ?? 'danger'];
-  // Info notices are not urgent, so they are not announced as alerts.
-  const role = variant === 'info' ? 'status' : 'alert';
+  // Info and done notices are not urgent, so they are not announced as alerts.
+  const role = variant === 'info' || variant === 'done' ? 'status' : 'alert';
   return (
     <div role={role} className={cn(alertVariants({ variant }), className)} {...props}>
       <Icon size={17} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />

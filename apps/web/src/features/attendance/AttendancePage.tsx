@@ -31,7 +31,7 @@ import {
   type ClockKind,
   type ClockState,
 } from './clock';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 
 /** "Fri, Nov 27", store time. */
 const shortDay = (at: Date) =>
@@ -394,11 +394,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         ) : null}
       </section>
 
-      {notice && (
-        <p role="status" className="m-0 text-[14px] text-neutral-800">
-          {noticeText}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{noticeText}</DoneNotice>}
       {state.refused && (
         <PageNotice variant="danger">
           Your {state.refused.kind === 'clock_in' ? 'time in' : 'time out'} of{' '}

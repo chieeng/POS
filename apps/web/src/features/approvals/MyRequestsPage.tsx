@@ -12,7 +12,7 @@ import {
 } from './data';
 import { useRequestContext } from './context';
 import { RequestCard } from './RequestCard';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 
 /**
  * My requests (APPR-05): what this user asked for, its status and the Owner's note, live.
@@ -57,11 +57,7 @@ export function MyRequestsPage() {
       >
         My requests
       </PageTitle>
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {error && <Alert variant="danger">{error}</Alert>}
 
       {requests.error ? (

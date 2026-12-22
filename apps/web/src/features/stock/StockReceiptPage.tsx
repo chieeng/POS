@@ -1,5 +1,5 @@
 import { History, PencilLine, Trash2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
@@ -20,13 +20,14 @@ import { useSession } from '@/stores/session';
 import { CorrectionPanel } from './CorrectionPanel';
 import { useStockReceipt } from './data';
 import { formatWhen, receiptTotal } from './format';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
 /**
  * One stock-in: who, when, supplier, reference and its lines with their costs. A corrected
  * stock-in links to its correction, and a correction to what it corrects (INV-04).
  */
 export function StockReceiptPage() {
+  const [doneShown, setDoneShown] = useState(true);
   const { receiptId = '' } = useParams();
   const location = useLocation();
   const isOwner = useSession((s) => s.user?.role === 'owner');
@@ -60,12 +61,12 @@ export function StockReceiptPage() {
           </StatusBadge>
         )}
       </PageHeader>
-      {(state?.saved || state?.corrected) && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
+      {doneShown && (state?.saved || state?.corrected) && (
+        <DoneNotice onGone={() => setDoneShown(false)}>
           {state.corrected
             ? 'Correction saved. Stock and cost are updated.'
             : 'Stock-in saved. The stock is updated.'}
-        </p>
+        </DoneNotice>
       )}
       {receipts.error ? (
         <PageNotice variant="danger">

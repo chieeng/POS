@@ -28,7 +28,7 @@ import {
 } from './data';
 import { BillChip, DenominationList } from './DenominationList';
 import { shortDay, timeLabel } from './format';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
 /**
  * Cash Drawer.dc.html 8c/8d (SHIFT-03): the Owner or Special Sales counts the drawer by
@@ -213,11 +213,16 @@ function Revealed({ result }: { result: CloseResult }) {
   const { expected, counted, overShort, late, waitingCash } = result;
   const short = overShort < 0;
   const Icon = overShort === 0 ? CircleCheck : short ? CircleMinus : CirclePlus;
+  const [doneShown, setDoneShown] = useState(true);
   return (
     <div className="flex max-w-[480px] flex-col gap-[12px] text-[15px]">
-      <p role="status" className="px-[4px] text-neutral-800">
-        {late ? 'The earlier drawer is closed. Open today’s drawer next.' : 'The drawer is closed.'}
-      </p>
+      {doneShown && (
+        <DoneNotice onGone={() => setDoneShown(false)}>
+          {late
+            ? 'The earlier drawer is closed. Open today’s drawer next.'
+            : 'The drawer is closed.'}
+        </DoneNotice>
+      )}
       {/* Round 3: the result is the main thing; the difference is the colour that matters. */}
       <section
         aria-label="Count result"
