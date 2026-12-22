@@ -536,9 +536,9 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
       </h2>
       {!isSet && (
         <PageNotice variant="warn">
+          {/* One line; how to set it is right below (QA row 11). */}
           <span>
-            <b>Store location not set.</b> The location check at clock-in is off until you set it.
-            Use your current location while you are inside the store, or type the coordinates.
+            <b>Not set yet.</b> Clock-in skips the location check.
           </span>
         </PageNotice>
       )}

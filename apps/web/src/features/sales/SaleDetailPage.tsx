@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Stepper } from '@/components/ui/stepper';
@@ -261,41 +261,57 @@ function FixSection({
   return (
     <>
       <ReturnsMade sale={sale} />
+      {/* One short line each, in the notice area at the top; the link is the action (QA row 33). */}
       {sale.pendingVoid && (
-        <Alert variant="warn">
-          <span>
-            {sale.pendingVoid.mine ? (
-              <>
-                <b>You asked to void this sale.</b> Waiting for the Owner; you&apos;ll see the
-                answer under <Link to="/requests">My requests</Link>.
-              </>
-            ) : (
-              <>
-                <b>{sale.salesperson} asked to void this sale:</b> {sale.pendingVoid.reason}. Decide
-                in <Link to="/approvals">Approvals</Link>.
-              </>
-            )}
-          </span>
-        </Alert>
+        <PageNotice
+          variant="warn"
+          action={
+            <AlertAction asChild>
+              {sale.pendingVoid.mine ? (
+                <Link to="/requests">My requests</Link>
+              ) : (
+                <Link to="/approvals">Approvals</Link>
+              )}
+            </AlertAction>
+          }
+        >
+          {sale.pendingVoid.mine ? (
+            <b>Void asked.</b>
+          ) : (
+            <span>
+              <b>{sale.salesperson} asked to void this sale:</b> {sale.pendingVoid.reason}.
+            </span>
+          )}
+        </PageNotice>
       )}
       {sale.pendingReturn && (
-        <Alert variant="warn">
-          <span>
-            {sale.pendingReturn.mine ? (
-              <>
-                <b>You asked for a return</b> (
+        <PageNotice
+          variant="warn"
+          action={
+            <AlertAction asChild>
+              {sale.pendingReturn.mine ? (
+                <Link to="/requests">My requests</Link>
+              ) : (
+                <Link to="/approvals">Approvals</Link>
+              )}
+            </AlertAction>
+          }
+        >
+          {sale.pendingReturn.mine ? (
+            <span>
+              <b>Return asked:</b>{' '}
+              <span className="whitespace-nowrap">
                 {formatPeso(handedBack(sale, sale.pendingReturn.refund, sale.pendingReturn.method))}{' '}
-                {METHOD_LABELS[sale.pendingReturn.method]}). Waiting for the Owner; you&apos;ll see
-                the answer under <Link to="/requests">My requests</Link>.
-              </>
-            ) : (
-              <>
-                <b>{sale.salesperson} asked for a return:</b> {sale.pendingReturn.reason}. Decide in{' '}
-                <Link to="/approvals">Approvals</Link>.
-              </>
-            )}
-          </span>
-        </Alert>
+                {METHOD_LABELS[sale.pendingReturn.method]}
+              </span>
+              .
+            </span>
+          ) : (
+            <span>
+              <b>{sale.salesperson} asked for a return:</b> {sale.pendingReturn.reason}.
+            </span>
+          )}
+        </PageNotice>
       )}
       {(showVoid || showReturn) && (
         <section aria-labelledby="sale-wrong" className="flex flex-col">

@@ -252,7 +252,7 @@ describe('returning items', () => {
       p_reason: 'Wrong flavour',
       p_defective: false,
     });
-    expect(await screen.findByText(/You asked for a return/)).toBeInTheDocument();
+    expect(await screen.findByText(/Return asked/)).toBeInTheDocument();
     // One message, the one with the amount (the Tester, Nov 29, 2026).
     expect(screen.queryByText(/Request sent/)).toBeNull();
   });
@@ -318,7 +318,7 @@ describe('returning items', () => {
       }),
     ];
     renderSale();
-    expect(await screen.findByText(/You asked for a return/)).toBeInTheDocument();
+    expect(await screen.findByText(/Return asked/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Return items/ })).toBeNull();
   });
@@ -342,7 +342,7 @@ describe('returning items', () => {
     ];
     renderSale();
     expect(
-      (await screen.findByText(/You asked for a return/)).closest('[role=alert], [role=status]') ??
+      (await screen.findByText(/Return asked/)).closest('[role=alert], [role=status]') ??
         document.body,
     ).toHaveTextContent(given.text);
   });

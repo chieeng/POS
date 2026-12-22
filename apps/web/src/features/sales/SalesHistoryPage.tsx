@@ -210,10 +210,14 @@ export function SalesHistoryPage() {
             <section key={day} aria-label={dayHeading(day, today)} className="flex flex-col">
               {/* The same bar for every day (the owner, Dec 6, 2026): the date at the left, the
                   day's total at the right, ₱0.00 when every sale of the day was voided. */}
-              <h2 className="flex items-baseline justify-between gap-[12px] rounded-[8px] bg-neutral-200 px-[10px] py-[6px] text-[13.5px] font-semibold">
-                <span>{dayHeading(day, today)}</span>
-                <span className="font-bold tabular-nums">{formatPeso(totals?.total ?? 0)}</span>
-              </h2>
+              {/* With one day shown, the card above already says the day and its total, so the
+                  bar would only repeat it ("Today" twice, QA row 25). */}
+              {groups.length > 1 && (
+                <h2 className="flex items-baseline justify-between gap-[12px] rounded-[8px] bg-neutral-200 px-[10px] py-[6px] text-[13.5px] font-semibold">
+                  <span>{dayHeading(day, today)}</span>
+                  <span className="font-bold tabular-nums">{formatPeso(totals?.total ?? 0)}</span>
+                </h2>
+              )}
               <ul className="flex flex-col">
                 {sales.map((sale) => (
                   <li key={sale.id}>

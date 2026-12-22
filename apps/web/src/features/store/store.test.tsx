@@ -198,7 +198,7 @@ describe('Settings > Store (SYS-01)', () => {
 
   test('reminds the Owner while the store location is not set (ATT-02)', () => {
     renderPage();
-    expect(screen.getByText('Store location not set.')).toBeInTheDocument();
+    expect(screen.getByText('Not set yet.')).toBeInTheDocument();
     expect(screen.getByLabelText('Allowed distance (metres)')).toHaveValue('100');
   });
 
@@ -235,7 +235,7 @@ describe('Settings > Store (SYS-01)', () => {
 
   test('typed coordinates work too; emptying them turns the check off', async () => {
     const user = renderPage({ ...BRANCH, storeLat: 14.6, storeLng: 120.98, radiusM: 150 });
-    expect(screen.queryByText('Store location not set.')).toBeNull();
+    expect(screen.queryByText('Not set yet.')).toBeNull();
     expect(screen.getByRole('link', { name: /Check the saved location/ })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=14.6,120.98',
