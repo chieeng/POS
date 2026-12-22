@@ -22,11 +22,15 @@ export const CLOCK_KEY_PREFIX = 'pos.clock.';
 /** The sales on hold on this phone (POS-05); written by sales/held.ts. */
 export const HELD_SALES_KEY = 'pos.heldSales';
 
+/** The physical count being typed (INV-07); written by stock/count.ts. */
+export const STOCK_COUNT_KEY = 'pos.stockCount';
+
 /** Forgets the notes listed above. Every failure is ignored (storage blocked or empty). */
 export function forgetDeviceNotes(): void {
   try {
     localStorage.removeItem(CHECKOUT_SETTINGS_KEY);
     localStorage.removeItem(HELD_SALES_KEY);
+    localStorage.removeItem(STOCK_COUNT_KEY);
     const clockKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);

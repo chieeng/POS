@@ -1,8 +1,10 @@
 import { Plus } from 'lucide-react';
-import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { PageTitle } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { cn, ICON_STROKE } from '@/lib/utils';
+import { useFeature } from '@/features/switches/data';
 import { useSession } from '@/stores/session';
 
 /**
@@ -15,7 +17,18 @@ export function CatalogLayout() {
   const atList = useMatch('/products') !== null;
   const atCategories = useMatch('/products/categories') !== null;
   const atSuppliers = useMatch('/products/suppliers') !== null;
-  const showTabs = atList || atCategories || atSuppliers;
+  const atCount = useMatch('/products/count') !== null;
+  const counts = useFeature('physicalCount');
+  const showTabs = atList || atCategories || atSuppliers || atCount;
+
+  // The last tabs start outside the screen on a phone: the open one is brought into view.
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    nav.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+  }, [pathname, counts]);
 
   const tabs = [
     { to: '/products', label: 'Products', end: true },
@@ -25,6 +38,8 @@ export function CatalogLayout() {
           { to: '/products/suppliers', label: 'Suppliers', end: false },
           // INV-02: Stock-in shares the "Products & stock-in" menu item, so it is reached here.
           { to: '/stock-in', label: 'Stock-in', end: false },
+          // INV-07: only with the Owner's Physical count switch on.
+          ...(counts ? [{ to: '/products/count', label: 'Count', end: false }] : []),
         ]
       : []),
   ];
@@ -39,6 +54,7 @@ export function CatalogLayout() {
           <div className="flex items-center gap-[8px]">
             {tabs.length > 1 && (
               <nav
+                ref={nav}
                 // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.
                 aria-label="Products"
                 className="-ml-[16px] flex min-w-0 flex-1 gap-[6px] overflow-x-auto pl-[16px] [scrollbar-width:none]"

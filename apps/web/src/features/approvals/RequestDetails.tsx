@@ -1,4 +1,5 @@
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
+import { CountDetails } from '@/features/stock/CountDetails';
 import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
@@ -70,6 +71,10 @@ export function RequestDetails({
         outdated={outdated}
       />
     );
+  }
+
+  if (request.type === 'stock_count') {
+    return <CountDetails countId={request.targetId} total={Number(request.after.products ?? 0)} />;
   }
 
   if (request.type === 'attendance_fix') {
