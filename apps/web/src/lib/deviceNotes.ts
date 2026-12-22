@@ -4,7 +4,8 @@
  * borrow another person's phone, for example to clock in).
  *
  * Forgotten at sign-out: the store's checkout notes (store details, GCash/Maya account labels
- * and numbers, presets and deals) and each person's last attendance day.
+ * and numbers, presets and deals), each person's last attendance day, and the sales on hold
+ * (POS-05, the owner's decision of Dec 7, 2026).
  *
  * Kept on purpose: the outbox (sign-out is refused while anything is unsent, and nothing
  * unsent is ever cleared), the receipt counter (clearing it would repeat receipt numbers that
@@ -18,10 +19,14 @@ export const CHECKOUT_SETTINGS_KEY = 'pos.checkoutSettings';
 /** One person's last attendance day (ATT-12); written by attendance/clock.ts. */
 export const CLOCK_KEY_PREFIX = 'pos.clock.';
 
+/** The sales on hold on this phone (POS-05); written by sales/held.ts. */
+export const HELD_SALES_KEY = 'pos.heldSales';
+
 /** Forgets the notes listed above. Every failure is ignored (storage blocked or empty). */
 export function forgetDeviceNotes(): void {
   try {
     localStorage.removeItem(CHECKOUT_SETTINGS_KEY);
+    localStorage.removeItem(HELD_SALES_KEY);
     const clockKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
