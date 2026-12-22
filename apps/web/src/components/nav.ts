@@ -1,4 +1,5 @@
 import {
+  Banknote,
   BarChart3,
   CalendarCheck,
   Inbox,
@@ -113,7 +114,7 @@ const PHONE_SLOTS = 5;
 export function navItems(
   role: Role,
   pending: number,
-  features: { reports?: boolean; credit?: boolean } = {},
+  features: { reports?: boolean; credit?: boolean; payroll?: boolean } = {},
 ): NavItem[] {
   // INV-02: the Owner and Special Sales also stock in, so their item names both.
   const stocksIn = role === 'owner' || role === 'special_sales';
@@ -160,6 +161,7 @@ export function navItems(
     // CRED-01: every role sees the customers and takes their payments.
     customers: { to: '/customers', label: 'Customers', short: 'Customers', icon: Users },
     reports: { to: '/reports', label: 'Reports', short: 'Reports', icon: BarChart3 },
+    payroll: { to: '/payroll', label: 'Payroll', short: 'Payroll', icon: Banknote },
     settings: { to: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
   };
   const available: Record<Role, readonly NavKey[]> = {
@@ -173,6 +175,7 @@ export function navItems(
       ...(features.reports ? (['reports'] as const) : []),
       'products',
       'attendance',
+      ...(features.payroll ? (['payroll'] as const) : []),
       'settings',
     ],
     special_sales: [
