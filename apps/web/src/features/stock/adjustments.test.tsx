@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -158,6 +158,91 @@ describe('Adjust stock (INV-04)', () => {
     await user.selectOptions(screen.getByLabelText('Why'), 'other');
     await user.click(screen.getByRole('radio', { name: 'Take out of stock' }));
     expect(screen.getByLabelText('Why')).toHaveValue('other');
+  });
+
+  // The owner's request of Dec 20, 2026 (point 3): the form opens as a bottom sheet over the
+  // page, which keeps its shape; closing returns to the same place.
+  test('opens as a sheet over the page, and Cancel closes it', async () => {
+    const user = panel(true);
+    await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    const sheet = screen.getByRole('dialog', { name: 'Adjust stock' });
+    expect(sheet).toContainElement(screen.getByLabelText('Why'));
+    // The page's own button stays where it was, behind the sheet.
+    expect(screen.getByRole('button', { name: 'Adjust stock', hidden: true })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adjust stock' })).toBeVisible();
+  });
+
+  test('a saved adjustment closes the sheet', async () => {
+    const user = panel(true);
+    await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    await user.selectOptions(screen.getByLabelText('Why'), 'damage');
+    await user.type(screen.getByLabelText('Quantity (pack)'), '1');
+    await user.type(screen.getByLabelText('Reason'), 'Crushed');
+    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Stock adjusted: −1 pack.')).toBeInTheDocument();
+  });
+
+  test('Special Sales gets the same sheet, titled for a request', async () => {
+    signInAs('special_sales');
+    const user = panel(false);
+    await user.click(screen.getByRole('button', { name: 'Request an adjustment' }));
+    expect(screen.getByRole('dialog', { name: 'Request an adjustment' })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing changes until the Owner approves/)).toBeInTheDocument();
+  });
+
+  // Hand-off's test of #237, Dec 22, 2026: the request's live row replaced the panel with the
+  // waiting block, and "Request sent" went with it after 0.2 s.
+  test('"Request sent" stays after the waiting request shows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      signInAs('special_sales');
+      const view = render(
+        <MemoryRouter>
+          <AdjustStockPanel product={CHIPS} isOwner={false} />
+        </MemoryRouter>,
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole('button', { name: 'Request an adjustment' }));
+      await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
+      await user.selectOptions(screen.getByLabelText('Why'), 'found');
+      await user.type(screen.getByLabelText('Quantity (pack)'), '1');
+      await user.type(screen.getByLabelText('Reason'), 'Behind the shelf');
+      await user.click(screen.getByRole('button', { name: 'Send request' }));
+      expect(await screen.findByText(/Request sent/)).toBeInTheDocument();
+      // The live list brings the new request in.
+      state.requests = [
+        {
+          id: 'q2',
+          type: 'stock_adjustment',
+          targetId: 'p1',
+          productId: 'p1',
+          before: {},
+          after: { type: 'found', qty: 1 },
+          reason: 'Behind the shelf',
+          requestedBy: 'u1',
+          status: 'pending',
+          decidedBy: null,
+          decidedAt: null,
+          ownerNote: null,
+          createdAt: new Date(),
+        },
+      ];
+      view.rerender(
+        <MemoryRouter>
+          <AdjustStockPanel product={CHIPS} isOwner={false} />
+        </MemoryRouter>,
+      );
+      expect(
+        screen.getByText(/Your adjustment request is waiting for the Owner/),
+      ).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.getByText(/Request sent/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('no reason is chosen in advance', async () => {
