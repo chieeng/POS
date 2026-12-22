@@ -1,18 +1,22 @@
 name: Phone app
 
-# Builds the Android app (apps/mobile) on every push to dev, and on pull requests that touch it.
-# The app opens the deployed site, so a web change reaches phones without a new APK; this keeps
-# the shell itself building. No secrets: the APK is signed with a throwaway debug key, so it is
-# for testing only (apps/mobile/README.md, "Signing").
+# Builds the Android app (apps/mobile). The app opens the deployed site, so a web change reaches
+# phones without a new APK; this keeps the shell itself building.
+#   push to dev      -> the staging app, signed with the permanent key
+#   tag v* on main   -> the production app, signed with the permanent key
+#   pull request     -> the staging app as a debug build; a pull request never gets the key
+#
+# The key is in the "android-signing" environment, which only dev and v* tags may use. The owner
+# creates it once (apps/mobile/README.md, "Signing"). Until then dev makes a debug build.
 on:
   push:
     branches: [dev]
+    tags: ['v*']
   pull_request:
     paths:
       - 'apps/mobile/**'
       - 'package-lock.json'
       - '.github/workflows/mobile.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,8 +30,17 @@ jobs:
     name: Build the Android app
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: ${{ github.event_name == 'push' && 'android-signing' || '' }}
+    env:
+      POS_TARGET: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The production app must be tagged on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
       - uses: actions/setup-node@v7
         with:
@@ -47,8 +60,6 @@ jobs:
       # downloaded is kept, so another try goes further; after one success the cache has it all.
       - name: Download the build tools
         working-directory: apps/mobile
-        env:
-          POS_TARGET: staging
         run: |
           npx cap sync android
           cd android
@@ -58,14 +69,29 @@ jobs:
             sleep "$wait"
           done
 
-      - name: Build the staging app
+      # The key exists only in this step, after everything was downloaded.
+      - name: Build the app
         env:
           VERSION_CODE: ${{ github.run_number }}
-        run: npm run android -w apps/mobile -- staging
+          KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEY_BASE64" ]; then
+            export ANDROID_KEY_FILE="$RUNNER_TEMP/pos-app-key.p12"
+            trap 'rm -f "$ANDROID_KEY_FILE"' EXIT
+            printf '%s' "$KEY_BASE64" | base64 -d > "$ANDROID_KEY_FILE"
+          elif [ "$POS_TARGET" = production ]; then
+            echo "::error::The production app needs the permanent key (apps/mobile/README.md, Signing)."
+            exit 1
+          else
+            echo "::notice::No permanent key here: this is a debug build, for testing only."
+          fi
+          unset KEY_BASE64
+          npm run android -w apps/mobile -- "$POS_TARGET"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: pos-staging-apk
-          path: apps/mobile/build/pos-staging.apk
-          retention-days: 14
+          name: pos-${{ env.POS_TARGET }}-apk
+          path: apps/mobile/build/pos-${{ env.POS_TARGET }}.apk
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 90 || 14 }}
           if-no-files-found: error

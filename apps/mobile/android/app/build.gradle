@@ -20,8 +20,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The permanent key (README, "Signing"). Without it only a debug build can be made.
+    def keyFile = System.getenv("ANDROID_KEY_FILE")
+    if (keyFile) {
+        signingConfigs {
+            permanent {
+                storeFile file(keyFile)
+                storeType "PKCS12"
+                storePassword System.getenv("ANDROID_KEY_PASSWORD")
+                keyAlias "pos"
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keyFile) signingConfig signingConfigs.permanent
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

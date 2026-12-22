@@ -25,7 +25,8 @@ Last updated: Dec 22, 2026.
 
 `apps/mobile` is an Android shell around the deployed web app, so a web deploy updates it too
 ([README](../apps/mobile/README.md)). Tested in an emulator with the local seed accounts. Before
-staff use it: a permanent signing key (the owner keeps it), then a check on a real phone. iOS is
+staff use it: the owner makes the permanent signing key (one command, README "Signing"), then
+checks it on a real phone. iOS is
 not built yet.
 
 ## Places

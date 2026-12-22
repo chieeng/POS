@@ -50,8 +50,8 @@ npm install
 npm run android -w apps/mobile -- staging      # or production, local
 ```
 
-The APK lands in `apps/mobile/build/`. GitHub Actions (`mobile.yml`) builds the staging app on
-every push to `dev`: open the run, then Artifacts > `pos-staging-apk`.
+The APK lands in `apps/mobile/build/`. GitHub Actions (`mobile.yml`) builds it on every
+push to `dev`: open the run, then Artifacts > `pos-staging-apk`.
 
 The targets (id, name, address) are in `capacitor.config.ts`. They have different ids, so staging
 and production can sit on one phone.
@@ -70,12 +70,26 @@ npm run android -w apps/mobile -- local        # then: adb install apps/mobile/b
 `NODE_ENV=development` lets the build talk to the local `http://` Supabase. Set
 `VITE_SUPABASE_URL` to `http://localhost:54321` if the phone can't reach `127.0.0.1`.
 
-## Signing (before staff use it)
+## Signing
 
-These are **debug** builds. Each CI run signs with a new throwaway key, and Android refuses to
-install an APK over one signed with another key: uninstall first, which also deletes anything not
-yet synced. Before staff install the production app it needs one permanent key, kept by the owner
-and in GitHub's secrets, never in this repository.
+Android updates an installed app only when the new APK is signed with the same key, so the app has
+one permanent key. The owner makes it **once**, on their own computer:
+
+```bash
+node apps/mobile/scripts/create-signing-key.mjs D:/POS-app-key
+```
+
+It writes the key and its password into that folder (never inside this repository) and into
+GitHub's `android-signing` environment, which only `dev` and `v*` tags may use. It prints nothing
+secret. Running it again uses the same key. Then:
+
+- **Copy the folder to a second safe place.** GitHub can't show a secret again. If the key is lost,
+  every phone must uninstall the app, which deletes sales not yet synced.
+- **Never share it.** Whoever has it can make an app that Android accepts as an update of this one.
+
+Pushes to `dev` then give a signed staging app, and a `v*` tag a signed production app (open the
+"Phone app" run, then Artifacts). Pull requests, and builds without the key, make debug builds:
+those are for testing, and a signed app can't be installed over them.
 
 ## Password links
 
