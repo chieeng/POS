@@ -76,14 +76,15 @@ export function HeldSales({
   if (held.length === 0) return null;
   return (
     <>
+      {/* Beside the search, so the list below never moves when it comes or goes (QA row 17). */}
       <Button
         variant="secondary"
-        size="md"
-        className="w-full justify-start gap-[10px]"
+        className="min-h-[48px] flex-none gap-[6px] px-[12px] tabular-nums"
+        aria-label={`Held sales · ${held.length}`}
         onClick={() => setOpen(true)}
       >
-        <PauseCircle size={18} strokeWidth={ICON_STROKE} aria-hidden />
-        Held sales · {held.length}
+        <PauseCircle size={19} strokeWidth={ICON_STROKE} aria-hidden />
+        {held.length}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent aria-describedby={undefined}>
@@ -132,6 +133,7 @@ export function HeldSales({
                   </div>
                   <div className="flex items-center gap-[8px]">
                     <Button
+                      variant="secondary"
                       size="md"
                       className="flex-1"
                       disabled={!ready}

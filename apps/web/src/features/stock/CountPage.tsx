@@ -93,10 +93,11 @@ function Counting() {
   return (
     <div className="flex flex-col gap-[12px] pb-[84px]">
       <p className="m-0 flex items-center gap-[6px] text-[14px] text-neutral-700">
-        Type what is on the shelf. Leave out what you didn’t count.
+        Type what is on the shelf.
         <InfoTip label="About the count">
-          The app doesn’t show the stock on record here. The Owner sees what is different and
-          decides. Products sold by kg or L are not on this list: use Adjust stock on the product.
+          Leave out what you didn’t count. The app doesn’t show the stock on record here. The Owner
+          sees what is different and decides. Products sold by kg or L are not on this list: use
+          Adjust stock on the product.
         </InfoTip>
       </p>
       {doneLine && <DoneNotice onGone={() => setDone(null)}>{doneLine}</DoneNotice>}
