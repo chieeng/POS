@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Tag } from '@/components/ui/tag';
@@ -23,8 +24,8 @@ import { dealSummary, type DealKind, type DealRule } from './rules';
 import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
 const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 const KINDS = [
@@ -66,13 +67,13 @@ export function DealsSection() {
   return (
     <section className={sectionClass} aria-labelledby="deals-heading">
       <h2 id="deals-heading" className={headingClass}>
-        Package deals
+        Package deals{' '}
+        <InfoTip label="About package deals">
+          The cart offers a deal when it holds a full set; staff tap Apply. It repeats for every
+          full set, and leftover units keep the regular price. Whole units only: products sold by kg
+          or L can take a preset discount instead.
+        </InfoTip>
       </h2>
-      <p className="text-[13.5px] text-neutral-700">
-        The cart offers a deal when it holds a full set; staff tap Apply. It repeats for every full
-        set, and leftover units keep the regular price. Whole units only: products sold by kg or L
-        can take a preset discount instead.
-      </p>
       {error && <Alert variant="danger">{error}</Alert>}
 
       {deals.error ? (
@@ -91,7 +92,7 @@ export function DealsSection() {
             <li
               key={deal.id}
               aria-label={deal.name}
-              className="flex flex-col gap-[10px] border-b border-text/8 py-[10px] last:border-b-0"
+              className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
             >
               {editingId === deal.id ? (
                 <DealForm
@@ -103,7 +104,11 @@ export function DealsSection() {
               ) : (
                 <div className="flex flex-wrap items-center gap-[10px]">
                   <span
-                    className={deal.active ? 'min-w-0 flex-1' : 'min-w-0 flex-1 text-neutral-700'}
+                    className={
+                      deal.active
+                        ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
+                        : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
+                    }
                   >
                     <b className="block text-[15px]">{deal.name}</b>
                     <span className="block text-[13.5px]">
@@ -112,30 +117,33 @@ export function DealsSection() {
                         ` · ${deal.productIds.length} ${deal.productIds.length === 1 ? 'product' : 'products'}`}
                     </span>
                   </span>
-                  {!deal.active && <Tag variant="muted">Off</Tag>}
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`Edit ${deal.name}`}
-                    onClick={() => {
-                      setError(null);
-                      setAdding(false);
-                      setEditingId(deal.id);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`${deal.active ? 'Switch off' : 'Switch on'} ${deal.name}`}
-                    disabled={busyId === deal.id}
-                    onClick={() => void setActive(deal, !deal.active)}
-                  >
-                    {deal.active ? 'Switch off' : 'Switch on'}
-                  </Button>
+                  {/* Off, Edit and Switch off stay together on one line (QA, Dec 21). */}
+                  <span className="ml-auto flex shrink-0 items-center gap-[8px]">
+                    {!deal.active && <Tag variant="muted">Off</Tag>}
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`Edit ${deal.name}`}
+                      onClick={() => {
+                        setError(null);
+                        setAdding(false);
+                        setEditingId(deal.id);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`${deal.active ? 'Switch off' : 'Switch on'} ${deal.name}`}
+                      disabled={busyId === deal.id}
+                      onClick={() => void setActive(deal, !deal.active)}
+                    >
+                      {deal.active ? 'Switch off' : 'Switch on'}
+                    </Button>
+                  </span>
                 </div>
               )}
             </li>
@@ -249,7 +257,7 @@ function DealForm({
       onSubmit={(event) => void onSubmit(event)}
       noValidate
       aria-label={deal ? `Edit ${deal.name}` : 'Add a deal'}
-      className="flex flex-col gap-[12px] rounded-[22px] bg-bg px-[14px] py-[14px]"
+      className="flex flex-col gap-[12px] rounded-[12px] bg-bg px-[14px] py-[14px]"
     >
       {error && <Alert variant="danger">{error}</Alert>}
       <Field

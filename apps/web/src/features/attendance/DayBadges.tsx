@@ -27,6 +27,8 @@ export function DayTags({
 }) {
   const count = parts.more.length;
   if (parts.tags.length === 0 && count === 0) return null;
+  // "+1" means one more than the tag before it. With no tag before it, say what it is.
+  const words = parts.tags.length > 0 ? `+${count}` : 'Details';
   const name = `${count} more${label ? ` for ${label}` : ''}`;
   return (
     <span className={cn('flex min-w-0 flex-wrap items-center gap-[6px]', className)}>
@@ -49,11 +51,11 @@ export function DayTags({
               open && 'bg-text/6',
             )}
           >
-            +{count}
+            {words}
           </button>
         ) : (
           <span className={moreClass} aria-label={name}>
-            +{count}
+            {words}
           </span>
         ))}
     </span>

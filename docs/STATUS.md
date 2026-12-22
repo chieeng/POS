@@ -72,6 +72,11 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                        |
 | #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it         |
 
+**Design polish round (Dec 19, 2026), look and wording only:** #211 drawer report, #212 Reports,
+#213 whole names, #215 stock-in pages and #216 small fixes go into `dev`. #217 (payroll) waits for
+#202, and #218 (held sales, physical count) for #214. None is merged before the restore rehearsal
+has passed and the owner has approved the pages that show money.
+
 The Dependabot ones change the same lock file: one at a time, green before the next; the
 others may need a rebase. #99 and #101 were closed by Dependabot (replaced by #119 and #120).
 

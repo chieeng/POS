@@ -57,8 +57,8 @@ function Field({
   return (
     <div>
       {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
-      <span className="flex items-center gap-[4px]">
-        <Label htmlFor={id} className="text-[13px]">
+      <span className="mb-[5px] flex items-center gap-[6px]">
+        <Label htmlFor={id} className="mb-0 text-[13px]">
           {label}
         </Label>
         {hint && (
@@ -443,8 +443,8 @@ function SwitchRow({
 }) {
   return (
     <div className="flex items-start gap-[14px]">
-      <div className="flex flex-1 items-center gap-[4px]">
-        <Label htmlFor={id} className="text-[15px] font-semibold">
+      <div className="flex flex-1 items-center gap-[6px]">
+        <Label htmlFor={id} className="mb-0 text-[15px] font-semibold">
           {label}
         </Label>
         <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
@@ -528,7 +528,11 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
       aria-labelledby="location-heading"
     >
       <h2 id="location-heading" className={headingClass}>
-        Store location for clock-in
+        Store location for clock-in{' '}
+        <InfoTip label="About the store location">
+          Set this from a phone standing inside the store, with GPS on: a phone’s GPS is much more
+          precise than a laptop, which guesses from Wi-Fi and can be hundreds of metres off.
+        </InfoTip>
       </h2>
       {!isSet && (
         <PageNotice variant="warn">
@@ -540,10 +544,7 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
       )}
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <p className="m-0 text-[13.5px] text-neutral-700">
-        Set this from a phone standing inside the store, with GPS on: a phone’s GPS is much more
-        precise than a laptop, which guesses from Wi-Fi and can be hundreds of metres off.
-      </p>
+      <p className="m-0 text-[13.5px] text-neutral-700">Set it with a phone, inside the store.</p>
       <Button
         type="button"
         variant="secondary"
