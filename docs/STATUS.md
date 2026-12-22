@@ -5,7 +5,7 @@ history. **Update this file in every PR that changes the state** (a step done, a
 made, a date moved). Confirm it against `git log origin/dev` and `gh pr list` before acting:
 those win when they disagree with this file.
 
-Last updated: Dec 12, 2026.
+Last updated: Dec 22, 2026.
 
 ## Who does what
 
@@ -18,9 +18,15 @@ Last updated: Dec 12, 2026.
   and Dependabot's into `dev` (CLAUDE.md, "Autonomous mode"). Never `main`, tags or releases.
 - **The hand-off chat** is the owner's reviewer and guide; the Tester session was retired on
   Dec 3, 2026 (the owner runs the checks himself).
-- **Phone only** (the owner's decision of Nov 29, 2026; SRS 7.2): no native or APK app; every
-  screen is made and tested for a phone, and a laptop shows the same layout, centred. The design
+- **Phone only** (the owner's decision of Nov 29, 2026; SRS 7.2): every screen is made and tested for a phone, and a laptop shows the same layout, centred. The design
   session builds the change.
+
+## Phone app (the owner's decision of Dec 22, 2026)
+
+`apps/mobile` is an Android shell around the deployed web app, so a web deploy updates it too
+([README](../apps/mobile/README.md)). Tested in an emulator with the local seed accounts. Before
+staff use it: a permanent signing key (the owner keeps it), then a check on a real phone. iOS is
+not built yet.
 
 ## Places
 

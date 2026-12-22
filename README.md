@@ -32,9 +32,10 @@ supabase/
   functions/admin-users/  Owner-only Edge Function (Deno) and its tests
   tests/                  pgTAP tests for every table, role and function
   seed.sql                local development accounts only
+apps/mobile/              Android app: a shell around the deployed apps/web (its own README)
 scripts/                  local helpers
 apps/web/public/_headers  security headers for Cloudflare Pages
-.github/workflows/        ci.yml, deploy.yml, heartbeat.yml, backup.yml
+.github/workflows/        ci.yml, deploy.yml, mobile.yml, heartbeat.yml, backup.yml
 docs/                     SRS.md (requirements), RESTORE.md (backups and restoring)
 ```
 

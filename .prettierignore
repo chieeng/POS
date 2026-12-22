@@ -1,5 +1,7 @@
 node_modules
 dist
+apps/mobile/android
+apps/mobile/build
 coverage
 package-lock.json
 docs/SRS.md

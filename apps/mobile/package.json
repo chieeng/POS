@@ -1,0 +1,17 @@
+{
+  "name": "@pos/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The phone app: a thin native shell around the deployed apps/web",
+  "scripts": {
+    "android": "node scripts/build-android.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  }
+}

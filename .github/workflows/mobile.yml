@@ -1,0 +1,56 @@
+name: Phone app
+
+# Builds the Android app (apps/mobile) on every push to dev, and on pull requests that touch it.
+# The app opens the deployed site, so a web change reaches phones without a new APK; this keeps
+# the shell itself building. No secrets: the APK is signed with a throwaway debug key, so it is
+# for testing only (apps/mobile/README.md, "Signing").
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'package-lock.json'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Build the Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the staging app
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: npm run android -w apps/mobile -- staging
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pos-staging-apk
+          path: apps/mobile/build/pos-staging.apk
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The page colours of apps/web (src/styles/index.css): shown behind the status and gesture bars. -->
+<resources>
+    <color name="page">#eef0eb</color>
+    <color name="ink">#121412</color>
+</resources>
