@@ -512,8 +512,46 @@ export function startAuthListener(): () => void {
     // deadlock, so the work runs on the next tick.
     setTimeout(() => void handleAuthChange(event, session), 0);
   });
+  const early = setTimeout(openFromSavedSession, OFFLINE_START_MS);
   return () => {
+    clearTimeout(early);
     data.subscription.unsubscribe();
     stopWatchingProfile();
   };
+}
+
+/** How long the start screen waits for Supabase before a saved sign-in opens without it. */
+export const OFFLINE_START_MS = 2000;
+
+/** The user and expiry of the session Supabase keeps on this device, without checking it. */
+function storedSession(): { uid: string; expiresAt: number } | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { expires_at?: unknown; user?: { id?: unknown } };
+    const uid = parsed.user?.id;
+    const expiresAt = parsed.expires_at;
+    return typeof uid === 'string' && typeof expiresAt === 'number' ? { uid, expiresAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * NFR-02, the owner's decision of Dec 22, 2026: reopened with an expired sign-in and no
+ * working server, Supabase retries the renewal for about 30 seconds before it answers. When
+ * the start screen is still waiting, the sign-in has expired (or the browser is offline) and
+ * this device has the same person's last verified session, the app opens from it now, exactly
+ * as it does once Supabase gives up (the idle lock still applies). Supabase's answer, when it
+ * comes, still decides: a session the server ended signs out as before.
+ */
+function openFromSavedSession() {
+  const store = useSession.getState();
+  if (store.status !== 'loading' || store.passwordSetup) return;
+  const saved = storedSession();
+  if (!saved) return;
+  const expired = saved.expiresAt * 1000 <= Date.now();
+  if (!expired && navigator.onLine) return;
+  const cached = readCachedSession(saved.uid);
+  if (cached) store.setSignedIn(cached);
 }
