@@ -1,3 +1,4 @@
+import { Whole } from '@/components/ui/whole';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/features/settings/PageHeader';
@@ -126,13 +127,15 @@ export function AuditLogPage() {
                   />
                 </span>
                 <span className="min-w-0">
-                  <b>{nameOf(entry.actorId)}</b> {line.what}
+                  <b>{nameOf(entry.actorId)}</b> <Whole>{line.what}</Whole>
                 </span>
                 <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
                   {formatWhen(entry.createdAt)}
                 </span>
                 {line.change && (
-                  <span className="col-span-2 col-start-2 text-neutral-800">{line.change}</span>
+                  <span className="col-span-2 col-start-2 text-neutral-800">
+                    <Whole>{line.change}</Whole>
+                  </span>
                 )}
                 {entry.deviceTag && (
                   <span className="col-span-2 col-start-2 text-[12.5px] text-neutral-700">

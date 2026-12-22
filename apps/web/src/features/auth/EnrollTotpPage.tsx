@@ -76,7 +76,11 @@ export function EnrollTotpPage() {
         <div className="mt-[24px] grid size-[84px] place-items-center rounded-full bg-accent-2-100 text-accent-2-800 md:mt-0">
           <ShieldCheck size={38} strokeWidth={ICON_STROKE} aria-hidden />
         </div>
-        <h1 className="text-[32px] leading-[1.1]">Turn on two-step sign-in</h1>
+        <h1 className="text-[32px] leading-[1.1]">
+          {/* A hyphenated word never breaks at its hyphen (QA row 1). */}
+          Turn on <span className="whitespace-nowrap">two-step</span>{' '}
+          <span className="whitespace-nowrap">sign-in</span>
+        </h1>
         <p className="text-[15px] leading-[1.5] text-neutral-800">
           The Owner account needs a code from an authenticator app (such as Google Authenticator) at
           every sign-in.
