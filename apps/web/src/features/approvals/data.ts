@@ -14,7 +14,8 @@ export type RequestType =
   | 'attendance_fix'
   | 'stock_count'
   | 'sale_correction'
-  | 'credit_over_limit';
+  | 'credit_over_limit'
+  | 'credit_refund';
 
 /** SRS 3.9: one approval request. */
 export interface ApprovalRequest {
@@ -52,6 +53,7 @@ const TYPES: RequestType[] = [
   'stock_count',
   'sale_correction',
   'credit_over_limit',
+  'credit_refund',
 ];
 
 const toRequest = (row: Row): ApprovalRequest => ({
@@ -216,6 +218,15 @@ export const overLimitRequest = (request: ApprovalRequest) => ({
   balance: Number(request.before.balance ?? 0),
   limit: Number(request.before.creditLimit ?? 0),
   amount: Number(request.after.amount ?? 0),
+});
+
+/** Utang money given back: what the store owes the customer, and how (Dec 23, 2026). */
+export const refundRequest = (request: ApprovalRequest) => ({
+  customer: String(request.after.customer ?? ''),
+  amount: Number(request.after.amount ?? 0),
+  method: (['cash', 'gcash', 'maya'].includes(String(request.after.method))
+    ? String(request.after.method)
+    : 'cash') as 'cash' | 'gcash' | 'maya',
 });
 
 /**

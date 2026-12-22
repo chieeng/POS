@@ -89,6 +89,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'customer.create': 'Customers added',
   'customer.edit': 'Customer and limit changes',
   'credit.payment': 'Utang payments',
+  'credit.refund': 'Utang money given back',
   'sale.duplicateReference': 'GCash/Maya references used twice',
   'attendance.fix': 'Attendance fixes',
   'attendance.mark': 'Days marked absent or rest',
@@ -365,6 +366,10 @@ function requestChanges(after: Json): string[] {
       return [
         `${formatPeso(Number(before.total ?? 0))} → ${formatPeso(Number(changes.total ?? 0))}`,
       ];
+    case 'credit_refund':
+      return [
+        `Give back ${formatPeso(Number(changes.amount ?? 0))} ${changes.method === 'cash' ? 'in cash' : `by ${providerText(changes.method)}`}`,
+      ];
     case 'credit_over_limit':
       return [
         `${formatPeso(Number(changes.amount ?? 0))} on top of ${formatPeso(Number(before.balance ?? 0))}, limit ${formatPeso(Number(before.creditLimit ?? 0))}`,
@@ -541,6 +546,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
       const product = `“${text(after.label)}”`;
       // Sales are named by their receipt: "asked to void sale TT-…", "asked for a return on …".
       const receipt = String(after.label ?? '').replace(/^sale /, '');
+      const customer = text(asObject(after.changes).customer);
       const asked =
         after.type === 'sale_void'
           ? `asked to void sale ${receipt}`
@@ -552,9 +558,11 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
                 ? `asked to correct sale ${receipt}`
                 : after.type === 'credit_over_limit'
                   ? `asked for ${text(after.label)} over the limit`
-                  : after.type === 'stock_count'
-                    ? `sent ${text(after.label)}`
-                    : `requested a change to ${product}`;
+                  : after.type === 'credit_refund'
+                    ? `asked to give utang money back to ${customer}`
+                    : after.type === 'stock_count'
+                      ? `sent ${text(after.label)}`
+                      : `requested a change to ${product}`;
       const subject =
         after.type === 'sale_void'
           ? `the void of sale ${receipt}`
@@ -566,9 +574,11 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
                 ? `the correction of sale ${receipt}`
                 : after.type === 'credit_over_limit'
                   ? `${text(after.label)} over the limit`
-                  : after.type === 'stock_count'
-                    ? text(after.label)
-                    : `a request for ${product}`;
+                  : after.type === 'credit_refund'
+                    ? `giving utang money back to ${customer}`
+                    : after.type === 'stock_count'
+                      ? text(after.label)
+                      : `a request for ${product}`;
       const what = {
         'approval.request': asked,
         'approval.withdraw': `withdrew ${subject}`,
@@ -757,6 +767,19 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
               : 'Switched on for new utang'
             : null,
           after.contactChanged === true ? 'Phone or address' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'credit.refund':
+      return {
+        icon: Wallet,
+        what: `gave utang money back to ${text(after.name)}`,
+        change: [
+          `${formatPeso(Number(after.cash ?? after.amount ?? 0))} ${after.method === 'cash' ? 'cash, out of today’s drawer' : providerText(after.method)}`,
+          after.reference ? `ref ${text(after.reference)}` : null,
+          `the store owed ${formatPeso(-Number(after.balanceBefore ?? 0))} → ${formatPeso(Math.max(0, -Number(after.balanceAfter ?? 0)))}`,
+          after.request ? 'approved request' : null,
         ]
           .filter(Boolean)
           .join(' · '),

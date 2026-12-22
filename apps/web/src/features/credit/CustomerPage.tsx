@@ -16,9 +16,11 @@ import {
   roomLeft,
   type Customer,
   type LedgerEntry,
+  type RefundPending,
 } from './data';
 import { LimitBar } from './LimitBar';
 import { PaySheet } from './PaySheet';
+import { RefundSheet } from './RefundSheet';
 
 const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya' } as const;
 
@@ -32,6 +34,7 @@ const LABELS: Record<LedgerEntry['type'], string> = {
   void: 'Sale voided',
   return: 'Items returned',
   correction: 'Sale corrected',
+  refund: 'Money given back',
 };
 
 /** The canvas board "Customers", the ledger view (CRED-03, CRED-04). */
@@ -56,7 +59,8 @@ function Detail({ id }: { id: string }) {
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'pay' | 'edit' | null>(null);
+  const [sheet, setSheet] = useState<'pay' | 'edit' | 'refund' | null>(null);
+  const [refundPending, setRefundPending] = useState<RefundPending | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // "Customer added." brought from the list, shown once in the green line.
   const location = useLocation();
@@ -74,6 +78,7 @@ function Detail({ id }: { id: string }) {
           setCustomer(found.customer);
           setEntries(found.entries);
           setHasMore(found.hasMore);
+          setRefundPending(found.refundPending);
           setProblem(null);
         },
         (error: unknown) => setProblem(describeCreditError(error)),
@@ -176,6 +181,24 @@ function Detail({ id }: { id: string }) {
             </Button>
           )}
 
+          {customer.balance < 0 &&
+            (refundPending ? (
+              <p role="status" className="m-0 text-[14px] text-neutral-700">
+                Waiting for the Owner to give {formatPeso(refundPending.amount)} back by{' '}
+                {METHODS[refundPending.method]}.
+              </p>
+            ) : (
+              <Button
+                variant={isOwner ? 'money' : 'primary'}
+                needsInternet
+                size="lg"
+                className="w-full"
+                onClick={() => setSheet('refund')}
+              >
+                Give money back · {formatPeso(-customer.balance)}
+              </Button>
+            ))}
+
           <section aria-labelledby="ledger-heading" className="flex flex-col">
             <h2 id="ledger-heading" className="m-0 py-[6px] font-body text-[15px] font-bold">
               Ledger
@@ -208,6 +231,19 @@ function Detail({ id }: { id: string }) {
               onPaid={() => void load()}
             />
           )}
+          {sheet === 'refund' && (
+            <RefundSheet
+              customer={customer}
+              isOwner={isOwner}
+              onOpenChange={(open) => !open && setSheet(null)}
+              onGiven={() => void load()}
+              onAsked={() => {
+                setSheet(null);
+                setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+                void load();
+              }}
+            />
+          )}
           {sheet === 'edit' && (
             <CustomerSheet
               customer={customer}
@@ -227,8 +263,8 @@ function Detail({ id }: { id: string }) {
 
 function Entry({ entry }: { entry: LedgerEntry }) {
   const label =
-    entry.type === 'payment'
-      ? `${LABELS.payment} · ${METHODS[entry.method ?? 'cash']}`
+    entry.type === 'payment' || entry.type === 'refund'
+      ? `${LABELS[entry.type]} · ${METHODS[entry.method ?? 'cash']}`
       : LABELS[entry.type];
   return (
     <li className="flex items-start gap-[10px] border-b border-divider py-[10px] text-[14px] tabular-nums last:border-b-0">
@@ -248,7 +284,7 @@ function Entry({ entry }: { entry: LedgerEntry }) {
             dayText(entry.at),
             entry.reference && `ref ${entry.reference}`,
             entry.accountLabel,
-            entry.by,
+            entry.type === 'refund' ? `approved by ${entry.by}` : entry.by,
           ]
             .filter(Boolean)
             .join(' · ')}

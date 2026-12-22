@@ -7,7 +7,13 @@ import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
 import type { RequestContext } from './context';
-import { overLimitRequest, returnRefund, voidRefund, type ApprovalRequest } from './data';
+import {
+  overLimitRequest,
+  refundRequest,
+  returnRefund,
+  voidRefund,
+  type ApprovalRequest,
+} from './data';
 import { RequestChanges } from './RequestChanges';
 
 interface LineValue {
@@ -131,6 +137,23 @@ export function RequestDetails({
 
   if (request.type === 'credit_over_limit') {
     return <OverLimitRows request={request} />;
+  }
+
+  if (request.type === 'credit_refund') {
+    const refund = refundRequest(request);
+    return (
+      <InfoRow
+        label="Give back"
+        big={request.status === 'pending'}
+        note={
+          refund.method === 'cash'
+            ? 'in cash, from today’s drawer'
+            : `by ${refund.method === 'gcash' ? 'GCash' : 'Maya'}, not from the drawer`
+        }
+      >
+        {formatPeso(refund.amount)}
+      </InfoRow>
+    );
   }
 
   if (request.type === 'attendance_fix') {

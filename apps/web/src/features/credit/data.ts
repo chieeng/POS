@@ -38,7 +38,7 @@ export interface Customer {
 export interface LedgerEntry {
   seq: number;
   at: Date;
-  type: 'charge' | 'payment' | 'void' | 'return' | 'correction';
+  type: 'charge' | 'payment' | 'void' | 'return' | 'correction' | 'refund';
   amount: number;
   balanceAfter: number;
   receiptNo: string | null;
@@ -128,12 +128,28 @@ export function useCustomers(on = true) {
   return { ...state, reload };
 }
 
+/** A request to give the store's money back to the customer, waiting for the Owner. */
+export interface RefundPending {
+  amount: number;
+  method: CreditMethod;
+  /** Asked by whoever is signed in. */
+  mine: boolean;
+}
+
 export async function fetchCustomer(id: string, before: number | null = null) {
   const row = await rpc<Json>('credit_customer', { p_id: id, p_before: before, p_limit: 50 });
+  const pending = row.refundPending as Json | null | undefined;
   return {
     customer: toCustomer(row.customer as Json),
     entries: ((row.entries ?? []) as Json[]).map(toEntry),
     hasMore: row.hasMore === true,
+    refundPending: pending
+      ? {
+          amount: num(pending.amount),
+          method: pending.method as CreditMethod,
+          mine: pending.mine === true,
+        }
+      : null,
   };
 }
 
@@ -196,6 +212,61 @@ export async function recordPayment(input: {
     at: new Date(String(row.at)),
   };
 }
+
+/** Money the store gave back to a customer it owed (CRED-03, Dec 23, 2026). */
+export interface CreditRefund {
+  customer: string;
+  method: CreditMethod;
+  /** Off what the store owes; `cash` is what was handed over. */
+  amount: number;
+  cash: number | null;
+  reference: string | null;
+  before: number;
+  after: number;
+  by: string;
+  at: Date;
+}
+
+/**
+ * The Owner gives back everything the store owes now. `amount` is what the Owner saw: if it
+ * changed meanwhile nothing happens. The same id sent twice is taken once.
+ */
+export async function giveRefund(input: {
+  id: string;
+  customerId: string;
+  method: CreditMethod;
+  amount: number;
+  reference: string;
+}): Promise<CreditRefund> {
+  const row = await rpc<Json>('give_credit_refund', {
+    p_id: input.id,
+    p_customer_id: input.customerId,
+    p_method: input.method,
+    p_amount: input.amount,
+    p_reference: input.method === 'cash' ? null : input.reference,
+    p_device_tag: getDeviceTag(),
+  });
+  return {
+    customer: String(row.customer ?? ''),
+    method: row.method as CreditMethod,
+    amount: num(row.amount),
+    cash: row.cash === null || row.cash === undefined ? null : num(row.cash),
+    reference: text(row.reference),
+    before: num(row.before),
+    after: num(row.after),
+    by: String(row.by ?? ''),
+    at: new Date(String(row.at)),
+  };
+}
+
+/** Staff ask the Owner to give back everything the store owes the customer. */
+export const requestRefund = (customerId: string, method: CreditMethod, reason: string) =>
+  rpc<string>('request_credit_refund', {
+    p_customer_id: customerId,
+    p_method: method,
+    p_reason: reason.trim(),
+    p_device_tag: getDeviceTag(),
+  });
 
 /** APPR-01: staff ask the Owner to let one sale go over the limit. */
 export const requestOverLimit = (
@@ -319,6 +390,11 @@ export function describeCreditError(error: unknown): string {
       return 'This reference was already used. Check the number on the customer’s phone.';
     case 'request_pending':
       return 'You already asked for this customer. Wait for the Owner’s answer.';
+    case 'nothing_owed':
+      return 'The store owes this customer nothing now.';
+    case 'balance_changed':
+    case 'refund_too_large':
+      return 'What the store owes changed meanwhile. Close this and look again.';
     case 'within_limit':
       return 'This is within the limit now. Complete the sale.';
     case 'customer_inactive':

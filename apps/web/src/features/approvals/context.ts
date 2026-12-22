@@ -50,6 +50,12 @@ export function useRequestContext() {
             to: `/customers/${request.targetId}`,
           };
         }
+        if (request.type === 'credit_refund') {
+          return {
+            label: `Give utang money back · ${String(request.after.customer ?? '')}`,
+            to: `/customers/${request.targetId}`,
+          };
+        }
         if (request.type === 'sale_correction') {
           return {
             label: `Correct sale · ${String(request.after.receiptNo ?? '')}`,
