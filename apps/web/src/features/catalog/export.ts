@@ -1,4 +1,5 @@
 import { getDeviceTag } from '@/lib/device';
+import { formatQty } from '@/lib/quantity';
 import { supabase } from '@/lib/supabase';
 import type { Category, Product } from './data';
 
@@ -8,7 +9,7 @@ import type { Category, Product } from './data';
  * numbers. Text that Excel would read as a formula (=, +, -, @) gets a leading apostrophe.
  */
 // The byte order mark that tells Excel the file is UTF-8.
-const BOM = String.fromCharCode(0xfeff);
+export const BOM = String.fromCharCode(0xfeff);
 
 export const CSV_HEADERS = [
   'SKU',
@@ -51,9 +52,10 @@ export function productsCsv(
         categoryName.get(product.categoryId) ?? '',
         product.unit,
         product.sellPrice.toFixed(2),
-        product.reorderLevel,
+        // Up to 3 decimals in kg or L; plain digits, so they stay numbers (PROD-01).
+        Number(formatQty(product.reorderLevel)),
         product.active ? 'Yes' : 'No',
-        product.stockQty,
+        Number(formatQty(product.stockQty)),
         cost === undefined ? null : cost.toFixed(4),
       ].map((value) =>
         // Fixed-decimal numbers arrive as strings; they are numbers in the file.
@@ -88,7 +90,7 @@ async function loadCosts(): Promise<Map<string, number>> {
 export const exportFileName = (now = new Date()) =>
   `products-${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })}.csv`;
 
-function download(name: string, text: string): void {
+export function download(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;

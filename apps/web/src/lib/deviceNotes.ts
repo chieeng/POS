@@ -1,0 +1,34 @@
+/**
+ * Notes the app keeps on the device for working offline, and which of them sign-out forgets
+ * (the security review's finding L3; the owner's decision of Dec 3, 2026: staff sometimes
+ * borrow another person's phone, for example to clock in).
+ *
+ * Forgotten at sign-out: the store's checkout notes (store details, GCash/Maya account labels
+ * and numbers, presets and deals) and each person's last attendance day.
+ *
+ * Kept on purpose: the outbox (sign-out is refused while anything is unsent, and nothing
+ * unsent is ever cleared), the receipt counter (clearing it would repeat receipt numbers that
+ * day, POS-08), the device tag (SYS-02), and the references already used on this device (they
+ * stop a GCash or Maya reference being used twice on the next sale, POS-13).
+ */
+
+/** The store's checkout notes (POS-04, POS-07); written by sales/checkout.ts. */
+export const CHECKOUT_SETTINGS_KEY = 'pos.checkoutSettings';
+
+/** One person's last attendance day (ATT-12); written by attendance/clock.ts. */
+export const CLOCK_KEY_PREFIX = 'pos.clock.';
+
+/** Forgets the notes listed above. Every failure is ignored (storage blocked or empty). */
+export function forgetDeviceNotes(): void {
+  try {
+    localStorage.removeItem(CHECKOUT_SETTINGS_KEY);
+    const clockKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(CLOCK_KEY_PREFIX)) clockKeys.push(key);
+    }
+    for (const key of clockKeys) localStorage.removeItem(key);
+  } catch {
+    // Nothing to forget.
+  }
+}

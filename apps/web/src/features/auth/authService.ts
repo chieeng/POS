@@ -1,5 +1,7 @@
 import type { AuthChangeEvent, RealtimeChannel, Session } from '@supabase/supabase-js';
 import { getDeviceTag } from '@/lib/device';
+import { forgetDeviceNotes } from '@/lib/deviceNotes';
+import { clearOfflineCache } from '@/lib/offlineCache';
 import {
   AUTH_STORAGE_KEY,
   createThrowawayClient,
@@ -7,8 +9,9 @@ import {
   supabase,
 } from '@/lib/supabase';
 import { useSession, type SessionUser, type SignInNotice } from '@/stores/session';
-import { APP_ERROR, isNetworkError } from './authErrors';
+import { APP_ERROR, isSessionRefused } from './authErrors';
 import { clearIdleState } from './idleStorage';
+import { forgetOfflineUnlock, rememberPassword } from './offlineUnlock';
 import { parseProfileAccess } from './roles';
 
 /** The Owner's pending second step: the enrolled authenticator-app factor to challenge. */
@@ -73,17 +76,22 @@ export async function signIn(
 ): Promise<SignInResult> {
   signingIn = true;
   try {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
       options: { captchaToken },
     });
     if (error) throw error;
+    // AUTH-05: the check for offline unlock, worked out in the background. A second step
+    // that is given up, or any failure below, forgets it again.
+    forgetOfflineUnlock();
+    void rememberPassword(data.user.id, password);
 
     const challenge = await pendingSecondStep();
     if (challenge) return { kind: 'totpRequired', challenge };
   } catch (error) {
     signingIn = false;
+    forgetOfflineUnlock();
     // Never leave a half-made session behind.
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     throw error;
@@ -108,6 +116,7 @@ export async function verifyTotp(challenge: TotpChallenge, code: string): Promis
 /** "Back" on the code screen: the password-only session is dropped. */
 export async function cancelSecondStep(): Promise<void> {
   signingIn = false;
+  forgetOfflineUnlock();
   await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
 }
 
@@ -116,7 +125,10 @@ export async function signOutUser(notice: SignInNotice = null): Promise<void> {
   signingIn = false;
   useSession.getState().setNotice(notice);
   clearIdleState();
+  forgetOfflineUnlock();
   clearCachedSession();
+  void clearOfflineCache();
+  forgetDeviceNotes();
   stopWatchingProfile();
   const result = await supabase.auth
     .signOut({ scope: 'local' })
@@ -138,17 +150,19 @@ export async function signOutUser(notice: SignInNotice = null): Promise<void> {
  * ended at once. The signed-in session, and the Owner's second step on it, are untouched.
  */
 export async function confirmPassword(password: string, captchaToken: string): Promise<void> {
-  const email = useSession.getState().user?.email;
-  if (!email) throw noSession();
+  const user = useSession.getState().user;
+  if (!user?.email) throw noSession();
 
   const checker = createThrowawayClient();
   const { error } = await checker.auth.signInWithPassword({
-    email,
+    email: user.email,
     password,
     options: { captchaToken },
   });
   if (error) throw error;
   await checker.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  // AUTH-05: refresh the offline check (and its count of wrong tries).
+  void rememberPassword(user.uid, password);
 }
 
 export interface TotpEnrollment {
@@ -220,8 +234,10 @@ export async function redeemPasswordLink(tokenHash: string): Promise<void> {
 
 /** AUTH-02: the user chooses their own password after opening a one-time link. */
 export async function setNewPassword(password: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ password });
+  const { data, error } = await supabase.auth.updateUser({ password });
   if (error) throw error;
+  forgetOfflineUnlock();
+  void rememberPassword(data.user.id, password);
   useSession.getState().setPasswordSetup(false);
   clearIdleState();
   record('auth.passwordSet');
@@ -259,6 +275,15 @@ function clearCachedSession() {
   }
 }
 
+/** Supabase still keeps a session on this device, perhaps an expired one. */
+function holdsSession(): boolean {
+  try {
+    return localStorage.getItem(AUTH_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 interface Resolved {
   user: SessionUser;
   /** The account has an authenticator app, and this session has not passed it yet. */
@@ -270,15 +295,18 @@ interface Resolved {
  * `profiles` row, read now (AUTH-03); null means there is no active profile (SEC-02).
  */
 async function resolveSession(session: Session): Promise<Resolved | null> {
-  // Asks the server, so a session ended by "sign out everywhere" is noticed here (SEC-13).
-  const checked = await supabase.auth.getUser();
+  // Both trips go out at the same time, and both must pass. getUser asks the server, so a
+  // session ended by "sign out everywhere" is noticed here (SEC-13); its refusal wins over
+  // anything the profile read returned.
+  const [checked, { data: profile, error }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from('profiles')
+      .select('display_name, email, role, branch_id, active, user_code')
+      .eq('id', session.user.id)
+      .maybeSingle(),
+  ]);
   if (checked.error) throw checked.error;
-
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('display_name, email, role, branch_id, active')
-    .eq('id', session.user.id)
-    .maybeSingle();
   if (error) throw error;
   const access = parseProfileAccess(profile);
   if (!profile || !access) return null;
@@ -294,6 +322,7 @@ async function resolveSession(session: Session): Promise<Resolved | null> {
       displayName: String(profile.display_name || email || 'User'),
       ...access,
       secondFactor,
+      ...(typeof profile.user_code === 'string' ? { userCode: profile.user_code } : {}),
     },
     owesSecondStep: level.data.nextLevel === 'aal2' && !secondFactor,
   };
@@ -325,8 +354,15 @@ function applyProfile(uid: string, row: Record<string, unknown>) {
     void signOutUser('no-access');
   } else if (access.role !== current.role || access.branchId !== current.branchId) {
     void signOutUser();
-  } else if (typeof row.display_name === 'string' && row.display_name !== current.displayName) {
-    const renamed = { ...current, displayName: row.display_name };
+  } else if (
+    (typeof row.display_name === 'string' && row.display_name !== current.displayName) ||
+    (typeof row.user_code === 'string' && row.user_code !== current.userCode)
+  ) {
+    const renamed = {
+      ...current,
+      ...(typeof row.display_name === 'string' ? { displayName: row.display_name } : {}),
+      ...(typeof row.user_code === 'string' ? { userCode: row.user_code } : {}),
+    };
     cacheSession(renamed);
     useSession.getState().setSignedIn(renamed);
   }
@@ -343,7 +379,7 @@ export async function recheckAccess(): Promise<void> {
   if (!uid || !navigator.onLine) return;
   const { data: row, error } = await supabase
     .from('profiles')
-    .select('display_name, role, branch_id, active')
+    .select('display_name, role, branch_id, active, user_code')
     .eq('id', uid)
     .maybeSingle();
   if (watchedUid !== uid) return;
@@ -353,8 +389,7 @@ export async function recheckAccess(): Promise<void> {
   const checked = await supabase.auth.getUser();
   if (watchedUid !== uid || !checked.error) return;
   // Only a refusal ends the session here; a network or server error is tried again later.
-  const status = (checked.error as { status?: number }).status ?? 0;
-  if (status >= 400 && status < 500) void signOutUser();
+  if (isSessionRefused(checked.error)) void signOutUser();
 }
 
 function check() {
@@ -412,14 +447,21 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
   const store = useSession.getState();
 
   if (!session) {
-    // Offline with an expired token: open from the last verified session (NFR-02).
-    const cached = navigator.onLine ? null : readCachedSession();
+    // An expired token that can't be renewed now: open from the last verified session (NFR-02).
+    // Wi-Fi without internet counts too, where the browser says online. Supabase forgets its
+    // session only when the server refuses it, so while the phone still holds one, nobody has
+    // been signed out (the review of Dec 19, 2026, A6).
+    const cached = !navigator.onLine || holdsSession() ? readCachedSession() : null;
     if (cached) {
       store.setSignedIn(cached);
       return;
     }
     stopWatchingProfile();
     clearIdleState();
+    forgetOfflineUnlock();
+    // Signed out here, or the session was ended on the server ("sign out everywhere").
+    void clearOfflineCache();
+    forgetDeviceNotes();
     store.setSignedOut();
     return;
   }
@@ -442,12 +484,17 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
       await signOutUser();
       return;
     }
+    // Before any screen opens its live feed: the Supabase client hands a new token to Realtime
+    // on a sign-in or a refresh, but not after the 6-digit code. A feed that joins with the
+    // password-only token is connected and gets no changes at all (RLS, SEC-05), and a better
+    // token sent later doesn't help it.
+    supabase.realtime.setAuth(session.access_token).catch(() => undefined);
     cacheSession(resolved.user);
     store.setSignedIn(resolved.user);
     watchProfile(resolved.user.uid);
   } catch (error) {
     if (run !== latest) return;
-    const cached = isNetworkError(error) ? readCachedSession(session.user.id) : null;
+    const cached = isSessionRefused(error) ? null : readCachedSession(session.user.id);
     if (cached) store.setSignedIn(cached);
     else await signOutUser();
   }

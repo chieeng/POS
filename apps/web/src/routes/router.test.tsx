@@ -5,6 +5,23 @@ import type { Role } from '@/features/auth/roles';
 import { useSession, type SessionUser } from '@/stores/session';
 import { routes } from './router';
 
+vi.mock('@/features/attendance/clock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/attendance/clock')>()),
+  // Clocked in for the day: these tests are about selling (the gate has its own tests).
+  useClockState: () => ({
+    loading: false,
+    canClock: true,
+    record: null,
+    rules: null,
+    storeLocationSet: true,
+    waitingIn: null,
+    waitingOut: null,
+    refused: null,
+    clockedIn: true,
+    clockedOut: false,
+    reload: () => undefined,
+  }),
+}));
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {}, passwordLinkFailed: false }));
 vi.mock('@/lib/device', () => ({
   registerDevice: vi.fn(() => Promise.resolve()),
@@ -15,6 +32,10 @@ vi.mock('@/features/users/data', async (importOriginal) => ({
   useUsers: () => ({ data: [], loading: false, error: false }),
   useDevices: () => ({ data: [], loading: false, error: false }),
   useAuditLogs: () => ({ data: [], loading: false, error: false }),
+}));
+vi.mock('@/features/needsLook/data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/needsLook/data')>()),
+  useNeedsALook: () => ({ data: [], loading: false, error: false }),
 }));
 vi.mock('@/features/stock/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/stock/data')>()),
@@ -33,6 +54,19 @@ vi.mock('@/features/catalog/data', async (importOriginal) => ({
 vi.mock('@/features/store/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/store/data')>()),
   useBranchQuery: () => ({ data: [], loading: false, error: false }),
+  usePaymentAccounts: () => ({ data: [], loading: false, error: false }),
+}));
+vi.mock('@/features/deals/data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/deals/data')>()),
+  useDeals: () => ({ data: [], loading: false, error: false }),
+}));
+vi.mock('@/features/discounts/data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/discounts/data')>()),
+  useDiscounts: () => ({ data: [], loading: false, error: false }),
+}));
+vi.mock('@/features/drawer/data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/drawer/data')>()),
+  useDrawerToday: () => ({ data: null, loading: false, error: false, reload: () => undefined }),
 }));
 vi.mock('@/features/backups/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/backups/data')>()),
@@ -84,9 +118,9 @@ test('a signed-out visitor is sent to sign-in', async () => {
 });
 
 test.each([
-  ['owner', '/owner', 'Owner home'],
-  ['special_sales', '/special-sales', 'Special Sales home'],
-  ['sales', '/sales', 'Sales home'],
+  ['owner', '/owner', 'Today'],
+  ['special_sales', '/sell', 'Cart'],
+  ['sales', '/sell', 'Cart'],
 ] as const)('%s lands on their own home', async (role, path, heading) => {
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   const router = renderAt('/');
@@ -94,10 +128,31 @@ test.each([
   expect(router.state.location.pathname).toBe(path);
 });
 
+test('the old staff home /special-sales now opens Sell', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('sales') });
+  const router = renderAt('/special-sales');
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
+});
+
+test.each([
+  ['sales', 'My sales'],
+  ['owner', 'Sales history'],
+] as const)('/sales opens sales history for %s', async (role, heading) => {
+  useSession.setState({ status: 'signedIn', user: userWith(role) });
+  renderAt('/sales');
+  expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+});
+
+test('the Owner can sell too', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('owner') });
+  renderAt('/sell');
+  expect(await screen.findByRole('heading', { name: 'Cart' })).toBeInTheDocument();
+});
+
 test('a Sales user cannot open the Owner home', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/owner');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sales'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
 });
 
 test('an Owner without the authenticator step can only set it up (SEC-05)', async () => {
@@ -185,7 +240,7 @@ test.each(['/products/new', '/products/categories', '/products/suppliers'])(
   async (path) => {
     useSession.setState({ status: 'signedIn', user: userWith('sales') });
     const router = renderAt(path);
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sales'));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
   },
 );
 
@@ -207,10 +262,16 @@ test('Special Sales opens My requests; Sales cannot', async () => {
   expect(await screen.findByRole('heading', { name: 'My requests' })).toBeInTheDocument();
 });
 
-test('Sales cannot open My requests', async () => {
+test('Sales opens My requests (their void requests, step 10)', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
+  renderAt('/requests');
+  expect(await screen.findByRole('heading', { name: 'My requests' })).toBeInTheDocument();
+});
+
+test('the Owner cannot open My requests', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('owner') });
   const router = renderAt('/requests');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sales'));
+  await vi.waitFor(() => expect(router.state.location.pathname).not.toBe('/requests'));
 });
 
 test.each(['owner', 'special_sales'] as const)('%s opens Stock-in', async (role) => {
@@ -222,5 +283,5 @@ test.each(['owner', 'special_sales'] as const)('%s opens Stock-in', async (role)
 test('Sales cannot open Stock-in', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/stock-in/new');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sales'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
 });

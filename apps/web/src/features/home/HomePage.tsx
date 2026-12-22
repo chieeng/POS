@@ -1,47 +1,67 @@
-import { Button } from '@/components/ui/button';
-import { signOutUser } from '@/features/auth/authService';
-import { ROLE_LABELS, type Role } from '@/features/auth/roles';
+import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useApprovalRequests } from '@/features/approvals/data';
 import { BackupReminder } from '@/features/backups/BackupReminder';
+import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
+import { TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
+import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
+import { NEEDS_ROW } from './needsRow';
+import { PageTitle } from '@/components/page-chrome';
 
-const HOME_COPY: Record<Role, { title: string; body: string }> = {
-  owner: {
-    title: 'Owner home',
-    body: 'The dashboard will appear here. Approvals, products and stock-in are in the menu; users and the audit log under Settings.',
-  },
-  special_sales: {
-    title: 'Special Sales home',
-    body: 'Selling and inventory check-in will appear here.',
-  },
-  sales: {
-    title: 'Sales home',
-    body: 'The selling screen will appear here.',
-  },
-};
+const today = () =>
+  new Date().toLocaleDateString('en-PH', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'Asia/Manila',
+  });
 
-/** Placeholder landing page per role. Real screens arrive in later phases. */
-export function HomePage({ role }: { role: Role }) {
+/**
+ * The Owner's home (Round 3, the dashboard board): "Today", then ONE raised card with what needs
+ * the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then low stock and
+ * today's top items as flat lists. The full dashboard and reports are build step 13. Staff
+ * start on Sell instead.
+ */
+export function HomePage() {
   const user = useSession((s) => s.user);
+  // The same live list the menu's Approvals count uses.
+  const requests = useApprovalRequests();
   if (!user) return null;
-  const copy = HOME_COPY[role];
+  const waiting = requests.data.filter((request) => request.status === 'pending').length;
 
   return (
-    <main className="flex flex-1 flex-col items-start gap-[12px] p-[24px] md:p-[48px]">
-      <h1 className="text-[34px]">{copy.title}</h1>
-      <p className="text-neutral-800">
-        Signed in as <b>{user.displayName}</b> · {ROLE_LABELS[user.role]}
-      </p>
-      <p className="text-neutral-700">{copy.body}</p>
-      {role === 'owner' && <BackupReminder />}
-      {role === 'owner' && <LowStockCard />}
-      <Button
-        variant="secondary"
-        className="mt-[12px] min-h-11 px-6 md:hidden"
-        onClick={() => signOutUser()}
+    <main className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+      <PageTitle detail={today()}>Today</PageTitle>
+
+      <section
+        aria-labelledby="needs-you"
+        className="flex flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px] shadow-[var(--shadow-md)]"
       >
-        Sign out
-      </Button>
+        <h2 id="needs-you" className="font-body text-[16px] font-bold">
+          Needs you
+        </h2>
+        <div className="flex flex-col">
+          {waiting > 0 && (
+            <Link to="/approvals" className={NEEDS_ROW}>
+              <span className="flex-1">
+                {waiting} {waiting === 1 ? 'request' : 'requests'} waiting
+              </span>
+              <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            </Link>
+          )}
+          <BackupReminder />
+          <NeedsALookCard />
+          {/* Shows only when none of the above has anything to say. */}
+          <p className="m-0 hidden py-[12px] text-[14px] text-neutral-700 only:block">
+            Nothing needs you right now.
+          </p>
+        </div>
+      </section>
+
+      <LowStockCard />
+      <TopItemsCard />
     </main>
   );
 }

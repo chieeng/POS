@@ -1,6 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
-import { cn } from '@/lib/utils';
+import { cn, focusDialogItself } from '@/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -28,6 +28,10 @@ const DialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      onOpenAutoFocus={(event) => {
+        focusDialogItself(event);
+        props.onOpenAutoFocus?.(event);
+      }}
     >
       {children}
     </DialogPrimitive.Content>

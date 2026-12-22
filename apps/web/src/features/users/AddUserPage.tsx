@@ -54,7 +54,7 @@ export function AddUserPage() {
     );
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[16px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader
         title={created ? 'User added' : 'Add user'}
         backTo="/settings/users"
@@ -150,7 +150,12 @@ export function AddUserPage() {
             <Button asChild variant="secondary" className="min-h-[48px] px-[20px]">
               <Link to="/settings/users">Cancel</Link>
             </Button>
-            <Button type="submit" className="min-h-[48px] px-[28px]" disabled={isSubmitting}>
+            <Button
+              needsInternet
+              type="submit"
+              className="min-h-[48px] px-[28px]"
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Adding…' : 'Add user'}
             </Button>
           </div>

@@ -1,7 +1,9 @@
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
+import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
+import { formatQty, signedQty } from '@/lib/quantity';
 import type { RequestContext } from './context';
-import type { ApprovalRequest } from './data';
+import { returnRefund, voidRefund, type ApprovalRequest } from './data';
 import { RequestChanges } from './RequestChanges';
 
 interface LineValue {
@@ -12,7 +14,44 @@ interface LineValue {
 
 const lines = (value: unknown): LineValue[] => (Array.isArray(value) ? (value as LineValue[]) : []);
 
-/** What a request asks for, whatever its type. */
+const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya' } as const;
+
+/**
+ * The money row of a void or return. Waiting: the amount is the card's big number, with where
+ * it comes from under it. Answered: "Asked" (pending, rejected, withdrawn) or "Paid back"
+ * (approved), never "from today's drawer" when nothing was paid (the owner, Dec 6, 2026).
+ */
+function MoneyRow({
+  request,
+  amount,
+  method,
+}: {
+  request: ApprovalRequest;
+  amount: number;
+  method: keyof typeof METHODS;
+}) {
+  if (request.status === 'pending') {
+    return method === 'cash' ? (
+      <InfoRow label="Cash back" big note="from today’s drawer">
+        {formatPeso(amount)}
+      </InfoRow>
+    ) : (
+      <InfoRow label="Refund" big note={`${METHODS[method]}, sent back by the Owner`}>
+        {formatPeso(amount)}
+      </InfoRow>
+    );
+  }
+  return (
+    <InfoRow label={request.status === 'approved' ? 'Paid back' : 'Asked'}>
+      {formatPeso(amount)} {METHODS[method]}
+    </InfoRow>
+  );
+}
+
+/**
+ * What a request asks for, whatever its type, as rows of the aligned grid (InfoList): the
+ * same rows in the same order for the same kind of request.
+ */
 export function RequestDetails({
   request,
   context,
@@ -33,19 +72,122 @@ export function RequestDetails({
     );
   }
 
+  if (request.type === 'attendance_fix') {
+    const day = (request.before.day ?? {}) as Record<string, unknown>;
+    const recorded = (value: unknown) =>
+      typeof value === 'string'
+        ? new Date(value).toLocaleTimeString('en-PH', {
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZone: 'Asia/Manila',
+          })
+        : 'none';
+    const asked = (value: unknown) => {
+      if (typeof value !== 'string' || value === '') return null;
+      const [h, m] = value.split(':').map(Number);
+      return `${h! % 12 || 12}:${String(m).padStart(2, '0')} ${h! < 12 ? 'AM' : 'PM'}`;
+    };
+    const timeIn = asked(request.after.in);
+    const timeOut = asked(request.after.out);
+    const note = 'Late, early and overtime are worked out again.';
+    return (
+      <>
+        {timeIn && (
+          <InfoRow label="Time in" note={timeOut ? undefined : note}>
+            {recorded(day.in)} → <b>{timeIn}</b>
+          </InfoRow>
+        )}
+        {timeOut && (
+          <InfoRow label="Time out" note={note}>
+            {recorded(day.out)} → <b>{timeOut}</b>
+          </InfoRow>
+        )}
+      </>
+    );
+  }
+
+  if (request.type === 'sale_return') {
+    const ret = returnRefund(request);
+    const unit = (item: (typeof ret.items)[number]) =>
+      item.unit === 'kg' || item.unit === 'L' ? ` ${item.unit}` : '';
+    const conditions = new Set(ret.items.map((item) => item.condition === 'damaged'));
+    const stockText = (damaged: boolean) => (damaged ? 'Damaged' : 'Back to stock');
+    return (
+      <>
+        <InfoRow
+          label={ret.items.length > 1 ? 'Items' : 'Item'}
+          note={
+            ret.late || ret.defective
+              ? ret.late
+                ? 'Past the return window · defective'
+                : 'Defective'
+              : undefined
+          }
+        >
+          {ret.items.map((item, index) => (
+            <span key={index} className="block">
+              {String(item.name ?? '')} × {formatQty(Number(item.qty ?? 0))}
+              {unit(item)}
+              {ret.items.length > 1 && (
+                <span className="text-neutral-700"> · {formatPeso(Number(item.refund ?? 0))}</span>
+              )}
+            </span>
+          ))}
+        </InfoRow>
+        <InfoRow label="Stock">
+          {conditions.size <= 1
+            ? stockText(conditions.has(true))
+            : ret.items.map((item, index) => (
+                <span key={index} className="block">
+                  {String(item.name ?? '')}: {stockText(item.condition === 'damaged').toLowerCase()}
+                </span>
+              ))}
+        </InfoRow>
+        <MoneyRow
+          request={request}
+          amount={ret.method === 'cash' ? (ret.cashRefund ?? ret.refund) : ret.refund}
+          method={ret.method}
+        />
+      </>
+    );
+  }
+
+  if (request.type === 'sale_void') {
+    const { cash, ewallet } = voidRefund(request);
+    return (
+      <>
+        <InfoRow label="Sale">
+          {formatPeso(Number(request.after.total ?? 0))} · every item back to stock
+        </InfoRow>
+        {cash > 0 && <MoneyRow request={request} amount={cash} method="cash" />}
+        {ewallet > 0 &&
+          (request.status === 'pending' ? (
+            <InfoRow label="Refund" big={cash === 0} note="GCash/Maya, sent back by the Owner">
+              {formatPeso(ewallet)}
+            </InfoRow>
+          ) : (
+            <InfoRow label={request.status === 'approved' ? 'Paid back' : 'Asked'}>
+              {formatPeso(ewallet)} GCash/Maya
+            </InfoRow>
+          ))}
+      </>
+    );
+  }
+
   if (request.type === 'stock_adjustment') {
     const product = context.productById.get(request.productId);
     const qty = Number(request.after.qty);
     const type = String(request.after.type) as AdjustmentType;
     return (
-      <p className="text-[15px]">
-        <b>{ADJUSTMENT_LABELS[type] ?? type}</b>:{' '}
-        <b className={qty < 0 ? 'text-danger-fg' : 'text-accent-2-800'}>
-          {qty > 0 ? '+' : '−'}
-          {Math.abs(qty)} {product?.unit}
-        </b>
-        <span className="text-neutral-700"> · now {product?.stockQty ?? '—'} in stock</span>
-      </p>
+      <>
+        <InfoRow label="Change">
+          <b>{ADJUSTMENT_LABELS[type] ?? type}</b>:{' '}
+          <b className={qty < 0 ? 'text-danger-fg' : 'text-accent-2-800'}>
+            {signedQty(qty)} {product?.unit}
+          </b>
+        </InfoRow>
+        <InfoRow label="Stock">now {product ? formatQty(product.stockQty) : '—'} in stock</InfoRow>
+      </>
     );
   }
 
@@ -59,7 +201,7 @@ export function RequestDetails({
   const deleting = request.after.delete === true;
 
   return (
-    <div className="flex flex-col gap-[8px] text-[14px]">
+    <div className="col-span-2 flex flex-col gap-[8px] text-[14px]">
       {deleting && (
         <p className="text-[15px] font-semibold text-danger-fg">
           Delete this stock-in: every quantity on it comes back out of stock.
@@ -100,18 +242,17 @@ export function RequestDetails({
               ? { qty: 0, unit_cost: line.unit_cost }
               : after.get(line.product_id);
             const changed = wanted?.qty !== line.qty || wanted?.unit_cost !== line.unit_cost;
+            // "10 pc @ ₱30.00", "1.25 kg @ ₱120.00".
+            const lineText = (qty: unknown, cost: unknown) =>
+              `${formatQty(Number(qty))}${product ? ` ${product.unit}` : ''} @ ${formatPeso(Number(cost))}`;
             return (
               <tr key={line.product_id} className="border-t border-text/8 align-top">
                 <th scope="row" className="py-[6px] pr-[10px] font-normal">
                   {product?.name ?? 'Product'}
                 </th>
-                <td className="py-[6px] pr-[10px]">
-                  {line.qty} @ {formatPeso(Number(line.unit_cost))}
-                </td>
+                <td className="py-[6px] pr-[10px]">{lineText(line.qty, line.unit_cost)}</td>
                 <td className={changed ? 'py-[6px] font-semibold' : 'py-[6px] text-neutral-700'}>
-                  {wanted?.qty === 0
-                    ? 'removed'
-                    : `${wanted?.qty} @ ${formatPeso(Number(wanted?.unit_cost))}`}
+                  {wanted?.qty === 0 ? 'removed' : lineText(wanted?.qty, wanted?.unit_cost)}
                 </td>
               </tr>
             );

@@ -1,7 +1,7 @@
 import { History, PencilLine, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Alert, AlertAction } from '@/components/ui/alert';
+import { AlertAction } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
 import {
@@ -15,10 +15,12 @@ import {
 import { useProducts, useSuppliers } from '@/features/catalog/data';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
+import { formatQty } from '@/lib/quantity';
 import { useSession } from '@/stores/session';
 import { CorrectionPanel } from './CorrectionPanel';
 import { useStockReceipt } from './data';
 import { formatWhen, receiptTotal } from './format';
+import { PageNotice } from '@/components/page-chrome';
 
 /**
  * One stock-in: who, when, supplier, reference and its lines with their costs. A corrected
@@ -40,7 +42,7 @@ export function StockReceiptPage() {
   const state = location.state as { saved?: boolean; corrected?: boolean } | null;
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Stock-in" backTo="/stock-in" backLabel="Back to stock-ins" alwaysBack>
         {found?.isDeletion && (
           <StatusBadge tone="pending" icon={Trash2}>
@@ -66,41 +68,47 @@ export function StockReceiptPage() {
         </p>
       )}
       {receipts.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load this stock-in.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : receipts.loading || products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : !found ? (
-        <Alert variant="danger">This stock-in was not found.</Alert>
+        <PageNotice variant="danger">This stock-in was not found.</PageNotice>
       ) : (
         <>
           {found.correctsReceiptId && (
-            <Alert
+            <PageNotice
               variant="info"
               icon={found.isDeletion ? Trash2 : PencilLine}
               action={
                 <AlertAction asChild>
-                  <Link to={`/stock-in/${found.correctsReceiptId}`}>
-                    Open the original stock-in
+                  <Link
+                    to={`/stock-in/${found.correctsReceiptId}`}
+                    aria-label="Open the original stock-in"
+                  >
+                    Open
                   </Link>
                 </AlertAction>
               }
             >
               {found.isDeletion ? 'Deletes' : 'Corrects'} an earlier stock-in
               {found.correctedByName && `, by ${found.correctedByName}`}.
-            </Alert>
+            </PageNotice>
           )}
           {correction && (
-            <Alert
+            <PageNotice
               variant="warn"
               icon={History}
               action={
                 <AlertAction asChild>
-                  <Link to={`/stock-in/${correction.id}`}>
-                    Open the {correction.isDeletion ? 'deletion' : 'correction'}
+                  <Link
+                    to={`/stock-in/${correction.id}`}
+                    aria-label={`Open the ${correction.isDeletion ? 'deletion' : 'correction'}`}
+                  >
+                    Open
                   </Link>
                 </AlertAction>
               }
@@ -112,7 +120,7 @@ export function StockReceiptPage() {
               </b>{' '}
               This is how it was first recorded; stock and cost follow the{' '}
               {correction.isDeletion ? 'deletion' : 'correction'}.
-            </Alert>
+            </PageNotice>
           )}
           <Card
             asChild
@@ -164,7 +172,7 @@ export function StockReceiptPage() {
                           <span className="block text-[12px] text-neutral-700">{product?.sku}</span>
                         </TableCell>
                         <TableCell numeric>
-                          {line.qty} {product?.unit}
+                          {formatQty(line.qty)} {product?.unit}
                         </TableCell>
                         <TableCell numeric>{formatPeso(line.unitCost)}</TableCell>
                         <TableCell numeric className="font-semibold">

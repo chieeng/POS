@@ -113,7 +113,7 @@ describe('ProductPhoto', () => {
 describe('Photo on the product page (PROD-07)', () => {
   const onNotice = vi.fn();
   const panel = (product: Product, role: SessionUser['role']) => {
-    render(<PhotoPanel product={product} role={role} onNotice={onNotice} />);
+    render(<PhotoPanel product={product} role={role} onNotice={onNotice} onError={vi.fn()} />);
     return userEvent.setup();
   };
 
@@ -288,6 +288,17 @@ describe('CSV export (PROD-06)', () => {
     expect(lines[1]).toBe('CK-12,"Piña ""Tropical"", 1 L",Snacks,pack,1250.50,0,Yes,7,30.1235');
     expect(lines[2]).toBe('"=""00123""","\'=HYPERLINK(""x"")",Snacks,pack,45.00,0,No,10,');
     expect(lines[3]).toBe('');
+  });
+
+  test('kg and L quantities keep up to 3 decimals, as plain numbers (PROD-01)', () => {
+    const csv = productsCsv(
+      [{ ...CHIPS, unit: 'kg', stockQty: 12.345, reorderLevel: 2.5 }],
+      CATEGORIES,
+      new Map(),
+    );
+    expect(csv.slice(1).split('\r\n')[1]).toBe(
+      'CK-12,Chips Classic,Snacks,kg,45.00,2.5,Yes,12.345,',
+    );
   });
 
   test('one field', () => {

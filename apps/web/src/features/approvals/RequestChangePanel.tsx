@@ -113,7 +113,13 @@ export function RequestChangePanel({
           </p>
           {error && <Alert variant="danger">{error}</Alert>}
           <div className="flex flex-wrap items-center gap-[12px]">
-            <Button variant="secondary" size="md" disabled={busy} onClick={() => void withdraw()}>
+            <Button
+              needsInternet
+              variant="secondary"
+              size="md"
+              disabled={busy}
+              onClick={() => void withdraw()}
+            >
               {busy ? 'Withdrawing…' : 'Withdraw'}
             </Button>
             <Link to="/requests" className="text-[14px]">
@@ -135,9 +141,11 @@ export function RequestChangePanel({
               : notice}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-[12px]">
+        <div className="flex">
           <Button
+            needsInternet
             size="md"
+            className="min-h-[46px] w-full"
             onClick={() => {
               onStart?.();
               setNotice(null);
@@ -151,7 +159,6 @@ export function RequestChangePanel({
           >
             Request a change
           </Button>
-          <span className="text-[13px] text-neutral-700">The Owner approves or rejects it.</span>
         </div>
       </div>
     );

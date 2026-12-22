@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { ROLE_HOME, type Role } from '@/features/auth/roles';
 import { SignInPage } from '@/features/auth/SignInPage';
+import { WIDE_QUERY } from '@/components/ui/sheet';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useSession } from '@/stores/session';
 import { SplashScreen } from './ProtectedLayout';
@@ -28,6 +29,6 @@ export function SignInRoute() {
 
 /** /settings itself: phones show the section list; wider screens open the first section. */
 export function SettingsIndex() {
-  const wide = useMediaQuery('(min-width: 768px)');
+  const wide = useMediaQuery(WIDE_QUERY);
   return wide ? <Navigate to="store" replace /> : null;
 }

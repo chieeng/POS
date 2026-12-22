@@ -1,4 +1,6 @@
 import {
+  CircleAlert,
+  CircleCheck,
   ClipboardCheck,
   FileDown,
   KeyRound,
@@ -10,6 +12,8 @@ import {
   Package,
   PackagePlus,
   ShieldPlus,
+  Percent,
+  Smartphone,
   Tags,
   Truck,
   Store,
@@ -17,11 +21,16 @@ import {
   UserCheck,
   UserPlus,
   UserX,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { ROLE_LABELS, type Role } from '@/features/auth/roles';
+import type { EntryReason } from '@/features/drawer/data';
+import { REASON_LABELS, shortDay } from '@/features/drawer/format';
+import { FEATURES, type FeatureKey } from '@/features/switches/keys';
 import type { AuditRecord } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
+import { formatQty, signedQty } from '@/lib/quantity';
 
 export interface AuditLine {
   icon: LucideIcon;
@@ -37,11 +46,13 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.create': 'Users added',
   'user.update': 'User edits',
   'user.setRole': 'Role changes',
+  'user.setOwnClockIn': 'Own latest time in changes',
   'user.deactivate': 'Deactivations',
   'user.reactivate': 'Reactivations',
   'user.signOutEverywhere': 'Sign-outs of all devices',
   'user.passwordResetLink': 'Password reset links',
   'branch.update': 'Store settings changes',
+  'branch.setFeature': 'Features turned on or off',
   'category.create': 'Categories added',
   'category.update': 'Category changes',
   'supplier.create': 'Suppliers added',
@@ -56,9 +67,57 @@ export const ACTION_LABELS: Record<string, string> = {
   'approval.withdraw': 'Requests withdrawn',
   'approval.approve': 'Requests approved',
   'approval.reject': 'Requests rejected',
+  'outbox.rejected': 'Offline entries not saved',
+  'outbox.resolved': 'Offline entries resolved',
+  'drawer.open': 'Drawer opened',
+  'drawer.close': 'Drawer counted and closed',
+  'drawer.notCounted': 'Drawer not counted',
+  'drawer.reopen': 'Drawer reopened',
+  'drawer.cashIn': 'Cash put in the drawer',
+  'drawer.cashOut': 'Cash taken out of the drawer',
+  'payment.accountCreate': 'GCash/Maya accounts added',
+  'payment.accountUpdate': 'GCash/Maya account changes',
+  'discount.create': 'Discounts added',
+  'discount.update': 'Discount changes',
+  'deal.create': 'Deals added',
+  'deal.update': 'Deal changes',
+  'sale.void': 'Sales voided',
+  'sale.return': 'Returns and refunds',
+  'sale.duplicateReference': 'GCash/Maya references used twice',
+  'attendance.fix': 'Attendance fixes',
+  'attendance.mark': 'Days marked absent or rest',
+  'attendance.restDay': 'Rest day changes',
 };
 
-const FIELD_LABELS: Record<string, string> = {
+/** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
+const dealText = (kind: unknown, setSize: unknown, productIds: unknown, price: unknown) =>
+  kind === 'bundle'
+    ? `a bundle of ${Array.isArray(productIds) ? productIds.length : 0} items for ${formatPeso(Number(price))}`
+    : `${Number(setSize)} for ${formatPeso(Number(price))}`;
+
+/** "10% off" or "₱5.00 off each", from an audit line's kind and value. */
+const discountAmount = (kind: unknown, value: unknown) =>
+  kind === 'fixed' ? `${formatPeso(Number(value))} off each` : `${Number(value)}% off`;
+
+/** "Every product", "2 categories", "5 products". */
+const discountTarget = (appliesTo: unknown, categoryIds: unknown, productIds: unknown) => {
+  const count = (ids: unknown) => (Array.isArray(ids) ? ids.length : 0);
+  if (appliesTo === 'categories') {
+    const n = count(categoryIds);
+    return `${n} ${n === 1 ? 'category' : 'categories'}`;
+  }
+  if (appliesTo === 'products') {
+    const n = count(productIds);
+    return `${n} ${n === 1 ? 'product' : 'products'}`;
+  }
+  return 'Every product';
+};
+
+/** "GCash", "Maya". */
+const providerText = (value: unknown) =>
+  value === 'gcash' ? 'GCash' : value === 'maya' ? 'Maya' : 'payment';
+
+export const FIELD_LABELS: Record<string, string> = {
   displayName: 'Name',
   userCode: 'Code',
   name: 'Store name',
@@ -66,8 +125,13 @@ const FIELD_LABELS: Record<string, string> = {
   contact: 'Contact',
   tin: 'TIN',
   receipt_footer: 'Receipt footer',
+  // Removed in step 9 (POS-03); kept so older entries still read.
   sales_discount_limit: 'Discount limit',
+  vat_registered: 'VAT registered',
+  vat_rate: 'VAT rate',
+  round_cash: 'Round cash to the peso',
   idle_lock_minutes: 'Lock after (min)',
+  return_window_days: 'Returns allowed (days)',
   store_lat: 'Latitude',
   store_lng: 'Longitude',
   radius_m: 'Radius (m)',
@@ -79,6 +143,9 @@ const FIELD_LABELS: Record<string, string> = {
   paid_minutes_per_day: 'Paid minutes per day',
   afternoon_day_credit: 'Afternoon-start day',
   owner_clocks_in: 'Owner clocks in',
+  earliest_out: 'Earliest time out',
+  afternoon_line: 'Afternoon half day if in at or after',
+  morning_out_line: 'Morning half day if out before',
 };
 
 const CATALOG_LABELS: Record<string, string> = {
@@ -128,27 +195,60 @@ function clockTime(value: string): string {
 const MONEY_KEYS = new Set(['late_penalty', 'sales_discount_limit', 'sell_price']);
 
 /** A settings value as the Owner would say it. */
+const TIME_KEYS = new Set([
+  'morning_clock_in',
+  'afternoon_clock_in',
+  'earliest_out',
+  'afternoon_line',
+  'morning_out_line',
+]);
+
 function settingText(key: string, value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (key.endsWith('_clock_in') && typeof value === 'string') return clockTime(value);
+  if (TIME_KEYS.has(key) && typeof value === 'string') return clockTime(value);
   if (key === 'late_deduction' && typeof value === 'string')
     return LATE_DEDUCTION_LABELS[value] ?? value;
   if (key === 'afternoon_day_credit') return Number(value) === 1 ? 'Full day' : 'Half day';
+  if (key === 'vat_rate' && Number.isFinite(Number(value))) return `${Number(value)}%`;
   if (MONEY_KEYS.has(key) && Number.isFinite(Number(value))) return formatPeso(Number(value));
   return text(value);
 }
 
 type Json = Record<string, unknown>;
 
+/** "+₱20.00", "−₱140.00". */
+function signedPeso(amount: number): string {
+  return `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
+}
+
+/** "over ₱20.00", "short ₱10.00", "exact". */
+function overShortText(amount: number): string {
+  if (amount === 0) return 'exact';
+  return `${amount > 0 ? 'over' : 'short'} ${formatPeso(Math.abs(amount))}`;
+}
+
+/** A drawer's business day, "2026-10-31", as the app shows days: "Oct 31". */
+function drawerDay(value: unknown): string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? shortDay(value)
+    : text(value);
+}
+
 const asObject = (value: unknown): Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {};
 
-/** "Expiry −2 pack". */
+/** A quantity from the database ("2.5", 12) as the app writes it, or "—". */
+const qtyText = (value: unknown) =>
+  (typeof value === 'number' || typeof value === 'string') &&
+  value !== '' &&
+  Number.isFinite(Number(value))
+    ? formatQty(Number(value))
+    : '—';
+
+/** "Expiry −2 pack", "Damage −0.25 kg". */
 function adjustmentText(type: unknown, qty: unknown, unit: unknown): string {
-  const count = Number(qty);
-  const sign = count > 0 ? '+' : '−';
-  return `${ADJUSTMENT_WORDS[String(type)] ?? text(type)} ${sign}${Math.abs(count)}${unit ? ` ${text(unit)}` : ''}`;
+  return `${ADJUSTMENT_WORDS[String(type)] ?? text(type)} ${signedQty(Number(qty))}${unit ? ` ${text(unit)}` : ''}`;
 }
 
 interface LineValue {
@@ -188,9 +288,10 @@ function correctionChanges(
     const qty = after.deleted ? 0 : Number(next?.qty ?? old.qty);
     const cost = Number(next?.unit_cost ?? old.cost);
     if (qty === old.qty && cost === old.cost) return '';
-    if (cost === old.cost || qty === 0) return `${old.name}: ${old.qty} → ${qty}`;
+    const [was, now] = [formatQty(old.qty), formatQty(qty)];
+    if (cost === old.cost || qty === 0) return `${old.name}: ${was} → ${now}`;
     if (qty === old.qty) return `${old.name}: ${formatPeso(old.cost)} → ${formatPeso(cost)}`;
-    return `${old.name}: ${old.qty} @ ${formatPeso(old.cost)} → ${qty} @ ${formatPeso(cost)}`;
+    return `${old.name}: ${was} @ ${formatPeso(old.cost)} → ${now} @ ${formatPeso(cost)}`;
   });
   if (after.deleted) return lines.filter(Boolean);
   return [
@@ -202,6 +303,27 @@ function correctionChanges(
       : []),
     ...lines.filter(Boolean),
   ];
+}
+
+/** "Chips Classic × 1 back to stock, Rice × 1.25 kg damaged". */
+function returnItemsText(items: unknown): string {
+  return (Array.isArray(items) ? (items as Json[]) : [])
+    .map((item) => {
+      const unit = item.unit === 'kg' || item.unit === 'L' ? ` ${String(item.unit)}` : '';
+      const where = item.condition === 'damaged' ? 'damaged' : 'back to stock';
+      return `${text(item.name)} × ${text(item.qty)}${unit} ${where}`;
+    })
+    .join(', ');
+}
+
+/** "Refund ₱40.00 cash (₱40.00 from the drawer)", "Refund ₱45.00 GCash, ref GC777". */
+function refundText(value: Json): string {
+  const method = { cash: 'cash', gcash: 'GCash', maya: 'Maya' }[String(value.method)] ?? '';
+  const refund = formatPeso(Number(value.refund ?? 0));
+  if (value.method === 'cash') {
+    return `Refund ${refund} cash (${formatPeso(Number(value.cashRefund ?? value.refund ?? 0))} from the drawer)`;
+  }
+  return `Refund ${refund} ${method}${typeof value.refundReference === 'string' ? `, ref ${value.refundReference}` : ''}`;
 }
 
 /** A photo change in plain words (the keys themselves mean nothing to a person). */
@@ -216,6 +338,19 @@ function requestChanges(after: Json): string[] {
   const before = asObject(after.before);
   const names = asObject(after.names);
   switch (after.type) {
+    case 'sale_void':
+      return [`Void the sale of ${formatPeso(Number(changes.total ?? 0))}`];
+    case 'sale_return':
+      return [returnItemsText(changes.items), refundText(changes)];
+    case 'attendance_fix':
+      return [
+        [
+          changes.in ? `in ${text(changes.in)}` : null,
+          changes.out ? `out ${text(changes.out)}` : null,
+        ]
+          .filter(Boolean)
+          .join(', '),
+      ];
     case 'stock_adjustment':
       return [adjustmentText(changes.type, changes.qty, after.unit)];
     case 'stock_in_correction':
@@ -293,13 +428,31 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           )
           .join(' · '),
       };
+    case 'branch.setFeature': {
+      const key = Object.keys(after)[0] ?? '';
+      const on = after[key] === true;
+      return {
+        icon: Store,
+        what: `turned ${FEATURES[key as FeatureKey]?.label ?? key} ${on ? 'on' : 'off'}`,
+        change: on ? 'Off → On' : 'On → Off',
+      };
+    }
+    case 'user.setOwnClockIn': {
+      const time = (value: unknown, none: string) =>
+        typeof value === 'string' ? clockTime(value) : none;
+      return {
+        icon: UserPen,
+        what: `set ${target}’s own latest time in`,
+        change: `${time(before.clockIn, 'none')} → ${time(after.clockIn, 'back to the store’s time')}`,
+      };
+    }
     case 'stock.in': {
       const reference = typeof after.reference === 'string' ? ` “${after.reference}”` : '';
       const supplier = typeof after.supplier === 'string' ? ` from ${after.supplier}` : '';
       return {
         icon: PackagePlus,
         what: `recorded a stock-in${reference}${supplier}`,
-        change: `${plural(after.lines, 'line')} · ${plural(after.units, 'unit')} · ${settingText('sell_price', after.value)}`,
+        change: `${plural(after.lines, 'line')} · ${plural(qtyText(after.units), 'unit')} · ${settingText('sell_price', after.value)}`,
       };
     }
     case 'stock.adjust':
@@ -308,7 +461,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         what:
           `adjusted the stock of “${text(after.label)}”` +
           (after.via === 'approval' ? ' (approved request)' : ''),
-        change: `${adjustmentText(after.type, after.qty, after.unit)} · now ${text(after.stock_after)}${entry.reason ? ` · ${entry.reason}` : ''}`,
+        change: `${adjustmentText(after.type, after.qty, after.unit)} · now ${qtyText(after.stock_after)}${entry.reason ? ` · ${entry.reason}` : ''}`,
       };
     case 'stock.correct': {
       const reference = typeof before.reference === 'string' ? ` “${before.reference}”` : '';
@@ -341,11 +494,29 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
     case 'approval.approve':
     case 'approval.reject': {
       const product = `“${text(after.label)}”`;
+      // Sales are named by their receipt: "asked to void sale TT-…", "asked for a return on …".
+      const receipt = String(after.label ?? '').replace(/^sale /, '');
+      const asked =
+        after.type === 'sale_void'
+          ? `asked to void sale ${receipt}`
+          : after.type === 'sale_return'
+            ? `asked for a return on sale ${receipt}`
+            : after.type === 'attendance_fix'
+              ? `asked to fix attendance (${text(after.label)})`
+              : `requested a change to ${product}`;
+      const subject =
+        after.type === 'sale_void'
+          ? `the void of sale ${receipt}`
+          : after.type === 'sale_return'
+            ? `the return on sale ${receipt}`
+            : after.type === 'attendance_fix'
+              ? `the attendance fix (${text(after.label)})`
+              : `a request for ${product}`;
       const what = {
-        'approval.request': `requested a change to ${product}`,
-        'approval.withdraw': `withdrew a request for ${product}`,
-        'approval.approve': `approved a request for ${product}`,
-        'approval.reject': `rejected a request for ${product}`,
+        'approval.request': asked,
+        'approval.withdraw': `withdrew ${subject}`,
+        'approval.approve': `approved ${subject}`,
+        'approval.reject': `rejected ${subject}`,
       }[entry.action];
       return {
         icon: ClipboardCheck,
@@ -384,6 +555,163 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         ].join(' · '),
       };
     }
+    case 'outbox.rejected':
+      // NFR-02: made offline, refused when it was sent; kept on the device that made it.
+      return {
+        icon: CircleAlert,
+        what:
+          after.kind === 'clock_in'
+            ? 'made a clock-in offline that could not be saved'
+            : after.kind === 'clock_out'
+              ? 'made a clock-out offline that could not be saved'
+              : 'made a sale offline that could not be saved',
+        change: `${text(entry.reason)} Kept on device ${text(entry.deviceTag ?? '—')}.`,
+      };
+    case 'outbox.resolved':
+      return {
+        icon: CircleCheck,
+        what: `resolved ${
+          after.kind === 'clock_in'
+            ? 'a clock-in'
+            : after.kind === 'clock_out'
+              ? 'a clock-out'
+              : 'a sale'
+        } made offline that could not be saved`,
+        change: `Reason: ${text(entry.reason)}`,
+      };
+    case 'drawer.open':
+      return {
+        icon: Wallet,
+        what: `opened the drawer for ${drawerDay(after.businessDate)}`,
+        change:
+          after.lastCount === null ||
+          after.lastCount === undefined ||
+          Number(after.difference) === 0
+            ? formatPeso(Number(after.opening))
+            : `${formatPeso(Number(after.opening))} (last count ${formatPeso(Number(after.lastCount))}, ${signedPeso(Number(after.difference))})`,
+      };
+    case 'drawer.close':
+      return {
+        icon: Wallet,
+        what: `counted and closed the drawer for ${drawerDay(after.businessDate)}`,
+        change: `Counted ${formatPeso(Number(after.counted))}, expected ${formatPeso(Number(after.expected))}, ${overShortText(Number(after.overShort))}`,
+      };
+    case 'drawer.notCounted':
+      return {
+        icon: Wallet,
+        what: `opened today's drawer; the drawer for ${drawerDay(after.businessDate)} was never counted`,
+        change: `Expected ${formatPeso(Number(after.expected))}, not counted`,
+      };
+    case 'drawer.reopen':
+      return {
+        icon: Wallet,
+        what: `reopened the drawer for ${drawerDay(before.businessDate)}`,
+        change:
+          (before.counted === null || before.counted === undefined
+            ? 'It was not counted'
+            : `It was counted at ${formatPeso(Number(before.counted))}, ${overShortText(Number(before.overShort))}`) +
+          (entry.reason ? ` · Reason: ${entry.reason}` : ''),
+      };
+    case 'drawer.cashIn':
+    case 'drawer.cashOut': {
+      const amount = formatPeso(Number(after.amount));
+      return {
+        icon: Wallet,
+        what:
+          entry.action === 'drawer.cashIn'
+            ? `put ${amount} into the drawer for ${drawerDay(after.businessDate)}`
+            : `took ${amount} out of the drawer for ${drawerDay(after.businessDate)}`,
+        change: [
+          REASON_LABELS[after.reason as EntryReason] ?? text(after.reason),
+          typeof after.note === 'string' && after.note !== '' ? after.note : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+    case 'attendance.fix':
+      return {
+        icon: ClipboardCheck,
+        what: `fixed attendance for ${text(after.name)}, ${text(after.day)}`,
+        change: [
+          after.dayType ? String(after.dayType).replace('_', ' ') : 'no time out yet',
+          Number(after.lateMinutes) > 0 ? `${text(after.lateMinutes)} min late` : null,
+          after.requestId ? 'approved request' : 'by the Owner directly',
+          entry.reason ? `Reason: ${entry.reason}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'attendance.mark':
+      return {
+        icon: ClipboardCheck,
+        what:
+          after.kind === 'clear'
+            ? `cleared the mark on ${text(after.name)}, ${text(after.day)}`
+            : after.kind === 'replaced'
+              ? `clocked in on ${text(after.day)}, replacing the ${after.was === 'rest' ? 'Rest day' : 'Absent'} mark`
+              : `marked ${text(after.name)} ${after.kind === 'rest' ? 'on a rest day' : 'absent'}, ${text(after.day)}`,
+        change: entry.reason
+          ? `${after.kind === 'replaced' ? 'The mark’s reason' : 'Reason'}: ${entry.reason}`
+          : '',
+      };
+    case 'attendance.restDay': {
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const name = (value: unknown) =>
+        value === null || value === undefined ? 'none' : (days[Number(value)] ?? '—');
+      return {
+        icon: ClipboardCheck,
+        what: `changed ${text(after.name)}'s usual rest day`,
+        change: `${name(before.weekday)} → ${name(after.weekday)}`,
+      };
+    }
+    case 'sale.return':
+      return {
+        icon: Wallet,
+        what: `took back items from sale ${text(after.receiptNo)} by ${text(after.salesperson)}`,
+        change: [
+          returnItemsText(after.items),
+          refundText(after),
+          after.defective === true ? 'defective' : null,
+          after.requestId ? 'approved request' : 'by the Owner directly',
+          entry.reason ? `Reason: ${entry.reason}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'sale.duplicateReference': {
+      const others = Array.isArray(after.others) ? after.others.map(text).join(', ') : '';
+      return {
+        icon: CircleAlert,
+        what: `sent offline sale ${text(after.receiptNo)} with a ${providerText(after.method)} reference already used`,
+        change: [
+          `Reference ${text(after.reference)}`,
+          formatPeso(Number(after.amount ?? 0)),
+          others && `also on sale ${others}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+    case 'sale.void': {
+      const cash = Number(after.cash ?? 0);
+      const ewallet = Number(after.ewallet ?? 0);
+      return {
+        icon: Wallet,
+        what: `voided sale ${text(after.receiptNo)} by ${text(after.salesperson)}`,
+        change: [
+          `Total ${formatPeso(Number(after.total ?? 0))}`,
+          cash > 0 ? `${formatPeso(cash)} cash out of the drawer` : null,
+          ewallet > 0
+            ? `${formatPeso(ewallet)} GCash/Maya sent back, ref ${text(after.refundReference)}`
+            : null,
+          after.requestId ? 'approved request' : 'by the Owner directly',
+          entry.reason ? `Reason: ${entry.reason}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'products.export':
       return {
         icon: FileDown,
@@ -394,6 +722,95 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
       return { icon: Tags, what: `added category “${text(after.name)}”`, change: '' };
     case 'supplier.create':
       return { icon: Truck, what: `added supplier “${text(after.name)}”`, change: '' };
+    case 'payment.accountCreate':
+      return {
+        icon: Smartphone,
+        what: `added ${providerText(after.provider)} account “${text(after.label)}”`,
+        change: text(after.number),
+      };
+    case 'payment.accountUpdate': {
+      const label = text(before.label);
+      const fields = Object.keys(after).filter((key) => key !== 'active');
+      const status =
+        after.active === false ? 'deactivated' : after.active === true ? 'reactivated' : '';
+      return {
+        icon: Smartphone,
+        what:
+          status && fields.length === 0
+            ? `${status} ${providerText(before.provider)} account “${label}”`
+            : `changed ${providerText(before.provider)} account “${label}”`,
+        change: [
+          ...fields.map(
+            (key) =>
+              `${key === 'number' ? 'Number' : 'Label'}: ${text(before[key])} → ${text(after[key])}`,
+          ),
+          ...(status && fields.length > 0
+            ? [status === 'deactivated' ? 'Deactivated' : 'Reactivated']
+            : []),
+        ].join(' · '),
+      };
+    }
+    case 'deal.create':
+      return {
+        icon: Tags,
+        what: `added deal “${text(after.name)}”`,
+        change: dealText(after.kind, after.setSize, after.productIds, after.price),
+      };
+    case 'deal.update': {
+      const name = text(before.name);
+      const fields = Object.keys(after).filter((key) => key !== 'active');
+      const status =
+        after.active === false ? 'switched off' : after.active === true ? 'switched on' : '';
+      const parts: string[] = [];
+      if ('name' in after) parts.push(`Name: ${text(before.name)} → ${text(after.name)}`);
+      if ('price' in after)
+        parts.push(
+          `Price: ${formatPeso(Number(before.price))} → ${formatPeso(Number(after.price))}`,
+        );
+      if ('setSize' in after) parts.push(`Set: ${text(before.setSize)} → ${text(after.setSize)}`);
+      if ('productIds' in after || 'qtys' in after) parts.push('Products changed');
+      if (status && fields.length > 0)
+        parts.push(status === 'switched off' ? 'Switched off' : 'Switched on');
+      return {
+        icon: Tags,
+        what: status && fields.length === 0 ? `${status} deal “${name}”` : `changed deal “${name}”`,
+        change: parts.join(' · '),
+      };
+    }
+    case 'discount.create':
+      return {
+        icon: Percent,
+        what: `added discount “${text(after.name)}”`,
+        change: `${discountAmount(after.kind, after.value)} · ${discountTarget(after.appliesTo, after.categoryIds, after.productIds)}`,
+      };
+    case 'discount.update': {
+      const name = text(before.name);
+      const fields = Object.keys(after).filter((key) => key !== 'active');
+      const status =
+        after.active === false ? 'switched off' : after.active === true ? 'switched on' : '';
+      const parts: string[] = [];
+      if ('name' in after) parts.push(`Name: ${text(before.name)} → ${text(after.name)}`);
+      if ('kind' in after || 'value' in after) {
+        parts.push(
+          `Amount: ${discountAmount(before.kind ?? after.kind, before.value ?? after.value)} → ${discountAmount(after.kind ?? before.kind, after.value ?? before.value)}`,
+        );
+      }
+      if ('appliesTo' in after || 'categoryIds' in after || 'productIds' in after) {
+        parts.push(
+          `Applies to: ${discountTarget(after.appliesTo ?? before.appliesTo, after.categoryIds ?? before.categoryIds, after.productIds ?? before.productIds)}`,
+        );
+      }
+      if (status && fields.length > 0)
+        parts.push(status === 'switched off' ? 'Switched off' : 'Switched on');
+      return {
+        icon: Percent,
+        what:
+          status && fields.length === 0
+            ? `${status} discount “${name}”`
+            : `changed discount “${name}”`,
+        change: parts.join(' · '),
+      };
+    }
     case 'category.update':
     case 'supplier.update': {
       const kind = entry.action === 'category.update' ? 'category' : 'supplier';

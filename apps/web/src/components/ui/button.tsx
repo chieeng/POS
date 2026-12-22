@@ -1,14 +1,18 @@
 import { Slot } from '@radix-ui/react-slot';
+import { OfflineHintContext } from './offline-hint';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
+import { useOnline } from '@/hooks/useOnline';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded-full border border-transparent font-heading text-[14px] leading-[1.2] text-text no-underline disabled:cursor-not-allowed disabled:opacity-45',
+  'inline-flex items-center justify-center gap-1.5 rounded-[12px] border border-transparent font-body text-[14px] font-bold leading-[1.2] text-text no-underline disabled:cursor-not-allowed disabled:opacity-45',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-bg hover:bg-accent-600 active:bg-accent-700',
+        primary: 'bg-accent text-bg hover:bg-accent/88 active:bg-accent/78',
+        // Lime, only for actions that move money: Pay, Complete sale, Open and Close drawer.
+        money: 'bg-money text-on-money font-extrabold hover:brightness-95 active:brightness-90',
         secondary: 'border-divider hover:bg-text/7 active:bg-text/14',
         ghost: 'text-accent hover:bg-accent/10 active:bg-accent/18',
         // Secondary with red text, for Reject. Quiet buttons take `text-danger-fg` instead.
@@ -34,10 +38,45 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /**
+   * The action needs the server (NFR-02: only checkout, clock-in and product search work
+   * offline). Offline, the button is disabled and says "Needs internet" beside it.
+   */
+  needsInternet?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, type, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, needsInternet = false, type, ...props }, ref) => {
+    const online = useOnline();
+    const hintId = React.useId();
+    const showHint = React.useContext(OfflineHintContext);
+    if (needsInternet && !online) {
+      // A link styled as a button becomes a disabled button with the same label.
+      const { children, ...rest } = props;
+      const label =
+        asChild && React.isValidElement<{ children?: React.ReactNode }>(children)
+          ? children.props.children
+          : children;
+      return (
+        <span className="contents">
+          <button
+            ref={ref}
+            {...(asChild ? {} : rest)}
+            type="button"
+            disabled
+            aria-describedby={showHint ? hintId : undefined}
+            className={cn(buttonVariants({ variant, size }), className)}
+          >
+            {label}
+          </button>
+          {showHint && (
+            <span id={hintId} className="text-[12.5px] text-neutral-700">
+              Needs internet
+            </span>
+          )}
+        </span>
+      );
+    }
     const Comp = asChild ? Slot : 'button';
     return (
       <Comp

@@ -15,22 +15,22 @@ function connectionLabels(state: State, pending: number) {
     const changes = pending === 1 ? 'change' : 'changes';
     return { short: `${pending} to sync`, long: `${pending} ${changes} waiting to sync` };
   }
-  // "Offline · working locally" only becomes true with the offline outbox (build step 7).
+  // Offline, sales wait in the device outbox (build step 9), so the app keeps working locally.
   return state === 'online'
     ? { short: 'Online', long: 'Online' }
-    : { short: 'Offline', long: 'Offline' };
+    : { short: 'Offline', long: 'Offline · working locally' };
 }
 
 interface ConnectionPillProps {
   variant: 'topbar' | 'sidebar' | 'rail';
-  /** Changes waiting in the device outbox (SRS NFR-02); wired up with the outbox in step 7. */
+  /** The signed-in user's changes waiting in the device outbox (SRS NFR-02). */
   pending?: number;
   className?: string;
 }
 
 /**
- * Online, offline or waiting to sync. Reads the browser's online/offline events only: no
- * polling and no network calls.
+ * Online, offline or waiting to sync, from the app's one connection status (useOnline: the
+ * browser's network link plus the connection check in lib/connection.ts).
  */
 export function ConnectionPill({ variant, pending = 0, className }: ConnectionPillProps) {
   const online = useOnline();
@@ -64,7 +64,7 @@ export function ConnectionPill({ variant, pending = 0, className }: ConnectionPi
     <div
       role="status"
       className={cn(
-        'flex items-center rounded-full font-semibold',
+        'flex items-center rounded-[8px] font-semibold',
         sidebar
           ? 'min-h-[36px] gap-2 px-3 text-[12.5px]'
           : 'h-[30px] gap-1.5 px-[11px] text-[12px]',

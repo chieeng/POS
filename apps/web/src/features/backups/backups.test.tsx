@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { BackupReminder } from './BackupReminder';
 import { BackupsPage } from './BackupsPage';
 import { backupStatus, describeDaysAgo, type BackupRecord } from './data';
+import { MemoryRouter } from 'react-router-dom';
 
 const state = vi.hoisted(() => ({
   backups: { data: [] as BackupRecord[], loading: false, error: false },
@@ -64,34 +65,43 @@ describe('backupStatus (SYS-04)', () => {
   });
 });
 
-describe('the Owner home note', () => {
-  test('says the administrator was notified when a backup is overdue, with no steps or links', () => {
+describe('the Owner home row', () => {
+  const renderRow = () =>
+    render(
+      <MemoryRouter>
+        <BackupReminder />
+      </MemoryRouter>,
+    );
+
+  test('one short row that opens Settings > Backups when a backup is overdue (Dec 6, 2026)', () => {
     state.backups.data = [backup('manual', 9), backup('nightly', 0)];
-    render(<BackupReminder />);
-    expect(screen.getByRole('status')).toHaveTextContent(OVERDUE);
-    expect(screen.queryByRole('link')).toBeNull();
+    renderRow();
+    expect(screen.getByRole('link', { name: 'Backup overdue' })).toHaveAttribute(
+      'href',
+      '/settings/backups',
+    );
     expect(screen.queryByText(/GitHub/i)).toBeNull();
   });
 
   test('shows when there has never been a backup', () => {
-    render(<BackupReminder />);
-    expect(screen.getByRole('status')).toHaveTextContent(OVERDUE);
+    renderRow();
+    expect(screen.getByRole('link', { name: 'Backup overdue' })).toBeInTheDocument();
   });
 
   test('stays hidden after a recent manual backup', () => {
     state.backups.data = [backup('manual', 2)];
-    render(<BackupReminder />);
-    expect(screen.queryByRole('status')).toBeNull();
+    renderRow();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   test('stays hidden while loading or when the list cannot be read', () => {
     state.backups = { data: [], loading: true, error: false };
-    const { unmount } = render(<BackupReminder />);
-    expect(screen.queryByRole('status')).toBeNull();
+    const { unmount } = renderRow();
+    expect(screen.queryByRole('link')).toBeNull();
     unmount();
     state.backups = { data: [], loading: false, error: true };
-    render(<BackupReminder />);
-    expect(screen.queryByRole('status')).toBeNull();
+    renderRow();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
 

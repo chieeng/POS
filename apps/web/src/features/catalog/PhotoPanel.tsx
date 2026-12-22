@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import type { Role } from '@/features/auth/roles';
 import type { Product } from './data';
@@ -12,18 +11,28 @@ import { ProductPhoto } from './ProductPhoto';
  * Sales see it only. "Photo added." and the like go to the page's notice line (`onNotice`), so
  * the page clears it with its other notices.
  */
+/**
+ * The photo's small text buttons, close under it (the owner, Dec 6, 2026): each tap area is
+ * 44 px high, pulled together by negative margins so the text lines sit tight.
+ */
+const PHOTO_LINK =
+  'h-auto min-h-[44px] -my-[8px] justify-start px-0 py-0 text-[13px] leading-[18px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent';
+
 export function PhotoPanel({
   product,
   role,
   onNotice,
+  onError,
 }: {
   product: Product;
   role: Role | undefined;
   onNotice: (notice: string | null) => void;
+  /** A photo error goes to the page's error line (the photo sits in a narrow column). */
+  onError: (error: string | null) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'saving' | 'removing' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const setError = onError;
   const canChoose = role === 'owner' || (role === 'special_sales' && !product.photoKey);
 
   const choose = async (file: File | undefined) => {
@@ -57,16 +66,16 @@ export function PhotoPanel({
   };
 
   return (
-    <section aria-label="Photo" className="flex flex-wrap items-end gap-[14px]">
+    <section aria-label="Photo" className="flex flex-col items-start">
       <ProductPhoto
         productId={product.id}
         photoKey={product.photoKey}
-        size={800}
+        size={200}
         alt={product.photoKey ? `Photo of ${product.name}` : 'No photo'}
-        className="size-[160px] rounded-[24px] bg-surface md:size-[200px]"
+        className="size-[96px] rounded-[14px] bg-neutral-200"
       />
       {canChoose && (
-        <div className="flex flex-col gap-[8px]">
+        <div className="flex flex-col items-start">
           <input
             ref={input}
             type="file"
@@ -75,36 +84,27 @@ export function PhotoPanel({
             aria-label={product.photoKey ? 'Replace photo' : 'Add photo'}
             onChange={(event) => void choose(event.target.files?.[0])}
           />
-          <div className="flex flex-wrap gap-[10px]">
+          <Button
+            needsInternet
+            variant="ghost"
+            disabled={busy !== null}
+            onClick={() => input.current?.click()}
+            className={PHOTO_LINK}
+          >
+            {busy === 'saving' ? 'Saving…' : product.photoKey ? 'Change photo' : 'Add photo'}
+          </Button>
+          {role === 'owner' && product.photoKey && (
             <Button
-              variant="secondary"
-              size="md"
+              needsInternet
+              variant="ghost"
               disabled={busy !== null}
-              onClick={() => input.current?.click()}
+              onClick={() => void remove()}
+              className={PHOTO_LINK}
             >
-              {busy === 'saving'
-                ? 'Saving photo…'
-                : product.photoKey
-                  ? 'Replace photo'
-                  : 'Add photo'}
+              {busy === 'removing' ? 'Removing…' : 'Remove photo'}
             </Button>
-            {role === 'owner' && product.photoKey && (
-              <Button
-                variant="secondary"
-                size="md"
-                disabled={busy !== null}
-                onClick={() => void remove()}
-              >
-                {busy === 'removing' ? 'Removing…' : 'Remove photo'}
-              </Button>
-            )}
-          </div>
+          )}
         </div>
-      )}
-      {error && (
-        <Alert variant="danger" className="w-full">
-          {error}
-        </Alert>
       )}
     </section>
   );

@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { Inbox } from 'lucide-react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Link } from 'react-router-dom';
 import { Alert, AlertAction } from './alert';
+import { Button } from './button';
 import { Card } from './card';
 import { Checkbox, CheckboxField } from './checkbox';
 import { ConnectionPill } from './connection-pill';
 import { EmptyState } from './empty-state';
+import { InfoTip } from './info-tip';
 import { FilterChip, FilterChips } from './filter-chips';
 import { LoadMore } from './load-more';
 import { Sheet, SheetContent, SheetTitle } from './sheet';
@@ -36,11 +39,13 @@ function setWide(wide: boolean) {
 describe('ConnectionPill', () => {
   afterEach(() => setOnline(true));
 
-  it('shows Online, then plain Offline (no "working locally" before the outbox)', () => {
+  it('shows Online, then "Offline · working locally" (sales wait in the outbox)', () => {
     setOnline(true);
-    render(<ConnectionPill variant="sidebar" />);
+    const { rerender } = render(<ConnectionPill variant="sidebar" />);
     expect(screen.getByRole('status')).toHaveTextContent('Online');
     setOnline(false);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Offline · working locally$/);
+    rerender(<ConnectionPill variant="topbar" />);
     expect(screen.getByRole('status')).toHaveTextContent(/^Offline$/);
   });
 
@@ -54,6 +59,40 @@ describe('ConnectionPill', () => {
   it('names the state for screen readers on the icon-only rail', () => {
     render(<ConnectionPill variant="rail" pending={4} />);
     expect(screen.getByRole('status')).toHaveTextContent('4 changes waiting to sync');
+  });
+});
+
+describe('Button that needs internet', () => {
+  afterEach(() => setOnline(true));
+
+  it('works online, and offline is disabled with a "Needs internet" hint', async () => {
+    const save = vi.fn();
+    render(
+      <Button needsInternet onClick={save}>
+        Save
+      </Button>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenCalledTimes(1);
+
+    setOnline(false);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAccessibleDescription(
+      'Needs internet',
+    );
+  });
+
+  it('turns a link styled as a button into a disabled button offline', () => {
+    setOnline(false);
+    render(
+      <MemoryRouter>
+        <Button needsInternet asChild>
+          <Link to="new">Add product</Link>
+        </Button>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add product' })).toBeDisabled();
   });
 });
 
@@ -72,7 +111,7 @@ describe('Sheet', () => {
     setWide(false);
     render(<Demo />);
     const dialog = screen.getByRole('dialog', { name: 'Adjust stock' });
-    expect(dialog.className).toContain('rounded-t-[32px]');
+    expect(dialog.className).toContain('rounded-t-[20px]');
     expect(dialog.className).toContain('bg-bg');
   });
 
@@ -81,7 +120,7 @@ describe('Sheet', () => {
     render(<Demo />);
     const dialog = screen.getByRole('dialog', { name: 'Adjust stock' });
     expect(dialog.className).toContain('rounded-card');
-    expect(dialog.className).not.toContain('rounded-t-[32px]');
+    expect(dialog.className).not.toContain('rounded-t-[20px]');
   });
 });
 
@@ -242,5 +281,30 @@ describe('Status and empty states', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent('This will be sent to the Owner');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe('InfoTip (round 3: help behind (i))', () => {
+  it('opens on a tap, closes on a second tap, Escape or a tap outside', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <InfoTip label="About deals">A deal shows when the cart fits it.</InfoTip>
+        <p>Outside</p>
+      </div>,
+    );
+    const button = screen.getByRole('button', { name: 'About deals' });
+    expect(screen.queryByRole('note')).toBeNull();
+    await user.click(button);
+    expect(screen.getByRole('note')).toHaveTextContent('A deal shows when the cart fits it.');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await user.click(button);
+    expect(screen.queryByRole('note')).toBeNull();
+    await user.click(button);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('note')).toBeNull();
+    await user.click(button);
+    await user.click(screen.getByText('Outside'));
+    expect(screen.queryByRole('note')).toBeNull();
   });
 });

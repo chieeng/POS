@@ -153,7 +153,7 @@ describe('Approvals (Owner)', () => {
     expect(screen.getByText('Waiting for you · 1')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Chips Classic' })).toBeInTheDocument();
     expect(screen.getByText(/Maria Cruz/)).toBeInTheDocument();
-    const row = screen.getByRole('row', { name: /Price/ });
+    const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱48.50')).toBeInTheDocument();
     expect(screen.getByText('Supplier raised the price')).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('Approvals (Owner)', () => {
     await user.click(screen.getByRole('button', { name: /^Approve: / }));
     await user.type(screen.getByLabelText('Note (optional)'), 'OK');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(decideApproval).toHaveBeenCalledWith('r1', true, 'OK');
+    expect(decideApproval).toHaveBeenCalledWith('r1', true, 'OK', null);
     expect(await screen.findByText('Approved: Chips Classic.')).toBeInTheDocument();
   });
 
@@ -172,14 +172,14 @@ describe('Approvals (Owner)', () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: /^Reject: / }));
     await user.click(screen.getByRole('button', { name: 'Reject' }));
-    expect(decideApproval).toHaveBeenCalledWith('r1', false, '');
+    expect(decideApproval).toHaveBeenCalledWith('r1', false, '', null);
   });
 
   test('an outdated request shows now and then, and can only be rejected', () => {
     state.products = [{ ...CHIPS, sellPrice: 49 }];
     renderPage(<ApprovalsPage />);
     expect(screen.getByText(/the product changed since this request/)).toBeInTheDocument();
-    const row = screen.getByRole('row', { name: /Price/ });
+    const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱49.00')).toBeInTheDocument();
     expect(within(row).getByText('₱48.50')).toBeInTheDocument();
@@ -200,7 +200,9 @@ describe('Approvals (Owner)', () => {
     renderPage(<ApprovalsPage />);
     expect(screen.getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
-    expect(screen.getByText('Note: Still selling')).toBeInTheDocument();
+    expect(screen.getByText('Owner', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+      'Still selling',
+    );
   });
 });
 
@@ -411,5 +413,231 @@ describe('audit log', () => {
     ).toBe(
       'Supplier: ABC Trading → XYZ Foods · Water 500 ml: 5 → 6 · Chips Classic: ₱34.00 → ₱32.00 · Typo',
     );
+  });
+});
+
+describe('void requests (POS-10)', () => {
+  const VOID = request({
+    id: 'v1',
+    type: 'sale_void',
+    targetId: 'sale1',
+    productId: '',
+    before: { status: 'completed' },
+    after: {
+      status: 'voided',
+      receiptNo: 'TT-20261119-K97Z-3',
+      total: 145,
+      cash: 45,
+      ewallet: 100,
+    },
+    reason: 'Wrong item',
+    requestedBy: 's1',
+  });
+
+  test('the Owner sees what comes back, and types the GCash refund reference to approve', async () => {
+    signInAs('owner');
+    state.requests = [VOID];
+    const user = renderPage(<ApprovalsPage />);
+    expect(screen.getByRole('link', { name: 'Void sale · TT-20261119-K97Z-3' })).toHaveAttribute(
+      'href',
+      '/sales/sale1',
+    );
+    const cashBack = screen.getByText('Cash back', { selector: 'dt' }).nextElementSibling;
+    expect(cashBack).toHaveTextContent('₱45.00');
+    expect(cashBack).toHaveTextContent('from today’s drawer');
+    await user.click(
+      screen.getByRole('button', { name: 'Approve: Void sale · TT-20261119-K97Z-3' }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Approve this void?')).toBeInTheDocument();
+    expect(dialog.getByText(/Give back ₱45.00 cash from today’s drawer/)).toBeInTheDocument();
+    await user.type(dialog.getByLabelText(/GCash\/Maya refund you sent/), 'GC777');
+    await user.click(dialog.getByRole('button', { name: 'Approve' }));
+    expect(decideApproval).toHaveBeenCalledWith('v1', true, '', 'GC777');
+  });
+
+  test('Sales follows the request in My requests', async () => {
+    signInAs('sales');
+    state.requests = [VOID];
+    renderPage(<MyRequestsPage />);
+    // Round 3: how to ask sits behind the (i) next to the title.
+    expect(screen.queryByText(/To ask for a void or a return/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'How to ask' }));
+    expect(
+      screen.getByText(/To ask for a void or a return, open your sale in My sales/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Void sale · TT-20261119-K97Z-3' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument();
+  });
+
+  test('the audit log names the sale and what came back', () => {
+    const entry = describeAudit(
+      {
+        id: 'a1',
+        action: 'sale.void',
+        actorId: 'o1',
+        actorName: 'Owner',
+        deviceTag: 'OWN1',
+        targetType: 'sale',
+        targetId: 'sale1',
+        before: null,
+        after: {
+          receiptNo: 'TT-20261119-K97Z-3',
+          salesperson: 'Test Two',
+          total: 145,
+          cash: 45,
+          ewallet: 100,
+          refundReference: 'GC777',
+          requestId: 'v1',
+        },
+        reason: 'Wrong item',
+        createdAt: new Date(),
+      } as unknown as AuditRecord,
+      'x',
+    );
+    expect(entry.what).toBe('voided sale TT-20261119-K97Z-3 by Test Two');
+    expect(entry.change).toBe(
+      'Total ₱145.00 · ₱45.00 cash out of the drawer · ₱100.00 GCash/Maya sent back, ref GC777 · approved request · Reason: Wrong item',
+    );
+  });
+});
+
+describe('return requests (POS-10)', () => {
+  const RETURN = request({
+    id: 'ret1',
+    type: 'sale_return',
+    targetId: 'sale2',
+    productId: '',
+    before: { returned: {} },
+    after: {
+      receiptNo: 'TT-20261120-K97Z-4',
+      items: [{ name: 'Test Chips', unit: 'pack', qty: 1, refund: 45, condition: 'damaged' }],
+      refund: 45,
+      cashRefund: null,
+      method: 'gcash',
+      defective: true,
+      late: true,
+    },
+    reason: 'Seal broken',
+    requestedBy: 's1',
+  });
+
+  test('the Owner sees the items, the refund, and types the GCash reference to approve', async () => {
+    signInAs('owner');
+    state.requests = [RETURN];
+    const user = renderPage(<ApprovalsPage />);
+    expect(screen.getByRole('link', { name: 'Return · TT-20261120-K97Z-4' })).toHaveAttribute(
+      'href',
+      '/sales/sale2',
+    );
+    expect(screen.getByText('Past the return window · defective')).toBeInTheDocument();
+    expect(screen.getByText('Stock', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+      'Damaged',
+    );
+    await user.click(screen.getByRole('button', { name: 'Approve: Return · TT-20261120-K97Z-4' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Approve this return?')).toBeInTheDocument();
+    await user.type(dialog.getByLabelText(/GCash\/Maya refund you sent/), 'GC999');
+    await user.click(dialog.getByRole('button', { name: 'Approve' }));
+    expect(decideApproval).toHaveBeenCalledWith('ret1', true, '', 'GC999');
+  });
+
+  test('a cash return asks for no reference and says what leaves the drawer', async () => {
+    signInAs('owner');
+    state.requests = [
+      {
+        ...RETURN,
+        after: { ...RETURN.after, method: 'cash', cashRefund: 45, defective: false, late: false },
+      },
+    ];
+    const user = renderPage(<ApprovalsPage />);
+    await user.click(screen.getByRole('button', { name: 'Approve: Return · TT-20261120-K97Z-4' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Give back ₱45.00 cash from today’s drawer/)).toBeInTheDocument();
+    expect(dialog.queryByLabelText(/refund you sent/)).toBeNull();
+  });
+
+  test('the audit log names the sale for void and return requests (review of Nov 19)', () => {
+    const base = {
+      id: 'a1',
+      actorId: 's1',
+      actorName: 'Test Two',
+      deviceTag: 'A1B2',
+      targetType: 'approval',
+      targetId: 'r1',
+      before: null,
+      reason: 'Wrong item',
+      createdAt: new Date(),
+    };
+    const line = (type: string, action: string, changes: Record<string, unknown>) =>
+      describeAudit(
+        {
+          ...base,
+          action,
+          after: { type, label: 'sale TT-20261120-K97Z-4', changes },
+        } as unknown as AuditRecord,
+        'x',
+      );
+    expect(line('sale_void', 'approval.request', { total: 45 }).what).toBe(
+      'asked to void sale TT-20261120-K97Z-4',
+    );
+    expect(line('sale_return', 'approval.request', RETURN.after).what).toBe(
+      'asked for a return on sale TT-20261120-K97Z-4',
+    );
+    expect(line('sale_return', 'approval.approve', RETURN.after).what).toBe(
+      'approved the return on sale TT-20261120-K97Z-4',
+    );
+    expect(line('sale_return', 'approval.request', RETURN.after).change).toBe(
+      'Test Chips × 1 damaged · Refund ₱45.00 GCash · Wrong item',
+    );
+  });
+});
+
+describe('attendance fix requests (ATT-11)', () => {
+  test('the Owner sees the recorded and asked times', () => {
+    signInAs('owner');
+    state.requests = [
+      request({
+        id: 'af1',
+        type: 'attendance_fix',
+        targetId: 'k1',
+        productId: '',
+        before: { day: { kind: 'worked', in: '2026-11-21T07:50:00+08:00', out: null } },
+        after: { workDate: '2026-11-21', in: null, out: '18:05', label: 'Test Two, Nov 21' },
+        reason: 'Forgot to clock out',
+        requestedBy: 's1',
+      }),
+    ];
+    renderPage(<ApprovalsPage />);
+    expect(screen.getByRole('link', { name: 'Attendance fix · Test Two, Nov 21' })).toHaveAttribute(
+      'href',
+      '/attendance',
+    );
+    expect(screen.getByText('none', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('6:05 PM')).toBeInTheDocument();
+    expect(screen.queryByText(/Time in:/)).toBeNull();
+  });
+
+  test('the approve dialog names the day, not a product (POLISH, Nov 23)', async () => {
+    signInAs('owner');
+    state.requests = [
+      request({
+        id: 'af1',
+        type: 'attendance_fix',
+        targetId: 'k1',
+        productId: '',
+        before: { day: { kind: 'worked', in: '2026-11-21T07:50:00+08:00', out: null } },
+        after: { workDate: '2026-11-21', in: null, out: '18:05', label: 'Test Two, Nov 21' },
+        reason: 'Forgot to clock out',
+        requestedBy: 's1',
+      }),
+    ];
+    const user = renderPage(<ApprovalsPage />);
+    await user.click(screen.getByRole('button', { name: /^Approve: / }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/The day’s times change exactly as requested/)).toBeVisible();
+    expect(within(dialog).queryByText(/product/i)).toBeNull();
   });
 });

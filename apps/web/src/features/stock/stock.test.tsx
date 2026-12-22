@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -201,6 +201,32 @@ describe('New stock-in (INV-02)', () => {
     expect(recordStockIn).not.toHaveBeenCalled();
   });
 
+  test('a product in kg takes up to 3 decimals; the total follows (PROD-01)', async () => {
+    state.products = [
+      ...state.products,
+      product({ id: 'p9', sku: 'RICE-25', name: 'Rice', unit: 'kg', stockQty: 12.5 }),
+    ];
+    const { user } = renderNew();
+    await user.type(screen.getByLabelText('Find a product by name or SKU'), 'rice');
+    expect(screen.getByText(/12\.5 kg in stock/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Rice/ }));
+    const qty = screen.getByLabelText('Quantity of Rice');
+    expect(qty).toHaveAttribute('inputmode', 'decimal');
+    await user.type(qty, '2.5005');
+    await user.type(screen.getByLabelText('Unit cost of Rice'), '48');
+    await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
+    expect(
+      screen.getByText('Rice: enter a quantity in kg, up to 3 decimals, for example 1.25.'),
+    ).toBeInTheDocument();
+    await user.clear(qty);
+    await user.type(qty, '2.25');
+    expect(screen.getAllByText('₱108.00')).not.toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
+    expect(recordStockIn).toHaveBeenCalledWith(null, '', [
+      { product_id: 'p9', qty: 2.25, unit_cost: 48 },
+    ]);
+  });
+
   test('a line can be removed', async () => {
     const { user } = renderNew();
     await addLine(user, 'chips', 'Chips Classic');
@@ -224,6 +250,18 @@ describe('server messages', () => {
     expect(describeStockError({ message: 'supplier_inactive' }, name)).toBe(
       'This supplier is inactive. Choose another.',
     );
+  });
+
+  test('stock below zero shows the decimals the database sends', () => {
+    expect(
+      describeStockError(
+        {
+          message: 'stock_negative',
+          details: '{"product_id": "p1", "stock": 1.250, "result": -0.5}',
+        },
+        name,
+      ),
+    ).toBe('Chips Classic: only 1.25 in stock; this would leave -0.5.');
   });
 });
 
@@ -272,8 +310,108 @@ describe('Stock history (INV-06)', () => {
         userName: 'Maria',
         refType: 'stock_receipt',
         refId: 'r1',
+        receiptNo: null,
+        canOpenSale: false,
+        adjustmentType: null,
+        reason: null,
+        damagedQty: null,
       },
     ];
+  });
+
+  const base = () => state.history[0]!;
+
+  test('sale, void and return rows show the receipt number, a link only when the sale opens', () => {
+    state.history = [
+      {
+        ...base(),
+        id: '5',
+        type: 'sale',
+        qtyChange: -2,
+        stockAfter: 38,
+        refType: 'sale',
+        refId: 's1',
+        receiptNo: 'S1-20261128-A1B2-1',
+        canOpenSale: true,
+      },
+      {
+        ...base(),
+        id: '6',
+        type: 'void',
+        qtyChange: 1,
+        stockAfter: 39,
+        refType: 'sale',
+        refId: 's2',
+        receiptNo: 'S1-20261128-A1B2-2',
+        canOpenSale: false,
+      },
+    ];
+    render(
+      <MemoryRouter>
+        <StockHistory productId="p1" unit="pack" showCost={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Open sale S1-20261128-A1B2-1' })).toHaveAttribute(
+      'href',
+      '/sales/s1',
+    );
+    expect(screen.getByText(/S1-20261128-A1B2-2/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open sale S1-20261128-A1B2-2' })).toBeNull();
+  });
+
+  test('a damaged write-off shows its quantity at stock ±0, with the receipt and the reason', () => {
+    state.history = [
+      {
+        ...base(),
+        id: 'damaged:r1:1',
+        type: 'damaged',
+        qtyChange: 0,
+        stockAfter: null,
+        unitCost: null,
+        refType: 'sale',
+        refId: 's1',
+        receiptNo: 'S1-20261128-A1B2-1',
+        canOpenSale: true,
+        reason: 'Torn pack',
+        damagedQty: 1,
+      },
+    ];
+    render(
+      <MemoryRouter>
+        <StockHistory productId="p1" unit="pack" showCost />
+      </MemoryRouter>,
+    );
+    expect(within(screen.getByRole('list')).getByText('Damaged')).toBeInTheDocument();
+    // Round 3, set 3: "1 pack written off", the change ±0 and "stock unchanged".
+    expect(screen.getByText(/1 pack written off/)).toBeInTheDocument();
+    expect(screen.getByText('±0')).toBeInTheDocument();
+    expect(screen.getByText('stock unchanged')).toBeInTheDocument();
+    expect(screen.queryByText(/→/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open sale S1-20261128-A1B2-1' })).toBeInTheDocument();
+    expect(screen.getByText('Torn pack')).toBeInTheDocument();
+  });
+
+  test('an adjustment shows its type and reason', () => {
+    state.history = [
+      {
+        ...base(),
+        id: '7',
+        type: 'adjustment',
+        qtyChange: -2,
+        stockAfter: 36,
+        refType: 'adjustment',
+        refId: 'a1',
+        adjustmentType: 'damage',
+        reason: 'Crushed in delivery',
+      },
+    ];
+    render(
+      <MemoryRouter>
+        <StockHistory productId="p1" unit="pack" showCost={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Adjustment · Damage')).toBeInTheDocument();
+    expect(screen.getByText('Crushed in delivery')).toBeInTheDocument();
   });
 
   test('the Owner sees the cost; the change links to its stock-in', () => {
@@ -283,8 +421,24 @@ describe('Stock history (INV-06)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('+30 pack')).toBeInTheDocument();
-    expect(screen.getByText(/→ 40 · Maria · ₱34.00 \/ pack/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Stock-in' })).toHaveAttribute('href', '/stock-in/r1');
+    expect(screen.getByText('→ 40 left')).toBeInTheDocument();
+    // The cost on its own line, never split (the owner's look of Dec 3).
+    expect(screen.getByText('₱34.00 / pack')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the stock-in' })).toHaveAttribute(
+      'href',
+      '/stock-in/r1',
+    );
+  });
+
+  test('an empty From or To says "Any date" until a day is picked (the owner, Dec 3)', () => {
+    render(
+      <MemoryRouter>
+        <StockHistory productId="p1" unit="pack" showCost={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText('Any date')).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-01' } });
+    expect(screen.getAllByText('Any date')).toHaveLength(1);
   });
 
   test('Special Sales sees no cost', () => {
@@ -302,23 +456,29 @@ describe('Low stock (INV-05)', () => {
   test('at or below the reorder level, active, with a reorder level set', () => {
     expect(isLowStock(product({ stockQty: 10, reorderLevel: 10 }))).toBe(true);
     expect(isLowStock(product({ stockQty: 11, reorderLevel: 10 }))).toBe(false);
-    expect(isLowStock(product({ stockQty: 0, reorderLevel: 0 }))).toBe(false);
+    // Out of stock counts with no reorder level (the owner's finding of Dec 3, 2026).
+    expect(isLowStock(product({ stockQty: 0, reorderLevel: 0 }))).toBe(true);
+    expect(isLowStock(product({ stockQty: -2, reorderLevel: 0 }))).toBe(true);
+    expect(isLowStock(product({ stockQty: 1, reorderLevel: 0 }))).toBe(false);
     expect(isLowStock(product({ stockQty: 0, reorderLevel: 5, active: false }))).toBe(false);
   });
 
-  test('the Owner home card lists them, lowest first', () => {
+  test('the Owner home card lists them, out of stock first, then lowest', () => {
     state.products = [
       product({ id: 'a', name: 'A', stockQty: 9, reorderLevel: 10 }),
       product({ id: 'b', name: 'B', stockQty: 0, reorderLevel: 10 }),
       product({ id: 'c', name: 'C', stockQty: 50, reorderLevel: 10 }),
+      product({ id: 'd', name: 'D', stockQty: 0, reorderLevel: 0 }),
+      product({ id: 'e', name: 'E', stockQty: 4, reorderLevel: 0 }),
     ];
     render(
       <MemoryRouter>
         <LowStockCard />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Low stock · 2')).toBeInTheDocument();
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['B', 'A']);
+    expect(screen.getByText('Low stock · 3')).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['B', 'D', 'A']);
+    expect(screen.getByText('out of stock')).toBeInTheDocument();
   });
 });
 

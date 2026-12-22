@@ -11,6 +11,8 @@ import { ProductsPage } from '@/features/catalog/ProductsPage';
 import { SuppliersPage } from '@/features/catalog/SuppliersPage';
 import { BackupsPage } from '@/features/backups/BackupsPage';
 import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
+import { FeaturesPage } from '@/features/switches/FeaturesPage';
+import { ReportsPage } from '@/features/reports/ReportsPage';
 import { NewStockInPage } from '@/features/stock/NewStockInPage';
 import { StockInListPage } from '@/features/stock/StockInListPage';
 import { StockReceiptPage } from '@/features/stock/StockReceiptPage';
@@ -18,7 +20,14 @@ import { StoreSettingsPage } from '@/features/store/StoreSettingsPage';
 import { EnrollTotpPage } from '@/features/auth/EnrollTotpPage';
 import { ROLE_HOME } from '@/features/auth/roles';
 import { SetPasswordPage } from '@/features/auth/SetPasswordPage';
+import { CountDrawerPage } from '@/features/drawer/CountDrawerPage';
+import { DrawerPage } from '@/features/drawer/DrawerPage';
+import { DrawerReportPage } from '@/features/drawer/DrawerReportPage';
 import { HomePage } from '@/features/home/HomePage';
+import { SaleDetailPage } from '@/features/sales/SaleDetailPage';
+import { SalesHistoryPage } from '@/features/sales/SalesHistoryPage';
+import { AttendancePage } from '@/features/attendance/AttendancePage';
+import { SellPage } from '@/features/sales/SellPage';
 import { SettingsLayout } from '@/features/settings/SettingsLayout';
 import { AddUserPage } from '@/features/users/AddUserPage';
 import { UserDetailPage } from '@/features/users/UserDetailPage';
@@ -42,8 +51,12 @@ export const routes: RouteObject[] = [
           {
             element: <RequireRole role="owner" />,
             children: [
-              { path: ROLE_HOME.owner, element: <HomePage role="owner" /> },
+              { path: ROLE_HOME.owner, element: <HomePage /> },
               { path: '/approvals', element: <ApprovalsPage /> },
+              // REP-01 to REP-06, behind the Reports switch (Dec 3, 2026).
+              { path: '/reports', element: <ReportsPage /> },
+              // SHIFT-04: the Owner's daily drawer report.
+              { path: '/drawer/report', element: <DrawerReportPage /> },
               {
                 path: '/settings',
                 element: <SettingsLayout />,
@@ -51,6 +64,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <SettingsIndex /> },
                   { path: 'store', element: <StoreSettingsPage /> },
                   { path: 'attendance', element: <AttendanceSettingsPage /> },
+                  { path: 'features', element: <FeaturesPage /> },
                   { path: 'users', element: <UsersPage /> },
                   { path: 'users/new', element: <AddUserPage /> },
                   { path: 'users/:uid', element: <UserDetailPage /> },
@@ -87,16 +101,25 @@ export const routes: RouteObject[] = [
               { path: ':productId', element: <ProductDetailPage /> },
             ],
           },
+          // SRS 6.1: every role opens the day's drawer and records cash in and out.
+          { path: '/drawer', element: <DrawerPage /> },
           {
-            element: <RequireRole role="special_sales" />,
-            children: [
-              { path: ROLE_HOME.special_sales, element: <HomePage role="special_sales" /> },
-              { path: '/requests', element: <MyRequestsPage /> },
-            ],
+            // SHIFT-03: the Owner or Special Sales counts and closes it.
+            element: <RequireRole role={['owner', 'special_sales']} />,
+            children: [{ path: '/drawer/count', element: <CountDrawerPage /> }],
           },
+          // POS-01, SRS 6.1: every role sells. Staff start here.
+          { path: '/sell', element: <SellPage /> },
+          // ATT-01: every role reaches its own clock (the Owner sees a note unless they clock in).
+          { path: '/attendance', element: <AttendancePage /> },
+          // The staff homes before build step 9, kept for bookmarks and installed apps.
+          { path: '/special-sales', element: <Navigate to="/sell" replace /> },
+          { path: '/sales', element: <SalesHistoryPage /> },
+          { path: '/sales/:saleId', element: <SaleDetailPage /> },
           {
-            element: <RequireRole role="sales" />,
-            children: [{ path: ROLE_HOME.sales, element: <HomePage role="sales" /> }],
+            // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
+            element: <RequireRole role={['special_sales', 'sales']} />,
+            children: [{ path: '/requests', element: <MyRequestsPage /> }],
           },
         ],
       },

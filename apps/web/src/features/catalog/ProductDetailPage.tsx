@@ -1,7 +1,9 @@
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { OfflineHintContext } from '@/components/ui/offline-hint';
 import {
   Dialog,
   DialogActions,
@@ -15,53 +17,41 @@ import { RequestChangePanel } from '@/features/approvals/RequestChangePanel';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { isLowStock, useProductCost } from '@/features/stock/data';
 import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
-import { StockHistory } from '@/features/stock/StockHistory';
 import { formatPeso } from '@/lib/money';
+import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
+import { cn, ICON_STROKE } from '@/lib/utils';
+import { useOnline } from '@/hooks/useOnline';
 import { useSession } from '@/stores/session';
 import {
   describeCatalogError,
   updateProduct,
   useCategories,
-  usePriceChanges,
   useProducts,
   type Product,
 } from './data';
 import { toFields } from './helpers';
+import { HistorySheet } from './HistorySheet';
 import { PhotoPanel } from './PhotoPanel';
 import { ProductForm } from './ProductForm';
-
-const formatWhen = (when: Date) =>
-  when.toLocaleString('en-PH', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
-const SOURCE_LABELS: Record<string, string> = {
-  created: 'first price',
-  owner_edit: '',
-  approval: 'approved request',
-  import: 'CSV import',
-};
+import { PageNotice } from '@/components/page-chrome';
+import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 /**
  * Products > one product (SRS 3.2). Everyone sees the details and the photo. The Owner edits, changes the
  * price and deactivates (PROD-04); Special Sales requests a change for the Owner to approve
- * (SRS 3.9). The Owner and Special Sales see the price history (PROD-05).
+ * (SRS 3.9). The Owner and Special Sales open its History: price and stock changes (PROD-05, INV-06).
  */
 export function ProductDetailPage() {
   const { productId = '' } = useParams();
-  const products = useProducts();
+  const products = useProducts({ live: true });
   const product = products.data.find((row) => row.id === productId);
 
   return (
     <div className="flex max-w-[640px] flex-col gap-[14px]">
       {products.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the product.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -69,7 +59,7 @@ export function ProductDetailPage() {
       ) : !product ? (
         <>
           <PageHeader title="Product" backTo="/products" backLabel="Back to products" alwaysBack />
-          <Alert variant="danger">This product was not found.</Alert>
+          <PageNotice variant="danger">This product was not found.</PageNotice>
         </>
       ) : (
         <ProductDetail product={product} />
@@ -78,9 +68,13 @@ export function ProductDetailPage() {
   );
 }
 
+/** One of the side-by-side actions; a cell with an open form takes the whole row. */
+const ACTION_CELL = 'min-w-[150px] flex-1 has-[form]:basis-full has-[textarea]:basis-full';
+
 function ProductDetail({ product }: { product: Product }) {
   const role = useSession((s) => s.user?.role);
   const isOwner = role === 'owner';
+  const online = useOnline();
   const location = useLocation();
   const navigate = useNavigate();
   // Back to the list as the user left it: the list passes its filters (?q=&category=…) along.
@@ -104,6 +98,7 @@ function ProductDetail({ product }: { product: Product }) {
   );
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const toggleActive = async () => {
     setBusy(true);
@@ -120,32 +115,37 @@ function ProductDetail({ product }: { product: Product }) {
     }
   };
 
+  const lowStock = isLowStock(product);
+  const outOfStock = product.active && product.stockQty <= 0;
   const facts: [string, string][] = [
     ['SKU', product.sku],
     ['Category', category ? `${category.name}${category.active ? '' : ' (inactive)'}` : '—'],
-    ['Price', `${formatPeso(product.sellPrice)} / ${product.unit}`],
-    ['In stock', `${product.stockQty} ${product.unit}${isLowStock(product) ? ' (low stock)' : ''}`],
     ...(averageCost === undefined
       ? []
       : ([['Average cost', `${formatPeso(averageCost)} / ${product.unit}`]] as [string, string][])),
     [
       'Reorder level',
-      product.reorderLevel === 0 ? 'Off' : `${product.reorderLevel} ${product.unit}`,
+      product.reorderLevel === 0 ? 'Off' : qtyWithUnit(product.reorderLevel, product.unit),
     ],
   ];
 
   return (
-    <>
+    <OfflineHintContext.Provider value={false}>
       <PageHeader title={product.name} backTo={backTo} backLabel="Back to products" alwaysBack>
         {!product.active && <Tag variant="muted">Inactive</Tag>}
       </PageHeader>
+      {/* One line for the page instead of "Needs internet" under each button (Dec 3). */}
+      {!online && (role === 'owner' || role === 'special_sales') && (
+        <PageNotice variant="offline">
+          Offline · editing, photos and stock requests need internet
+        </PageNotice>
+      )}
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
         </p>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
-      {!editing && <PhotoPanel product={product} role={role} onNotice={setNotice} />}
 
       {editing ? (
         <ProductForm
@@ -178,60 +178,131 @@ function ProductDetail({ product }: { product: Product }) {
           onEdit={() => setError(null)}
         />
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[10px] rounded-[30px] bg-surface px-[18px] py-[16px] text-[15px] md:px-[22px]">
-          {facts.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-neutral-700">{label}</dt>
-              <dd className="font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        // Round 3: the price and the stock are the big numbers in one raised card; the rest
+        // are details under them; low or out of stock says so on one line.
+        <section
+          aria-label="Price and stock"
+          className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+        >
+          {/* The photo small at the left, the price and the stock beside it (Dec 3). */}
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-[14px]">
+            <PhotoPanel product={product} role={role} onNotice={setNotice} onError={setError} />
+            <span className="flex min-w-0 flex-col gap-[8px]">
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[13px] text-neutral-700">Price</span>
+                <span className="font-heading text-[28px] leading-tight">
+                  {formatPeso(product.sellPrice)}
+                </span>
+                <span className="text-[13px] text-neutral-700">
+                  per {product.unit}
+                  {isSoldByMeasure(product.unit) ? ' · sold by weight or volume' : ''}
+                </span>
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[13px] text-neutral-700">In stock</span>
+                <span
+                  className={cn(
+                    'font-heading text-[28px] leading-tight',
+                    outOfStock ? 'text-danger-fg' : lowStock ? 'text-warn-fg' : '',
+                  )}
+                >
+                  {qtyWithUnit(product.stockQty, product.unit)}
+                </span>
+              </span>
+            </span>
+          </div>
+          {(lowStock || outOfStock) && (
+            <PageNotice variant={outOfStock ? 'danger' : 'warn'}>
+              {outOfStock ? 'Out of stock' : 'Low stock'}
+              {product.reorderLevel > 0 &&
+                ` · reorder at ${qtyWithUnit(product.reorderLevel, product.unit)}`}
+            </PageNotice>
+          )}
+          <InfoList className="border-t border-divider pt-[12px]">
+            {facts.map(([label, value]) => (
+              <InfoRow key={label} label={label} className="font-semibold">
+                {value}
+              </InfoRow>
+            ))}
+          </InfoList>
+        </section>
       )}
 
-      {isOwner && !editing && (
-        <div className="flex flex-wrap gap-[10px]">
-          <Button
-            className="min-h-[46px] px-[20px]"
-            onClick={() => {
-              setNotice(null);
-              setEditing(true);
-            }}
-          >
-            Edit product
-          </Button>
-          <Button
-            variant="secondary"
-            className="min-h-[46px] px-[18px]"
-            onClick={() => {
-              setNotice(null);
-              setConfirming(true);
-            }}
-          >
-            {product.active ? 'Deactivate' : 'Reactivate'}
-          </Button>
+      {/* The two everyday actions side by side; an open form takes the whole row (Dec 3). */}
+      {(isOwner || role === 'special_sales') && !editing && (
+        <div className="flex flex-wrap gap-[8px]">
+          {isOwner && (
+            <div className={ACTION_CELL}>
+              <Button
+                needsInternet
+                className="min-h-[46px] w-full px-[14px]"
+                onClick={() => {
+                  setNotice(null);
+                  setEditing(true);
+                }}
+              >
+                Edit product
+              </Button>
+            </div>
+          )}
+          {role === 'special_sales' && (
+            <div className={ACTION_CELL}>
+              <RequestChangePanel
+                product={product}
+                categories={categories.data}
+                onStart={() => {
+                  setNotice(null);
+                  // "Product added." came in the router state: drop it there too, or a reload brings
+                  // it back next to the request.
+                  if ((location.state as { added?: boolean } | null)?.added) {
+                    navigate(location.pathname, { replace: true, state: null });
+                  }
+                }}
+              />
+            </div>
+          )}
+          <div className={ACTION_CELL}>
+            <AdjustStockPanel product={product} isOwner={isOwner} />
+          </div>
         </div>
       )}
-      {role === 'special_sales' && (
-        <RequestChangePanel
-          product={product}
-          categories={categories.data}
-          onStart={() => {
-            setNotice(null);
-            // "Product added." came in the router state: drop it there too, or a reload brings
-            // it back next to the request.
-            if ((location.state as { added?: boolean } | null)?.added) {
-              navigate(location.pathname, { replace: true, state: null });
-            }
-          }}
-        />
-      )}
+
+      {/* PROD-05, INV-06: price and stock history in one pop-up (Round 3, pop-up set 3). */}
       {(isOwner || role === 'special_sales') && !editing && (
-        <AdjustStockPanel product={product} isOwner={isOwner} />
+        <>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] border-y border-divider bg-transparent text-left hover:bg-text/4"
+          >
+            <span className="flex flex-1 flex-col gap-[2px]">
+              <span className="text-[15px] font-bold">History</span>
+              <span className="text-[13px] text-neutral-700">Price and stock changes</span>
+            </span>
+            <ChevronRight size={20} strokeWidth={ICON_STROKE} aria-hidden />
+          </button>
+          <HistorySheet
+            product={product}
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            showCost={isOwner}
+          />
+        </>
       )}
 
-      {(isOwner || role === 'special_sales') && <PriceHistory productId={product.id} />}
-      {(isOwner || role === 'special_sales') && (
-        <StockHistory productId={product.id} unit={product.unit} showCost={isOwner} />
+      {/* Rarely used and hard to undo: a quiet link at the bottom (the owner's look, Dec 3). */}
+      {isOwner && !editing && (
+        <Button
+          needsInternet
+          variant="ghost"
+          className="min-h-[44px] self-start px-0 text-[14px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+          onClick={() => {
+            setNotice(null);
+            setConfirming(true);
+          }}
+        >
+          {product.active ? 'Deactivate this product' : 'Reactivate this product'}
+        </Button>
       )}
 
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
@@ -251,6 +322,7 @@ function ProductDetail({ product }: { product: Product }) {
               </Button>
             </DialogClose>
             <Button
+              needsInternet
               className="min-h-[46px] px-[22px]"
               disabled={busy}
               onClick={() => void toggleActive()}
@@ -260,50 +332,6 @@ function ProductDetail({ product }: { product: Product }) {
           </DialogActions>
         </DialogContent>
       </Dialog>
-    </>
-  );
-}
-
-function PriceHistory({ productId }: { productId: string }) {
-  const history = usePriceChanges(productId);
-  return (
-    <section className="flex flex-col gap-[6px]" aria-labelledby="price-history">
-      <h2
-        id="price-history"
-        className="px-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase"
-      >
-        Price history
-      </h2>
-      {history.error ? (
-        <Alert variant="danger">Couldn&apos;t load the price history.</Alert>
-      ) : history.loading ? (
-        <p className="px-[4px] text-neutral-700" role="status">
-          Loading…
-        </p>
-      ) : (
-        <ul className="rounded-[30px] bg-surface px-[14px] py-[6px] md:px-[22px]">
-          {history.data.map((change) => {
-            const note = SOURCE_LABELS[change.source];
-            return (
-              <li
-                key={change.id}
-                className="flex flex-wrap items-baseline gap-x-[10px] border-b border-text/8 py-[10px] text-[14px] last:border-b-0"
-              >
-                <span className="text-neutral-700">{formatWhen(change.createdAt)}</span>
-                <span className="font-semibold">
-                  {change.oldPrice === null
-                    ? formatPeso(change.newPrice)
-                    : `${formatPeso(change.oldPrice)} → ${formatPeso(change.newPrice)}`}
-                </span>
-                <span className="text-neutral-700">
-                  · {change.changedByName}
-                  {note ? ` · ${note}` : ''}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    </OfflineHintContext.Provider>
   );
 }

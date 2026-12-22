@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
+import { useSession } from '@/stores/session';
 import {
   cleanUpRequestPhoto,
   describeApprovalError,
@@ -10,14 +11,15 @@ import {
   withdrawRequest,
 } from './data';
 import { useRequestContext } from './context';
-import { RequestDetails } from './RequestDetails';
-import { StatusTag } from './StatusTag';
+import { RequestCard } from './RequestCard';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 /**
  * My requests (APPR-05): what this user asked for, its status and the Owner's note, live.
  * A pending request can be withdrawn; an outdated one needs a new request.
  */
 export function MyRequestsPage() {
+  const isSpecial = useSession((s) => s.user?.role === 'special_sales');
   const requests = useApprovalRequests();
   const context = useRequestContext();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -41,12 +43,20 @@ export function MyRequestsPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <h1 className="text-[28px] md:text-[30px]">My requests</h1>
-      <p className="px-[4px] text-[13.5px] text-neutral-700">
-        To ask for a change, open the product (“Request a change”, “Request an adjustment”) or your
-        stock-in (“Request a correction”). The Owner decides; you see the answer here.
-      </p>
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+      {/* Round 3: how to ask sits behind (i); waiting requests are raised, answers are rows. */}
+      <PageTitle
+        detail={
+          <InfoTip label="How to ask" align="end">
+            {isSpecial
+              ? 'To ask for a change, open the product (“Request a change”, “Request an adjustment”), your stock-in (“Request a correction”) or your sale (“Void the sale”, “Return items”), or My attendance (“Fix ›”).'
+              : 'To ask for a void or a return, open your sale in My sales (“Void the sale”, “Return items”). To fix a day, open My attendance (“Fix ›”).'}{' '}
+            The Owner decides; you see the answer here.
+          </InfoTip>
+        }
+      >
+        My requests
+      </PageTitle>
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
@@ -55,9 +65,9 @@ export function MyRequestsPage() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {requests.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load your requests.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : requests.loading || context.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -65,57 +75,47 @@ export function MyRequestsPage() {
       ) : requests.data.length === 0 ? (
         <p className="px-[4px] text-neutral-700">You have not made any requests yet.</p>
       ) : (
-        <ul className="flex flex-col gap-[12px]">
+        <ul className="m-0 flex list-none flex-col gap-[12px] p-0">
           {requests.data.map((request) => {
             const outdated = request.status === 'pending' && context.outdated(request);
-            const title = context.title(request);
+            const waiting = request.status === 'pending';
             return (
-              <li
+              <RequestCard
                 key={request.id}
-                className="flex flex-col gap-[10px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
-              >
-                <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">
-                  <Link to={title.to} className="text-[16px] font-semibold">
-                    {title.label}
-                  </Link>
-                  <StatusTag status={request.status} outdated={outdated} />
-                  <span className="text-[13px] text-neutral-700">
-                    {formatWhen(request.createdAt)}
-                  </span>
-                </div>
-                {outdated && (
-                  <Alert variant="warn">
-                    <span>
-                      <b>Outdated:</b>{' '}
-                      {request.type === 'stock_in_correction'
-                        ? 'this stock-in was corrected since you asked.'
-                        : 'the product changed since you asked.'}{' '}
-                      Withdraw this request and make a new one if the change is still needed.
-                    </span>
-                  </Alert>
-                )}
-                <RequestDetails request={request} context={context} outdated={outdated} />
-                <p className="text-[14px]">
-                  <span className="text-neutral-700">Your reason: </span>
-                  {request.reason}
-                </p>
-                {request.ownerNote && (
-                  <p className="text-[14px]">
-                    <span className="text-neutral-700">Owner&apos;s note: </span>
-                    {request.ownerNote}
-                  </p>
-                )}
-                {request.status === 'pending' && (
-                  <Button
-                    variant="secondary"
-                    className="min-h-[44px] self-start px-[18px]"
-                    disabled={busyId === request.id}
-                    onClick={() => void withdraw(request.id)}
-                  >
-                    {busyId === request.id ? 'Withdrawing…' : 'Withdraw'}
-                  </Button>
-                )}
-              </li>
+                request={request}
+                context={context}
+                outdated={outdated}
+                waiting={waiting}
+                sub={formatWhen(request.createdAt)}
+                notice={
+                  outdated && (
+                    <Alert variant="warn">
+                      <span>
+                        <b>Outdated:</b>{' '}
+                        {request.type === 'stock_in_correction'
+                          ? 'this stock-in was corrected since you asked.'
+                          : 'the product changed since you asked.'}{' '}
+                        Withdraw this request and make a new one if the change is still needed.
+                      </span>
+                    </Alert>
+                  )
+                }
+                footer={
+                  waiting && (
+                    <div className="flex justify-end">
+                      <Button
+                        needsInternet
+                        variant="ghost"
+                        className="min-h-[44px] px-[4px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+                        disabled={busyId === request.id}
+                        onClick={() => void withdraw(request.id)}
+                      >
+                        {busyId === request.id ? 'Withdrawing…' : 'Withdraw'}
+                      </Button>
+                    </div>
+                  )
+                }
+              />
             );
           })}
         </ul>

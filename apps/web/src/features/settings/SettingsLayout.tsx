@@ -2,14 +2,14 @@ import {
   ChevronRight,
   Clock,
   DatabaseBackup,
-  LogOut,
   ScrollText,
+  ToggleRight,
   Store,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useMatch } from 'react-router-dom';
-import { signOutUser } from '@/features/auth/authService';
+import { PageTitle } from '@/components/page-chrome';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
 interface Section {
@@ -19,13 +19,20 @@ interface Section {
   icon: LucideIcon;
 }
 
-// Appearance and notifications join this list as they are built.
+// More sections join this list as their build steps add them.
 const SECTIONS: Section[] = [
   { to: 'store', label: 'Store', sub: 'Details, receipts and location', icon: Store },
   { to: 'attendance', label: 'Attendance', sub: 'Shift times and late rules', icon: Clock },
   { to: 'users', label: 'Users', sub: 'Accounts, roles and devices', icon: Users },
   { to: 'audit-log', label: 'Audit log', sub: 'Every change, who and when', icon: ScrollText },
   { to: 'backups', label: 'Backups', sub: 'Last backup and how to make one', icon: DatabaseBackup },
+  // The parts built early, each off until the Owner turns it on (Nov 29, 2026).
+  {
+    to: 'features',
+    label: 'Features',
+    sub: 'Ready parts, off until you turn them on',
+    icon: ToggleRight,
+  },
 ];
 
 /**
@@ -39,22 +46,20 @@ export function SettingsLayout() {
     <div className="flex min-w-0 flex-1 flex-col md:flex-row">
       <aside
         className={cn(
-          'flex-none flex-col gap-[2px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
+          'flex-none flex-col gap-[2px] pt-[8px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
           atIndex ? 'flex' : 'hidden',
         )}
       >
-        <h1 className="px-[18px] pt-[2px] pb-[12px] text-[28px] md:px-[8px] md:pb-[8px] md:text-[24px] xl:px-[12px] xl:pb-[10px] xl:text-[28px]">
-          Settings
-        </h1>
+        {atIndex && <PageTitle>Settings</PageTitle>}
 
         {/* Phone: grouped rows */}
-        <div className="flex flex-col gap-[12px] px-[14px] md:hidden">
-          <div className="flex flex-col rounded-[24px] bg-surface py-[4px]">
+        <div className="flex flex-col gap-[12px] px-[16px] md:hidden">
+          <div className="flex flex-col rounded-[16px] bg-surface px-[4px] py-[2px] shadow-[var(--shadow-md)]">
             {SECTIONS.map(({ to, label, sub, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                className="flex min-h-[56px] items-center gap-[12px] px-[16px] text-text no-underline"
+                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider px-[12px] text-text no-underline last:border-b-0"
               >
                 <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
                 <div className="flex-1 leading-[1.3]">
@@ -70,14 +75,6 @@ export function SettingsLayout() {
               </NavLink>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => signOutUser()}
-            className="flex min-h-[56px] items-center gap-[12px] rounded-[24px] bg-surface px-[16px] text-left text-[15px]"
-          >
-            <LogOut size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
-            Sign out
-          </button>
         </div>
 
         {/* Tablet and laptop: pill tabs */}

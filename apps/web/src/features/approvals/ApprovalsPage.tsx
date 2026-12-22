@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,8 +11,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ProductPhoto } from '@/features/catalog/ProductPhoto';
 import { useUsers } from '@/features/users/data';
+import { formatPeso } from '@/lib/money';
 import { useSession } from '@/stores/session';
 import {
   cleanUpRequestPhoto,
@@ -21,20 +20,36 @@ import {
   describeApprovalError,
   formatWhen,
   useApprovalRequests,
+  returnRefund,
+  voidRefund,
   type ApprovalRequest,
 } from './data';
 import { useRequestContext } from './context';
-import { RequestDetails } from './RequestDetails';
-import { StatusTag } from './StatusTag';
+import { RequestCard } from './RequestCard';
+import { PageTitle, PageNotice } from '@/components/page-chrome';
 
 type Decision = { request: ApprovalRequest; approve: boolean } | null;
 
 /**
  * Approvals (SRS 3.9, APPR-03, APPR-04), the Owner only: pending requests first, each with what
  * it changes, the reason and who asked; Approve applies it exactly as asked, Reject changes
- * nothing. Product edits, stock adjustments and stock-in corrections. An outdated request (the
- * product or stock-in changed since) can only be rejected.
+ * nothing. Product edits, stock adjustments, stock-in corrections and sale voids. An outdated
+ * request (the product or stock-in changed since, or the sale's drawer closed) can only be
+ * rejected; for a void the server says so when Approve is tried.
  */
+/** What an approval changes, by request type (the dialog named "the product" for every type). */
+function approvedThing(type: string): string {
+  if (type === 'attendance_fix') return 'The day’s times change';
+  if (type === 'stock_adjustment' || type === 'stock_in_correction') return 'The stock changes';
+  return 'The product changes';
+}
+
+function keptThing(type: string): string {
+  if (type === 'attendance_fix') return 'The day stays';
+  if (type === 'stock_adjustment' || type === 'stock_in_correction') return 'The stock stays';
+  return 'The product stays';
+}
+
 export function ApprovalsPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const requests = useApprovalRequests();
@@ -43,6 +58,7 @@ export function ApprovalsPage() {
 
   const [decision, setDecision] = useState<Decision>(null);
   const [note, setNote] = useState('');
+  const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,6 +71,7 @@ export function ApprovalsPage() {
 
   const open = (request: ApprovalRequest, approve: boolean) => {
     setNote('');
+    setReference('');
     setError(null);
     setNotice(null);
     setDecision({ request, approve });
@@ -65,7 +82,12 @@ export function ApprovalsPage() {
     setBusy(true);
     setError(null);
     try {
-      await decideApproval(decision.request.id, decision.approve, note);
+      await decideApproval(
+        decision.request.id,
+        decision.approve,
+        note,
+        needsReference ? reference : null,
+      );
       cleanUpRequestPhoto(decision.request, decision.approve ? 'approved' : 'rejected');
       setNotice(
         `${decision.approve ? 'Approved' : 'Rejected'}: ${context.title(decision.request).label}.`,
@@ -79,10 +101,25 @@ export function ApprovalsPage() {
   };
 
   const loading = requests.loading || context.loading;
+  // POS-10: approving a void of a sale paid partly by GCash/Maya records the refund's reference.
+  const isVoid = decision?.request.type === 'sale_void';
+  const isReturn = decision?.request.type === 'sale_return';
+  const ret = decision && isReturn ? returnRefund(decision.request) : null;
+  const ewalletBack = decision
+    ? isVoid
+      ? voidRefund(decision.request).ewallet
+      : ret && ret.method !== 'cash'
+        ? ret.refund
+        : 0
+    : 0;
+  const needsReference = decision !== null && decision.approve && ewalletBack > 0;
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <h1 className="text-[28px] md:text-[30px]">Approvals</h1>
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+      {/* Round 3: each waiting request is one raised decision card; decided ones are rows. */}
+      <PageTitle detail={!loading && !requests.error ? `${pending.length} waiting` : undefined}>
+        Approvals
+      </PageTitle>
       {notice && (
         <p role="status" className="px-[4px] text-[14px] text-neutral-800">
           {notice}
@@ -90,18 +127,16 @@ export function ApprovalsPage() {
       )}
 
       {requests.error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the requests.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : (
         <>
-          <h2 className="px-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-            Waiting for you · {pending.length}
-          </h2>
+          <h2 className="sr-only">Waiting for you · {pending.length}</h2>
           {pending.length === 0 ? (
             <p className="px-[4px] text-neutral-700">Nothing is waiting for your approval.</p>
           ) : (
@@ -110,63 +145,51 @@ export function ApprovalsPage() {
                 const outdated = context.outdated(request);
                 const title = context.title(request);
                 return (
-                  <li
+                  <RequestCard
                     key={request.id}
-                    className="flex flex-col gap-[10px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
-                  >
-                    <div className="flex items-center gap-[12px]">
-                      {request.productId && (
-                        <ProductPhoto
-                          productId={request.productId}
-                          photoKey={context.productById.get(request.productId)?.photoKey}
-                          size={200}
-                          className="size-[44px] rounded-[12px]"
-                        />
-                      )}
-                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-[10px]">
-                        <Link to={title.to} className="text-[16px] font-semibold">
-                          {title.label}
-                        </Link>
-                        <span className="text-[13px] text-neutral-700">
-                          {nameOf(request.requestedBy)} · {formatWhen(request.createdAt)}
-                        </span>
+                    request={request}
+                    context={context}
+                    outdated={outdated}
+                    waiting
+                    top={`${nameOf(request.requestedBy)} · ${formatWhen(request.createdAt)}`}
+                    sub=""
+                    notice={
+                      outdated && (
+                        <Alert variant="warn">
+                          <span>
+                            <b>Outdated:</b>{' '}
+                            {request.type === 'stock_in_correction'
+                              ? 'this stock-in was corrected since this request.'
+                              : 'the product changed since this request.'}{' '}
+                            It can only be rejected; {nameOf(request.requestedBy)} can make a new
+                            one.
+                          </span>
+                        </Alert>
+                      )
+                    }
+                    footer={
+                      <div className="grid grid-cols-2 gap-[8px] pt-[6px]">
+                        <Button
+                          needsInternet
+                          className="min-h-[48px] w-full px-[16px]"
+                          disabled={outdated}
+                          onClick={() => open(request, true)}
+                          aria-label={`Approve: ${title.label}`}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          needsInternet
+                          variant="secondary"
+                          className="min-h-[48px] w-full border-transparent bg-neutral-200 px-[16px]"
+                          onClick={() => open(request, false)}
+                          aria-label={`Reject: ${title.label}`}
+                        >
+                          Reject
+                        </Button>
                       </div>
-                    </div>
-                    {outdated && (
-                      <Alert variant="warn">
-                        <span>
-                          <b>Outdated:</b>{' '}
-                          {request.type === 'stock_in_correction'
-                            ? 'this stock-in was corrected since this request.'
-                            : 'the product changed since this request.'}{' '}
-                          It can only be rejected; {nameOf(request.requestedBy)} can make a new one.
-                        </span>
-                      </Alert>
-                    )}
-                    <RequestDetails request={request} context={context} outdated={outdated} />
-                    <p className="text-[14px]">
-                      <span className="text-neutral-700">Reason: </span>
-                      {request.reason}
-                    </p>
-                    <div className="flex flex-wrap gap-[10px]">
-                      <Button
-                        className="min-h-[44px] px-[20px]"
-                        disabled={outdated}
-                        onClick={() => open(request, true)}
-                        aria-label={`Approve: ${title.label}`}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        className="min-h-[44px] px-[18px]"
-                        onClick={() => open(request, false)}
-                        aria-label={`Reject: ${title.label}`}
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  </li>
+                    }
+                  />
                 );
               })}
             </ul>
@@ -174,31 +197,22 @@ export function ApprovalsPage() {
 
           {decided.length > 0 && (
             <>
-              <h2 className="mt-[8px] px-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-                Decided
-              </h2>
-              <ul className="rounded-[30px] bg-surface px-[14px] py-[6px] md:px-[22px]">
-                {decided.map((request) => {
-                  return (
-                    <li
-                      key={request.id}
-                      className="flex flex-col gap-[4px] border-b border-text/8 py-[10px] text-[14px] last:border-b-0"
-                    >
-                      <span className="flex flex-wrap items-center gap-[8px]">
-                        <b>{context.title(request).label}</b>
-                        <StatusTag status={request.status} />
-                      </span>
-                      <span className="text-[12.5px] text-neutral-700">
-                        {nameOf(request.requestedBy)} asked {formatWhen(request.createdAt)}
-                        {request.decidedAt &&
-                          ` · ${request.status === 'withdrawn' ? 'withdrawn' : `by ${nameOf(request.decidedBy)}`} ${formatWhen(request.decidedAt)}`}
-                      </span>
-                      {request.ownerNote && (
-                        <span className="text-[13px]">Note: {request.ownerNote}</span>
-                      )}
-                    </li>
-                  );
-                })}
+              <h2 className="mt-[6px] text-[13.5px] font-bold text-neutral-700">Decided</h2>
+              <ul className="m-0 flex list-none flex-col p-0">
+                {decided.map((request) => (
+                  <RequestCard
+                    key={request.id}
+                    request={request}
+                    context={context}
+                    outdated={false}
+                    waiting={false}
+                    sub={`${nameOf(request.requestedBy)} asked ${formatWhen(request.createdAt)}${
+                      request.decidedAt
+                        ? ` · ${request.status === 'withdrawn' ? 'withdrawn' : `by ${nameOf(request.decidedBy)}`} ${formatWhen(request.decidedAt)}`
+                        : ''
+                    }`}
+                  />
+                ))}
               </ul>
             </>
           )}
@@ -209,12 +223,26 @@ export function ApprovalsPage() {
         {decision && (
           <DialogContent>
             <DialogTitle>
-              {decision.approve ? 'Approve this change?' : 'Reject this request?'}
+              {decision.approve
+                ? isVoid
+                  ? 'Approve this void?'
+                  : isReturn
+                    ? 'Approve this return?'
+                    : 'Approve this change?'
+                : 'Reject this request?'}
             </DialogTitle>
             <DialogDescription>
-              {decision.approve
-                ? 'The product changes exactly as requested, now.'
-                : 'The product stays as it is.'}{' '}
+              {ret
+                ? decision.approve
+                  ? `The items are taken back now: back to stock or set aside as damaged.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ''}`
+                  : 'Nothing is returned.'
+                : isVoid
+                  ? decision.approve
+                    ? `The sale is voided now and its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}`
+                    : 'The sale stays as it is.'
+                  : decision.approve
+                    ? `${approvedThing(decision.request.type)} exactly as requested, now.`
+                    : `${keptThing(decision.request.type)} as it is.`}{' '}
               {nameOf(decision.request.requestedBy)} sees your decision and note.
             </DialogDescription>
             <div>
@@ -230,6 +258,21 @@ export function ApprovalsPage() {
                 className="min-h-[46px] bg-bg text-[15px]"
               />
             </div>
+            {needsReference && (
+              <div>
+                <Label htmlFor="refund-reference" className="text-[13px]">
+                  Reference of the {formatPeso(ewalletBack)} GCash/Maya refund you sent
+                </Label>
+                <Input
+                  id="refund-reference"
+                  value={reference}
+                  maxLength={60}
+                  autoComplete="off"
+                  onChange={(event) => setReference(event.target.value)}
+                  className="min-h-[46px] bg-bg text-[15px]"
+                />
+              </div>
+            )}
             {error && <Alert variant="danger">{error}</Alert>}
             <DialogActions>
               <DialogClose asChild>
@@ -238,6 +281,7 @@ export function ApprovalsPage() {
                 </Button>
               </DialogClose>
               <Button
+                needsInternet
                 className="min-h-[46px] px-[22px]"
                 disabled={busy}
                 onClick={() => void confirm()}

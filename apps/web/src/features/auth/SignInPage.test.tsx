@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { env } from '@/lib/supabase';
 import { useSession } from '@/stores/session';
 import { cancelSecondStep, signIn, verifyTotp } from './authService';
 import { SignInPage } from './SignInPage';
@@ -46,6 +47,14 @@ describe('SignInPage', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  test('does not repeat "POS" under the POS wordmark', () => {
+    env.storeName = 'POS';
+    renderPage();
+    // The wordmark only: once on the phone layout, once on the tablet panel.
+    expect(screen.getAllByText('POS')).toHaveLength(2);
+    env.storeName = 'Test Store';
+  });
+
   test('validates before calling Supabase', async () => {
     renderPage();
     await submit('', '');
@@ -73,6 +82,7 @@ describe('SignInPage', () => {
     ['user_banned', 'This account is turned off.'],
     ['over_request_rate_limit', 'Too many tries.'],
     ['captcha_unavailable', 'No internet connection.'],
+    ['captcha_failed', "The security check didn't finish."],
   ])('shows the error for %s', async (code, message) => {
     signInMock.mockRejectedValue({ code });
     renderPage();

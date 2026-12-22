@@ -1,13 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ExternalLink, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/features/settings/PageHeader';
+import { formatPeso, vatPart } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
+import { PaymentAccountsSection } from './PaymentAccountsSection';
+import { DiscountsSection } from '@/features/discounts/DiscountsSection';
+import { DealsSection } from '@/features/deals/DealsSection';
 import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
 import {
   currentLocation,
@@ -18,15 +24,18 @@ import {
   type Fix,
 } from './geo';
 import {
+  checkoutSchema,
   storeDetailsSchema,
   storeLocationSchema,
+  type CheckoutValues,
   type StoreDetailsValues,
   type StoreLocationValues,
 } from './schemas';
+import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
 const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 // Above this, a phone's reading is probably not good enough to set the store's location.
@@ -47,9 +56,17 @@ function Field({
 }) {
   return (
     <div>
-      <Label htmlFor={id} className="text-[13px]">
-        {label}
-      </Label>
+      {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
+      <span className="flex items-center gap-[4px]">
+        <Label htmlFor={id} className="text-[13px]">
+          {label}
+        </Label>
+        {hint && (
+          <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
+            {hint}
+          </InfoTip>
+        )}
+      </span>
       {children}
       {error ? (
         <p id={`${id}-error`} className="mt-[5px] text-[13px] text-danger-fg">
@@ -57,9 +74,9 @@ function Field({
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="mt-[5px] text-[12.5px] text-neutral-700">
+          <span id={`${id}-hint`} className="sr-only">
             {hint}
-          </p>
+          </span>
         )
       )}
     </div>
@@ -75,8 +92,14 @@ const detailsFrom = (branch: BranchSettings): StoreDetailsValues => ({
   contact: branch.contact ?? '',
   tin: branch.tin ?? '',
   receiptFooter: branch.receiptFooter ?? '',
-  discountLimit: branch.salesDiscountLimit === null ? '' : String(branch.salesDiscountLimit),
   idleLockMinutes: String(branch.idleLockMinutes),
+  returnWindowDays: String(branch.returnWindowDays),
+});
+
+const checkoutFrom = (branch: BranchSettings): CheckoutValues => ({
+  vatRegistered: branch.vatRegistered,
+  vatRate: String(branch.vatRate),
+  roundCash: branch.roundCash,
 });
 
 const locationFrom = (branch: BranchSettings): StoreLocationValues => ({
@@ -92,12 +115,12 @@ export function StoreSettingsPage() {
   const { branch, loading, error } = useBranch();
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Store" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the store settings.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -105,6 +128,10 @@ export function StoreSettingsPage() {
       ) : (
         <>
           <StoreDetailsForm branch={branch} />
+          <CheckoutForm branch={branch} />
+          <PaymentAccountsSection />
+          <DiscountsSection />
+          <DealsSection />
           <StoreLocationForm branch={branch} />
         </>
       )}
@@ -141,8 +168,8 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         contact: values.contact || null,
         tin: values.tin || null,
         receipt_footer: values.receiptFooter || null,
-        sales_discount_limit: values.discountLimit === '' ? null : Number(values.discountLimit),
         idle_lock_minutes: Number(values.idleLockMinutes),
+        return_window_days: Number(values.returnWindowDays),
       });
       reset(values);
       setSaved(true);
@@ -227,22 +254,6 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         />
       </Field>
       <Field
-        id="store-discount"
-        label="Discount limit per sale (₱)"
-        hint="Staff can give discounts up to this amount without your approval. Leave empty: every discount needs approval."
-        error={errors.discountLimit?.message}
-      >
-        <Input
-          id="store-discount"
-          inputMode="decimal"
-          autoComplete="off"
-          className={inputClass}
-          aria-invalid={!!errors.discountLimit || undefined}
-          aria-describedby={describedBy('store-discount', errors.discountLimit)}
-          {...register('discountLimit')}
-        />
-      </Field>
-      <Field
         id="store-idle"
         label="Lock after (minutes idle)"
         hint="The app asks for the password again after this long without use, on every device."
@@ -258,9 +269,26 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
           {...register('idleLockMinutes')}
         />
       </Field>
+      <Field
+        id="store-returns"
+        label="Returns allowed for (days after the sale)"
+        hint="After this, only a defective item can be returned, with your approval and a reason."
+        error={errors.returnWindowDays?.message}
+      >
+        <Input
+          id="store-returns"
+          inputMode="numeric"
+          autoComplete="off"
+          className={`${inputClass} max-w-[140px]`}
+          aria-invalid={!!errors.returnWindowDays || undefined}
+          aria-describedby={describedBy('store-returns', errors.returnWindowDays)}
+          {...register('returnWindowDays')}
+        />
+      </Field>
 
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button
+          needsInternet
           type="submit"
           className="min-h-[46px] px-[22px]"
           disabled={isSubmitting || !isDirty}
@@ -274,6 +302,168 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         )}
       </div>
     </form>
+  );
+}
+
+/** SYS-01, POS-04, POS-07: VAT and cash rounding, as checkout will use them. */
+function CheckoutForm({ branch }: { branch: BranchSettings }) {
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<CheckoutValues>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: checkoutFrom(branch),
+  });
+
+  useEffect(() => {
+    if (!isDirty) reset(checkoutFrom(branch));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branch]);
+
+  const vatOn = useWatch({ control, name: 'vatRegistered' });
+  const rateText = useWatch({ control, name: 'vatRate' });
+  const rate = Number(rateText);
+  const rateOk = checkoutSchema.shape.vatRate.safeParse(rateText).success;
+
+  const onSubmit = handleSubmit(async (values) => {
+    setError(null);
+    setSaved(false);
+    try {
+      await updateBranchSettings({
+        vat_registered: values.vatRegistered,
+        vat_rate: Number(values.vatRate),
+        round_cash: values.roundCash,
+      });
+      reset(values);
+      setSaved(true);
+    } catch (caught) {
+      setError(describeSaveError(caught));
+    }
+  });
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className={sectionClass}
+      aria-labelledby="checkout-heading"
+    >
+      <h2 id="checkout-heading" className={headingClass}>
+        Checkout
+      </h2>
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      <SwitchRow
+        id="store-vat"
+        label="VAT registered"
+        hint="Prices already include VAT. When this is on, every slip shows the VAT part of the total. Slips are never official receipts."
+      >
+        <Controller
+          control={control}
+          name="vatRegistered"
+          render={({ field }) => (
+            <Switch
+              id="store-vat"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              aria-describedby="store-vat-hint"
+            />
+          )}
+        />
+      </SwitchRow>
+      {vatOn && (
+        <Field
+          id="store-vat-rate"
+          label="VAT rate (%)"
+          hint={
+            rateOk
+              ? `A ₱100.00 sale includes ${formatPeso(vatPart(100, rate))} VAT (₱100.00 × ${rateText} ÷ ${100 + rate}).`
+              : 'The Philippine rate is 12%.'
+          }
+          error={errors.vatRate?.message}
+        >
+          <Input
+            id="store-vat-rate"
+            inputMode="decimal"
+            autoComplete="off"
+            className={`${inputClass} max-w-[140px]`}
+            aria-invalid={!!errors.vatRate || undefined}
+            aria-describedby={describedBy('store-vat-rate', errors.vatRate)}
+            {...register('vatRate')}
+          />
+        </Field>
+      )}
+
+      <SwitchRow
+        id="store-round"
+        label="Round cash totals to the nearest peso"
+        hint="The drawer is counted in whole pesos, so a ₱123.75 cash total is charged ₱124.00 and the slip shows “Rounding +₱0.25”. GCash and Maya stay exact."
+      >
+        <Controller
+          control={control}
+          name="roundCash"
+          render={({ field }) => (
+            <Switch
+              id="store-round"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              aria-describedby="store-round-hint"
+            />
+          )}
+        />
+      </SwitchRow>
+
+      <div className="flex flex-wrap items-center gap-[12px]">
+        <Button
+          needsInternet
+          type="submit"
+          className="min-h-[46px] px-[22px]"
+          disabled={isSubmitting || !isDirty}
+        >
+          {isSubmitting ? 'Saving…' : 'Save checkout settings'}
+        </Button>
+        {saved && !isDirty && (
+          <span role="status" className="text-[13.5px] text-neutral-700">
+            Saved.
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** A yes/no setting: the label and hint on the left, the switch on the right. */
+function SwitchRow({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-[14px]">
+      <div className="flex flex-1 items-center gap-[4px]">
+        <Label htmlFor={id} className="text-[15px] font-semibold">
+          {label}
+        </Label>
+        <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
+          {hint}
+        </InfoTip>
+        <span id={`${id}-hint`} className="sr-only">
+          {hint}
+        </span>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -349,15 +539,19 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         Store location for clock-in
       </h2>
       {!isSet && (
-        <Alert variant="warn">
+        <PageNotice variant="warn">
           <span>
             <b>Store location not set.</b> The location check at clock-in is off until you set it.
             Use your current location while you are inside the store, or type the coordinates.
           </span>
-        </Alert>
+        </PageNotice>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
 
+      <p className="m-0 text-[13.5px] text-neutral-700">
+        Set this from a phone standing inside the store, with GPS on: a phone’s GPS is much more
+        precise than a laptop, which guesses from Wi-Fi and can be hundreds of metres off.
+      </p>
       <Button
         type="button"
         variant="secondary"
@@ -430,6 +624,7 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
 
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button
+          needsInternet
           type="submit"
           className="min-h-[46px] px-[22px]"
           disabled={isSubmitting || !isDirty}

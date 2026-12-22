@@ -13,7 +13,7 @@ export function FilterChips({
       role="group"
       aria-label={label}
       className={cn(
-        '-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] xl:mx-0 xl:flex-wrap xl:overflow-visible xl:px-0',
+        '-mx-[16px] flex gap-2 overflow-x-auto px-[16px] [scrollbar-width:none] xl:mx-0 xl:flex-wrap xl:overflow-visible xl:px-0',
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ export function FilterChip({
       aria-pressed={menu ? undefined : selected}
       onClick={clearable ? () => onClear() : onClick}
       className={cn(
-        'flex h-10 flex-none items-center gap-1.5 rounded-full px-[14px] text-[14px] whitespace-nowrap',
+        'flex h-10 flex-none items-center gap-1.5 rounded-[10px] px-[14px] text-[14px] whitespace-nowrap',
         selected
           ? 'bg-text font-semibold text-bg'
           : 'border border-divider hover:bg-text/7 active:bg-text/14',

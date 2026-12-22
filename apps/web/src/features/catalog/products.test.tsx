@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -18,13 +18,16 @@ import {
 import { matchesSearch } from './helpers';
 import { replaceProductPhoto } from './photos';
 import { ProductDetailPage } from './ProductDetailPage';
+import { CatalogLayout } from './CatalogLayout';
 import { ProductsPage } from './ProductsPage';
 
 const state = vi.hoisted(() => ({
   categories: [] as Category[],
   products: [] as Product[],
   history: [] as PriceChange[],
+  priceFilter: undefined as { from?: string; to?: string } | undefined,
   requests: [] as ApprovalRequest[],
+  savedAt: null as Date | null,
 }));
 
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
@@ -45,8 +48,16 @@ vi.mock('./photos', async (importOriginal) => ({
 vi.mock('./data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data')>()),
   useCategories: () => ({ data: state.categories, loading: false, error: false }),
-  useProducts: () => ({ data: state.products, loading: false, error: false }),
-  usePriceChanges: () => ({ data: state.history, loading: false, error: false }),
+  useProducts: () => ({
+    data: state.products,
+    loading: false,
+    error: false,
+    savedAt: state.savedAt,
+  }),
+  usePriceChanges: (_id: string, filter?: { from?: string; to?: string }) => {
+    state.priceFilter = filter;
+    return { data: state.history, loading: false, error: false };
+  },
   createProduct: vi.fn(),
   updateProduct: vi.fn(),
 }));
@@ -81,9 +92,16 @@ function signInAs(role: SessionUser['role']) {
 function renderAt(path: string, state?: unknown) {
   const router = createMemoryRouter(
     [
-      { path: '/products', element: <ProductsPage /> },
-      { path: '/products/new', element: <AddProductPage /> },
-      { path: '/products/:productId', element: <ProductDetailPage /> },
+      {
+        // The layout holds the title and "+ Add" (Round 3).
+        path: '/products',
+        element: <CatalogLayout />,
+        children: [
+          { index: true, element: <ProductsPage /> },
+          { path: 'new', element: <AddProductPage /> },
+          { path: ':productId', element: <ProductDetailPage /> },
+        ],
+      },
     ],
     { initialEntries: [{ pathname: path, state }] },
   );
@@ -98,6 +116,7 @@ beforeEach(() => {
   vi.mocked(replaceProductPhoto).mockResolvedValue();
   vi.mocked(withdrawRequest).mockResolvedValue(undefined);
   state.requests = [];
+  state.savedAt = null;
   state.categories = [
     { id: 'c1', name: 'Snacks', active: true },
     { id: 'c2', name: 'Drinks', active: true },
@@ -149,10 +168,39 @@ describe('Products list', () => {
     const { user } = renderAt('/products');
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.getByText('₱45.00')).toBeInTheDocument();
-    expect(screen.getByText(/\/ pack · 0 in stock/)).toBeInTheDocument();
+    // Round 3: the stock line needs a look: "Out of stock" in red.
+    expect(screen.getAllByText('Out of stock').length).toBeGreaterThan(0);
     expect(screen.queryByText('Old candy')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.click(screen.getByLabelText('Show inactive'));
     expect(screen.getByText('Old candy')).toBeInTheDocument();
+  });
+
+  test('offline, it says the list is the copy saved on this device, and when it was updated', () => {
+    state.savedAt = new Date('2026-10-31T14:05:00+08:00');
+    renderAt('/products');
+    expect(
+      screen.getByText(/Offline\. Showing the product list saved on this device/),
+    ).toHaveTextContent(/last updated Oct 31, 2026/);
+    expect(screen.getByText('Chips Classic')).toBeInTheDocument();
+  });
+
+  test('draws 100 products at a time, and a new search starts from the top', async () => {
+    state.products = Array.from({ length: 250 }, (_, i) => ({
+      ...CHIPS,
+      id: `p${i}`,
+      sku: `SKU-${i}`,
+      name: `Item ${String(i).padStart(3, '0')}`,
+    }));
+    const { user } = renderAt('/products');
+    expect(screen.getByText('Showing 100 of 250')).toBeInTheDocument();
+    expect(screen.queryByText('Item 100')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(screen.getByText('Showing 200 of 250')).toBeInTheDocument();
+    expect(screen.getByText('Item 199')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search by name or SKU'), 'item 2');
+    expect(screen.getByText('Showing 50 of 50')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
   test('filters by search and by category', async () => {
@@ -161,6 +209,8 @@ describe('Products list', () => {
     expect(screen.getByText('Water 500 ml')).toBeInTheDocument();
     expect(screen.queryByText('Chips Classic')).toBeNull();
     await user.clear(screen.getByLabelText('Search by name or SKU'));
+    // Round 3: one Filter button opens the category and the two switches.
+    await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
@@ -169,6 +219,7 @@ describe('Products list', () => {
   test('the filters survive opening a product and coming back', async () => {
     const { router, user } = renderAt('/products');
     await user.type(screen.getByLabelText('Search by name or SKU'), 'old');
+    await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.selectOptions(screen.getByLabelText('Category'), 'c3');
     await user.click(screen.getByLabelText('Show inactive'));
     expect(router.state.location.search).toBe('?q=old&category=c3&inactive=1');
@@ -283,6 +334,32 @@ describe('Add product (PROD-02, PROD-03)', () => {
     expect(screen.queryByText('Another product already uses this SKU.')).toBeNull();
   });
 
+  test('kg and L are "sold by weight or volume"; only they take decimals (PROD-01)', async () => {
+    const { user } = renderAt('/products/new');
+    const unit = screen.getByLabelText('Unit');
+    expect(screen.getByRole('group', { name: 'Sold by weight or volume' }).textContent).toBe(
+      'kg (kilogram)L (litre)',
+    );
+    await user.type(screen.getByLabelText('Product name'), 'Rice');
+    await user.type(screen.getByLabelText('SKU'), 'rice-kg');
+    await user.selectOptions(screen.getByLabelText('Category'), 'c1');
+    await user.type(screen.getByLabelText('Selling price (₱)'), '52');
+    const reorder = screen.getByLabelText('Reorder level (pc)');
+    await user.clear(reorder);
+    await user.type(reorder, '2.5');
+    await user.click(screen.getByRole('button', { name: 'Add product' }));
+    expect(await screen.findByText('Enter a whole number.')).toBeInTheDocument();
+    expect(createProduct).not.toHaveBeenCalled();
+
+    await user.selectOptions(unit, 'kg');
+    expect(screen.getByText('Price per kg; up to 3 decimals (e.g. 1.25).')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reorder level (kg)')).toHaveAttribute('inputmode', 'decimal');
+    await user.click(screen.getByRole('button', { name: 'Add product' }));
+    expect(createProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ unit: 'kg', reorder_level: 2.5 }),
+    );
+  });
+
   test('a SKU already used says so', async () => {
     vi.mocked(createProduct).mockRejectedValue({ code: '23505', message: 'sku_taken' });
     const { user } = renderAt('/products/new');
@@ -296,12 +373,20 @@ describe('Add product (PROD-02, PROD-03)', () => {
 });
 
 describe('Product page', () => {
-  test('shows the details and the price history, newest first', () => {
-    renderAt('/products/p1');
+  test('shows the details; History opens the price history, newest first', async () => {
+    const { user } = renderAt('/products/p1');
     expect(screen.getByRole('heading', { name: 'Chips Classic' })).toBeInTheDocument();
-    expect(screen.getByText('₱45.00 / pack')).toBeInTheDocument();
-    expect(screen.getByText('10 pack')).toBeInTheDocument();
-    const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+    // Round 3: the price and the stock big in one card, "per pack" under the price.
+    const card = within(screen.getByRole('region', { name: 'Price and stock' }));
+    expect(card.getByText('₱45.00')).toBeInTheDocument();
+    expect(card.getByText('per pack')).toBeInTheDocument();
+    expect(card.getByText('10 pack')).toBeInTheDocument();
+    // Round 3, pop-up set 3: one "History" row opens the pop-up, on Price first.
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 pack left');
+    expect(sheet.getByRole('radio', { name: 'Price' })).toBeChecked();
+    const rows = sheet.getAllByRole('listitem').map((row) => row.textContent);
     expect(rows[0]).toContain('₱45.00 → ₱48.50');
     expect(rows[0]).toContain('Rosario');
     expect(rows[1]).toContain('₱45.00');
@@ -326,9 +411,29 @@ describe('Product page', () => {
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
   });
 
+  test('a product in kg shows its decimals; leaving kg with part of a unit is explained', async () => {
+    state.products = [
+      { ...CHIPS, id: 'p9', name: 'Rice', unit: 'kg', stockQty: 12.5, reorderLevel: 2.5 },
+    ];
+    vi.mocked(updateProduct).mockRejectedValue({ code: '22023', message: 'stock_fractional' });
+    const { user } = renderAt('/products/p9');
+    expect(screen.getByText('per kg · sold by weight or volume')).toBeInTheDocument();
+    expect(screen.getByText('12.5 kg')).toBeInTheDocument();
+    expect(screen.getByText('2.5 kg')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit product' }));
+    await user.selectOptions(screen.getByLabelText('Unit'), 'pack');
+    await user.clear(screen.getByLabelText('Reorder level (pack)'));
+    await user.type(screen.getByLabelText('Reorder level (pack)'), '3');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByText(/has part of a unit in stock or in its reorder level/),
+    ).toBeInTheDocument();
+  });
+
   test('the Owner deactivates after confirming', async () => {
     const { user } = renderAt('/products/p1');
-    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    // A quiet link at the bottom of the page (the owner's look, Dec 3).
+    await user.click(screen.getByRole('button', { name: 'Deactivate this product' }));
     expect(screen.getByText(/disappears from selling and searches/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!);
     expect(updateProduct).toHaveBeenCalledWith('p1', { active: false });
@@ -341,13 +446,23 @@ describe('Product page', () => {
     expect(options).toContain('Old stock (inactive)');
   });
 
-  test('Special Sales sees the price history and can request a change', () => {
+  test('Special Sales sees the price history and can request a change', async () => {
     signInAs('special_sales');
-    renderAt('/products/p1');
+    const { user } = renderAt('/products/p1');
     expect(screen.getByRole('button', { name: 'Request a change' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit product' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /History/ }));
     expect(screen.getByRole('heading', { name: 'Price history' })).toBeInTheDocument();
+  });
+
+  test('the price history filters by From and To days', async () => {
+    signInAs('owner');
+    const { user } = renderAt('/products/p1');
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    fireEvent.change(document.getElementById('price-from')!, { target: { value: '2026-11-01' } });
+    fireEvent.change(document.getElementById('price-to')!, { target: { value: '2026-11-27' } });
+    expect(state.priceFilter).toEqual({ from: '2026-11-01', to: '2026-11-27' });
   });
 
   test('“Photo added.” goes once Special Sales starts a request', async () => {
@@ -402,23 +517,27 @@ describe('Product page', () => {
     expect(router.state.location.pathname).toBe('/products/p1');
   });
 
-  test('Adjust stock sits with the product actions, above the price history', () => {
+  test('Adjust stock sits with the product actions, above History', () => {
     renderAt('/products/p1');
     const adjust = screen.getByRole('button', { name: 'Adjust stock' });
-    const history = screen.getByRole('heading', { name: 'Price history' });
+    const history = screen.getByRole('button', { name: /History/ });
     expect(adjust.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('the Owner sees the average cost and the stock history', () => {
-    renderAt('/products/p1');
+  test('the Owner sees the average cost and the stock history', async () => {
+    const { user } = renderAt('/products/p1');
     expect(screen.getByText('₱33.00 / pack')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    await user.click(screen.getByRole('radio', { name: 'Stock' }));
     expect(screen.getByRole('heading', { name: 'Stock history' })).toBeInTheDocument();
   });
 
-  test('Special Sales sees the stock history but no cost', () => {
+  test('Special Sales sees the stock history but no cost', async () => {
     signInAs('special_sales');
-    renderAt('/products/p1');
+    const { user } = renderAt('/products/p1');
     expect(screen.queryByText('Average cost')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /History/ }));
+    await user.click(screen.getByRole('radio', { name: 'Stock' }));
     expect(screen.getByRole('heading', { name: 'Stock history' })).toBeInTheDocument();
   });
 
@@ -426,20 +545,53 @@ describe('Product page', () => {
     state.products = [
       { ...CHIPS, stockQty: 3 },
       { ...CHIPS, id: 'p2', sku: 'WATER-500', name: 'Water 500 ml', stockQty: 50 },
+      // Out of stock with no reorder level still counts (the owner's finding of Dec 3, 2026).
+      { ...CHIPS, id: 'p3', sku: 'SODA-1L', name: 'Soda 1 L', stockQty: 0, reorderLevel: 0 },
     ];
     const { user } = renderAt('/products');
-    await user.click(screen.getByLabelText('Low stock only'));
+    // Round 3: the amber line counts them; "Show" filters to them.
+    expect(screen.getByText('2 low or out of stock')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
+    expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
-    expect(screen.getByText('Low stock')).toBeInTheDocument();
+    expect(screen.getByText('3 pack left · low')).toBeInTheDocument();
+  });
+
+  test('out of stock counts even with no reorder level (the owner, Dec 3)', async () => {
+    state.products = [
+      { ...CHIPS, stockQty: 3 },
+      { ...CHIPS, id: 'p2', sku: 'SODA-1L', name: 'Soda 1 L', stockQty: 0, reorderLevel: 0 },
+      { ...CHIPS, id: 'p3', sku: 'WATER-500', name: 'Water 500 ml', stockQty: 50 },
+    ];
+    const { user } = renderAt('/products');
+    expect(screen.getByText('2 low or out of stock')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
+    expect(screen.getByText('Out of stock')).toBeInTheDocument();
+    expect(screen.queryByText('Water 500 ml')).toBeNull();
+  });
+
+  test('offline, the product page says it once at the top, not under each button', () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    try {
+      renderAt('/products/p1');
+      expect(
+        screen.getByText('Offline · editing, photos and stock requests need internet'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Needs internet')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Edit product' })).toBeDisabled();
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    }
   });
 
   test('Sales sees the details only', () => {
     signInAs('sales');
     renderAt('/products/p1');
-    expect(screen.getByText('₱45.00 / pack')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Price history' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Stock history' })).toBeNull();
+    expect(screen.getByText('per pack')).toBeInTheDocument();
+    // Sales has no History (Owner and Special Sales only, the owner's change of Nov 27).
+    expect(screen.queryByRole('button', { name: /History/ })).toBeNull();
     expect(screen.queryByText('Average cost')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit product' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request a change' })).toBeNull();

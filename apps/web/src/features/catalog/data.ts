@@ -1,6 +1,8 @@
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
+import { listCache, type CachedList } from '@/lib/offlineCache';
 import { supabase } from '@/lib/supabase';
+import { useSession } from '@/stores/session';
 
 /** SRS 3.2: a product category. Never deleted; an inactive one stays on old products. */
 export interface Category {
@@ -29,6 +31,8 @@ export const UNITS = [
   'set',
   'pair',
   'roll',
+  'kg',
+  'L',
 ] as const;
 export type Unit = (typeof UNITS)[number];
 
@@ -58,6 +62,8 @@ export interface PriceChange {
 }
 
 type Row = Record<string, unknown>;
+
+const byId = (row: Row) => String(row.id ?? '');
 
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
 
@@ -108,12 +114,31 @@ export function sortByActiveThenName<T extends { name: string; active: boolean }
 }
 
 /** The branch's categories, live. Every active user of the branch may read them. */
-export function useCategories() {
+/**
+ * The signed-in user's saved copy of a list (NFR-02), so the product list and its categories
+ * show offline. The query key changes with the user, so one user never sees another's copy.
+ */
+function useSavedCopy<T extends { id: string }>(list: CachedList) {
+  const user = useSession((s) => s.user);
+  const who = user ? { uid: user.uid, branchId: user.branchId } : null;
+  return {
+    queryKey: who ? `${who.uid}:${who.branchId}` : 'signed-out',
+    cache: who ? listCache<T>(list, who) : undefined,
+  };
+}
+
+const itemId = (item: { id: string }) => item.id;
+
+export function useCategories({ live = true }: { live?: boolean } = {}) {
+  const saved = useSavedCopy<Category>('categories');
   return useLiveRows({
     table: 'categories',
-    queryKey: 'all',
+    queryKey: saved.queryKey,
     load: () => supabase.from('categories').select('id, name, active').limit(500),
     map: toCategory,
+    apply: { key: byId, itemKey: itemId },
+    cache: saved.cache,
+    live,
   });
 }
 
@@ -128,6 +153,7 @@ export function useSuppliers() {
         .select('id, name, contact_person, phone, address, active')
         .limit(500),
     map: toSupplier,
+    apply: { key: byId },
   });
 }
 
@@ -155,24 +181,62 @@ async function loadProducts(): Promise<{ data: Row[] | null; error: unknown }> {
   return { data: rows, error: null };
 }
 
-/** The branch's products, live. Every active user of the branch may read them. */
-export function useProducts() {
-  return useLiveRows({ table: 'products', queryKey: 'all', load: loadProducts, map: toProduct });
+/** Name order, as `loadProducts` asks the server for it. */
+const byProductName = (a: Product, b: Product) =>
+  a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.id.localeCompare(b.id);
+
+/**
+ * The branch's products. Every active user of the branch may read them, and the list is saved
+ * on the device so it shows, and can be searched, offline (NFR-01, NFR-02).
+ *
+ * `live: true` (Sell and the Products screens only) keeps the list current from Realtime,
+ * applying each changed row rather than loading every product again (SRS 7.1). Every sale
+ * changes the stock of each product it sells, so every other screen loads the list once when
+ * it opens: each watching screen gets its own copy of every change, and those copies count
+ * toward the Free plan's Realtime messages.
+ */
+export function useProducts({ live = false }: { live?: boolean } = {}) {
+  const saved = useSavedCopy<Product>('products');
+  return useLiveRows({
+    table: 'products',
+    queryKey: saved.queryKey,
+    load: loadProducts,
+    map: toProduct,
+    apply: { key: byId, itemKey: itemId, compare: byProductName },
+    cache: saved.cache,
+    live,
+  });
 }
 
-/** One product's price history, newest first. Row Level Security: Owner and Special Sales. */
-export function usePriceChanges(productId: string) {
+/** "YYYY-MM-DD" Manila days, inclusive; empty for no limit. */
+export interface PriceFilter {
+  from?: string;
+  to?: string;
+}
+
+/** Manila midnight of a "YYYY-MM-DD" day, plus `days`, as an instant. */
+const manilaDay = (day: string, days = 0) =>
+  new Date(new Date(`${day}T00:00:00+08:00`).getTime() + days * 86_400_000).toISOString();
+
+/**
+ * One product's price history (PROD-05), newest first, optionally between two days. Row Level
+ * Security: Owner and Special Sales.
+ */
+export function usePriceChanges(productId: string, filter: PriceFilter = {}) {
   return useLiveRows({
     table: 'price_changes',
-    queryKey: productId,
-    load: () =>
-      supabase
+    queryKey: `${productId}:${filter.from ?? ''}:${filter.to ?? ''}`,
+    load: () => {
+      let query = supabase
         .from('price_changes')
         .select('id, old_price, new_price, source, changed_by_name, created_at')
-        .eq('product_id', productId)
-        .order('created_at', { ascending: false })
-        .limit(100),
+        .eq('product_id', productId);
+      if (filter.from) query = query.gte('created_at', manilaDay(filter.from));
+      if (filter.to) query = query.lt('created_at', manilaDay(filter.to, 1));
+      return query.order('created_at', { ascending: false }).limit(100);
+    },
     map: toPriceChange,
+    filter: `product_id=eq.${productId}`,
   });
 }
 
@@ -224,6 +288,13 @@ export async function createProduct(fields: ProductFields): Promise<string> {
 export const updateProduct = (id: string, changes: Partial<ProductFields> & { active?: boolean }) =>
   call('update_product', { p_id: id, p_changes: changes });
 
+/**
+ * The server's `stock_fractional`: a product holding part of a unit can't move to a unit that
+ * is counted whole (PROD-01).
+ */
+export const STOCK_FRACTIONAL =
+  'This product has part of a unit in stock or in its reorder level, so it has to stay in kg or L. Adjust the stock and the reorder level to whole numbers first, then change the unit.';
+
 /** The server's error codes as a sentence. */
 export function describeCatalogError(
   error: unknown,
@@ -245,6 +316,7 @@ export function describeCatalogError(
   if (message === 'name_taken') {
     return `A ${what} with this name already exists. If it is inactive, reactivate it instead.`;
   }
+  if (message === 'stock_fractional') return STOCK_FRACTIONAL;
   if (message === 'invalid_input') return 'Some details are not valid. Check the form.';
   if (message === 'not_found') return `This ${what} no longer exists. Reload the page.`;
   if (code === '42501') return `Only the Owner can change a ${what}.`;

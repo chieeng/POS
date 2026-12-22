@@ -1,5 +1,6 @@
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
+import { formatQty } from '@/lib/quantity';
 import { supabase } from '@/lib/supabase';
 
 /** INV-02: one stock-in (a delivery, or "Opening stock"), with its lines. */
@@ -24,8 +25,19 @@ export interface ReceiptLine {
   unitCost: number;
 }
 
+/**
+ * A stock movement's type, or "damaged": returned units marked Damaged (POS-10), which never
+ * move stock but are listed in the history as a write-off.
+ */
 export type MovementType =
-  'stock_in' | 'stock_in_reversal' | 'adjustment' | 'sale' | 'void' | 'return' | 'count';
+  | 'stock_in'
+  | 'stock_in_reversal'
+  | 'adjustment'
+  | 'sale'
+  | 'void'
+  | 'return'
+  | 'damaged'
+  | 'count';
 
 export const MOVEMENT_LABELS: Record<MovementType, string> = {
   stock_in: 'Stock-in',
@@ -34,6 +46,7 @@ export const MOVEMENT_LABELS: Record<MovementType, string> = {
   sale: 'Sale',
   void: 'Void',
   return: 'Return',
+  damaged: 'Damaged',
   count: 'Count',
 };
 
@@ -43,12 +56,23 @@ export interface Movement {
   createdAt: Date;
   type: MovementType;
   qtyChange: number;
-  stockAfter: number;
+  /** Null on a damaged row (it never moved stock). */
+  stockAfter: number | null;
   /** The Owner only; null for everyone else. */
   unitCost: number | null;
   userName: string;
   refType: string | null;
   refId: string | null;
+  /** The sale's receipt number on sale, void, return and damaged rows. */
+  receiptNo: string | null;
+  /** The caller may open that sale: the Owner, or the salesperson who made it. */
+  canOpenSale: boolean;
+  /** On adjustment rows. */
+  adjustmentType: AdjustmentType | null;
+  /** The adjustment's reason, or the return's on a damaged row. */
+  reason: string | null;
+  /** On a damaged row: how many units were written off. */
+  damagedQty: number | null;
 }
 
 type Row = Record<string, unknown>;
@@ -77,12 +101,22 @@ const toMovement = (row: Row): Movement => ({
   createdAt: new Date(String(row.created_at)),
   type: (row.type as MovementType) ?? 'stock_in',
   qtyChange: Number(row.qty_change ?? 0),
-  stockAfter: Number(row.stock_after ?? 0),
-  unitCost: row.unit_cost === null || row.unit_cost === undefined ? null : Number(row.unit_cost),
+  stockAfter: numberOrNull(row.stock_after),
+  unitCost: numberOrNull(row.unit_cost),
   userName: String(row.user_name ?? ''),
   refType: typeof row.ref_type === 'string' ? row.ref_type : null,
   refId: typeof row.ref_id === 'string' ? row.ref_id : null,
+  receiptNo: typeof row.receipt_no === 'string' ? row.receipt_no : null,
+  canOpenSale: row.can_open_sale === true,
+  adjustmentType:
+    typeof row.adjustment_type === 'string' ? (row.adjustment_type as AdjustmentType) : null,
+  reason: typeof row.reason === 'string' ? row.reason : null,
+  damagedQty: numberOrNull(row.damaged_qty),
 });
+
+function numberOrNull(value: unknown): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
 
 const RECEIPT_COLUMNS =
   'id, supplier_id, reference, received_by_name, created_at, corrects_receipt_id, is_deletion, corrected_by_name, stock_receipt_items(line_no, product_id, qty, unit_cost)';
@@ -150,6 +184,8 @@ export function useStockHistory(productId: string, filter: HistoryFilter) {
       return { data: (data as Row[] | null) ?? null, error };
     },
     map: toMovement,
+    // A movement always changes the product's stock, so a change to this product reloads it.
+    filter: `id=eq.${productId}`,
   });
 }
 
@@ -161,6 +197,7 @@ export function useProductCost(productId: string) {
     load: () =>
       supabase.from('product_costs').select('cost_price').eq('product_id', productId).limit(1),
     map: (row: Row) => Number(row.cost_price ?? 0),
+    filter: `product_id=eq.${productId}`,
   });
 }
 
@@ -255,9 +292,13 @@ export const correctStockIn = (receiptId: string, correction: Correction) =>
 export const requestStockInCorrection = (receiptId: string, correction: Correction) =>
   call('request_stock_in_correction', correctionArgs(receiptId, correction));
 
-/** Reorder level set, and stock at or below it (INV-05). */
+/**
+ * INV-05: an active product that is out of stock (0 or below, reorder level or not), or that
+ * has a reorder level and stock at or below it (the owner's finding of Dec 3, 2026).
+ */
 export const isLowStock = (product: { stockQty: number; reorderLevel: number; active: boolean }) =>
-  product.active && product.reorderLevel > 0 && product.stockQty <= product.reorderLevel;
+  product.active &&
+  (product.stockQty <= 0 || (product.reorderLevel > 0 && product.stockQty <= product.reorderLevel));
 
 export function describeStockError(error: unknown, productName: (id: string) => string): string {
   const { code, message, details } = (error ?? {}) as {
@@ -284,7 +325,7 @@ export function describeStockError(error: unknown, productName: (id: string) => 
         stock?: number;
         result?: number;
       };
-      return `${productName(detail.product_id ?? '')}: only ${detail.stock} in stock; this would leave ${detail.result}.`;
+      return `${productName(detail.product_id ?? '')}: only ${formatQty(Number(detail.stock))} in stock; this would leave ${formatQty(Number(detail.result))}.`;
     } catch {
       return 'This would take stock below zero.';
     }

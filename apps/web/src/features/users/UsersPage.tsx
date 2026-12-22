@@ -1,7 +1,6 @@
 import { ChevronRight, UserPlus, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '@/components/Avatar';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Tag } from '@/components/ui/tag';
@@ -10,6 +9,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { describeLastSeen, latestSeen, sortUsers, useDevices, useUsers } from './data';
+import { PageNotice } from '@/components/page-chrome';
 
 const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
   owner: 'accent',
@@ -43,7 +43,7 @@ export function UsersPage() {
   const activeCount = sorted.filter((user) => user.active).length;
 
   return (
-    <div className="flex flex-col gap-[16px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader
         title={users.loading ? 'Users' : `Users · ${sorted.length}`}
         backTo="/settings"
@@ -54,7 +54,7 @@ export function UsersPage() {
             Active · {activeCount}
           </span>
         )}
-        <Button asChild className="min-h-[44px]">
+        <Button needsInternet asChild className="min-h-[44px]">
           <Link to="new">
             <UserPlus size={16} strokeWidth={ICON_STROKE} aria-hidden />
             Add user
@@ -63,9 +63,9 @@ export function UsersPage() {
       </PageHeader>
 
       {users.error && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load users.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       )}
 
       {users.loading ? (
@@ -73,7 +73,7 @@ export function UsersPage() {
           Loading users…
         </p>
       ) : (
-        <div className="overflow-hidden rounded-[30px] bg-surface px-[8px] py-[6px] md:px-[20px]">
+        <div className="overflow-hidden">
           <div className={cn('hidden', GRID)} aria-hidden>
             {HEAD.map((label) => (
               <div

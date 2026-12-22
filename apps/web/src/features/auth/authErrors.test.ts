@@ -12,7 +12,7 @@ test.each([
   ['session_not_found', 'recent-sign-in-needed'],
   ['no_session', 'recent-sign-in-needed'],
   ['captcha_unavailable', 'offline'],
-  ['captcha_failed', 'unknown'],
+  ['captcha_failed', 'security-check'],
   ['something_new', 'unknown'],
 ])('%s maps to %s', (code, kind) => {
   expect(describeAuthError({ code }).kind).toBe(kind);

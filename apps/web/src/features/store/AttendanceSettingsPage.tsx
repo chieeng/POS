@@ -1,19 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
 import { attendanceSchema, LATE_DEDUCTION_OPTIONS, type AttendanceValues } from './schemas';
+import { PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
 const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 /** The daily rate used in the example under "Late deduction". Only an illustration. */
@@ -37,9 +39,17 @@ function Field({
 }) {
   return (
     <div>
-      <Label htmlFor={id} className="text-[13px]">
-        {label}
-      </Label>
+      {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
+      <span className="flex items-center gap-[4px]">
+        <Label htmlFor={id} className="text-[13px]">
+          {label}
+        </Label>
+        {hint && (
+          <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
+            {hint}
+          </InfoTip>
+        )}
+      </span>
       {children}
       {error ? (
         <p id={`${id}-error`} className="mt-[5px] text-[13px] text-danger-fg">
@@ -47,9 +57,9 @@ function Field({
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="mt-[5px] text-[12.5px] text-neutral-700">
+          <span id={`${id}-hint`} className="sr-only">
             {hint}
-          </p>
+          </span>
         )
       )}
     </div>
@@ -61,6 +71,9 @@ const describedBy = (id: string, error?: unknown) => (error ? `${id}-error` : `$
 const valuesFrom = (branch: BranchSettings): AttendanceValues => ({
   morningClockIn: branch.morningClockIn,
   afternoonClockIn: branch.afternoonClockIn,
+  afternoonLine: branch.afternoonLine,
+  morningOutLine: branch.morningOutLine,
+  earliestOut: branch.earliestOut,
   graceMinutes: String(branch.graceMinutes),
   lateDeduction: branch.lateDeduction,
   latePenalty: String(branch.latePenalty),
@@ -78,12 +91,12 @@ export function AttendanceSettingsPage() {
   const { branch, loading, error } = useBranch();
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Attendance" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the attendance settings.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -137,6 +150,9 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
       await updateBranchSettings({
         morning_clock_in: values.morningClockIn,
         afternoon_clock_in: values.afternoonClockIn,
+        afternoon_line: values.afternoonLine,
+        morning_out_line: values.morningOutLine,
+        earliest_out: values.earliestOut,
         grace_minutes: Number(values.graceMinutes),
         late_deduction: values.lateDeduction,
         late_penalty: Number(values.latePenalty),
@@ -162,8 +178,8 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         <div className="grid gap-[14px] sm:grid-cols-2">
           <Field
             id="att-morning"
-            label="Morning shift clock-in"
-            hint="Manila time."
+            label="Latest time in (morning)"
+            hint="After this plus the grace period, a morning start is late."
             error={errors.morningClockIn?.message}
           >
             <Input
@@ -178,8 +194,8 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           </Field>
           <Field
             id="att-afternoon"
-            label="Afternoon shift clock-in"
-            hint="Manila time."
+            label="Afternoon start"
+            hint="Latest time in for an afternoon half day, plus the grace period."
             error={errors.afternoonClockIn?.message}
           >
             <Input
@@ -192,6 +208,27 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
               {...register('afternoonClockIn')}
             />
           </Field>
+          <TimeField
+            id="att-afternoon-line"
+            label="Afternoon half day if in at or after"
+            hint="Time in from this time on counts as an afternoon half day."
+            error={errors.afternoonLine?.message}
+            register={register('afternoonLine')}
+          />
+          <TimeField
+            id="att-morning-out"
+            label="Morning half day if out before"
+            hint="A morning start that clocks out before this is a morning half day."
+            error={errors.morningOutLine?.message}
+            register={register('morningOutLine')}
+          />
+          <TimeField
+            id="att-earliest-out"
+            label="Earliest time out"
+            hint="Out before this is marked early out; after it, the minutes are recorded as overtime."
+            error={errors.earliestOut?.message}
+            register={register('earliestOut')}
+          />
         </div>
         <Field
           id="att-grace"
@@ -329,6 +366,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
       </p>
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button
+          needsInternet
           type="submit"
           className="min-h-[46px] px-[22px]"
           disabled={isSubmitting || !isDirty}
@@ -342,5 +380,34 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         )}
       </div>
     </form>
+  );
+}
+
+/** A time of day with its label, hint and error (Manila time). */
+function TimeField({
+  id,
+  label,
+  hint,
+  error,
+  register,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  error: string | undefined;
+  register: UseFormRegisterReturn;
+}) {
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <Input
+        id={id}
+        type="time"
+        step={60}
+        className={inputClass}
+        aria-invalid={!!error || undefined}
+        aria-describedby={describedBy(id, error)}
+        {...register}
+      />
+    </Field>
   );
 }

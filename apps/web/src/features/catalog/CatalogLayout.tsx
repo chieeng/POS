@@ -1,5 +1,8 @@
-import { NavLink, Outlet, useMatch } from 'react-router-dom';
-import { cn } from '@/lib/utils';
+import { Plus } from 'lucide-react';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { PageTitle } from '@/components/page-chrome';
+import { Button } from '@/components/ui/button';
+import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 
 /**
@@ -20,34 +23,56 @@ export function CatalogLayout() {
       ? [
           { to: '/products/categories', label: 'Categories', end: false },
           { to: '/products/suppliers', label: 'Suppliers', end: false },
+          // INV-02: Stock-in shares the "Products & stock-in" menu item, so it is reached here.
+          { to: '/stock-in', label: 'Stock-in', end: false },
         ]
       : []),
   ];
 
   return (
-    <div className="flex w-full max-w-[860px] flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {showTabs && (
         <>
-          <h1 className="text-[28px] md:text-[30px]">Products</h1>
-          {tabs.length > 1 && (
-            <nav aria-label="Products" className="flex flex-wrap gap-[6px]">
-              {tabs.map(({ to, label, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-[40px] items-center rounded-full px-[16px] text-[14px] text-text no-underline',
-                      isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
-                    )
-                  }
-                >
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          )}
+          <PageTitle>Products</PageTitle>
+          {/* The tabs scroll in one row; the page's Add is a "+" pinned at its right end
+              (the owner, Dec 6, 2026). */}
+          <div className="flex items-center gap-[8px]">
+            {tabs.length > 1 && (
+              <nav
+                // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.
+                aria-label="Products"
+                className="-ml-[16px] flex min-w-0 flex-1 gap-[6px] overflow-x-auto pl-[16px] [scrollbar-width:none]"
+              >
+                {tabs.map(({ to, label, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-[40px] flex-none items-center rounded-full px-[16px] text-[14px] whitespace-nowrap text-text no-underline',
+                        isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
+                      )
+                    }
+                  >
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
+            {atList && manages && (
+              <Button
+                needsInternet
+                asChild
+                size="icon"
+                className="ml-auto size-[44px] flex-none rounded-full"
+              >
+                <Link to="/products/new" aria-label="Add product">
+                  <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
+                </Link>
+              </Button>
+            )}
+          </div>
         </>
       )}
       <Outlet />

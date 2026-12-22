@@ -1,6 +1,6 @@
-import { Alert } from '@/components/ui/alert';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { backupStatus, describeDaysAgo, formatBackupTime, useBackups } from './data';
+import { PageNotice } from '@/components/page-chrome';
 
 /**
  * Settings > Backups (SYS-04), read-only. Backups are made and kept by the developer who
@@ -12,13 +12,13 @@ export function BackupsPage() {
   const status = backupStatus(backups.data);
 
   return (
-    <div className="flex flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Backups" backTo="/settings" backLabel="Back to settings" />
 
       {backups.error && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the backups.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       )}
 
       {backups.loading ? (
@@ -27,31 +27,37 @@ export function BackupsPage() {
         </p>
       ) : (
         !backups.error && (
-          <section className="flex flex-col gap-[6px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]">
-            <h2 className="font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-              Last backup
-            </h2>
-            {status.lastManual ? (
-              <p className="text-[18px]">
-                {formatBackupTime(status.lastManual.createdAt)}{' '}
-                <span className="text-neutral-700">
-                  · {describeDaysAgo(status.manualDaysAgo ?? 0)}
-                </span>
-              </p>
-            ) : (
-              <p className="text-[18px]">No backup yet</p>
-            )}
+          <>
             {status.overdue && (
-              <p className="text-[14px] text-neutral-800" role="status">
+              <PageNotice variant="warn">
                 Data backup is overdue. Your system administrator has been notified.
-              </p>
+              </PageNotice>
             )}
-            {status.lastNightly && (
-              <p className="text-[13px] text-neutral-700">
-                Last automatic nightly copy: {formatBackupTime(status.lastNightly.createdAt)}.
-              </p>
-            )}
-          </section>
+            {/* Round 3: how long ago is the big figure, at the right; the date at the left. */}
+            <section
+              aria-label="Last backup"
+              className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+            >
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px]">
+                <div className="flex min-w-0 flex-col gap-[2px]">
+                  <h2 className="font-body text-[15px] font-semibold">Last backup</h2>
+                  {status.lastManual && (
+                    <span className="text-[13px] text-neutral-700">
+                      {formatBackupTime(status.lastManual.createdAt)}
+                    </span>
+                  )}
+                </div>
+                <span className="inline-block font-heading text-[24px] leading-[1.15] whitespace-nowrap first-letter:uppercase">
+                  {status.lastManual ? describeDaysAgo(status.manualDaysAgo ?? 0) : 'No backup yet'}
+                </span>
+              </div>
+              {status.lastNightly && (
+                <p className="border-t border-divider pt-[8px] text-[13px] text-neutral-700">
+                  Last automatic nightly copy: {formatBackupTime(status.lastNightly.createdAt)}.
+                </p>
+              )}
+            </section>
+          </>
         )
       )}
 

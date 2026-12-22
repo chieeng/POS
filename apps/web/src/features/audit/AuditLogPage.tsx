@@ -1,14 +1,21 @@
 import { useMemo, useState } from 'react';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/features/settings/PageHeader';
-import { AUDIT_MAX, AUDIT_PAGE_SIZE, useAuditLogs, useUsers } from '@/features/users/data';
+import {
+  AUDIT_MAX,
+  AUDIT_PAGE_SIZE,
+  useAuditLogs,
+  useUsers,
+  type AuditRecord,
+} from '@/features/users/data';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { ACTION_LABELS, describeAudit } from './describe';
+import { PageNotice } from '@/components/page-chrome';
+import { ResolveSheet } from './ResolveSheet';
 
 const selectClass =
-  'h-[40px] rounded-full border border-divider bg-bg px-[14px] text-[14px] text-text hover:border-text/45';
+  'h-[44px] w-full min-w-0 truncate rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] text-text hover:border-text/45';
 
 const formatWhen = (when: Date | null) =>
   when
@@ -31,6 +38,7 @@ export function AuditLogPage() {
   const [person, setPerson] = useState('');
   const [action, setAction] = useState('');
   const logs = useAuditLogs(branchId, count);
+  const [resolving, setResolving] = useState<AuditRecord | null>(null);
   const users = useUsers(branchId);
 
   const names = useMemo(
@@ -38,6 +46,11 @@ export function AuditLogPage() {
     [users.data],
   );
   const nameOf = (uid: string) => names.get(uid) ?? 'Unknown user';
+
+  // A refused offline entry keeps its button until it is resolved (NFR-02).
+  const resolved = new Set(
+    logs.data.filter((entry) => entry.action === 'outbox.resolved').map((entry) => entry.targetId),
+  );
 
   const shown = logs.data.filter(
     (entry) =>
@@ -47,10 +60,11 @@ export function AuditLogPage() {
   const canLoadMore = logs.data.length >= count && count < AUDIT_MAX;
 
   return (
-    <div className="flex flex-col gap-[14px] p-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Audit log" backTo="/settings" backLabel="Back to settings" />
 
-      <div className="flex flex-wrap gap-[8px]">
+      {/* Both filters on one row, two equal halves (Ritchie, Dec 6, 2026). */}
+      <div className="grid grid-cols-2 gap-[8px]">
         <select
           aria-label="Person"
           className={selectClass}
@@ -80,9 +94,9 @@ export function AuditLogPage() {
       </div>
 
       {logs.error && (
-        <Alert variant="danger">
+        <PageNotice variant="danger">
           <b>Couldn&apos;t load the audit log.</b> Check your connection and reload.
-        </Alert>
+        </PageNotice>
       )}
 
       {logs.loading ? (
@@ -92,19 +106,18 @@ export function AuditLogPage() {
       ) : shown.length === 0 ? (
         <p className="text-neutral-700">Nothing to show for this filter.</p>
       ) : (
-        <ul className="rounded-[30px] bg-surface px-[14px] py-[8px] md:px-[22px]">
+        <ul className="m-0 flex list-none flex-col p-0">
           {shown.map((entry) => {
             const line = describeAudit(entry, nameOf(entry.targetId));
             const Icon = line.icon;
             return (
+              // One left edge for the words, the time at the right of the first line, and no
+              // empty line when there is no device (Dec 6, 2026).
               <li
                 key={entry.id}
-                className="grid min-h-[56px] grid-cols-[34px_1fr] items-center gap-x-[12px] gap-y-[2px] border-b border-text/8 py-[8px] text-[14px] last:border-b-0 xl:grid-cols-[132px_34px_minmax(0,1fr)_minmax(0,200px)_84px]"
+                className="grid min-h-[56px] grid-cols-[32px_minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
               >
-                <span className="order-3 col-start-2 text-[12.5px] whitespace-nowrap text-neutral-700 xl:order-none xl:col-start-auto xl:text-[14px]">
-                  {formatWhen(entry.createdAt)}
-                </span>
-                <span className="row-span-3 grid size-[32px] place-items-center self-start rounded-full bg-bg xl:row-span-1 xl:self-center">
+                <span className="row-span-3 grid size-[32px] place-items-center self-start rounded-full bg-bg">
                   <Icon
                     size={15}
                     strokeWidth={ICON_STROKE}
@@ -112,20 +125,37 @@ export function AuditLogPage() {
                     aria-hidden
                   />
                 </span>
-                <span>
+                <span className="min-w-0">
                   <b>{nameOf(entry.actorId)}</b> {line.what}
                 </span>
-                <span className="col-start-2 text-neutral-800 xl:col-start-auto">
-                  {line.change}
+                <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
+                  {formatWhen(entry.createdAt)}
                 </span>
-                <span className="col-start-2 text-[12.5px] text-neutral-700 xl:col-start-auto">
-                  {entry.deviceTag ? `Device ${entry.deviceTag}` : ''}
-                </span>
+                {line.change && (
+                  <span className="col-span-2 col-start-2 text-neutral-800">{line.change}</span>
+                )}
+                {entry.deviceTag && (
+                  <span className="col-span-2 col-start-2 text-[12.5px] text-neutral-700">
+                    Device {entry.deviceTag}
+                  </span>
+                )}
+                {entry.action === 'outbox.rejected' && !resolved.has(entry.targetId) && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="col-span-2 col-start-2 mt-[6px] justify-self-start"
+                    onClick={() => setResolving(entry)}
+                  >
+                    Mark as resolved
+                  </Button>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+
+      <ResolveSheet entry={resolving} onClose={() => setResolving(null)} />
 
       {canLoadMore && (
         <Button
