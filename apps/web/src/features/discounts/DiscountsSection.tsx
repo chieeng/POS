@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Tag } from '@/components/ui/tag';
 import { useCategories, useProducts, type Product } from '@/features/catalog/data';
 import { matchesSearch } from '@/features/catalog/helpers';
@@ -26,12 +27,12 @@ import {
   type DiscountRule,
   type DiscountTarget,
 } from './rules';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
 const headingClass = 'font-body text-[15px] font-bold';
-const inputClass = 'min-h-[48px] bg-bg text-[15px]';
+const inputClass = 'min-h-[48px] text-[15px]';
 
 const KINDS = [
   { value: 'percent', label: 'Percent' },
@@ -56,9 +57,15 @@ export function DiscountsSection() {
   const discounts = useDiscounts();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const closeForm = () => {
+    setAdding(false);
+    setEditingId(null);
+  };
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const list = sortRules(discounts.data);
+  const editing = editingId ? list.find((rule) => rule.id === editingId) : undefined;
 
   const setActive = async (rule: DiscountRule, active: boolean) => {
     setError(null);
@@ -93,7 +100,7 @@ export function DiscountsSection() {
           Loading…
         </p>
       ) : list.length === 0 ? (
-        !adding && <p className="text-[14px] text-neutral-700">No discounts yet.</p>
+        <p className="text-[14px] text-neutral-700">No discounts yet.</p>
       ) : (
         <ul aria-label="Preset discounts" className="flex flex-col">
           {list.map((rule) => (
@@ -102,13 +109,7 @@ export function DiscountsSection() {
               aria-label={rule.name}
               className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
             >
-              {editingId === rule.id ? (
-                <DiscountForm
-                  rule={rule}
-                  onDone={() => setEditingId(null)}
-                  onCancel={() => setEditingId(null)}
-                />
-              ) : (
+              {
                 <div className="flex flex-wrap items-center gap-[10px]">
                   <span
                     className={
@@ -150,15 +151,35 @@ export function DiscountsSection() {
                     </Button>
                   </span>
                 </div>
-              )}
+              }
             </li>
           ))}
         </ul>
       )}
 
-      {adding ? (
-        <DiscountForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
-      ) : (
+      {/* Add and Edit open as a sheet over the page (QA row 13, Dec 21): the page doesn't move. */}
+      <Sheet
+        open={adding || editing !== undefined}
+        onOpenChange={(open) => {
+          if (!open) closeForm();
+        }}
+      >
+        <SheetContent aria-describedby={undefined}>
+          {(adding || editing) && (
+            <DiscountForm
+              key={editing?.id ?? 'new'}
+              rule={editing}
+              onDone={(message) => {
+                closeForm();
+                setNotice(message);
+              }}
+              onCancel={closeForm}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+      {
         <Button
           needsInternet
           variant="secondary"
@@ -172,7 +193,7 @@ export function DiscountsSection() {
           <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
           Add discount
         </Button>
-      )}
+      }
       <p className="text-[12.5px] text-neutral-700">
         Not for Senior citizen or PWD discounts: those also change the VAT.
       </p>
@@ -195,7 +216,7 @@ function DiscountForm({
   onCancel,
 }: {
   rule?: DiscountRule;
-  onDone: () => void;
+  onDone: (message: string) => void;
   onCancel: () => void;
 }) {
   const prefix = rule ? `discount-${rule.id}` : 'discount-new';
@@ -240,7 +261,7 @@ function DiscountForm({
     try {
       if (rule) await updateDiscount(rule.id, fields);
       else await createDiscount(fields);
-      onDone();
+      onDone(rule ? `Saved “${fields.name}”.` : `Added “${fields.name}”.`);
     } catch (caught) {
       setError(describeDiscountError(caught));
     } finally {
@@ -253,9 +274,9 @@ function DiscountForm({
       onSubmit={(event) => void onSubmit(event)}
       noValidate
       aria-label={rule ? `Edit ${rule.name}` : 'Add a discount'}
-      className="flex flex-col gap-[12px] rounded-[12px] bg-bg px-[14px] py-[14px]"
+      className="flex flex-col gap-[12px]"
     >
-      {error && <Alert variant="danger">{error}</Alert>}
+      <SheetTitle>{rule ? `Edit ${rule.name}` : 'Add a discount'}</SheetTitle>
       <div>
         <Label htmlFor={`${prefix}-name`} className="text-[13px]">
           Name
@@ -306,6 +327,7 @@ function DiscountForm({
       </div>
       <Segmented
         label="Applies to"
+        fit
         options={TARGETS}
         value={target}
         onChange={(next) => setTarget(next as DiscountTarget)}
@@ -313,17 +335,13 @@ function DiscountForm({
       {target === 'categories' && <CategoryChoice chosen={categoryIds} onChange={setCategoryIds} />}
       {target === 'products' && <ProductChoice chosen={productIds} onChange={setProductIds} />}
       {errors.targets && <p className="text-[13px] text-danger-fg">{errors.targets}</p>}
-      <div className="flex flex-wrap gap-[10px]">
-        <Button needsInternet type="submit" className="min-h-[46px] px-[20px]" disabled={saving}>
+      {error && <Alert variant="danger">{error}</Alert>}
+      {/* The sheet look agreed with the Developer (Dec 22): main button full width, Cancel under. */}
+      <div className="flex flex-col gap-[8px]">
+        <Button needsInternet type="submit" size="lg" disabled={saving}>
           {saving ? 'Saving…' : rule ? 'Save discount' : 'Add discount'}
         </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-[46px] px-[18px]"
-          disabled={saving}
-          onClick={onCancel}
-        >
+        <Button type="button" variant="secondary" size="lg" disabled={saving} onClick={onCancel}>
           Cancel
         </Button>
       </div>
