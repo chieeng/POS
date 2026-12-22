@@ -7,6 +7,8 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Each choice as wide as its words, so a longer one ("Every product") stays on one line. */
+  fit?: boolean;
   className?: string;
 }
 
@@ -17,6 +19,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   disabled = false,
+  fit = false,
   className,
 }: SegmentedProps<T>) {
   const name = useId();
@@ -34,7 +37,8 @@ export function Segmented<T extends string>({
         <label
           key={option.value}
           className={cn(
-            'flex min-h-[46px] flex-1 cursor-pointer items-center justify-center px-3 text-[14px]',
+            'flex min-h-[46px] cursor-pointer items-center justify-center px-3 text-[14px]',
+            fit ? 'flex-auto px-[10px] whitespace-nowrap' : 'flex-1',
             'border-l border-divider first:border-l-0',
             'has-[:checked]:bg-accent has-[:checked]:text-bg has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-accent',
             !disabled && 'not-has-[:checked]:hover:bg-text/7',
