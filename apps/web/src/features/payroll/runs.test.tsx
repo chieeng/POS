@@ -36,7 +36,7 @@ const run = (id: string, start: string, end: string, status: 'draft' | 'finalize
   finalized_at: status === 'finalized' ? '2026-12-16T03:00:00Z' : null,
 });
 
-/** The same payslips as supabase/tests/450_payroll_runs.sql. */
+/** The same payslips as supabase/tests/540_payroll_runs.sql. */
 const SALES = {
   id: 's1',
   user_id: 'two',
@@ -160,11 +160,15 @@ describe('helpers', () => {
     expect(nextRunStart([])).toBeNull();
   });
 
-  it('writes periods and days plainly', () => {
-    expect(periodText('2026-12-01', '2026-12-15')).toBe('Dec 1 – 15, 2026');
-    expect(periodText('2026-11-16', '2026-12-15')).toBe('Nov 16 – Dec 15, 2026');
-    expect(periodText('2026-12-16', '2027-01-15')).toBe('Dec 16, 2026 – Jan 15, 2027');
-    expect(periodText('2026-12-07', '2026-12-07')).toBe('Dec 7, 2026');
+  it('writes periods and days plainly, with the year only when it isn’t this year', () => {
+    const in2026 = new Date('2026-12-22T12:00:00+08:00');
+    expect(periodText('2026-12-01', '2026-12-15', in2026)).toBe('Dec 1 – 15');
+    expect(periodText('2026-11-16', '2026-12-15', in2026)).toBe('Nov 16 – Dec 15');
+    expect(periodText('2026-12-16', '2027-01-15', in2026)).toBe('Dec 16 – Jan 15, 2027');
+    expect(periodText('2026-12-07', '2026-12-07', in2026)).toBe('Dec 7');
+    const in2027 = new Date('2027-01-20T12:00:00+08:00');
+    expect(periodText('2026-12-01', '2026-12-15', in2027)).toBe('Dec 1 – 15, 2026');
+    expect(periodText('2026-12-16', '2027-01-15', in2027)).toBe('Dec 16, 2026 – Jan 15');
     expect(daysText({ wholeDays: 2, halfDays: 1 })).toBe('2 whole + 1 half day');
     expect(daysText({ wholeDays: 1, halfDays: 0 })).toBe('1 whole day');
     expect(daysText({ wholeDays: 0, halfDays: 2 })).toBe('2 half days');
@@ -172,13 +176,19 @@ describe('helpers', () => {
   });
 });
 
+// The cards use today's date: the year shows only when it isn't this year.
+const thisYear = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 4);
+const in26 = (text: string) => (thisYear === '2026' ? text : `${text}, 2026`);
+
 describe('the Pay runs card (PAY-01)', () => {
   it('starts a new run the day after the last finalized one and opens the draft', async () => {
     db.rpc.mockResolvedValue({ data: 'r1', error: null });
     db.slips = [SALES];
     const user = userEvent.setup();
     render(shell(<PayRunsCard />));
-    expect(await screen.findByText('Last finalized run: Nov 16 – 30, 2026.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(`Last finalized run: ${in26('Nov 16 – 30')}.`),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'New pay run' }));
     expect(screen.getByLabelText('First day')).toHaveValue('2026-12-01');
     db.runs = [...db.runs, run('r1', '2026-12-01', '2026-12-05', 'draft')];
@@ -190,13 +200,28 @@ describe('the Pay runs card (PAY-01)', () => {
       p_end: '2026-12-05',
       p_device_tag: expect.any(String),
     });
-    expect(await screen.findByRole('heading', { name: 'Dec 1 – 5, 2026' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: in26('Dec 1 – 5') })).toBeInTheDocument();
+    expect(
+      screen.getByText(`Draft made for ${in26('Dec 1 – 5')}. Check each payslip.`),
+    ).toBeInTheDocument();
+  });
+
+  it('has Cancel under Create draft', async () => {
+    const user = userEvent.setup();
+    render(shell(<PayRunsCard />));
+    await user.click(await screen.findByRole('button', { name: 'New pay run' }));
+    const sheet = screen.getByRole('dialog');
+    const buttons = within(sheet).getAllByRole('button', { name: /Create draft|Cancel/ });
+    expect(buttons.map((b) => b.textContent)).toEqual(['Create draft', 'Cancel']);
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it('shows the open draft instead of a new run', async () => {
     db.runs = [...db.runs, run('r1', '2026-12-01', '2026-12-15', 'draft')];
     render(shell(<PayRunsCard />));
-    expect(await screen.findByText('Draft · Dec 1 – 15, 2026')).toBeInTheDocument();
+    expect(await screen.findByText(`Draft · ${in26('Dec 1 – 15')}`)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New pay run' })).not.toBeInTheDocument();
   });
 
@@ -257,6 +282,14 @@ describe('a draft pay run (PAY-02, PAY-04, ATT-10)', () => {
     render(shell(<p>Payroll home</p>, '/payroll/runs/r1'));
     await user.click(await screen.findByRole('button', { name: 'Recalculate' }));
     expect(db.rpc).toHaveBeenCalledWith('recalculate_payroll_run', { p_run: 'r1' });
+    expect(
+      await screen.findByText('Worked out again from today’s attendance, rates and cash advances.'),
+    ).toBeInTheDocument();
+    // "Keep it" closes the sheet and deletes nothing.
+    await user.click(screen.getByRole('button', { name: 'Delete draft' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(db.rpc).not.toHaveBeenCalledWith('delete_payroll_draft', expect.anything());
     await user.click(screen.getByRole('button', { name: 'Delete draft' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete draft' }),

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { PageNotice, PageTitle } from '@/components/page-chrome';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ import {
 
 const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
 const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+const grey = 'text-[13.5px] text-neutral-700';
 
 /**
  * PAY-01: the Payroll page's "Pay runs" card. The open draft, if any; otherwise a new run for
@@ -37,6 +38,8 @@ export function PayRunsCard() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const runs = usePayRuns(branchId, 0);
   const [open, setOpen] = useState(false);
+  // The sheet can't be closed while the draft is being made.
+  const [busy, setBusy] = useState(false);
   const draft = runs.data.find((run) => run.status === 'draft');
   const last = runs.data.find((run) => run.status === 'finalized');
 
@@ -83,22 +86,34 @@ export function PayRunsCard() {
           </p>
         </>
       )}
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={(next) => (next || !busy) && setOpen(next)}>
         <SheetContent aria-describedby={undefined}>
-          {open && <NewRunForm runs={runs.data} />}
+          {open && <NewRunForm runs={runs.data} onCancel={() => setOpen(false)} onBusy={setBusy} />}
         </SheetContent>
       </Sheet>
     </section>
   );
 }
 
-function NewRunForm({ runs }: { runs: readonly PayRun[] }) {
+function NewRunForm({
+  runs,
+  onCancel,
+  onBusy,
+}: {
+  runs: readonly PayRun[];
+  onCancel: () => void;
+  onBusy: (busy: boolean) => void;
+}) {
   const navigate = useNavigate();
   const today = manilaDay(new Date());
   const [start, setStart] = useState(() => nextRunStart(runs) ?? `${today.slice(0, 8)}01`);
   const [end, setEnd] = useState(today);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setOwnBusy] = useState(false);
+  const setBusy = (next: boolean) => {
+    setOwnBusy(next);
+    onBusy(next);
+  };
 
   const submit = async () => {
     setError(null);
@@ -113,7 +128,10 @@ function NewRunForm({ runs }: { runs: readonly PayRun[] }) {
     setBusy(true);
     try {
       const id = await createPayRun(start, end);
-      navigate(`/payroll/runs/${id}`);
+      onBusy(false);
+      navigate(`/payroll/runs/${id}`, {
+        state: { done: `Draft made for ${periodText(start, end)}. Check each payslip.` },
+      });
     } catch (caught) {
       setError(describePayrollError(caught));
       setBusy(false);
@@ -130,7 +148,7 @@ function NewRunForm({ runs }: { runs: readonly PayRun[] }) {
       }}
     >
       <SheetTitle>New pay run</SheetTitle>
-      <p className="text-[14px] text-neutral-700">
+      <p className={grey}>
         A draft payslip for each staff member, from their closed attendance days, daily rate and
         cash advances. Nothing is final until you finalize it.
       </p>
@@ -163,8 +181,18 @@ function NewRunForm({ runs }: { runs: readonly PayRun[] }) {
         </div>
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" disabled={busy} needsInternet>
+      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
         {busy ? 'Working it out…' : 'Create draft'}
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        className="w-full"
+        disabled={busy}
+        onClick={onCancel}
+      >
+        Cancel
       </Button>
     </form>
   );
@@ -195,19 +223,43 @@ function PayRunView({ runId }: { runId: string }) {
   const slips = usePayslips(runId, version);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const run = runs.data.find((r) => r.id === runId);
 
-  const act = async (work: () => Promise<void>, after?: () => void) => {
+  // The result line brought from "Create draft".
+  const location = useLocation();
+  const brought = (location.state as { done?: string } | null)?.done ?? null;
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  if (brought && shownFor !== location.key) {
+    setShownFor(location.key);
+    setDone(brought);
+  }
+
+  const recalculate = async (id: string) => {
     setError(null);
+    setDone(null);
     setBusy(true);
     try {
-      await work();
-      if (after) after();
-      else setVersion((v) => v + 1);
+      await recalculatePayRun(id);
+      setVersion((v) => v + 1);
+      setDone('Worked out again from today’s attendance, rates and cash advances.');
     } catch (caught) {
       setError(describePayrollError(caught));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: string, period: string) => {
+    setDeleteError(null);
+    setBusy(true);
+    try {
+      await deletePayRunDraft(id);
+      navigate('/payroll', { state: { done: `The ${period} draft is deleted.` } });
+    } catch (caught) {
+      setDeleteError(describePayrollError(caught));
       setBusy(false);
     }
   };
@@ -237,12 +289,14 @@ function PayRunView({ runId }: { runId: string }) {
 
   const total = slips.data.reduce((sum, slip) => sum + slip.net, 0);
   const draft = run.status === 'draft';
+  const period = periodText(run.periodStart, run.periodEnd);
 
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
       <PageTitle backTo="/payroll" backLabel="Back to Payroll" detail={draft ? 'Draft' : 'Final'}>
-        {periodText(run.periodStart, run.periodEnd)}
+        {period}
       </PageTitle>
+      {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <section className={card} aria-label="Totals">
         <p className="text-[14px] text-neutral-700">
           {plural(slips.data.length, 'person', 'people')} · net total
@@ -255,15 +309,18 @@ function PayRunView({ runId }: { runId: string }) {
               size="md"
               disabled={busy}
               needsInternet
-              onClick={() => void act(() => recalculatePayRun(run.id))}
+              onClick={() => void recalculate(run.id)}
             >
-              Recalculate
+              {busy ? 'Working it out…' : 'Recalculate'}
             </Button>
             <Button
               variant="danger"
               size="md"
               disabled={busy}
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDelete(true);
+              }}
             >
               Delete draft
             </Button>
@@ -289,27 +346,38 @@ function PayRunView({ runId }: { runId: string }) {
         </ul>
       )}
 
-      <Sheet open={confirmDelete} onOpenChange={setConfirmDelete}>
+      <Sheet
+        open={confirmDelete}
+        onOpenChange={(next) => (next || !busy) && setConfirmDelete(next)}
+      >
         <SheetContent aria-describedby={undefined}>
-          <SheetTitle>Delete this draft?</SheetTitle>
-          <p className="text-[14px] text-neutral-700">
-            Its payslips go. Attendance, rates and cash advances stay as they are, and you can start
-            the run again.
-          </p>
-          <Button
-            variant="danger"
-            size="lg"
-            disabled={busy}
-            needsInternet
-            onClick={() =>
-              void act(
-                () => deletePayRunDraft(run.id),
-                () => navigate('/payroll'),
-              )
-            }
-          >
-            Delete draft
-          </Button>
+          <div className="flex flex-col gap-[14px]">
+            <SheetTitle>Delete this draft?</SheetTitle>
+            <p className={grey}>
+              Its payslips go. Attendance, rates and cash advances stay as they are, and you can
+              start the run again.
+            </p>
+            {deleteError && <Alert variant="danger">{deleteError}</Alert>}
+            <Button
+              variant="danger"
+              size="lg"
+              className="w-full"
+              disabled={busy}
+              needsInternet
+              onClick={() => void remove(run.id, period)}
+            >
+              {busy ? 'Deleting…' : 'Delete draft'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={busy}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Keep it
+            </Button>
+          </div>
         </SheetContent>
       </Sheet>
     </main>

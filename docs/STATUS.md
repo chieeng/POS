@@ -108,9 +108,12 @@ Owner home was left out (it needs new data): after the release
 ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md)).
 
 **Feature PRs brought up to today's `dev` (Dec 22-23, 2026), each switched OFF:** held sales
-(#210), physical count (#214), sale corrections (#219), utang (#220) and payroll part 1 (#194) are
-merged. Then the utang money-back PR (Ritchie's decisions of Dec 23, SRS CRED-03), then payroll
-#195, #197, #199 and #202, one at a time, each merged by Hand-off with Ritchie's OK.
+(#210), physical count (#214), sale corrections (#219), utang (#220), payroll part 1 (#194) and
+utang money given back (#243, Ritchie's decisions of Dec 23, SRS CRED-03) are merged. Payroll
+part 2, the pay run (#195, migration `20261219000600`), is ready; then #197, #199 and #202, one at
+a time, each merged by Hand-off with Ritchie's OK. Two small utang wording fixes from the #243 test
+wait for a later PR (the "left of the limit" line while the store owes, and the void sheet's
+"Off what … owes" amount).
 
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 

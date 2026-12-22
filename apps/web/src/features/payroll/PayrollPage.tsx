@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,14 @@ function PayrollOn() {
   const advances = useCashAdvances(branchId, version);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // The result line brought from a pay run (a deleted draft).
+  const location = useLocation();
+  const brought = (location.state as { done?: string } | null)?.done ?? null;
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  if (brought && shownFor !== location.key) {
+    setShownFor(location.key);
+    setDone(brought);
+  }
   // The sheet can't be closed while saving.
   const [busy, setBusy] = useState(false);
   const close = () => setEditing(null);
