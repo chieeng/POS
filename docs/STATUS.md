@@ -126,6 +126,13 @@ yet.
 
 ## Next, in order
 
+**v1.4.0 is released (Dec 22, 2026)** and the production Owner exists. The owner's after-release
+queue, one small PR at a time, each tested by Hand-off before merging: (1) Settings > Features
+asks once more when the store's row comes back empty (this PR); (2) the password lock shows at
+once when the server can't be reached, and the sign-in renews in the background; (3) Adjust
+stock: direction first, only the reasons that fit, also refused by the server (requests already
+waiting stay approvable as asked); (4) Adjust stock opens as a bottom sheet.
+
 **Round 3 approved (the owner, Nov 27, 2026):** #127, #130 and #129 are merged and on staging.
 The design's Round 3 (a full UI update of every page) is built before the release, and the dates
 move about one week. The owner confirmed the dates below on Nov 27, with the demo moved to right

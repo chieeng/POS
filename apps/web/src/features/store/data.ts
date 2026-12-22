@@ -98,6 +98,24 @@ export const toBranch = (row: Row): BranchSettings => ({
 export const COLUMNS =
   'id, name, address, contact, tin, receipt_footer, vat_registered, vat_rate, round_cash, return_window_days, idle_lock_minutes, store_lat, store_lng, radius_m, morning_clock_in, afternoon_clock_in, afternoon_line, morning_out_line, earliest_out, grace_minutes, late_deduction, late_penalty, paid_minutes_per_day, afternoon_day_credit, owner_clocks_in, features';
 
+/** How long to wait before asking once more when the store's row came back empty. */
+export const EMPTY_RETRY_MS = 1500;
+
+const readBranch = (branchId: string) =>
+  supabase.from('branches').select(COLUMNS).eq('id', branchId).limit(1);
+
+/**
+ * Right after an Owner's 2-step sign-in, the server may not count the 2-step yet and returns
+ * no row instead of an error (RLS). Every signed-in user has a branch, so an empty answer is
+ * asked once more a moment later; meanwhile the screens show "Loading…" (QA, Dec 21, 2026).
+ */
+async function loadBranch(branchId: string) {
+  const first = await readBranch(branchId);
+  if (first.error || (first.data?.length ?? 0) > 0) return first;
+  await new Promise((resolve) => setTimeout(resolve, EMPTY_RETRY_MS));
+  return readBranch(branchId);
+}
+
 /**
  * The signed-in user's branch, live. Row Level Security returns it only to the branch's own
  * active users; anyone else gets nothing.
@@ -106,12 +124,13 @@ export function useBranchQuery(branchId: string | undefined): QueryState<BranchS
   return useLiveRows({
     table: 'branches',
     queryKey: branchId ?? '',
-    load: () =>
-      branchId
-        ? supabase.from('branches').select(COLUMNS).eq('id', branchId).limit(1)
-        : Promise.resolve({ data: [], error: null }),
+    // Until the signed-in user's branch is known, nothing is asked and the row stays
+    // "loading": an empty answer here would show on the first screen as "Couldn't load the
+    // settings" before the real row arrives (Hand-off's test of #230, Dec 22, 2026).
+    load: () => (branchId ? loadBranch(branchId) : new Promise<never>(() => undefined)),
     map: toBranch,
     filter: branchId ? `id=eq.${branchId}` : undefined,
+    live: Boolean(branchId),
   });
 }
 
