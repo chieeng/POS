@@ -321,7 +321,8 @@ export function NewStockInPage() {
               <span className="col-start-2 text-right text-[14px] font-semibold md:col-start-auto">
                 {lineQty(line) !== null && COST.test(line.cost)
                   ? formatPeso((lineQty(line) ?? 0) * Number(line.cost))
-                  : '—'}
+                  : // Nothing until there is a cost to multiply (QA row 5).
+                    ''}
               </span>
             </li>
           ))}

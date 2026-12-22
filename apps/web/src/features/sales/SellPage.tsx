@@ -977,27 +977,31 @@ function WeighDialog({
               className="min-h-[60px] rounded-[12px] bg-neutral-200 font-heading text-[26px]"
             />
           </div>
-          {error ? (
-            <p
-              id="weigh-error"
-              className="m-0 rounded-[12px] bg-danger-bg px-[14px] py-[10px] text-[14px] font-semibold text-danger-fg"
-            >
-              {error}
-            </p>
-          ) : (
-            ok &&
-            qty !== null && (
-              <div
-                id="weigh-total"
-                className="flex items-baseline justify-between rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
+          {/* The price line has its room before it shows, so "Add to cart" never moves under a
+              quick tap (QA row 15). */}
+          <div className="flex min-h-[66px] flex-col justify-center">
+            {error ? (
+              <p
+                id="weigh-error"
+                className="m-0 rounded-[12px] bg-danger-bg px-[14px] py-[10px] text-[14px] font-semibold text-danger-fg"
               >
-                <span className="font-semibold">{qtyWithUnit(qty, unit)}</span>
-                <span className="font-heading text-[30px]">
-                  {formatPeso(lineTotalCents(qty, product.sellPrice) / 100)}
-                </span>
-              </div>
-            )
-          )}
+                {error}
+              </p>
+            ) : (
+              ok &&
+              qty !== null && (
+                <div
+                  id="weigh-total"
+                  className="flex items-baseline justify-between rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
+                >
+                  <span className="font-semibold">{qtyWithUnit(qty, unit)}</span>
+                  <span className="font-heading text-[30px]">
+                    {formatPeso(lineTotalCents(qty, product.sellPrice) / 100)}
+                  </span>
+                </div>
+              )
+            )}
+          </div>
           <Button type="submit" className="min-h-[56px] w-full text-[17px]">
             {current > 0 ? 'Update cart' : 'Add to cart'}
           </Button>

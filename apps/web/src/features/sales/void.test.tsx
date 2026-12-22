@@ -151,7 +151,7 @@ describe('voiding a sale (POS-10)', () => {
       p_reason: 'Wrong item',
     });
     // One message (the Tester, Nov 29): the waiting line, not also "Request sent".
-    expect(await screen.findByText('You asked to void this sale.')).toBeInTheDocument();
+    expect(await screen.findByText('Void asked.')).toBeInTheDocument();
     expect(screen.queryByText(/Request sent/)).toBeNull();
     expect(screen.getByRole('link', { name: 'My requests' })).toHaveAttribute('href', '/requests');
   });
