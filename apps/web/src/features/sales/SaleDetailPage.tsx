@@ -35,7 +35,7 @@ import {
   type ReturnPick,
 } from './returns';
 import { describeVoidError, requestSaleVoid, VOID_BLOCKED, voidAmounts, voidSale } from './void';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 const when = (at: Date) =>
@@ -104,11 +104,7 @@ export function SaleDetailPage() {
       ) : (
         <>
           <Detail sale={state.sale} isOwner={isOwner} />
-          {notice && (
-            <p role="status" className="m-0 text-[14px] text-neutral-800">
-              {notice}
-            </p>
-          )}
+          {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
           <FixSection
             sale={state.sale}
             isOwner={isOwner}

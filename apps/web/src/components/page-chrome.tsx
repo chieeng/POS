@@ -1,5 +1,5 @@
-import { ChevronLeft } from 'lucide-react';
-import { useContext, type ReactNode } from 'react';
+import { ChevronLeft, X } from 'lucide-react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -60,5 +60,57 @@ export function PageTitle({ children, detail, backTo, backLabel }: PageTitleProp
 export function PageNotice(props: AlertProps) {
   const { notices: slot } = useContext(PageChromeContext);
   const notice = <Alert {...props} />;
+  return slot ? createPortal(notice, slot) : notice;
+}
+
+/** How long the green "done" line stays, unless it is closed or the page is left first. */
+const DONE_MS = 6000;
+
+/**
+ * A result, such as "Stock adjusted: +20 pack." or "Request sent.", as one green line at the
+ * top (the owner, Dec 20, 2026: green done, amber warning, red error, grey information).
+ * Inside the shell it floats at the top of the screen, over the page, so it is seen even after
+ * saving far down, and nothing on the page moves. It goes away after a few seconds, when it is
+ * closed, or when the page is left. Errors about one field stay by the field, and sheets keep
+ * their own messages inside.
+ */
+export function DoneNotice({
+  children,
+  onGone,
+  ms = DONE_MS,
+}: {
+  children: ReactNode;
+  /** Clears the page's message, so the line goes away. */
+  onGone: () => void;
+  ms?: number;
+}) {
+  const { done: slot } = useContext(PageChromeContext);
+  const gone = useRef(onGone);
+  useEffect(() => {
+    gone.current = onGone;
+  });
+  // A new message starts the time again.
+  useEffect(() => {
+    const timer = window.setTimeout(() => gone.current(), ms);
+    return () => window.clearTimeout(timer);
+  }, [children, ms]);
+  const notice = (
+    <Alert
+      variant="done"
+      className={slot ? 'shadow-[0_6px_18px_rgb(0_0_0/0.14)] ring-1 ring-accent-2-200' : undefined}
+      action={
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={() => gone.current()}
+          className="grid size-[44px] place-items-center rounded-[8px] text-current hover:bg-text/7"
+        >
+          <X size={17} strokeWidth={ICON_STROKE} aria-hidden />
+        </button>
+      }
+    >
+      {children}
+    </Alert>
+  );
   return slot ? createPortal(notice, slot) : notice;
 }

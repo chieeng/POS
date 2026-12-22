@@ -26,7 +26,7 @@ import {
 } from './data';
 import { useRequestContext } from './context';
 import { RequestCard } from './RequestCard';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 
 type Decision = { request: ApprovalRequest; approve: boolean } | null;
 
@@ -120,11 +120,7 @@ export function ApprovalsPage() {
       <PageTitle detail={!loading && !requests.error ? `${pending.length} waiting` : undefined}>
         Approvals
       </PageTitle>
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {requests.error ? (
         <PageNotice variant="danger">

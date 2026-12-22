@@ -15,7 +15,7 @@ import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
 import { dayLabel, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 
 /**
  * Cash drawer (SRS 3.4): open today's drawer and record cash in and out (every role); the
@@ -54,11 +54,7 @@ export function DrawerPage() {
         )}
       </div>
 
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {drawer.error ? (
         <PageNotice variant="danger">

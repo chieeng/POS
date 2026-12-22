@@ -31,7 +31,7 @@ import {
   type StoreDetailsValues,
   type StoreLocationValues,
 } from './schemas';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -295,11 +295,7 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         >
           {isSubmitting ? 'Saving…' : 'Save details'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );
@@ -427,11 +423,7 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
         >
           {isSubmitting ? 'Saving…' : 'Save checkout settings'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );
@@ -631,11 +623,7 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         >
           {isSubmitting ? 'Saving…' : 'Save location'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );

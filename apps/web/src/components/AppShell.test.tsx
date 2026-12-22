@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,8 @@ import { useSession, type SessionUser } from '@/stores/session';
 import { useBlocked } from '@/features/outbox/signOut';
 import { SignOutBlockedDialog } from '@/features/outbox/SignOutBlockedDialog';
 import { AppShell } from './AppShell';
-import { PageNotice, PageTitle } from './page-chrome';
+import { useState } from 'react';
+import { DoneNotice, PageNotice, PageTitle } from './page-chrome';
 
 vi.mock('@/lib/supabase', () => ({ env: { storeName: 'Test store' }, supabase: {} }));
 vi.mock('@/features/auth/authService', () => ({ signOutUser: vi.fn() }));
@@ -186,5 +187,55 @@ describe('page name and notices (the owner, Dec 6, 2026)', () => {
     );
     const notices = screen.getByRole('region', { name: 'Notices' });
     expect(within(notices).getByRole('alert')).toHaveTextContent('2 low or out of stock');
+  });
+});
+
+describe('the green "done" line (the owner, Dec 20, 2026)', () => {
+  function Saving() {
+    const [notice, setNotice] = useState<string | null>(null);
+    return (
+      <>
+        <button type="button" onClick={() => setNotice('Stock adjusted: +20 pack.')}>
+          Save
+        </button>
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+      </>
+    );
+  }
+  const renderShell = () => {
+    signInAs('owner');
+    const router = createMemoryRouter(
+      [{ element: <AppShell />, children: [{ path: '*', element: <Saving /> }] }],
+      { initialEntries: ['/products/p1'] },
+    );
+    render(<RouterProvider router={router} />);
+  };
+
+  it('shows the result in green at the top, not in the page, and Close takes it away', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const done = screen.getByRole('region', { name: 'Done' });
+    const line = within(done).getByRole('status');
+    expect(line).toHaveTextContent('Stock adjusted: +20 pack.');
+    expect(line).toHaveClass('bg-accent-2-100');
+    expect(done.parentElement).toHaveClass('sticky', 'top-0');
+    await user.click(within(done).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Stock adjusted: +20 pack.')).toBeNull();
+  });
+
+  it('goes away by itself after a few seconds', () => {
+    vi.useFakeTimers();
+    try {
+      renderShell();
+      act(() => screen.getByRole('button', { name: 'Save' }).click());
+      expect(screen.getByText('Stock adjusted: +20 pack.')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(5900));
+      expect(screen.getByText('Stock adjusted: +20 pack.')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByText('Stock adjusted: +20 pack.')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

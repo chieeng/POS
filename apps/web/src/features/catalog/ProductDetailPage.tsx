@@ -33,7 +33,7 @@ import { toFields } from './helpers';
 import { HistorySheet } from './HistorySheet';
 import { PhotoPanel } from './PhotoPanel';
 import { ProductForm } from './ProductForm';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 /**
@@ -140,11 +140,7 @@ function ProductDetail({ product }: { product: Product }) {
           Offline · editing, photos and stock requests need internet
         </PageNotice>
       )}
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {error && <Alert variant="danger">{error}</Alert>}
 
       {editing ? (

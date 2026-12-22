@@ -1,3 +1,4 @@
+import { DoneNotice } from '@/components/page-chrome';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -135,11 +136,16 @@ export function RequestChangePanel({
     return (
       <div className="flex flex-col gap-[8px]">
         {(showSent || notice) && (
-          <p role="status" className="px-[4px] text-[14px] text-neutral-800">
+          <DoneNotice
+            onGone={() => {
+              setSentId(null);
+              setNotice(null);
+            }}
+          >
             {showSent
               ? 'Request sent. The Owner will decide; you can follow it in My requests.'
               : notice}
-          </p>
+          </DoneNotice>
         )}
         <div className="flex">
           <Button

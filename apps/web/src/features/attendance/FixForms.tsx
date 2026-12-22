@@ -1,3 +1,4 @@
+import { DoneNotice } from '@/components/page-chrome';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -80,11 +81,7 @@ export function FixRequestForm({
     if (!trigger && !notice) return null;
     return (
       <div className="flex flex-col gap-[6px]">
-        {notice && (
-          <p role="status" className="m-0 text-[14px] text-neutral-800">
-            {notice}
-          </p>
-        )}
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         {trigger && (
           <Button
             variant="secondary"
@@ -419,11 +416,7 @@ export function OwnerFixPanel({
           />
         </div>
         {error && <Alert variant="danger">{error}</Alert>}
-        {notice && (
-          <p role="status" className="m-0 text-[14px] text-neutral-800">
-            {notice}
-          </p>
-        )}
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         <Button
           needsInternet
           size="md"

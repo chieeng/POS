@@ -162,6 +162,7 @@ export function AppShell() {
   // The top bar holds the page's name; the area under it holds every notice (Dec 6, 2026).
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [noticeSlot, setNoticeSlotState] = useState<HTMLElement | null>(null);
+  const [doneSlot, setDoneSlot] = useState<HTMLElement | null>(null);
   const noticeRef = useCallback((element: HTMLDivElement | null) => {
     setNoticeSlotState(element);
     setNoticeSlot(element);
@@ -260,6 +261,17 @@ export function AppShell() {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* The green "done" line (the owner, Dec 20, 2026): it floats at the top of the screen
+            for a few seconds, over the page, so it is seen even after saving far down the page,
+            and nothing on the page moves. */}
+        <div className="sticky top-0 z-30 h-0">
+          <div
+            ref={setDoneSlot}
+            aria-label="Done"
+            role="region"
+            className="absolute inset-x-[16px] top-[6px] flex flex-col gap-[6px] empty:hidden"
+          />
+        </div>
         {/* One notice area for every page: warnings, errors and information stack here. */}
         <div
           ref={noticeRef}
@@ -267,7 +279,9 @@ export function AppShell() {
           role="region"
           className="flex flex-col gap-[6px] px-[16px] pt-[2px] pb-[4px] empty:hidden"
         />
-        <PageChromeContext.Provider value={{ title: titleSlot, notices: noticeSlot }}>
+        <PageChromeContext.Provider
+          value={{ title: titleSlot, notices: noticeSlot, done: doneSlot }}
+        >
           {outbox.needsAttention > 0 && (
             <PageNotice
               variant="warn"

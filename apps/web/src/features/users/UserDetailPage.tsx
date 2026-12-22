@@ -26,7 +26,7 @@ import { OwnClockIn } from './OwnClockIn';
 import { ResetLinkPanel } from './ResetLinkPanel';
 import { editUserSchema, STAFF_ROLE_OPTIONS, type EditUserValues } from './schemas';
 import { RoleTag, StatusTag } from './UsersPage';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
 type Pending =
   | { kind: 'role'; role: Role }
@@ -162,11 +162,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
       </div>
 
       {error && <PageNotice variant="danger">{error}</PageNotice>}
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {!user.active ? (
         <>

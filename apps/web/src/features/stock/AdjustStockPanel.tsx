@@ -1,3 +1,4 @@
+import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -146,11 +147,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
   if (!open) {
     return (
       <div className="flex flex-col gap-[6px]">
-        {notice && (
-          <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-            {notice}
-          </p>
-        )}
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         <Button
           needsInternet
           variant="secondary"
