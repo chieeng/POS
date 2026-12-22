@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react';
+import { Whole } from '@/components/ui/whole';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
@@ -215,8 +216,8 @@ function Editor({ sale }: { sale: SaleDetail }) {
                 className="flex flex-col gap-[8px] border-b border-divider py-[12px] last:border-b-0"
               >
                 <div className="flex items-start justify-between gap-[12px]">
-                  <span className="min-w-0 text-[14.5px] font-semibold [overflow-wrap:anywhere]">
-                    {line.name}
+                  <span className="min-w-0 text-[14.5px] font-semibold break-words">
+                    <Whole>{line.name}</Whole>
                     <span className="block text-[12.5px] font-normal text-neutral-700">
                       {formatPeso(line.price)} {measured ? `per ${line.unit}` : 'each'}
                       {line.lineNo === undefined && ' · today’s price'}
@@ -363,7 +364,10 @@ function Editor({ sale }: { sale: SaleDetail }) {
                   onClick={() => add(product)}
                   className="flex min-h-[48px] w-full items-center justify-between gap-[12px] border-b border-divider px-[4px] text-left text-[14.5px] hover:bg-text/4"
                 >
-                  <span className="min-w-0 truncate font-semibold">{product.name}</span>
+                  {/* The whole name, wrapping between words; "155 g" stays together. */}
+                  <span className="min-w-0 py-[8px] font-semibold break-words">
+                    <Whole>{product.name}</Whole>
+                  </span>
                   <span className="flex-none tabular-nums">{formatPeso(product.sellPrice)}</span>
                 </button>
               </li>
