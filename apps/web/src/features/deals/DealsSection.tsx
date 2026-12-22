@@ -117,30 +117,33 @@ export function DealsSection() {
                         ` · ${deal.productIds.length} ${deal.productIds.length === 1 ? 'product' : 'products'}`}
                     </span>
                   </span>
-                  {!deal.active && <Tag variant="muted">Off</Tag>}
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`Edit ${deal.name}`}
-                    onClick={() => {
-                      setError(null);
-                      setAdding(false);
-                      setEditingId(deal.id);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`${deal.active ? 'Switch off' : 'Switch on'} ${deal.name}`}
-                    disabled={busyId === deal.id}
-                    onClick={() => void setActive(deal, !deal.active)}
-                  >
-                    {deal.active ? 'Switch off' : 'Switch on'}
-                  </Button>
+                  {/* Off, Edit and Switch off stay together on one line (QA, Dec 21). */}
+                  <span className="ml-auto flex shrink-0 items-center gap-[8px]">
+                    {!deal.active && <Tag variant="muted">Off</Tag>}
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`Edit ${deal.name}`}
+                      onClick={() => {
+                        setError(null);
+                        setAdding(false);
+                        setEditingId(deal.id);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`${deal.active ? 'Switch off' : 'Switch on'} ${deal.name}`}
+                      disabled={busyId === deal.id}
+                      onClick={() => void setActive(deal, !deal.active)}
+                    >
+                      {deal.active ? 'Switch off' : 'Switch on'}
+                    </Button>
+                  </span>
                 </div>
               )}
             </li>

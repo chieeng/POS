@@ -122,30 +122,33 @@ export function DiscountsSection() {
                       {ruleAmount(rule)} · {targetText(rule)}
                     </span>
                   </span>
-                  {!rule.active && <Tag variant="muted">Off</Tag>}
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`Edit ${rule.name}`}
-                    onClick={() => {
-                      setError(null);
-                      setAdding(false);
-                      setEditingId(rule.id);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`${rule.active ? 'Switch off' : 'Switch on'} ${rule.name}`}
-                    disabled={busyId === rule.id}
-                    onClick={() => void setActive(rule, !rule.active)}
-                  >
-                    {rule.active ? 'Switch off' : 'Switch on'}
-                  </Button>
+                  {/* Off, Edit and Switch off stay together on one line (QA, Dec 21). */}
+                  <span className="ml-auto flex shrink-0 items-center gap-[8px]">
+                    {!rule.active && <Tag variant="muted">Off</Tag>}
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`Edit ${rule.name}`}
+                      onClick={() => {
+                        setError(null);
+                        setAdding(false);
+                        setEditingId(rule.id);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`${rule.active ? 'Switch off' : 'Switch on'} ${rule.name}`}
+                      disabled={busyId === rule.id}
+                      onClick={() => void setActive(rule, !rule.active)}
+                    >
+                      {rule.active ? 'Switch off' : 'Switch on'}
+                    </Button>
+                  </span>
                 </div>
               )}
             </li>
