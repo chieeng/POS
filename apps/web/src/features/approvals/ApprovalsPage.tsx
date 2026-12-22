@@ -255,7 +255,7 @@ export function ApprovalsPage() {
                 maxLength={200}
                 autoComplete="off"
                 onChange={(event) => setNote(event.target.value)}
-                className="min-h-[46px] bg-bg text-[15px]"
+                className="min-h-[48px] bg-bg text-[15px]"
               />
             </div>
             {needsReference && (
@@ -269,7 +269,7 @@ export function ApprovalsPage() {
                   maxLength={60}
                   autoComplete="off"
                   onChange={(event) => setReference(event.target.value)}
-                  className="min-h-[46px] bg-bg text-[15px]"
+                  className="min-h-[48px] bg-bg text-[15px]"
                 />
               </div>
             )}

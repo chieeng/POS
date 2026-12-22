@@ -211,7 +211,7 @@ export function NewStockInPage() {
               placeholder="Find a product by name or SKU"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="min-h-[46px] bg-surface pl-[40px] text-[15px]"
+              className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
             />
           </div>
           <Button
@@ -304,7 +304,7 @@ export function NewStockInPage() {
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
-                  className="min-h-[44px] bg-bg text-[15px] text-text"
+                  className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
               <label className="col-start-2 flex flex-col gap-[2px] text-[12px] text-neutral-700 md:col-start-auto">
@@ -315,7 +315,7 @@ export function NewStockInPage() {
                   inputMode="decimal"
                   value={line.cost}
                   onChange={(event) => update(index, { cost: event.target.value })}
-                  className="min-h-[44px] bg-bg text-[15px] text-text"
+                  className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
               <span className="col-start-2 text-right text-[14px] font-semibold md:col-start-auto">

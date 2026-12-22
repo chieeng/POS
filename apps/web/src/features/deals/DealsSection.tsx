@@ -447,7 +447,7 @@ function BundleItems({
               <Input
                 aria-label={`How many ${nameOf(item.productId)}`}
                 inputMode="numeric"
-                className="min-h-[44px] w-[72px] bg-surface text-center text-[15px]"
+                className="min-h-[48px] w-[72px] bg-surface text-center text-[15px]"
                 value={item.qty}
                 onChange={(event) =>
                   onChange(

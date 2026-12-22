@@ -100,7 +100,7 @@ export function ProductsPage() {
             placeholder="Name or SKU"
             value={search}
             onChange={(event) => setParam('q', event.target.value)}
-            className="min-h-[46px] bg-surface pl-[40px] text-[15px]"
+            className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
           />
         </div>
         <Button

@@ -451,7 +451,7 @@ export function OwnerFixPanel({
               id={`rest-${member.id}`}
               value={member.restWeekday === null ? '' : String(member.restWeekday)}
               onChange={(event) => void changeRestDay(member.id, event.target.value)}
-              className="min-h-[44px] flex-none rounded-[12px] border border-divider bg-bg px-[10px] text-[15px]"
+              className="min-h-[48px] flex-none rounded-[12px] border border-divider bg-bg px-[10px] text-[15px]"
             >
               <option value="">None</option>
               {WEEKDAYS.map((name, index) => (

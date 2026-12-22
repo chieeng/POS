@@ -58,7 +58,7 @@ function SupplierFieldset({
             maxLength={max}
             autoComplete="off"
             onChange={(event) => onChange({ ...values, [key]: event.target.value })}
-            className="min-h-[46px] bg-bg text-[15px]"
+            className="min-h-[48px] bg-bg text-[15px]"
           />
         </div>
       ))}
