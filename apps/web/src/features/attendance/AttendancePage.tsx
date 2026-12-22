@@ -1,4 +1,5 @@
 import { Clock, MapPin } from 'lucide-react';
+import { minutesText } from '@/lib/duration';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,10 +12,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
-import { StatusBadge } from '@/components/ui/status-badge';
+import type { StatusTone } from '@/components/ui/status-badge';
 import { useOnline } from '@/hooks/useOnline';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
+import { DayMore, DayTags } from './DayBadges';
+import { useMore, type DayParts } from './dayRow';
 import { FixRequestForm } from './FixForms';
 import { OwnerAttendance } from './OwnerAttendance';
 import { RecentDays } from './RecentDays';
@@ -28,6 +31,7 @@ import {
   manilaDay,
   timeText,
   useClockState,
+  type AttendanceRecord,
   type ClockKind,
   type ClockState,
 } from './clock';
@@ -166,6 +170,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   const [notice, setNotice] = useState<{ text: string; saved: ClockKind | null } | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const record = state.record;
+  const more = useMore();
 
   // A second tap before the button shows it is busy does nothing (no double clock tap).
   const tapping = useRef(false);
@@ -206,6 +211,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
 
   const inAt = record?.inAt ?? state.waitingIn;
   const outAt = record?.outAt ?? state.waitingOut;
+  const todayParts = todayTags(record, !!(inAt && !record?.inAt) || !!(outAt && !record?.outAt));
   // The saved tap reached the server: say so instead of "saved on this phone".
   const sentNow =
     notice?.saved === 'clock_in'
@@ -240,7 +246,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   const words = record?.outAt
     ? [
         record.dayType ? DAY_TYPE_LABELS[record.dayType] : null,
-        record.overtimeMinutes > 0 ? `overtime ${record.overtimeMinutes} min` : null,
+        record.overtimeMinutes > 0 ? `overtime ${minutesText(record.overtimeMinutes)}` : null,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -307,26 +313,9 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
               <BigTime label="Out" at={outAt} />
             </dl>
             {words && <span className="text-[13.5px] text-neutral-700">{words}</span>}
-            <span className="flex flex-wrap gap-[6px]">
-              {record?.inAt ? (
-                record.lateMinutes > 0 ? (
-                  <StatusBadge tone="warn">Late {record.lateMinutes} min</StatusBadge>
-                ) : (
-                  <StatusBadge tone="ok">On time</StatusBadge>
-                )
-              ) : null}
-              {((inAt && !record?.inAt) || (outAt && !record?.outAt)) && (
-                <StatusBadge tone="pending">Waiting to send</StatusBadge>
-              )}
-              {record && record.earlyMinutes > 0 && (
-                <StatusBadge tone="warn">Early out {record.earlyMinutes} min</StatusBadge>
-              )}
-              {record?.flags.map((flag) => (
-                <StatusBadge key={flag} tone="warn" className="max-w-full whitespace-normal">
-                  {flagText(flag, record)}
-                </StatusBadge>
-              ))}
-            </span>
+            {/* One tag, then "+N" for the rest, like the day rows below (QA row 31). */}
+            <DayTags parts={todayParts} open={more.open} onToggle={more.toggle} label="today" />
+            {more.open && todayParts.more.length > 0 && <DayMore parts={todayParts} />}
           </div>
         ) : (
           <div className="flex items-baseline justify-between gap-[12px]">
@@ -439,4 +428,29 @@ function BigTime({ label, at }: { label: string; at: Date | null }) {
       </dd>
     </>
   );
+}
+
+/**
+ * Today's tags as one tag and "+N" (QA row 31): "Waiting to send" always shows, as it says
+ * the tap is not in yet; of the others, the first is the tag and the rest are behind "+N".
+ */
+function todayTags(record: AttendanceRecord | null, waiting: boolean): DayParts {
+  const all: { text: string; tone: StatusTone }[] = [];
+  if (record?.inAt) {
+    all.push(
+      record.lateMinutes > 0
+        ? { text: `Late ${minutesText(record.lateMinutes)}`, tone: 'warn' }
+        : { text: 'On time', tone: 'ok' },
+    );
+  }
+  if (record && record.earlyMinutes > 0) {
+    all.push({ text: `Early out ${minutesText(record.earlyMinutes)}`, tone: 'warn' });
+  }
+  if (record)
+    for (const flag of record.flags) all.push({ text: flagText(flag, record), tone: 'warn' });
+  const tags = [
+    ...all.slice(0, 1),
+    ...(waiting ? [{ text: 'Waiting to send', tone: 'pending' as StatusTone }] : []),
+  ];
+  return { tags, more: all.slice(1).map((tag) => tag.text) };
 }

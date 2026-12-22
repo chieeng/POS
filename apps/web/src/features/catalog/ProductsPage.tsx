@@ -193,7 +193,8 @@ export function ProductsPage() {
         </p>
       ) : products.data.length === 0 ? (
         <p className="text-neutral-700">
-          No products yet.{canAdd ? ' Add the first one with “Add”.' : ''}
+          {/* The add button is the "+" at the top right (QA row 3). */}
+          No products yet.{canAdd ? ' Add the first one with “+” at the top.' : ''}
         </p>
       ) : matching.length === 0 ? (
         <p className="text-neutral-700">No products match.</p>

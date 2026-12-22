@@ -1,4 +1,5 @@
 import { ChevronDown, Download } from 'lucide-react';
+import { minutesText } from '@/lib/duration';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -200,12 +201,29 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
             {noOut.length > 0 && <SummaryTag tone="danger">{noOut.length} no time out</SummaryTag>}
           </span>
         )}
-        <p className="m-0 text-[15px]">
-          Not in yet <b>{count(({ state }) => state === 'not_in')}</b> · Rest day{' '}
-          <b>{count(({ state }) => state === 'rest')}</b> · Absent{' '}
-          <b>{count(({ state }) => state === 'absent')}</b> · Left early{' '}
-          <b>{count(({ row }) => !!row && row.earlyMinutes > 0)}</b>
-        </p>
+        {/* Only the counts that need a look; a zero says nothing (QA row 35). */}
+        {(() => {
+          const counts = (
+            [
+              ['Not in yet', count(({ state }) => state === 'not_in')],
+              ['Rest day', count(({ state }) => state === 'rest')],
+              ['Absent', count(({ state }) => state === 'absent')],
+              ['Left early', count(({ row }) => !!row && row.earlyMinutes > 0)],
+            ] as const
+          ).filter(([, n]) => n > 0);
+          return (
+            counts.length > 0 && (
+              <p className="m-0 text-[15px]">
+                {counts.map(([label, n], index) => (
+                  <span key={label}>
+                    {index > 0 && ' · '}
+                    {label} <b>{n}</b>
+                  </span>
+                ))}
+              </p>
+            )
+          );
+        })()}
       </section>
 
       {noOut.length + flagged.length > 0 && <NeedsYou noOut={noOut} flagged={flagged} />}
@@ -654,11 +672,11 @@ function PeriodLine({ from, to }: { from: string; to: string }) {
   );
 }
 
-const minutesText = (count: number, minutes: number) =>
-  count > 0 ? `${count}× · ${minutes} min` : '0';
+const countMinutes = (count: number, minutes: number) =>
+  count > 0 ? `${count}× · ${minutesText(minutes)}` : '0';
 
 /** P6 (SRS PAY-02): late minutes of days not closed yet, shown apart and never priced. */
-const openLateText = (t: Totals) => `+${t.openLateMinutes} min, no time out yet`;
+const openLateText = (t: Totals) => `+${minutesText(t.openLateMinutes)}, no time out yet`;
 
 function Summary({ staff, firstIns, today, from, to }: RangeProps) {
   const [, setParams] = useSearchParams();
@@ -762,7 +780,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                     {t.whole} · {t.morningHalf + t.afternoonHalf}
                   </Num>
                   <Num tone={t.lateCount > 0 ? 'warn' : undefined}>
-                    {minutesText(t.lateCount, t.lateMinutes)}
+                    {countMinutes(t.lateCount, t.lateMinutes)}
                     {t.openLateMinutes > 0 && (
                       <span className="block text-[12px] font-normal text-neutral-700">
                         {openLateText(t)}
@@ -770,9 +788,9 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                     )}
                   </Num>
                   <Num tone={t.earlyCount > 0 ? 'warn' : undefined}>
-                    {minutesText(t.earlyCount, t.earlyMinutes)}
+                    {countMinutes(t.earlyCount, t.earlyMinutes)}
                   </Num>
-                  <Num>{t.overtimeMinutes} min</Num>
+                  <Num>{minutesText(t.overtimeMinutes)}</Num>
                   <Num tone={t.absent > 0 ? 'danger' : undefined}>{t.absent}</Num>
                   <Num tone={t.noOut > 0 ? 'danger' : undefined}>{t.noOut}</Num>
                   <Num tone={t.toReview > 0 ? 'warn' : undefined}>{t.toReview}</Num>
@@ -789,7 +807,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
           Late minutes priced in payroll:{' '}
           {totals
             .filter((t) => t.minutesToPrice > 0)
-            .map((t) => `${t.person.name} ${t.minutesToPrice} min`)
+            .map((t) => `${t.person.name} ${minutesText(t.minutesToPrice)}`)
             .join(' · ')}
           .
         </p>
@@ -814,10 +832,10 @@ const SUMMARY_COLUMNS = [
 function phoneLine(t: Totals): string {
   const parts = [
     `${t.whole} whole · ${t.morningHalf + t.afternoonHalf} half`,
-    t.lateCount > 0 ? `late ${minutesText(t.lateCount, t.lateMinutes)}` : null,
+    t.lateCount > 0 ? `late ${countMinutes(t.lateCount, t.lateMinutes)}` : null,
     t.openLateMinutes > 0 ? `late ${openLateText(t)}` : null,
-    t.earlyCount > 0 ? `early out ${minutesText(t.earlyCount, t.earlyMinutes)}` : null,
-    t.overtimeMinutes > 0 ? `overtime ${t.overtimeMinutes} min` : null,
+    t.earlyCount > 0 ? `early out ${countMinutes(t.earlyCount, t.earlyMinutes)}` : null,
+    t.overtimeMinutes > 0 ? `overtime ${minutesText(t.overtimeMinutes)}` : null,
     t.absent > 0 ? `absent ${t.absent}` : null,
     t.noOut > 0 ? `no time out ${t.noOut}` : null,
     t.toReview > 0 ? `to review ${t.toReview}` : null,
@@ -935,19 +953,23 @@ function Csv({ label, onClick }: { label: string; onClick: () => void }) {
 function TotalsCard({ totals: t }: { totals: Totals }) {
   const lines: [label: string, value: string | number, tone?: 'warn' | 'danger'][] = [
     ['Whole · half', `${t.whole} · ${t.morningHalf + t.afternoonHalf}`],
-    ['Late', minutesText(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
+    ['Late', countMinutes(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
     ...(t.openLateMinutes > 0
-      ? [['Late, no time out yet', `${t.openLateMinutes} min`] as [string, string]]
+      ? [['Late, no time out yet', minutesText(t.openLateMinutes)] as [string, string]]
       : []),
-    ['Early out', minutesText(t.earlyCount, t.earlyMinutes), t.earlyCount > 0 ? 'warn' : undefined],
-    ['Overtime', `${t.overtimeMinutes} min`],
+    [
+      'Early out',
+      countMinutes(t.earlyCount, t.earlyMinutes),
+      t.earlyCount > 0 ? 'warn' : undefined,
+    ],
+    ['Overtime', minutesText(t.overtimeMinutes)],
     ['Absent', t.absent, t.absent > 0 ? 'danger' : undefined],
     ['Rest days', t.rest],
     ['No time out', t.noOut, t.noOut > 0 ? 'danger' : undefined],
     ['To review', t.toReview, t.toReview > 0 ? 'warn' : undefined],
     ['Late deductions', formatPeso(t.flatDeductions)],
   ];
-  if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', `${t.minutesToPrice} min`]);
+  if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', minutesText(t.minutesToPrice)]);
   return (
     // Round 3: "Days counted" is the big figure at the right; every other total is a label at
     // the left and its value at the right, on one grid (the owner, Dec 6, 2026).

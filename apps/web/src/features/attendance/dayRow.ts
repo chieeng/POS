@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from 'react';
+import { minutesText } from '@/lib/duration';
 import type { StatusTone } from '@/components/ui/status-badge';
 import { formatPeso } from '@/lib/money';
 import { DAY_TYPE_LABELS, flagText, timeText } from './clock';
@@ -49,20 +50,21 @@ export function dayParts({ state, row }: Day): DayParts {
         tone: 'warn',
       });
     } else {
-      amber.push({ text: `Late ${worked.lateMinutes} min`, tone: 'warn' });
+      amber.push({ text: `Late ${minutesText(worked.lateMinutes)}`, tone: 'warn' });
     }
   }
   if (state === 'no_out') keep.push({ text: 'No time out', tone: 'danger' });
   if (state === 'absent') keep.push({ text: 'Absent', tone: 'danger' });
 
   if (worked && worked.earlyMinutes > 0) {
-    amber.push({ text: `Early out ${worked.earlyMinutes} min`, tone: 'warn' });
+    amber.push({ text: `Early out ${minutesText(worked.earlyMinutes)}`, tone: 'warn' });
   }
   const flags = worked?.flags.filter((flag) => flag !== 'edited') ?? [];
   // "Flagged" is the one word for a day to look at; the reasons are the details.
   if (flags.length > 0) amber.push({ text: FLAGGED, tone: 'warn' });
 
-  if (worked && worked.overtimeMinutes > 0) details.push(`Overtime ${worked.overtimeMinutes} min`);
+  if (worked && worked.overtimeMinutes > 0)
+    details.push(`Overtime ${minutesText(worked.overtimeMinutes)}`);
   if (worked) for (const flag of flags) details.push(flagText(flag, worked));
   if (worked?.flags.includes('edited')) {
     details.push(row?.note ? `Changed by the Owner: “${row.note}”` : 'Changed by the Owner');
@@ -82,7 +84,7 @@ export function dayParts({ state, row }: Day): DayParts {
 function lateWords({ state, row }: Day): string | null {
   if (row?.kind !== 'worked' || row.lateMinutes <= 0) return null;
   const cost = lateCost(row, { open: state === 'in' });
-  return cost.kind === 'flat' && cost.amount > 0 ? `late ${row.lateMinutes} min` : null;
+  return cost.kind === 'flat' && cost.amount > 0 ? `late ${minutesText(row.lateMinutes)}` : null;
 }
 
 /** The row's words: the times (or what the day is), and the kind of day under it. */

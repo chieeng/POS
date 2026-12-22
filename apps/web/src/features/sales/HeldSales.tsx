@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Whole } from '@/components/ui/whole';
 import type { Product } from '@/features/catalog/data';
 import type { DealRule } from '@/features/deals/rules';
 import type { DiscountRule } from '@/features/discounts/rules';
@@ -115,7 +116,7 @@ export function HeldSales({
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] text-neutral-700">{when}</div>
                       <div className="text-[15px] leading-[1.35] font-semibold">
-                        {sale.lines.map((line) => lineText(line, byId)).join(', ')}
+                        <Whole>{sale.lines.map((line) => lineText(line, byId)).join(', ')}</Whole>
                       </div>
                     </div>
                     <div className="text-right">
@@ -162,8 +163,8 @@ export function HeldSales({
         <DialogContent>
           <DialogTitle>Delete this held sale?</DialogTitle>
           <DialogDescription>
-            {deleting?.lines.map((line) => lineText(line, byId)).join(', ')}. Nothing was sold, so
-            stock and cash don’t change.
+            <Whole>{deleting?.lines.map((line) => lineText(line, byId)).join(', ') ?? ''}</Whole>.
+            Nothing was sold, so stock and cash don’t change.
           </DialogDescription>
           <div className="flex gap-[10px]">
             <Button
