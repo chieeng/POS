@@ -111,6 +111,8 @@ const NO_SALES: DrawerSales = {
   dealDiscounts: 0,
   presetDiscounts: 0,
   cashRefunds: 0,
+  cashCorrections: 0,
+  corrections: [],
   voids: [],
   returns: [],
   methods: [],
@@ -127,6 +129,8 @@ const SALES: DrawerSales = {
   dealDiscounts: 0,
   presetDiscounts: 0,
   cashRefunds: 0,
+  cashCorrections: 0,
+  corrections: [],
   voids: [],
   returns: [],
   methods: [
@@ -177,6 +181,7 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
       cashOut: 0,
       cashSales: 318,
       cashRefunds: 0,
+      cashCorrections: 0,
       expected: 1318,
     });
   });
@@ -361,6 +366,60 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     expect(fixes.getByText('Written off at cost').nextSibling).toHaveTextContent('₱60.00');
   });
 
+  it('a correction names the original sale, and only its difference moves the cash (POS-11)', () => {
+    state.record = OPEN;
+    state.entries = [];
+    state.sales = {
+      ...SALES,
+      cashCorrections: -45,
+      corrections: [
+        {
+          id: 'c1',
+          receiptNo: 'TT-20261107-KY96-2',
+          salesperson: 'Test Two',
+          at: new Date('2026-11-08T11:00:00+08:00'),
+          by: 'Owner',
+          reason: 'Paid by GCash',
+          totalBefore: 135,
+          totalAfter: 90,
+          cash: -45,
+          ewallet: [],
+          items: [{ name: 'Test Chips', unit: 'pack', from: 3, to: 2 }],
+        },
+        {
+          id: 'c2',
+          receiptNo: 'TT-20261107-KY96-3',
+          salesperson: 'Test Two',
+          at: new Date('2026-11-08T12:00:00+08:00'),
+          by: 'Owner',
+          reason: 'One more',
+          totalBefore: 20,
+          totalAfter: 40,
+          cash: 0,
+          ewallet: [{ method: 'gcash', amount: 20, reference: 'GC77' }],
+          items: [],
+        },
+      ],
+    };
+    renderReport();
+    // 1,000 + 318 − 45.
+    expect(screen.getByText('Expected so far').closest('dt')?.nextElementSibling).toHaveTextContent(
+      '₱1,273.00',
+    );
+    expect(screen.getByText('Sale corrections').nextSibling).toHaveTextContent('−₱45.00');
+    const list = within(screen.getByRole('region', { name: 'Corrections' }));
+    expect(list.getByText('TT-20261107-KY96-2')).toBeInTheDocument();
+    expect(list.getByText('Test Chips 3 → 2')).toBeInTheDocument();
+    expect(list.getByText('−₱45.00 cash')).toBeInTheDocument();
+    expect(list.getByText('+₱20.00 GCash, ref GC77')).toBeInTheDocument();
+    expect(screen.getByText(/Not in the drawer: GCash/)).toHaveTextContent(
+      'GCash ₱110.00 (₱90.00 paid, +₱20.00 from corrections)',
+    );
+    const csv = drawerCsv(OPEN, [], [], state.sales as DrawerSales);
+    expect(csv).toContain('Corrected TT-20261107-KY96-2');
+    expect(csv).toContain('Cash from corrections');
+  });
+
   it('shows GCash net of refunds, and that voids are already out of the sales (review of Nov 21)', () => {
     state.record = OPEN;
     state.entries = [];
@@ -437,6 +496,7 @@ describe('the day in order (SHIFT-04)', () => {
       cashOut: 350,
       cashSales: 0,
       cashRefunds: 0,
+      cashCorrections: 0,
       expected: 1950,
     });
   });

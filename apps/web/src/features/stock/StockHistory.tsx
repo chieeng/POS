@@ -26,6 +26,7 @@ const TYPES: MovementType[] = [
   'return',
   'damaged',
   'count',
+  'correction',
 ];
 
 /** The History pop-up's rows (Round 3, pop-up set 3): one grid, the change at the right. */
