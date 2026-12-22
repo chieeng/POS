@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,5 +154,24 @@ describe('feature switches (the owner, Nov 29, 2026)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Hand-off's test of #230, Dec 22, 2026: opened straight from its address, the page showed
+  // "Couldn't load the settings" for about 60 ms before the switches. Until the signed-in
+  // user's branch is known, and until its first answer, the store's row counts as loading.
+  it('counts as loading until the branch is known and its first answer is in', async () => {
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | undefined }) => useBranchQuery(id),
+      {
+        initialProps: { id: undefined as string | undefined },
+      },
+    );
+    await act(() => Promise.resolve());
+    expect(result.current.loading).toBe(true);
+    expect(server.reads).toBe(0);
+    rerender({ id: 'main' });
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    expect(result.current.loading).toBe(false);
   });
 });

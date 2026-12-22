@@ -124,9 +124,13 @@ export function useBranchQuery(branchId: string | undefined): QueryState<BranchS
   return useLiveRows({
     table: 'branches',
     queryKey: branchId ?? '',
-    load: () => (branchId ? loadBranch(branchId) : Promise.resolve({ data: [], error: null })),
+    // Until the signed-in user's branch is known, nothing is asked and the row stays
+    // "loading": an empty answer here would show on the first screen as "Couldn't load the
+    // settings" before the real row arrives (Hand-off's test of #230, Dec 22, 2026).
+    load: () => (branchId ? loadBranch(branchId) : new Promise<never>(() => undefined)),
     map: toBranch,
     filter: branchId ? `id=eq.${branchId}` : undefined,
+    live: Boolean(branchId),
   });
 }
 
