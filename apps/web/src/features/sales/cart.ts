@@ -15,6 +15,8 @@ export interface CartLine {
   discountId?: string;
   /** POS-03: the package deal staff applied to this line, if any. Never with a preset. */
   dealId?: string;
+  /** POS-05: its price when the sale was held, shown when today's price is different. */
+  wasPrice?: number;
 }
 
 interface CartState {
@@ -30,8 +32,17 @@ interface CartState {
   applyDeal: (dealId: string, productIds: string[]) => void;
   /** Takes the deal off every line. */
   removeDeal: (dealId: string) => void;
+  /** POS-05: a held sale comes back as the whole cart. */
+  resume: (uid: string, lines: CartLine[]) => void;
   clear: () => void;
 }
+
+/** The line with no preset and no deal. */
+const plain = ({ productId, qty, wasPrice }: CartLine): CartLine => ({
+  productId,
+  qty,
+  ...(wasPrice === undefined ? {} : { wasPrice }),
+});
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
@@ -73,24 +84,20 @@ export const useCart = create<CartState>()(
         set((state) => ({
           lines: state.lines.map((line) => {
             if (line.productId !== productId) return line;
-            const rest = { productId: line.productId, qty: line.qty };
-            return discountId ? { ...rest, discountId } : rest;
+            return discountId ? { ...plain(line), discountId } : plain(line);
           }),
         })),
       applyDeal: (dealId, productIds) =>
         set((state) => ({
           lines: state.lines.map((line) =>
-            productIds.includes(line.productId)
-              ? { productId: line.productId, qty: line.qty, dealId }
-              : line,
+            productIds.includes(line.productId) ? { ...plain(line), dealId } : line,
           ),
         })),
       removeDeal: (dealId) =>
         set((state) => ({
-          lines: state.lines.map((line) =>
-            line.dealId === dealId ? { productId: line.productId, qty: line.qty } : line,
-          ),
+          lines: state.lines.map((line) => (line.dealId === dealId ? plain(line) : line)),
         })),
+      resume: (uid, lines) => set({ uid, lines }),
       clear: () => set({ lines: [] }),
     }),
     {
