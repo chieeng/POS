@@ -2,7 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn, focusDialogItself } from '@/lib/utils';
-import { DialogContent, DialogOverlay } from './dialog';
+import { DialogContent } from './dialog';
 
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
@@ -32,7 +32,9 @@ const SheetContent = React.forwardRef<
   }
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
+      {/* Its own dimmed layer, under the sheet (z-50). Pop-ups and theirs sit above both, at
+          z-[60] (Dec 22, 2026: sharing the pop-ups' layer covered the sheet and ate its taps). */}
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim" />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
