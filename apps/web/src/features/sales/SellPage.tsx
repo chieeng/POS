@@ -261,21 +261,32 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             working area, flat on the ground. */}
         <div className="flex flex-col gap-[10px] xl:flex-row xl:items-center xl:gap-[20px]">
           <PageTitle>Sell</PageTitle>
-          <div className="relative xl:w-[min(520px,50%)]">
-            <Search
-              size={19}
-              strokeWidth={ICON_STROKE}
-              className="pointer-events-none absolute top-1/2 left-[16px] -translate-y-1/2 text-neutral-700"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              aria-label="Search name or SKU"
-              placeholder="Search name or SKU"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => changeSearch(event.target.value)}
-              className="min-h-[48px] rounded-[12px] bg-surface pl-[44px] text-[15px]"
+          <div className="flex items-center gap-[8px] xl:w-[min(520px,50%)]">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={19}
+                strokeWidth={ICON_STROKE}
+                className="pointer-events-none absolute top-1/2 left-[16px] -translate-y-1/2 text-neutral-700"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                aria-label="Search name or SKU"
+                placeholder="Search name or SKU"
+                autoComplete="off"
+                value={search}
+                onChange={(event) => changeSearch(event.target.value)}
+                className="min-h-[48px] rounded-[12px] bg-surface pl-[44px] text-[15px]"
+              />
+            </div>
+            <HeldSales
+              held={held}
+              byId={byId}
+              ready={productsReady}
+              discounts={settings.discounts}
+              deals={settings.deals}
+              onResume={resume}
+              onDelete={heldSales.remove}
             />
           </div>
         </div>
@@ -291,15 +302,6 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         )}
         <DrawerBanner />
         {heldNotice && <DoneNotice onGone={() => setHeldNotice(null)}>{heldNotice}</DoneNotice>}
-        <HeldSales
-          held={held}
-          byId={byId}
-          ready={productsReady}
-          discounts={settings.discounts}
-          deals={settings.deals}
-          onResume={resume}
-          onDelete={heldSales.remove}
-        />
         {chips.length > 0 && (
           <FilterChips label="Categories">
             <FilterChip selected={categoryId === null} onClick={() => changeCategory(null)}>
