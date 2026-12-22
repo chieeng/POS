@@ -86,7 +86,8 @@ vi.mock('@/lib/supabase', () => {
   };
 });
 
-const { ACCESS_CHECK_MS, signIn, signOutUser, startAuthListener } = await import('./authService');
+const { ACCESS_CHECK_MS, OFFLINE_START_MS, signIn, signOutUser, startAuthListener } =
+  await import('./authService');
 const { forgetOfflineUnlock, rememberPassword } = await import('./offlineUnlock');
 
 const ACTIVE = {
@@ -345,5 +346,86 @@ describe('reopening the app without a working connection (NFR-02)', () => {
     mock.authCallback?.('INITIAL_SESSION', USER);
     await settle();
     expect(useSession.getState().status).toBe('signedOut');
+  });
+  // Hand-off's check 3, Dec 22, 2026: reopened with an expired sign-in and no working server,
+  // the start screen stayed about 45 s while Supabase kept retrying the renewal. The saved
+  // sign-in now opens after a short wait (behind the idle lock as before); the server's answer,
+  // when it comes, still decides.
+  describe('the server does not answer on opening (owner, Dec 22, 2026)', () => {
+    const stored = (expiresInSeconds: number, uid = 'u2') =>
+      localStorage.setItem(
+        'test-auth',
+        JSON.stringify({
+          refresh_token: 'kept',
+          expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
+          user: { id: uid },
+        }),
+      );
+    const wait = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    beforeEach(() => {
+      stop();
+      useSession.setState({ status: 'loading', user: null });
+    });
+    afterEach(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    });
+
+    test('an expired sign-in opens from the saved one after a short wait', async () => {
+      stored(-60);
+      stop = startAuthListener();
+      await wait(OFFLINE_START_MS - 100);
+      expect(useSession.getState().status).toBe('loading');
+      await wait(200);
+      expect(useSession.getState()).toMatchObject({ status: 'signedIn', user: { uid: 'u2' } });
+    });
+
+    test('the browser says offline: opens from the saved one', async () => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      stored(3600);
+      stop = startAuthListener();
+      await wait(OFFLINE_START_MS + 100);
+      expect(useSession.getState().status).toBe('signedIn');
+    });
+
+    test('a sign-in still valid while online waits for Supabase as before', async () => {
+      stored(3600);
+      stop = startAuthListener();
+      await wait(OFFLINE_START_MS * 3);
+      expect(useSession.getState().status).toBe('loading');
+    });
+
+    test('the saved person is someone else: nothing opens early', async () => {
+      stored(-60, 'someone-else');
+      stop = startAuthListener();
+      await wait(OFFLINE_START_MS * 3);
+      expect(useSession.getState().status).toBe('loading');
+    });
+
+    test('Supabase answers first: no early opening on top of it', async () => {
+      stored(-60);
+      stop = startAuthListener();
+      localStorage.removeItem('test-auth');
+      mock.authCallback?.('SIGNED_OUT', null);
+      await settle();
+      expect(useSession.getState().status).toBe('signedOut');
+      await wait(OFFLINE_START_MS * 3);
+      expect(useSession.getState().status).toBe('signedOut');
+    });
+
+    test('opened early, then the server ends the session: signed out', async () => {
+      stored(-60);
+      stop = startAuthListener();
+      await wait(OFFLINE_START_MS + 100);
+      expect(useSession.getState().status).toBe('signedIn');
+      localStorage.removeItem('test-auth');
+      mock.authCallback?.('SIGNED_OUT', null);
+      await settle();
+      expect(useSession.getState().status).toBe('signedOut');
+      expect(clearOfflineCache).toHaveBeenCalled();
+    });
   });
 });
