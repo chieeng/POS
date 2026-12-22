@@ -297,20 +297,37 @@ export function PaymentSheet({
               <Label htmlFor="pay-cash" className="text-[13px]">
                 Amount received
               </Label>
-              <Input
-                id="pay-cash"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={formatPeso(totals.cashDue)}
-                value={tendered}
-                onChange={(event) => {
-                  setTendered(event.target.value);
-                  setProblem(null);
-                }}
-                className="min-h-[64px] rounded-[12px] border-transparent bg-neutral-200 px-[18px] font-heading text-[30px]"
-              />
+              {/* QA rows 7 and 40 (Dec 21): the box looks empty until cash is typed (a plain
+                  grey hint, not an amount), and a typed amount has its peso sign. */}
+              <div className="relative">
+                {tendered !== '' && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-[18px] -translate-y-1/2 font-heading text-[30px]"
+                  >
+                    ₱
+                  </span>
+                )}
+                <Input
+                  id="pay-cash"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Type the cash, or tap below"
+                  value={tendered}
+                  onChange={(event) => {
+                    setTendered(event.target.value);
+                    setProblem(null);
+                  }}
+                  className={cn(
+                    'min-h-[64px] rounded-[12px] border-transparent bg-neutral-200 px-[18px] font-heading text-[30px]',
+                    'placeholder:font-body placeholder:text-[15px] placeholder:font-normal placeholder:text-neutral-700 placeholder:[font-variation-settings:normal]',
+                    tendered !== '' && 'pl-[44px]',
+                  )}
+                />
+              </div>
             </div>
-            <div className="flex flex-wrap gap-[8px]">
+            {/* One row of quick amounts, ₱1,000 included (QA row 40). */}
+            <div className="flex gap-[6px]">
               {quickCash(totals.cashDue).map((amount, index) => (
                 <button
                   key={amount}
@@ -319,19 +336,20 @@ export function PaymentSheet({
                     setTendered(amount.toFixed(2));
                     setProblem(null);
                   }}
-                  className="flex h-[44px] items-center rounded-[10px] bg-neutral-200 px-[16px] text-[14.5px] font-semibold hover:bg-neutral-300"
+                  className="flex h-[44px] min-w-0 flex-1 basis-0 items-center justify-center rounded-[10px] bg-neutral-200 px-[4px] text-[14px] font-semibold whitespace-nowrap hover:bg-neutral-300"
                 >
                   {index === 0 ? 'Exact' : formatPeso(amount).replace('.00', '')}
                 </button>
               ))}
             </div>
-            <div className="flex items-center justify-between rounded-[16px] bg-accent-2-100 px-[20px] py-[16px] text-accent-2-800">
+            <div className="flex min-h-[68px] items-center justify-between rounded-[16px] bg-accent-2-100 px-[20px] py-[16px] text-accent-2-800">
               <span className="flex items-center gap-[8px] text-[15px] font-bold">
                 <HandCoins size={20} strokeWidth={ICON_STROKE} aria-hidden />
                 Change
               </span>
+              {/* Nothing until an amount is typed: no "₱0.00" before the cash (QA row 40). */}
               <span className="font-heading text-[36px] leading-none" aria-label="Change">
-                {formatPeso(totals.problem === null ? totals.change : 0)}
+                {tendered === '' ? '' : formatPeso(totals.problem === null ? totals.change : 0)}
               </span>
             </div>
           </>

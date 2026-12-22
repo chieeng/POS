@@ -224,6 +224,17 @@ describe('cash (POS-04)', () => {
     expect(quickCash(0)).toEqual([]);
   });
 
+  test('before any cash is typed the box holds no amount and Change shows nothing (QA row 40)', async () => {
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    const box = within(sheet).getByLabelText('Amount received');
+    expect(box).toHaveValue('');
+    expect(box.getAttribute('placeholder')).not.toMatch(/₱|\d/);
+    expect(within(sheet).getByLabelText('Change')).toHaveTextContent(/^$/);
+    await user.type(box, '200');
+    expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱76.00');
+  });
+
   test('₱123.75 is charged ₱124.00; change shows as you type; the slip shows the rounding', async () => {
     const user = renderSell();
     const sheet = await cartWithRice(user);
