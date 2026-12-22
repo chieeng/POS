@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -22,6 +22,7 @@ import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
+import { CORRECTION_BLOCKED } from './correction';
 import { fetchSaleDetail, METHOD_LABELS, type PayMethod, type SaleDetail } from './history';
 import {
   describeReturnError,
@@ -53,8 +54,8 @@ const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math
  * One sale from the history, as the new look's sale detail board shows it: each line, the
  * total, and how it was paid. Below it, "Something wrong with this sale?" (POS-10): a void
  * while the sale's drawer is still open, and a return of some or all items within the return
- * window, each asked of the Owner with a reason, or done directly by the Owner. Corrections
- * come after go-live.
+ * window, each asked of the Owner with a reason, or done directly by the Owner; a correction
+ * (POS-11) with the Owner's Sale corrections switch on.
  */
 export function SaleDetailPage() {
   const { saleId = '' } = useParams();
@@ -64,6 +65,14 @@ export function SaleDetailPage() {
   >({ kind: 'loading' });
   const [reloads, setReloads] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  // A result brought from another page (Correct this sale), shown once in the green line.
+  const location = useLocation();
+  const brought = (location.state as { done?: string } | null)?.done ?? null;
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  if (brought && shownFor !== location.key) {
+    setShownFor(location.key);
+    setNotice(brought);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -184,9 +193,7 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
         {sale.discountTotal > 0 && (
           <Row label="Subtotal" value={formatPeso(sale.subtotal)} muted top />
         )}
-        {sale.discountTotal > 0 && (
-          <Row label="Discount" value={`−${formatPeso(sale.discountTotal)}`} muted />
-        )}
+        {sale.discountTotal > 0 && <DiscountRows sale={sale} />}
         {sale.discountTotal > 0 && <Row label="Total" value={formatPeso(sale.total)} strong />}
         {sale.vatRate !== null && sale.vatAmount !== null && (
           <Row label={`VAT ${sale.vatRate}% included`} value={formatPeso(sale.vatAmount)} muted />
@@ -216,6 +223,20 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
   );
 }
 
+/** Deals and preset discounts apart, as on the cart and the slip (POS-03). */
+function DiscountRows({ sale }: { sale: SaleDetail }) {
+  const off = (deal: boolean) =>
+    sale.lines
+      .filter((line) => (line.dealId !== null) === deal)
+      .reduce((sum, line) => sum + Math.round(line.discount * 100), 0) / 100;
+  return (
+    <>
+      {off(true) > 0 && <Row label="Deals" value={`−${formatPeso(off(true))}`} muted />}
+      {off(false) > 0 && <Row label="Discount" value={`−${formatPeso(off(false))}`} muted />}
+    </>
+  );
+}
+
 /** POS-10: voids and returns, as they stand for this sale. */
 function FixSection({
   sale,
@@ -226,6 +247,7 @@ function FixSection({
   isOwner: boolean;
   onDone: (message: string) => void;
 }) {
+  const navigate = useNavigate();
   const [sheet, setSheet] = useState<'void' | 'return' | null>(null);
 
   if (sale.status === 'voided') {
@@ -241,6 +263,19 @@ function FixSection({
       </Alert>
     ) : null;
   }
+  if (sale.correctedTo) {
+    return (
+      <Alert variant="info">
+        <span>
+          <b>
+            Corrected {when(sale.correctedTo.at)} by {sale.correctedTo.by}.
+          </b>{' '}
+          Reason: {sale.correctedTo.reason}.{' '}
+          <Link to={`/sales/${sale.correctedTo.id}`}>See the corrected sale</Link>
+        </span>
+      </Alert>
+    );
+  }
   if (sale.status !== 'completed') return null;
 
   const done = (message: string) => {
@@ -252,16 +287,51 @@ function FixSection({
     sale.lines.some((line) => leftOf(line) > 0) &&
     refundableBy(sale).some((method) => method.left > 0);
   // One request at a time: while a void or a return waits for the Owner, neither is offered.
-  const waiting = sale.pendingVoid !== null || sale.pendingReturn !== null;
-  const showVoid = !waiting && sale.voidable !== 'sale_has_returns';
+  const waiting =
+    sale.pendingVoid !== null || sale.pendingReturn !== null || sale.pendingCorrection !== null;
+  const showVoid =
+    !waiting && sale.voidable !== 'sale_has_returns' && sale.voidable !== 'sale_is_correction';
   const showReturn = !waiting && anyLeft;
-  const anyEnabled = (showVoid && voidBlocked === null) || showReturn;
+  // POS-11: shown when it can be done, or when staff can do something about why not.
+  const correctBlocked = CORRECTION_BLOCKED[sale.correctable] ?? null;
+  const showCorrect = !waiting && (sale.correctable === 'ok' || correctBlocked !== null);
+  const anyEnabled = (showVoid && voidBlocked === null) || showReturn || sale.correctable === 'ok';
   const { days, late } = sale.returnWindow;
 
   return (
     <>
+      {sale.correctionOf && (
+        <Alert variant="info">
+          <span>
+            This is the corrected sale. Reason: {sale.correctionOf.reason}.{' '}
+            <Link to={`/sales/${sale.correctionOf.id}`}>See the original</Link>
+          </span>
+        </Alert>
+      )}
       <ReturnsMade sale={sale} />
       {/* One short line each, in the notice area at the top; the link is the action (QA row 33). */}
+      {sale.pendingCorrection && (
+        <PageNotice
+          variant="warn"
+          action={
+            <AlertAction asChild>
+              {sale.pendingCorrection.mine ? (
+                <Link to="/requests">My requests</Link>
+              ) : (
+                <Link to="/approvals">Approvals</Link>
+              )}
+            </AlertAction>
+          }
+        >
+          {sale.pendingCorrection.mine ? (
+            <b>Correction asked.</b>
+          ) : (
+            <span>
+              <b>{sale.salesperson} asked to correct this sale:</b> {sale.pendingCorrection.reason}.
+            </span>
+          )}
+        </PageNotice>
+      )}
       {sale.pendingVoid && (
         <PageNotice
           variant="warn"
@@ -313,7 +383,7 @@ function FixSection({
           )}
         </PageNotice>
       )}
-      {(showVoid || showReturn) && (
+      {(showVoid || showReturn || showCorrect) && (
         <section aria-labelledby="sale-wrong" className="flex flex-col">
           <h2
             id="sale-wrong"
@@ -328,6 +398,14 @@ function FixSection({
               </InfoTip>
             )}
           </h2>
+          {showCorrect && (
+            <ActionRow
+              label="Correct this sale"
+              hint={correctBlocked ?? 'Wrong item, quantity, discount or payment'}
+              disabled={correctBlocked !== null}
+              onClick={() => void navigate(`/sales/${sale.id}/correct`)}
+            />
+          )}
           {showVoid && (
             <ActionRow
               label="Void the sale"

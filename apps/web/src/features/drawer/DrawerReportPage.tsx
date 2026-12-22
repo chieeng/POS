@@ -54,6 +54,8 @@ import {
   paidBy,
   discountLines,
   refundWords,
+  correctedBy,
+  correctionWords,
   refundedBy,
   reopenDrawer,
   returnItemsText,
@@ -195,8 +197,15 @@ function Report({
     cashOut,
     cashSales,
     cashRefunds,
+    cashCorrections,
     expected: expectedNow,
-  } = expectedFrom(record, entries, paidBy(sales, 'cash'), sales?.cashRefunds ?? 0);
+  } = expectedFrom(
+    record,
+    entries,
+    paidBy(sales, 'cash'),
+    sales?.cashRefunds ?? 0,
+    sales?.cashCorrections ?? 0,
+  );
   // A closed drawer keeps the server's figure; an open one waits for its sales.
   const expected = record.expectedCash ?? (sales ? expectedNow : null);
   const pending = salesFailed ? 'Needs internet' : '…';
@@ -236,6 +245,7 @@ function Report({
                   label={record.status === 'open' ? 'About expected so far' : 'About expected'}
                 >
                   Opening + cash sales + cash in − cash out − refunds
+                  {cashCorrections !== 0 && ' ± sale corrections'}
                 </InfoTip>
               </span>
             }
@@ -339,6 +349,13 @@ function Report({
           {cashRefunds > 0 && (
             <Line label="Cash refunds" value={`−${formatPeso(cashRefunds)}`} negative />
           )}
+          {cashCorrections !== 0 && (
+            <Line
+              label="Sale corrections"
+              value={signed(cashCorrections)}
+              negative={cashCorrections < 0}
+            />
+          )}
           <div className="flex justify-between border-t border-divider pt-[8px] font-bold">
             <span>Expected</span>
             <span className="tabular-nums">
@@ -387,6 +404,7 @@ function Report({
       </div>
 
       {sales && <FixesSection sales={sales} />}
+      {sales && <CorrectionsSection sales={sales} />}
 
       {sales ? (
         <SalesSection sales={sales} />
@@ -407,8 +425,13 @@ const METHOD_LABELS = { cash: 'Cash', gcash: 'GCash', maya: 'Maya' } as const;
 function ewalletText(sales: DrawerSales, method: 'gcash' | 'maya') {
   const paid = paidBy(sales, method);
   const back = refundedBy(sales, method);
-  return back > 0
-    ? `${formatPeso(paid - back)} (${formatPeso(paid)} paid, ${formatPeso(back)} refunded)`
+  const fixed = correctedBy(sales, method);
+  const parts = [
+    back > 0 ? `${formatPeso(back)} refunded` : null,
+    fixed !== 0 ? `${signed(fixed)} from corrections` : null,
+  ].filter(Boolean);
+  return parts.length > 0
+    ? `${formatPeso(paid - back + fixed)} (${formatPeso(paid)} paid, ${parts.join(', ')})`
     : formatPeso(paid);
 }
 
@@ -515,6 +538,41 @@ function FixesSection({ sales }: { sales: DrawerSales }) {
           </>
         )}
       </div>
+    </section>
+  );
+}
+
+/** SHIFT-04, POS-11: the corrections of this drawer, each naming the original sale. */
+function CorrectionsSection({ sales }: { sales: DrawerSales }) {
+  if (sales.corrections.length === 0) return null;
+  return (
+    <section
+      aria-label="Corrections"
+      className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[22px] text-[14.5px]"
+    >
+      <h2 className="mb-[4px] text-[20px]">Corrections · {sales.corrections.length}</h2>
+      <p className="text-[12.5px] text-neutral-700">
+        The sales above are as first entered; only the difference counts here.
+      </p>
+      <ul className="flex flex-col gap-[10px]">
+        {sales.corrections.map((fix) => {
+          const words = correctionWords(fix);
+          return (
+            <li key={fix.id} className="flex flex-col gap-[4px] rounded-[12px] bg-bg p-[12px]">
+              <span className="font-semibold break-all">{fix.receiptNo}</span>
+              <span className="text-[12.5px] text-neutral-700">
+                {fix.salesperson} · corrected {madeLabel(fix.at)} by {fix.by}
+              </span>
+              <span className="text-[13px] tabular-nums">
+                {formatPeso(fix.totalBefore)} → <b>{formatPeso(fix.totalAfter)}</b>
+              </span>
+              {words.items && <span className="text-[13px]">{words.items}</span>}
+              <span className="text-[13px]">{words.money}</span>
+              <span className="text-[13px] text-neutral-700">Reason: {fix.reason}</span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

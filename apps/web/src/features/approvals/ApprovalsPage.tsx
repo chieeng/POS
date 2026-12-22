@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { moneyMoves, toPlan } from '@/features/sales/correction';
 import { useUsers } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
 import { useSession } from '@/stores/session';
@@ -107,12 +108,18 @@ export function ApprovalsPage() {
   const isVoid = decision?.request.type === 'sale_void';
   const isReturn = decision?.request.type === 'sale_return';
   const ret = decision && isReturn ? returnRefund(decision.request) : null;
+  const correction =
+    decision?.request.type === 'sale_correction' ? toPlan(decision.request.after) : null;
+  const correctionMoney =
+    decision && correction
+      ? moneyMoves(correction, decision.request.after.methodFixed === true)
+      : [];
   const ewalletBack = decision
     ? isVoid
       ? voidRefund(decision.request).ewallet
       : ret && ret.method !== 'cash'
         ? ret.refund
-        : 0
+        : (correction?.ewalletBack ?? 0)
     : 0;
   const needsReference = decision !== null && decision.approve && ewalletBack > 0;
 
@@ -226,21 +233,31 @@ export function ApprovalsPage() {
                   ? 'Approve this void?'
                   : isReturn
                     ? 'Approve this return?'
-                    : 'Approve this change?'
+                    : correction
+                      ? 'Approve this correction?'
+                      : 'Approve this change?'
                 : 'Reject this request?'}
             </DialogTitle>
             <DialogDescription>
-              {ret
+              {correction
                 ? decision.approve
-                  ? `The items are taken back now: back to stock or set aside as damaged.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ''}`
-                  : 'Nothing is returned.'
-                : isVoid
+                  ? `The corrected sale takes its place now, and the stock moves by the difference. ${
+                      correctionMoney.length === 0
+                        ? 'No money moves.'
+                        : `${correctionMoney.map((move) => `${move.label} ${move.value} (${move.note})`).join('. ')}.`
+                    }`
+                  : 'The sale stays as it is.'
+                : ret
                   ? decision.approve
-                    ? `The sale is voided now and its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}`
-                    : 'The sale stays as it is.'
-                  : decision.approve
-                    ? `${approvedThing(decision.request.type)} exactly as requested, now.`
-                    : `${keptThing(decision.request.type)} as it is.`}{' '}
+                    ? `The items are taken back now: back to stock or set aside as damaged.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ''}`
+                    : 'Nothing is returned.'
+                  : isVoid
+                    ? decision.approve
+                      ? `The sale is voided now and its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}`
+                      : 'The sale stays as it is.'
+                    : decision.approve
+                      ? `${approvedThing(decision.request.type)} exactly as requested, now.`
+                      : `${keptThing(decision.request.type)} as it is.`}{' '}
               {nameOf(decision.request.requestedBy)} sees your decision and note.
             </DialogDescription>
             <div>

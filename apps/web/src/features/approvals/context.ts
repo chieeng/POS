@@ -44,6 +44,12 @@ export function useRequestContext() {
         if (request.type === 'stock_count') {
           return { label: 'Physical count', to: '/products/count' };
         }
+        if (request.type === 'sale_correction') {
+          return {
+            label: `Correct sale · ${String(request.after.receiptNo ?? '')}`,
+            to: `/sales/${request.targetId}`,
+          };
+        }
         if (request.type === 'sale_return') {
           return {
             label: `Return · ${String(request.after.receiptNo ?? '')}`,
