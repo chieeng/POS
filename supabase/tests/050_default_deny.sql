@@ -53,7 +53,7 @@ select is(
   caller || ' finds no table called ' || missing
 )
 from unnest(array['anon', 'sales', 'owner']) as caller
-cross join unnest(array['pay_rates']) as missing;
+cross join unnest(array['payroll_runs']) as missing;
 
 -- Customer names and phones (Data Privacy Act): no client role reads the tables, only the calls.
 select is(
