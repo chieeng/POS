@@ -107,6 +107,13 @@ const FINAL = new Set([
   'out_before_in',
   'outside_radius',
   'past_midnight',
+  // Utang (CRED-01, CRED-02)
+  'over_limit',
+  'customer_not_found',
+  'customer_inactive',
+  'customer_required',
+  'credit_offline',
+  'feature_off',
 ]);
 
 /** Sorts a failed send: refused for good (a known refusal), or to be tried again. */
@@ -148,15 +155,18 @@ export class NotKept extends Error {}
  * Sends something with the customer still there: kept on the phone first, then sent, and gone
  * from the phone once the server has it. 'waiting': no answer, so the outbox goes on with it.
  * Throws the server's own error when it was refused (nothing is kept: the person can correct it
- * and try again), and NotKept when the phone can't keep it and no answer came.
+ * and try again), and NotKept when the phone can't keep it and no answer came. `onPhone: false`:
+ * it may not wait on the phone (utang), so no answer is NotKept too.
  */
 export async function sendFirst(
   item: Pick<OutboxItem, 'id' | 'kind' | 'uid' | 'branchId' | 'payload'>,
   send: () => Promise<unknown>,
+  { onPhone = true }: { onPhone?: boolean } = {},
 ): Promise<'sent' | 'waiting'> {
   const now = Date.now();
   sendingHere.add(item.id);
   const kept = await (async () => {
+    if (!onPhone) return false;
     await open().items.put({
       ...item,
       madeAt: now,

@@ -35,6 +35,9 @@ export function CorrectionCompare({ before, after }: { before: ShownSale; after:
     ...names.map((name) => ({ label: name, was: cell(before, name), now: cell(after, name) })),
     { label: 'Total', was: formatPeso(before.total), now: formatPeso(after.total) },
     { label: 'Paid', was: paid(before), now: paid(after) },
+    ...(before.customer || after.customer
+      ? [{ label: 'Customer', was: before.customer ?? '—', now: after.customer ?? '—' }]
+      : []),
   ];
   return (
     <table className="w-full table-fixed border-collapse text-left text-[13.5px] [font-variant-numeric:tabular-nums]">

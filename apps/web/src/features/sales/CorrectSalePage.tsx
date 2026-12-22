@@ -13,7 +13,10 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Stepper } from '@/components/ui/stepper';
 import { useProducts, type Product } from '@/features/catalog/data';
 import { matchesSearch, selectClass } from '@/features/catalog/helpers';
+import { useCustomers } from '@/features/credit/data';
+import { CustomerSelect } from '@/features/credit/UtangPart';
 import { rulesFor } from '@/features/discounts/rules';
+import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure, MAX_QTY, parseQty, qtyRule } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
@@ -104,11 +107,24 @@ function Editor({ sale }: { sale: SaleDetail }) {
   const goods = pricing.subtotalCents - pricing.discountCents;
   const difference = goods - Math.round((sale.subtotal - sale.discountTotal) * 100);
   const paidWith = [...new Set(sale.payments.map((payment) => payment.method))];
-  const methods: PayMethod[] = difference > 0 ? ['cash', 'gcash', 'maya'] : paidWith;
+  const creditOn = useFeature('credit');
+  const methods: PayMethod[] =
+    difference > 0
+      ? ['cash', 'gcash', 'maya', ...(creditOn ? (['credit'] as const) : [])]
+      : paidWith;
   const how = methods.includes(differenceBy) ? differenceBy : (methods[0] ?? 'cash');
   const by: PayMethod = paidBy === 'same' ? how : paidBy;
-  const asksReference = by !== 'cash' && (paidBy !== 'same' || difference > 0);
-  const accounts = by === 'cash' ? [] : settings.accounts.filter((a) => a.provider === by);
+  const ewallet = by === 'gcash' || by === 'maya' ? by : null;
+  const asksReference = ewallet !== null && (paidBy !== 'same' || difference > 0);
+  const accounts = settings.accounts.filter((a) => a.provider === ewallet);
+  // C5: a utang part needs its customer, who can be corrected too.
+  const asksCustomer =
+    creditOn &&
+    (by === 'credit'
+      ? paidBy !== 'same' || difference > 0 || paidWith.includes('credit')
+      : paidBy === 'same' && paidWith.includes('credit'));
+  const customers = useCustomers(asksCustomer);
+  const [customerId, setCustomerId] = useState(sale.customer?.id ?? '');
 
   const found = search.trim()
     ? products.data
@@ -168,6 +184,11 @@ function Editor({ sale }: { sale: SaleDetail }) {
       setProblem(`Pick which ${METHOD_LABELS[by]} account was paid.`);
       return;
     }
+    if (asksCustomer && !customerId) {
+      setProblem('Choose whose utang this is.');
+      return;
+    }
+    const whose = asksCustomer ? customerId : undefined;
     const choice: PayChoice = {
       method: by,
       ...(asksReference ? { reference, accountId: accountId ?? accounts[0]?.id ?? null } : {}),
@@ -175,9 +196,12 @@ function Editor({ sale }: { sale: SaleDetail }) {
     const asked = paidBy === 'same' ? { difference: choice } : { paid: choice };
     setBusy(true);
     try {
-      const plan = await previewCorrection(sale.id, toChange(lines, pricing, asked));
+      const plan = await previewCorrection(
+        sale.id,
+        toChange(lines, pricing, asked, undefined, whose),
+      );
       // Sent with the total seen here: a price that changes in between is refused, not applied.
-      setChecked({ plan, change: toChange(lines, pricing, asked, plan.total) });
+      setChecked({ plan, change: toChange(lines, pricing, asked, plan.total, whose) });
     } catch (error) {
       setProblem(describeCorrectionError(error));
     } finally {
@@ -392,8 +416,10 @@ function Editor({ sale }: { sale: SaleDetail }) {
           <option value="same">
             As recorded: {paidWith.map((method) => METHOD_LABELS[method]).join(' + ') || 'nothing'}
           </option>
-          {(['cash', 'gcash', 'maya'] as const)
-            .filter((method) => method !== 'cash' || paidWith.join() !== 'cash')
+          {(['cash', 'gcash', 'maya', ...(creditOn ? (['credit'] as const) : [])] as const)
+            .filter(
+              (method) => (method !== 'cash' && method !== 'credit') || paidWith.join() !== method,
+            )
             .map((method) => (
               <option key={method} value={method}>
                 {paidWith.join() === method
@@ -420,17 +446,35 @@ function Editor({ sale }: { sale: SaleDetail }) {
           />
         </div>
       )}
-      {asksReference && (
+      {asksCustomer && (
+        <div className="flex flex-col gap-[6px]">
+          <Label htmlFor="correct-customer" className="text-[13px]">
+            Whose utang
+          </Label>
+          <CustomerSelect
+            id="correct-customer"
+            customers={customers.data}
+            value={customerId}
+            onChange={setCustomerId}
+          />
+          {customers.error && (
+            <p className="m-0 text-[13px] text-danger-fg">
+              The customers could not be loaded. Connect and open this page again.
+            </p>
+          )}
+        </div>
+      )}
+      {asksReference && ewallet && (
         <>
           <AccountPicker
-            provider={by}
+            provider={ewallet}
             accounts={accounts}
             value={accountId}
             onChange={setAccountId}
           />
           <ReferenceField
             id="correct-reference"
-            provider={by}
+            provider={ewallet}
             value={reference}
             problem={null}
             onChange={setReference}
@@ -534,7 +578,7 @@ function SendForm({
       }}
     >
       <SheetTitle>{isOwner ? 'Correct this sale?' : 'Ask to correct this sale?'}</SheetTitle>
-      <CorrectionCompare before={sale} after={plan} />
+      <CorrectionCompare before={{ ...sale, customer: sale.customer?.name ?? null }} after={plan} />
       <CorrectionMoney moves={moneyMoves(plan, methodFixed)} />
       {!isOwner && plan.cashChange !== 0 && !methodFixed && (
         <p className="m-0 text-[13px] text-neutral-700">

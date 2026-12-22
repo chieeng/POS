@@ -37,7 +37,7 @@ const GROUPINGS: { key: Grouping; label: string }[] = [
   { key: 'week', label: 'By week' },
   { key: 'month', label: 'By month' },
 ];
-const METHOD = { cash: 'Cash', gcash: 'GCash', maya: 'Maya' } as const;
+const METHOD = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', credit: 'Utang' } as const;
 const SHOWN = 10;
 
 const card = 'flex flex-col gap-[8px] rounded-[24px] bg-surface px-[18px] py-[16px]';

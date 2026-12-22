@@ -234,6 +234,9 @@ export interface DrawerVoid {
   /** Cash given back from the drawer, and GCash/Maya sent back by the Owner. */
   cash: number;
   ewallet: number;
+  /** Taken off what this customer owes; no money moved. */
+  credit: number;
+  customer: string | null;
   refundReference: string | null;
   at: Date;
   by: string;
@@ -249,7 +252,7 @@ export interface DrawerReturn {
   by: string;
   reason: string;
   refund: number;
-  method: 'cash' | 'gcash' | 'maya';
+  method: 'cash' | 'gcash' | 'maya' | 'credit';
   cashRefund: number | null;
   refundReference: string | null;
   defective: boolean;
@@ -278,6 +281,21 @@ export interface DrawerCorrection {
   cash: number;
   ewallet: { method: 'gcash' | 'maya'; amount: number; reference: string | null }[];
   items: { name: string; unit: string; from: number; to: number }[];
+  /** What customers owe changed by this much; nothing here without a utang part. */
+  credit?: number;
+  customerBefore?: string | null;
+  customerAfter?: string | null;
+}
+
+/** CRED-03: a payment on a customer's utang, on this drawer's day. */
+export interface UtangPayment {
+  id: string;
+  at: Date;
+  customer: string;
+  method: 'cash' | 'gcash' | 'maya';
+  amount: number;
+  reference: string | null;
+  by: string;
 }
 
 /** SHIFT-04: one drawer's sales, summed on the server (the Owner only). */
@@ -298,7 +316,10 @@ export interface DrawerSales {
   voids: DrawerVoid[];
   returns: DrawerReturn[];
   /** Cash is what went into the drawer; a split sale counts under each of its methods. */
-  methods: { method: 'cash' | 'gcash' | 'maya'; count: number; amount: number }[];
+  methods: { method: 'cash' | 'gcash' | 'maya' | 'credit'; count: number; amount: number }[];
+  /** Utang payments: the cash is in this drawer, GCash and Maya are not (CRED-03). */
+  utangCash: number;
+  utangPayments: UtangPayment[];
   salespeople: { name: string; count: number; total: number }[];
   flaggedCount: number;
   /** The first 200 flagged sales, oldest first. */
@@ -334,6 +355,9 @@ const toDrawerSales = (row: Row): DrawerSales => ({
       from: Number(i.from ?? 0),
       to: Number(i.to ?? 0),
     })),
+    credit: Number(c.credit ?? 0),
+    customerBefore: text(c.customerBefore),
+    customerAfter: text(c.customerAfter),
   })),
   voids: ((row.voids ?? []) as Row[]).map((v) => ({
     id: String(v.id),
@@ -342,6 +366,8 @@ const toDrawerSales = (row: Row): DrawerSales => ({
     total: Number(v.total ?? 0),
     cash: Number(v.cash ?? 0),
     ewallet: Number(v.ewallet ?? 0),
+    credit: Number(v.credit ?? 0),
+    customer: text(v.customer),
     refundReference: text(v.refundReference),
     at: new Date(String(v.at)),
     by: String(v.by ?? ''),
@@ -372,6 +398,16 @@ const toDrawerSales = (row: Row): DrawerSales => ({
     method: m.method as DrawerSales['methods'][number]['method'],
     count: Number(m.count ?? 0),
     amount: Number(m.amount ?? 0),
+  })),
+  utangCash: Number(((row.utangPaid ?? {}) as Row).cash ?? 0),
+  utangPayments: ((((row.utangPaid ?? {}) as Row).list as Row[] | undefined) ?? []).map((p) => ({
+    id: String(p.id),
+    at: new Date(String(p.at)),
+    customer: String(p.customer ?? ''),
+    method: p.method as UtangPayment['method'],
+    amount: Number(p.amount ?? 0),
+    reference: text(p.reference),
+    by: String(p.by ?? ''),
   })),
   salespeople: ((row.salespeople ?? []) as Row[]).map((p) => ({
     name: String(p.name ?? ''),
@@ -420,14 +456,22 @@ export const correctionWords = (fix: DrawerCorrection) => ({
         (each) =>
           `${signedPeso(each.amount)} ${METHOD_NAMES[each.method]}${each.reference ? `, ref ${each.reference}` : ''}`,
       ),
+      fix.customerBefore && fix.customerAfter && fix.customerBefore !== fix.customerAfter
+        ? `utang moved from ${fix.customerBefore} to ${fix.customerAfter}`
+        : null,
+      fix.credit
+        ? `${signedPeso(fix.credit)} utang${!fix.customerBefore || !fix.customerAfter || fix.customerBefore === fix.customerAfter ? ` (${fix.customerAfter ?? fix.customerBefore ?? ''})` : ''}`
+        : null,
     ]
       .filter(Boolean)
       .join(' · ') || 'No money moved',
 });
 
 /** The amount paid by one method, 0 when none. */
-export const paidBy = (sales: DrawerSales | null, method: 'cash' | 'gcash' | 'maya') =>
-  sales?.methods.find((m) => m.method === method)?.amount ?? 0;
+export const paidBy = (
+  sales: DrawerSales | null,
+  method: DrawerSales['methods'][number]['method'],
+) => sales?.methods.find((m) => m.method === method)?.amount ?? 0;
 
 /**
  * One drawer's sales summary, loaded again whenever one of its sales arrives or changes (a sale
@@ -449,8 +493,8 @@ export function useDrawerSales(sessionId: string | undefined) {
 }
 
 /**
- * Opening + cash sales + cash in − cash out − cash refunds ± corrections: what the drawer should hold, as the
- * server works it out (utang payments join later).
+ * Opening + cash sales + utang paid in cash + cash in − cash out − cash refunds ± corrections:
+ * what the drawer should hold, as the server works it out.
  */
 export function expectedFrom(
   record: DrawerRecord,
@@ -458,6 +502,7 @@ export function expectedFrom(
   cashSales = 0,
   cashRefunds = 0,
   cashCorrections = 0,
+  utangCash = 0,
 ) {
   const cashIn = entries.filter((e) => e.type === 'cash_in').reduce((s, e) => s + e.amount, 0);
   const cashOut = entries.filter((e) => e.type === 'cash_out').reduce((s, e) => s + e.amount, 0);
@@ -467,7 +512,8 @@ export function expectedFrom(
     cashSales,
     cashRefunds,
     cashCorrections,
-    expected: record.openingCash + cashSales + cashIn - cashOut - cashRefunds + cashCorrections,
+    expected:
+      record.openingCash + cashSales + utangCash + cashIn - cashOut - cashRefunds + cashCorrections,
   };
 }
 
@@ -523,7 +569,7 @@ export function countsText(counts: Readonly<Record<string, number>>): string {
   return parts.length > 0 ? parts.join(', ') : 'nothing';
 }
 
-const METHOD_NAMES = { cash: 'cash', gcash: 'GCash', maya: 'Maya' } as const;
+const METHOD_NAMES = { cash: 'cash', gcash: 'GCash', maya: 'Maya', credit: 'utang' } as const;
 
 /** "Chips Classic × 2 damaged, Rice × 1.25 kg back to stock". */
 export const returnItemsText = (items: DrawerReturn['items']) =>
@@ -538,7 +584,9 @@ export const returnItemsText = (items: DrawerReturn['items']) =>
 export const refundWords = (ret: DrawerReturn) =>
   ret.method === 'cash'
     ? `${formatPeso(ret.cashRefund ?? ret.refund)} cash from the drawer${ret.cashRefund !== null && ret.cashRefund !== ret.refund ? ` (${formatPeso(ret.refund)} rounded)` : ''}`
-    : `${formatPeso(ret.refund)} ${METHOD_NAMES[ret.method]}${ret.refundReference ? `, ref ${ret.refundReference}` : ''}`;
+    : ret.method === 'credit'
+      ? `${formatPeso(ret.refund)} off the utang`
+      : `${formatPeso(ret.refund)} ${METHOD_NAMES[ret.method]}${ret.refundReference ? `, ref ${ret.refundReference}` : ''}`;
 
 /** POS-10: damaged items written off, at their cost when sold. */
 export function damagedItems(sales: DrawerSales | null) {
@@ -714,6 +762,7 @@ export function drawerSummary(
       paidBy(sales, 'cash'),
       sales?.cashRefunds ?? 0,
       sales?.cashCorrections ?? 0,
+      sales?.utangCash ?? 0,
     ).expected;
   const counted = record.status === 'closed' ? record.countedCash : null;
   const overShort = record.status === 'closed' ? record.overShort : null;
@@ -753,6 +802,24 @@ export function drawerSummary(
               },
             ]
           : []),
+        ...(paidBy(sales, 'credit') > 0
+          ? [
+              {
+                type: 'Utang',
+                note: 'Owed by customers, not in the drawer',
+                amount: paidBy(sales, 'credit'),
+              },
+            ]
+          : []),
+        ...sales.utangPayments.map((payment) => ({
+          type: `Utang paid by ${payment.customer}`,
+          note: noteOf(
+            payment.method === 'cash' ? 'cash, into the drawer' : METHOD_NAMES[payment.method],
+            payment.reference && `ref ${payment.reference}`,
+            `taken by ${payment.by}`,
+          ),
+          amount: payment.amount,
+        })),
         ...sales.salespeople.map((person) => ({
           type: `Sold by ${person.name}`,
           note: `${person.count} ${person.count === 1 ? 'sale' : 'sales'}`,
@@ -771,6 +838,9 @@ export function drawerSummary(
             sale.cash > 0 ? `${formatPeso(sale.cash)} cash back` : null,
             sale.ewallet > 0
               ? `${formatPeso(sale.ewallet)} GCash/Maya sent back${sale.refundReference ? `, ref ${sale.refundReference}` : ''}`
+              : null,
+            sale.credit > 0
+              ? `${formatPeso(sale.credit)} off what ${sale.customer ?? 'the customer'} owes`
               : null,
             `Reason: ${sale.reason}`,
             'already left out of the sales above',
