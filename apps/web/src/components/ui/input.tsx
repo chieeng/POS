@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { DateInput } from './date-input';
 
 const inputVariants = cva(
   [
@@ -27,9 +28,13 @@ export interface InputProps
     VariantProps<typeof inputVariants> {}
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type = 'text', size, ...props }, ref) => (
-    <input ref={ref} type={type} className={cn(inputVariants({ size }), className)} {...props} />
-  ),
+  ({ className, type = 'text', size, ...props }, ref) =>
+    // A date box says "Dec 21", not the phone's "12/21/2026" (QA, Dec 21).
+    type === 'date' ? (
+      <DateInput ref={ref} className={cn(inputVariants({ size }), className)} {...props} />
+    ) : (
+      <input ref={ref} type={type} className={cn(inputVariants({ size }), className)} {...props} />
+    ),
 );
 Input.displayName = 'Input';
 

@@ -38,6 +38,7 @@ import {
 import { download } from '@/features/catalog/export';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
+import { DateInput } from '@/components/ui/date-input';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { describeDrawerError } from './data';
 import { shortDay, timeLabel } from './format';
@@ -113,8 +114,7 @@ export function DrawerReportPage() {
       >
         {/* On a phone the day and CSV take their own row, so the title isn't squeezed. */}
         <div className="flex w-full items-center gap-[10px] sm:w-auto">
-          <input
-            type="date"
+          <DateInput
             aria-label="Day"
             value={day}
             max={today}

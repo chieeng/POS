@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useUsers } from '@/features/users/data';
@@ -332,8 +333,7 @@ function OwnerFilters({
   // Round 3, set 6: the day and the person on one line.
   return (
     <div className="grid grid-cols-2 gap-[8px]">
-      <input
-        type="date"
+      <DateInput
         aria-label="Day"
         value={day}
         max={today}
