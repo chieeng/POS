@@ -14,6 +14,7 @@ import {
   useMyPayslips,
   usePayslipDoc,
   type PayslipDoc,
+  WITH_YEAR,
 } from './data';
 import { payslipImage, shareOrDownload } from './payslipImage';
 
@@ -169,7 +170,7 @@ function PayslipDocument({
       <section className={card} aria-label={`Payslip of ${slip.userName}`}>
         {storeName && <p className="text-[13px] text-neutral-700">{storeName} · Payslip</p>}
         <p className="font-heading text-[22px]">{slip.userName}</p>
-        <p className="text-[14px]">{periodText(slip.periodStart, slip.periodEnd)}</p>
+        <p className="text-[14px]">{periodText(slip.periodStart, slip.periodEnd, WITH_YEAR)}</p>
         <ul className="flex flex-col gap-[6px] border-y border-divider py-[10px] text-[14px]">
           {payslipRows(slip).map((row) => (
             <li key={`${row.label}${row.amount}`} className="flex gap-[10px]">
@@ -184,7 +185,7 @@ function PayslipDocument({
             {netText(slip.net)}
           </p>
         </div>
-        <p className="text-[13px] text-neutral-700">{paidText(slip)}</p>
+        <p className="text-[13px] text-neutral-700">{paidText(slip, WITH_YEAR)}</p>
       </section>
       <div className="flex flex-col gap-[8px] print:hidden">
         <Button size="lg" disabled={busy} onClick={() => void share()}>

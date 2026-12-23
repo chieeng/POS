@@ -109,9 +109,9 @@ Owner home was left out (it needs new data): after the release
 
 **Feature PRs brought up to today's `dev` (Dec 22-23, 2026), each switched OFF:** held sales
 (#210), physical count (#214), sale corrections (#219), utang (#220), payroll part 1 (#194) and
-utang money given back (#243, Ritchie's decisions of Dec 23, SRS CRED-03) and payroll part 2, the
-pay run (#195), are merged. Payroll part 3, finalize and reopen (#197, migration
-`20261219000700`), is ready; then #199 and #202, one at a time, each merged by Hand-off with
+utang money given back (#243, Ritchie's decisions of Dec 23, SRS CRED-03), payroll part 2, the
+pay run (#195), and part 3, finalize and reopen (#197), are merged. Payroll part 4, mark paid and
+payslips (#199, migration `20261219000800`), is ready; then #202, each merged by Hand-off with
 Ritchie's OK. Two small utang wording fixes from the #243 test
 wait for a later PR (the "left of the limit" line while the store owes, and the void sheet's
 "Off what … owes" amount).

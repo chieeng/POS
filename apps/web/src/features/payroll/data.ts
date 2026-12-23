@@ -181,7 +181,13 @@ export function describePayrollError(error: unknown): string {
 }
 
 /** A yyyy-mm-dd day as "Dec 3", with the year only when it isn't this year. */
-export const dayText = (day: string) => shortDate(day);
+export const dayText = (day: string, today = new Date()) => shortDate(day, today);
+
+/**
+ * A "today" in another year, so dates always carry their year: for the payslip page, image and
+ * PDF, which are kept and shared outside the app.
+ */
+export const WITH_YEAR = new Date('1970-01-01T12:00:00+08:00');
 
 // ---- Pay runs (part 2: PAY-01, PAY-02) ------------------------------------------------------------
 
@@ -509,10 +515,13 @@ export const undoPayslipPaid = (payslipId: string, reason: string) =>
   call('undo_payslip_paid', { p_payslip: payslipId, p_reason: reason });
 
 /** "Paid Dec 16, 2026 · GCash · GC-123", "Not paid yet". */
-export function paidText(slip: Pick<Payslip, 'paidOn' | 'paidMethod' | 'paidReference'>): string {
+export function paidText(
+  slip: Pick<Payslip, 'paidOn' | 'paidMethod' | 'paidReference'>,
+  today = new Date(),
+): string {
   if (!slip.paidOn || !slip.paidMethod) return 'Not paid yet';
   return [
-    `Paid ${dayText(slip.paidOn)}`,
+    `Paid ${dayText(slip.paidOn, today)}`,
     slip.paidMethod === 'gcash' ? 'GCash' : 'Cash',
     slip.paidReference,
   ]

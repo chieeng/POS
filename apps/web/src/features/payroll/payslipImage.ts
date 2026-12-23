@@ -1,4 +1,4 @@
-import { netText, paidText, payslipRows, periodText, type PayslipDoc } from './data';
+import { netText, paidText, payslipRows, periodText, type PayslipDoc, WITH_YEAR } from './data';
 
 const WIDTH = 720;
 const PAD = 40;
@@ -40,7 +40,7 @@ export async function payslipImage(doc: PayslipDoc, storeName: string): Promise<
   y += LINE;
   left(doc.userName, 'bold 32px sans-serif');
   y += LINE;
-  left(periodText(doc.periodStart, doc.periodEnd), '24px sans-serif');
+  left(periodText(doc.periodStart, doc.periodEnd, WITH_YEAR), '24px sans-serif');
   y += LINE;
   rule();
   for (const row of rows) {
@@ -56,7 +56,7 @@ export async function payslipImage(doc: PayslipDoc, storeName: string): Promise<
   left('Net pay', 'bold 30px sans-serif');
   right(netText(doc.net), 'bold 34px sans-serif');
   y += LINE * 1.5;
-  left(paidText(doc), '22px sans-serif');
+  left(paidText(doc, WITH_YEAR), '22px sans-serif');
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }

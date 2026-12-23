@@ -8,6 +8,9 @@ import { paidText, payslipRows, type Payslip } from './data';
 import { PayRunPage } from './PayRuns';
 import { MyPayslipsPage, PayslipPage } from './Payslips';
 
+const thisYear = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 4);
+const in26 = (text: string) => (thisYear === '2026' ? text : `${text}, 2026`);
+
 const db = vi.hoisted(() => ({
   rpc: vi.fn(),
   runs: [] as Record<string, unknown>[],
@@ -187,10 +190,10 @@ describe('helpers (PAY-07, PAY-08)', () => {
   it('says how it was paid', () => {
     expect(paidText({ paidOn: null, paidMethod: null, paidReference: null })).toBe('Not paid yet');
     expect(paidText({ paidOn: '2026-10-16', paidMethod: 'gcash', paidReference: 'GC-123' })).toBe(
-      'Paid Oct 16, 2026 · GCash · GC-123',
+      `Paid ${in26('Oct 16')} · GCash · GC-123`,
     );
     expect(paidText({ paidOn: '2026-10-16', paidMethod: 'cash', paidReference: null })).toBe(
-      'Paid Oct 16, 2026 · Cash',
+      `Paid ${in26('Oct 16')} · Cash`,
     );
   });
 });
@@ -212,6 +215,8 @@ describe('marking paid on a finalized run (PAY-07)', () => {
     );
     await user.click(within(slip).getByRole('button', { name: 'Mark paid' }));
     const dialog = screen.getByRole('dialog');
+    const buttons = within(dialog).getAllByRole('button', { name: /^(Mark paid|Cancel)$/ });
+    expect(buttons.map((b) => b.textContent)).toEqual(['Mark paid', 'Cancel']);
     await user.click(within(dialog).getByRole('radio', { name: 'GCash' }));
     await user.click(within(dialog).getByRole('button', { name: 'Mark paid' }));
     expect(within(dialog).getByText('Type the GCash reference.')).toBeInTheDocument();
@@ -224,7 +229,9 @@ describe('marking paid on a finalized run (PAY-07)', () => {
       p_reference: 'GC-123',
       p_device_tag: expect.any(String),
     });
-    expect(await screen.findByText("Test Two's payslip is marked paid.")).toBeInTheDocument();
+    expect(
+      await screen.findByText('Test Two’s payslip is marked paid: ₱1,350.00.'),
+    ).toBeInTheDocument();
   });
 
   it('undoes a paid mark only with a reason', async () => {
@@ -233,7 +240,7 @@ describe('marking paid on a finalized run (PAY-07)', () => {
     render(shell('/payroll/runs/r1'));
     expect(await screen.findByText(/Paid: 1 of 1\./)).toBeInTheDocument();
     const slip = screen.getByRole('listitem', { name: 'Test Two, net ₱1,350.00' });
-    expect(within(slip).getByText('Paid Oct 16, 2026 · Cash')).toBeInTheDocument();
+    expect(within(slip).getByText(`Paid ${in26('Oct 16')} · Cash`)).toBeInTheDocument();
     await user.click(within(slip).getByRole('button', { name: 'Undo paid' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Undo paid' }));
@@ -254,6 +261,7 @@ describe('the payslip (PAY-08)', () => {
     render(shell('/payslips/s1'));
     const doc = await screen.findByRole('region', { name: 'Payslip of Test Two' });
     expect(within(doc).getByText('Main store · Payslip')).toBeInTheDocument();
+    // Kept and shared outside the app, so its dates always carry the year.
     expect(within(doc).getByText('Oct 1 – 15, 2026')).toBeInTheDocument();
     expect(within(doc).getByText('3 whole days × ₱500.00')).toBeInTheDocument();
     expect(within(doc).getByText('+₱100.00')).toBeInTheDocument();
@@ -301,8 +309,8 @@ describe('the payslip (PAY-08)', () => {
       '/payslips/s9',
       '/payslips/s1',
     ]);
-    expect(within(links[0]!).getByText('Nov 1 – 15, 2026')).toBeInTheDocument();
-    expect(within(links[0]!).getByText('Paid Nov 16, 2026 · Cash')).toBeInTheDocument();
+    expect(within(links[0]!).getByText(in26('Nov 1 – 15'))).toBeInTheDocument();
+    expect(within(links[0]!).getByText(`Paid ${in26('Nov 16')} · Cash`)).toBeInTheDocument();
     expect(within(links[1]!).getByText('Not paid yet')).toBeInTheDocument();
   });
 
