@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ import {
   usePayRates,
   type CashAdvance,
 } from './data';
+import { PayRunsCard } from './PayRuns';
 
 const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
 const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
@@ -65,6 +67,14 @@ function PayrollOn() {
   const advances = useCashAdvances(branchId, version);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // The result line brought from a pay run (a deleted draft).
+  const location = useLocation();
+  const brought = (location.state as { done?: string } | null)?.done ?? null;
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  if (brought && shownFor !== location.key) {
+    setShownFor(location.key);
+    setDone(brought);
+  }
   // The sheet can't be closed while saving.
   const [busy, setBusy] = useState(false);
   const close = () => setEditing(null);
@@ -103,6 +113,8 @@ function PayrollOn() {
         <PageNotice variant="danger">Could not load payroll. Check the connection.</PageNotice>
       )}
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
+
+      <PayRunsCard />
 
       <section className={card} aria-labelledby="rates-heading">
         <h2 id="rates-heading" className={heading}>
