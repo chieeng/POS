@@ -24,6 +24,10 @@ export interface CashAdvance {
   createdAt: Date | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
+  /** What finalized payslips took off it (PAY-06); a draft's vale lines don't count yet. */
+  taken: number;
+  /** amount − taken, never below zero. 0: paid back. */
+  left: number;
 }
 
 type Row = Record<string, unknown>;
@@ -40,17 +44,34 @@ const toRate = (row: Row): PayRate => ({
   updatedAt: toDate(row.updated_at),
 });
 
-const toAdvance = (row: Row): CashAdvance => ({
-  id: String(row.id ?? ''),
-  userId: String(row.user_id ?? ''),
-  amount: Number(row.amount ?? 0),
-  perRun: row.per_run === null || row.per_run === undefined ? null : Number(row.per_run),
-  givenOn: String(row.given_on ?? ''),
-  note: String(row.note ?? ''),
-  createdAt: toDate(row.created_at),
-  cancelledAt: toDate(row.cancelled_at),
-  cancelReason: typeof row.cancel_reason === 'string' ? row.cancel_reason : null,
-});
+/** The sum of an advance's vale lines on finalized payslips, from the embedded lines. */
+const takenOff = (lines: unknown): number => {
+  if (!Array.isArray(lines)) return 0;
+  const cents = lines.reduce((sum: number, line: Row) => {
+    const slip = line.payslips as Row | null | undefined;
+    const run = slip?.payroll_runs as Row | null | undefined;
+    return run?.status === 'finalized' ? sum + Math.round(Number(line.amount ?? 0) * 100) : sum;
+  }, 0);
+  return cents / 100;
+};
+
+const toAdvance = (row: Row): CashAdvance => {
+  const amount = Number(row.amount ?? 0);
+  const taken = takenOff(row.payslip_lines);
+  return {
+    id: String(row.id ?? ''),
+    userId: String(row.user_id ?? ''),
+    amount,
+    perRun: row.per_run === null || row.per_run === undefined ? null : Number(row.per_run),
+    givenOn: String(row.given_on ?? ''),
+    note: String(row.note ?? ''),
+    createdAt: toDate(row.created_at),
+    cancelledAt: toDate(row.cancelled_at),
+    cancelReason: typeof row.cancel_reason === 'string' ? row.cancel_reason : null,
+    taken,
+    left: Math.max(0, Math.round((amount - taken) * 100) / 100),
+  };
+};
 
 // Loaded when the page opens and again after each change made here (`version`); no Realtime
 // subscription, as only the Owner changes these, from this page.
@@ -79,7 +100,7 @@ export function useCashAdvances(branchId: string, version: number) {
       supabase
         .from('cash_advances')
         .select(
-          'id, user_id, amount, per_run, given_on, note, created_at, cancelled_at, cancel_reason',
+          'id, user_id, amount, per_run, given_on, note, created_at, cancelled_at, cancel_reason, payslip_lines (amount, payslips (payroll_runs (status)))',
         )
         .eq('branch_id', branchId)
         .order('given_on', { ascending: false })

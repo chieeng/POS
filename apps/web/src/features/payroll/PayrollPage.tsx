@@ -94,7 +94,8 @@ function PayrollOn() {
     () => new Map(rates.data.map((rate) => [rate.userId, rate.dailyRate])),
     [rates.data],
   );
-  const open = advances.data.filter((advance) => !advance.cancelledAt);
+  const open = advances.data.filter((advance) => !advance.cancelledAt && advance.left > 0);
+  const paidBack = advances.data.filter((advance) => !advance.cancelledAt && advance.left <= 0);
   const cancelled = advances.data.filter((advance) => advance.cancelledAt);
 
   const saved = (message: string) => {
@@ -201,23 +202,44 @@ function PayrollOn() {
                         : `${formatPeso(advance.perRun)} each pay run`}
                     </p>
                     <p className="text-[13px] break-words text-neutral-700">{advance.note}</p>
+                    {advance.taken > 0 && (
+                      <p className="text-[13px] font-semibold">{formatPeso(advance.left)} left</p>
+                    )}
                   </div>
-                  <Button
-                    variant="quiet"
-                    size="touch"
-                    className="text-danger-fg"
-                    aria-label={`Cancel ${name}'s advance of ${formatPeso(advance.amount)}`}
-                    onClick={() => {
-                      setDone(null);
-                      setEditing({ kind: 'cancel', advance, name });
-                    }}
-                  >
-                    Cancel
-                  </Button>
+                  {/* Once a finalized payslip took some off, it can't be cancelled (the server refuses too). */}
+                  {advance.taken === 0 && (
+                    <Button
+                      variant="quiet"
+                      size="touch"
+                      className="text-danger-fg"
+                      aria-label={`Cancel ${name}'s advance of ${formatPeso(advance.amount)}`}
+                      onClick={() => {
+                        setDone(null);
+                        setEditing({ kind: 'cancel', advance, name });
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  )}
                 </li>
               );
             })}
           </ul>
+        )}
+        {paidBack.length > 0 && (
+          <details>
+            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
+              Paid back ({paidBack.length})
+            </summary>
+            <ul className="flex flex-col gap-[8px]">
+              {paidBack.map((advance) => (
+                <li key={advance.id} className="text-[13px] text-neutral-700">
+                  {names.get(advance.userId) ?? 'Former staff'} · {formatPeso(advance.amount)} ·{' '}
+                  {dayText(advance.givenOn)} · {advance.note}
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {cancelled.length > 0 && (
           <details>

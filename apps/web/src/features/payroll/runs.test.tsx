@@ -430,6 +430,18 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     await user.click(
       within(slip).getByRole('button', { name: 'Remove Bonus · Christmas from Test Two' }),
     );
+    // A confirm first: "Keep it" takes nothing off.
+    let confirm = screen.getByRole('dialog');
+    expect(
+      within(confirm).getByText('Bonus · Christmas: +₱200.00 on Test Two’s payslip.'),
+    ).toBeInTheDocument();
+    await user.click(within(confirm).getByRole('button', { name: 'Keep it' }));
+    expect(db.rpc).not.toHaveBeenCalledWith('remove_payslip_line', expect.anything());
+    await user.click(
+      within(slip).getByRole('button', { name: 'Remove Bonus · Christmas from Test Two' }),
+    );
+    confirm = screen.getByRole('dialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Take it off' }));
     expect(db.rpc).toHaveBeenCalledWith('remove_payslip_line', {
       p_line: 'l9',
       p_device_tag: expect.any(String),

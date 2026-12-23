@@ -197,6 +197,54 @@ describe('cash advances (PAY-04)', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows what is left after a finalized pay run, and offers no Cancel then', async () => {
+    const taken = (amount: string, status: string) => ({
+      amount,
+      payslips: { payroll_runs: { status } },
+    });
+    db.advances = [
+      // ₱500 taken by a finalized run; a draft's ₱500 doesn't count yet.
+      {
+        ...db.advances[0],
+        payslip_lines: [taken('500.00', 'finalized'), taken('500.00', 'draft')],
+      },
+      // All of it taken: paid back.
+      {
+        ...db.advances[1],
+        id: 'a3',
+        note: 'Medicine',
+        cancelled_at: null,
+        cancel_reason: null,
+        payslip_lines: [taken('250.75', 'finalized')],
+      },
+      // Nothing taken yet: Cancel is offered.
+      {
+        ...db.advances[0],
+        id: 'a4',
+        user_id: 'five',
+        amount: '300.00',
+        per_run: null,
+        note: 'Fare',
+        payslip_lines: [],
+      },
+    ];
+    render(withBranch(true));
+    const section = await screen.findByRole('region', { name: 'Cash advances (vale)' });
+    const rent = within(section).getByText('Test Two · ₱1,000.00').closest('li')!;
+    expect(within(rent).getByText('₱500.00 left')).toBeInTheDocument();
+    expect(within(rent).queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
+    const fare = within(section).getByText('Test Special 5 · ₱300.00').closest('li')!;
+    expect(within(fare).queryByText(/left$/)).not.toBeInTheDocument();
+    expect(
+      within(fare).getByRole('button', { name: "Cancel Test Special 5's advance of ₱300.00" }),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText('Test Special 5 · ₱250.75')).not.toBeInTheDocument();
+    expect(within(section).getByText('Paid back (1)')).toBeInTheDocument();
+    expect(
+      within(section).getByText(/^Test Special 5 · ₱250\.75 · .* · Medicine$/),
+    ).toBeInTheDocument();
+  });
+
   it('records an advance split over pay runs', async () => {
     const user = userEvent.setup();
     render(withBranch(true));

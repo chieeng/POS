@@ -242,6 +242,7 @@ function PayRunView({ runId }: { runId: string }) {
   const [done, setDone] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'delete' | 'finalize' | 'reopen' | null>(null);
   const [lineFor, setLineFor] = useState<Payslip | null>(null);
+  const [removing, setRemoving] = useState<{ slip: Payslip; line: PayslipLine } | null>(null);
   const [lineBusy, setLineBusy] = useState(false);
   const [pendingFixes, setPendingFixes] = useState(0);
   const run = runs.data.find((r) => r.id === runId);
@@ -369,6 +370,7 @@ function PayRunView({ runId }: { runId: string }) {
   const removeLine = (slip: Payslip, line: PayslipLine) =>
     act(async () => {
       await removePayslipLine(line.id);
+      setRemoving(null);
       setVersion((v) => v + 1);
       return `${lineLabel(line)} taken off ${slip.userName}’s payslip.`;
     });
@@ -425,7 +427,7 @@ function PayRunView({ runId }: { runId: string }) {
             : 'Final: its attendance days and payslips are locked. Reopen it to change anything.'}
         </p>
         {notice && <Alert variant="warn">{notice}</Alert>}
-        {error && !sheet && <Alert variant="danger">{error}</Alert>}
+        {error && !sheet && !removing && <Alert variant="danger">{error}</Alert>}
       </section>
 
       {draft && warnings.length > 0 && (
@@ -457,7 +459,10 @@ function PayRunView({ runId }: { runId: string }) {
                 setError(null);
                 setLineFor(slip);
               }}
-              onRemove={(line) => void removeLine(slip, line)}
+              onRemove={(line) => {
+                setError(null);
+                setRemoving({ slip, line });
+              }}
             />
           ))}
         </ul>
@@ -550,6 +555,40 @@ function PayRunView({ runId }: { runId: string }) {
               onReopen={(reason) => void reopen(reason)}
               onCancel={() => setSheet(null)}
             />
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={removing !== null} onOpenChange={(open) => !open && !busy && setRemoving(null)}>
+        <SheetContent aria-describedby={undefined}>
+          {removing && (
+            <div className="flex flex-col gap-[14px]">
+              <SheetTitle>Take this line off?</SheetTitle>
+              <p className={grey}>
+                {lineLabel(removing.line)}: {removing.line.kind === 'addition' ? '+' : '−'}
+                {formatPeso(removing.line.amount)} on {removing.slip.userName}’s payslip.
+              </p>
+              {error && <Alert variant="danger">{error}</Alert>}
+              <Button
+                variant="danger"
+                size="lg"
+                className="w-full"
+                disabled={busy}
+                needsInternet
+                onClick={() => void removeLine(removing.slip, removing.line)}
+              >
+                {busy ? 'Taking it off…' : 'Take it off'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                className="w-full"
+                disabled={busy}
+                onClick={() => setRemoving(null)}
+              >
+                Keep it
+              </Button>
+            </div>
           )}
         </SheetContent>
       </Sheet>
