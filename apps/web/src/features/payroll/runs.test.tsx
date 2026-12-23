@@ -383,7 +383,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     await user.click(screen.getByRole('button', { name: 'Finalize' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Finalize' }));
     expect(
-      await screen.findByText('Pay run finalized. Its days and payslips are locked.'),
+      await screen.findByText(/pay run is final\. Its days and payslips are locked\./),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add or deduct' })).not.toBeInTheDocument();
@@ -434,6 +434,9 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
       p_line: 'l9',
       p_device_tag: expect.any(String),
     });
+    expect(
+      await screen.findByText('Bonus · Christmas taken off Test Two’s payslip.'),
+    ).toBeInTheDocument();
 
     await user.click(within(slip).getByRole('button', { name: 'Add or deduct' }));
     const dialog = screen.getByRole('dialog');
@@ -452,7 +455,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
       p_note: 'Drawer short Dec 2',
       p_device_tag: expect.any(String),
     });
-    expect(await screen.findByText("Deducted ₱120.25 from Test Two's pay.")).toBeInTheDocument();
+    expect(await screen.findByText('Deducted ₱120.25 from Test Two’s pay.')).toBeInTheDocument();
   });
 
   it('reopens a finalized run only with a reason', async () => {
@@ -464,6 +467,8 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reopen' }));
     const dialog = screen.getByRole('dialog');
+    const buttons = within(dialog).getAllByRole('button', { name: /^(Reopen|Cancel)$/ });
+    expect(buttons.map((b) => b.textContent)).toEqual(['Reopen', 'Cancel']);
     await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
     expect(within(dialog).getByText('Give a reason.')).toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalledWith('reopen_payroll_run', expect.anything());
@@ -474,6 +479,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
       p_reason: 'Wrong bonus',
       p_device_tag: expect.any(String),
     });
+    expect(await screen.findByText(/pay run is a draft again\./)).toBeInTheDocument();
   });
 
   it('says plainly why finalizing was refused', async () => {

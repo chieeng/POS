@@ -403,12 +403,7 @@ function PayRunView({ runId }: { runId: string }) {
             >
               {busy && !sheet ? 'Working it out…' : 'Recalculate'}
             </Button>
-            <Button
-              variant="danger"
-              size="md"
-              disabled={busy}
-              onClick={() => openSheet('delete')}
-            >
+            <Button variant="danger" size="md" disabled={busy} onClick={() => openSheet('delete')}>
               Delete draft
             </Button>
           </div>
