@@ -24,6 +24,10 @@ export interface CashAdvance {
   createdAt: Date | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
+  /** What finalized payslips took off it (PAY-06); a draft's vale lines don't count yet. */
+  taken: number;
+  /** amount − taken, never below zero. 0: paid back. */
+  left: number;
 }
 
 type Row = Record<string, unknown>;
@@ -40,17 +44,34 @@ const toRate = (row: Row): PayRate => ({
   updatedAt: toDate(row.updated_at),
 });
 
-const toAdvance = (row: Row): CashAdvance => ({
-  id: String(row.id ?? ''),
-  userId: String(row.user_id ?? ''),
-  amount: Number(row.amount ?? 0),
-  perRun: row.per_run === null || row.per_run === undefined ? null : Number(row.per_run),
-  givenOn: String(row.given_on ?? ''),
-  note: String(row.note ?? ''),
-  createdAt: toDate(row.created_at),
-  cancelledAt: toDate(row.cancelled_at),
-  cancelReason: typeof row.cancel_reason === 'string' ? row.cancel_reason : null,
-});
+/** The sum of an advance's vale lines on finalized payslips, from the embedded lines. */
+const takenOff = (lines: unknown): number => {
+  if (!Array.isArray(lines)) return 0;
+  const cents = lines.reduce((sum: number, line: Row) => {
+    const slip = line.payslips as Row | null | undefined;
+    const run = slip?.payroll_runs as Row | null | undefined;
+    return run?.status === 'finalized' ? sum + Math.round(Number(line.amount ?? 0) * 100) : sum;
+  }, 0);
+  return cents / 100;
+};
+
+const toAdvance = (row: Row): CashAdvance => {
+  const amount = Number(row.amount ?? 0);
+  const taken = takenOff(row.payslip_lines);
+  return {
+    id: String(row.id ?? ''),
+    userId: String(row.user_id ?? ''),
+    amount,
+    perRun: row.per_run === null || row.per_run === undefined ? null : Number(row.per_run),
+    givenOn: String(row.given_on ?? ''),
+    note: String(row.note ?? ''),
+    createdAt: toDate(row.created_at),
+    cancelledAt: toDate(row.cancelled_at),
+    cancelReason: typeof row.cancel_reason === 'string' ? row.cancel_reason : null,
+    taken,
+    left: Math.max(0, Math.round((amount - taken) * 100) / 100),
+  };
+};
 
 // Loaded when the page opens and again after each change made here (`version`); no Realtime
 // subscription, as only the Owner changes these, from this page.
@@ -79,7 +100,7 @@ export function useCashAdvances(branchId: string, version: number) {
       supabase
         .from('cash_advances')
         .select(
-          'id, user_id, amount, per_run, given_on, note, created_at, cancelled_at, cancel_reason',
+          'id, user_id, amount, per_run, given_on, note, created_at, cancelled_at, cancel_reason, payslip_lines (amount, payslips (payroll_runs (status)))',
         )
         .eq('branch_id', branchId)
         .order('given_on', { ascending: false })
@@ -134,6 +155,18 @@ export function describePayrollError(error: unknown): string {
       return 'This pay run is finalized and can’t be changed here.';
     case 'already_deducted':
       return 'Part of this advance was already taken off a finalized payslip, so it can’t be cancelled.';
+    case 'advance_line':
+      return 'A vale line comes from the cash advance. Cancel the advance on the Payroll page instead.';
+    case 'period_not_over':
+      return 'The last day of this pay run is today or later. Finalize it from tomorrow.';
+    case 'open_days':
+      return 'Someone has a day with no time out in this pay run. Fix the day in Attendance, then finalize.';
+    case 'pending_fixes':
+      return 'An attendance fix is still waiting in Approvals for a day in this pay run. Decide it first.';
+    case 'missing_rate':
+      return 'Someone who worked has no daily rate. Set it on the Payroll page, then recalculate.';
+    case 'not_finalized':
+      return 'This pay run is not finalized.';
     default:
       return 'Could not save. Check the connection and try again.';
   }
@@ -321,3 +354,80 @@ export function daysText(slip: Pick<Payslip, 'wholeDays' | 'halfDays'>): string 
 /** A net that may be below zero: "−₱500.00" (PAY-05 warns about it). */
 export const netText = (amount: number) =>
   amount < 0 ? `−${formatPeso(-amount)}` : formatPeso(amount);
+
+// ---- The Owner's lines, warnings, finalize and reopen (part 3: PAY-03, PAY-05, PAY-06) ---------------
+
+/** What the Owner may type: additions and deductions other than vale (it comes from the advances). */
+export const LINE_CATEGORIES = {
+  addition: [
+    { value: 'bonus', label: 'Bonus' },
+    { value: 'allowance', label: 'Allowance' },
+    { value: 'holiday', label: 'Holiday pay' },
+    { value: 'other', label: 'Other' },
+  ],
+  deduction: [
+    { value: 'shortage', label: 'Shortage' },
+    { value: 'other', label: 'Other' },
+  ],
+} as const;
+
+const CATEGORY_LABELS: Record<PayslipLine['category'], string> = {
+  bonus: 'Bonus',
+  allowance: 'Allowance',
+  holiday: 'Holiday pay',
+  advance: 'Vale',
+  shortage: 'Shortage',
+  other: 'Other',
+};
+
+export const lineLabel = (line: Pick<PayslipLine, 'category' | 'note'>) =>
+  `${CATEGORY_LABELS[line.category]}${line.note ? ` · ${line.note}` : ''}`;
+
+export const addPayslipLine = (line: {
+  payslipId: string;
+  kind: PayslipLine['kind'];
+  category: PayslipLine['category'];
+  amount: number;
+  note: string;
+}) =>
+  call('add_payslip_line', {
+    p_payslip: line.payslipId,
+    p_kind: line.kind,
+    p_category: line.category,
+    p_amount: line.amount,
+    p_note: line.note,
+  });
+
+export const removePayslipLine = (lineId: string) =>
+  call('remove_payslip_line', { p_line: lineId });
+
+/** PAY-05: attendance fix requests still waiting for a day in the run. */
+export async function payRunPendingFixes(runId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('payroll_pending_fixes', { p_run: runId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+/**
+ * PAY-06: finalize with the total the Owner was shown. 'changed': the server's numbers moved
+ * (a fixed day, a new rate or advance); nothing was finalized and the page shows the new ones.
+ */
+export async function finalizePayRun(
+  runId: string,
+  seenNet: number,
+): Promise<'finalized' | 'changed'> {
+  const { data, error } = await supabase.rpc('finalize_payroll_run', {
+    p_run: runId,
+    p_seen_net: Math.round(seenNet * 100) / 100,
+    p_device_tag: getDeviceTag(),
+  });
+  if (error) throw error;
+  return data === 'finalized' ? 'finalized' : 'changed';
+}
+
+export const reopenPayRun = (runId: string, reason: string) =>
+  call('reopen_payroll_run', { p_run: runId, p_reason: reason });
+
+/** The sum of the nets, to the centavo (no floating-point drift across many payslips). */
+export const runTotal = (slips: readonly Pick<Payslip, 'net'>[]) =>
+  slips.reduce((sum, slip) => sum + Math.round(slip.net * 100), 0) / 100;
