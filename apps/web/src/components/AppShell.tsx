@@ -1,5 +1,5 @@
 import { LogOut, Menu } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { RowArrow } from '@/components/ui/row-arrow';
 import { useApprovalRequests } from '@/features/approvals/data';
@@ -9,6 +9,7 @@ import { requestSignOut } from '@/features/outbox/signOut';
 import { useOutboxCounts } from '@/features/outbox/useOutboxCounts';
 import { KeepSellReady } from '@/features/sales/KeepSellReady';
 import { useBranch } from '@/features/store/data';
+import { rememberedStoreName, rememberStoreName } from './storeName';
 import { env } from '@/lib/supabase';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
@@ -147,9 +148,13 @@ function MoreSheet({
  * Security and server functions.
  */
 export function AppShell() {
-  // SYS-01: the name the Owner set; the build's name until the branch has loaded.
+  // SYS-01: the name the Owner set; offline, the last one this device saw; else the build's.
   const branch = useBranch().branch;
-  const storeName = branch?.name ?? env.storeName;
+  const storeName = branch?.name ?? rememberedStoreName() ?? env.storeName;
+  const loadedName = branch?.name;
+  useEffect(() => {
+    if (loadedName) rememberStoreName(loadedName);
+  }, [loadedName]);
   const user = useSession((s) => s.user);
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);

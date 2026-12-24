@@ -4,6 +4,23 @@ What each production release changes for the store, in plain words. The release 
 (`dev` to `main`) copies its section. How to release is in [GO-LIVE.md](GO-LIVE.md),
 "Release".
 
+## After v1.4.0 (not released; the owner picks the release)
+
+The new parts are built in and **switched OFF**; the Owner turns each one on in Settings > Features.
+
+- **Held sales:** put a sale aside on the phone and take it up again later.
+- **Physical count:** a blind count by the Owner or Special Sales; stock changes only when the
+  Owner approves it.
+- **Sale corrections:** staff ask the Owner to correct a sale entered wrong.
+- **Utang:** customers with a limit, selling on utang, payments, each customer's ledger, and how
+  old the balances are.
+- **Payroll:** daily rates, vale, pay runs worked out from attendance, finalizing, marking as paid
+  (a record only) and payslips. Staff see only their own finished payslips.
+
+Small fixes, not behind a switch: offline, the menu keeps the store's name; Approvals says when it
+needs the internet; a day with a fix request waiting says "Fix asked"; and the audit log says a
+drawer "was closed without a count".
+
 ## v1.4.0: selling, cash drawer, returns and attendance (Tue Dec 15, 2026)
 
 Production is on v1.3.0 (build steps 0 to 5: sign-in, users, settings, products, approvals,

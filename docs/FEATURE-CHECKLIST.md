@@ -12,7 +12,8 @@ done, and the store owner's answers from the demo.
   requirements (NFR, SEC) have no letter in the SRS; they are all treated as Must.
 - **Status:** **Tested** = built and tested by the owner (on staging or in production);
   **Not tested** = built, not tested by the owner yet; **Partly** = part of it is built;
-  **Not built**; **After go-live (step N)** = moved, with its build step.
+  **Not built**; **After go-live (step N)** = moved, with its build step. **Built, switched OFF** =
+  in `dev` behind its switch (Settings > Features), checked by the hand-off chat on a local copy.
 - **Where to test:** the screen and the user. Owner = the Owner account (2-step sign-in);
   Special = Test Special 5; Sales = Test Two. Every screen is tested on a phone first (the app
   is phone only since Nov 29, 2026).
@@ -44,22 +45,22 @@ done, and the store owner's answers from the demo.
 
 ## 3. Selling (POS)
 
-| ID     | Name                                         | P   | Status                      | Where to test                                                                       |
-| ------ | -------------------------------------------- | --- | --------------------------- | ----------------------------------------------------------------------------------- |
-| POS-01 | Find items by name, category, SKU            | M   | Tested                      | Sell; Sales                                                                         |
-| POS-02 | Change quantity, remove lines                | M   | Tested                      | Sell > cart; Sales                                                                  |
-| POS-03 | Preset discounts and package deals only      | M   | Tested                      | Sell > cart > Discount / Apply deal; Sales. Presets and deals: Settings; Owner      |
-| POS-04 | Cash, GCash, Maya, split; cash rounding      | M   | Partly                      | Sell > Pay; Sales. Credit (utang) is step 12                                        |
-| POS-05 | Hold a sale and resume it                    | S   | After go-live (step 15)     | -                                                                                   |
-| POS-06 | One-transaction sale                         | M   | Tested                      | Sell > Pay; Sales (stock and drawer move together)                                  |
-| POS-07 | On-screen slip                               | M   | Tested                      | After Pay; Sales ("This is not an official receipt")                                |
-| POS-08 | Receipt numbers without a central counter    | M   | Tested                      | Slip and Sales history; Sales                                                       |
-| POS-09 | Warn below zero stock, allow, flag           | M   | Tested                      | Sell an item with 0 stock; Sales; flag on the drawer report; Owner                  |
-| POS-10 | Void and return through approval             | M   | Tested                      | Sales history > a sale > Void / Return; Sales, then Approvals; Owner                |
-| POS-11 | Sale correction request                      | M   | After go-live (right after) | -                                                                                   |
-| POS-12 | Corrected sale linked to the new one         | M   | After go-live (right after) | -                                                                                   |
-| POS-13 | Duplicate GCash/Maya reference check         | M   | Tested                      | Sell > Pay > GCash with a used reference; Sales                                     |
-| POS-14 | Offline sale never refused for later changes | M   | Tested                      | Sell offline (Airplane mode), back online; Sales; flags on the drawer report; Owner |
+| ID     | Name                                         | P   | Status                     | Where to test                                                                                  |
+| ------ | -------------------------------------------- | --- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| POS-01 | Find items by name, category, SKU            | M   | Tested                     | Sell; Sales                                                                                    |
+| POS-02 | Change quantity, remove lines                | M   | Tested                     | Sell > cart; Sales                                                                             |
+| POS-03 | Preset discounts and package deals only      | M   | Tested                     | Sell > cart > Discount / Apply deal; Sales. Presets and deals: Settings; Owner                 |
+| POS-04 | Cash, GCash, Maya, split; cash rounding      | M   | Partly                     | Sell > Pay; Sales. Credit (utang) is step 12                                                   |
+| POS-05 | Hold a sale and resume it                    | S   | Built, switched OFF (#210) | Sell > Hold ("Held sales" switch); every role                                                  |
+| POS-06 | One-transaction sale                         | M   | Tested                     | Sell > Pay; Sales (stock and drawer move together)                                             |
+| POS-07 | On-screen slip                               | M   | Tested                     | After Pay; Sales ("This is not an official receipt")                                           |
+| POS-08 | Receipt numbers without a central counter    | M   | Tested                     | Slip and Sales history; Sales                                                                  |
+| POS-09 | Warn below zero stock, allow, flag           | M   | Tested                     | Sell an item with 0 stock; Sales; flag on the drawer report; Owner                             |
+| POS-10 | Void and return through approval             | M   | Tested                     | Sales history > a sale > Void / Return; Sales, then Approvals; Owner                           |
+| POS-11 | Sale correction request                      | M   | Built, switched OFF (#219) | Sales > a sale > Correct this sale ("Sale corrections" switch); the Owner decides in Approvals |
+| POS-12 | Corrected sale linked to the new one         | M   | Built, switched OFF (#219) | Sales > a corrected sale; Owner                                                                |
+| POS-13 | Duplicate GCash/Maya reference check         | M   | Tested                     | Sell > Pay > GCash with a used reference; Sales                                                |
+| POS-14 | Offline sale never refused for later changes | M   | Tested                     | Sell offline (Airplane mode), back online; Sales; flags on the drawer report; Owner            |
 
 ## 4. Cash drawer (SHIFT)
 
@@ -72,26 +73,26 @@ done, and the store owner's answers from the demo.
 
 ## 5. Stock (INV)
 
-| ID     | Name                                                                      | P   | Status                  | Where to test                                                                                            |
-| ------ | ------------------------------------------------------------------------- | --- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| INV-01 | Every quantity change is a movement                                       | M   | Tested                  | Products > a product > History; Owner                                                                    |
-| INV-02 | Stock-in                                                                  | M   | Tested                  | Stock-in > New; Special                                                                                  |
-| INV-03 | New product during stock-in                                               | M   | Tested                  | Stock-in > New > Add product; Special                                                                    |
-| INV-04 | Adjustments and stock-in corrections                                      | M   | Tested                  | Products > a product > Adjust; Special, then Approvals; Owner                                            |
-| INV-05 | Low-stock list                                                            | M   | Tested                  | Owner home card and Products filter; Owner                                                               |
-| INV-06 | Movement history with receipt numbers, reasons, damaged rows, date filter | M   | Not tested              | Products > a product > History; Owner and Special. Data (#139) and the History pop-up (#174, #176) built |
-| INV-07 | Physical count                                                            | S   | After go-live (step 15) | -                                                                                                        |
-| INV-08 | Weighted average cost on stock-in                                         | S   | Tested                  | Stock-in, then the products CSV (average cost); Owner                                                    |
+| ID     | Name                                                                      | P   | Status                     | Where to test                                                                                            |
+| ------ | ------------------------------------------------------------------------- | --- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| INV-01 | Every quantity change is a movement                                       | M   | Tested                     | Products > a product > History; Owner                                                                    |
+| INV-02 | Stock-in                                                                  | M   | Tested                     | Stock-in > New; Special                                                                                  |
+| INV-03 | New product during stock-in                                               | M   | Tested                     | Stock-in > New > Add product; Special                                                                    |
+| INV-04 | Adjustments and stock-in corrections                                      | M   | Tested                     | Products > a product > Adjust; Special, then Approvals; Owner                                            |
+| INV-05 | Low-stock list                                                            | M   | Tested                     | Owner home card and Products filter; Owner                                                               |
+| INV-06 | Movement history with receipt numbers, reasons, damaged rows, date filter | M   | Not tested                 | Products > a product > History; Owner and Special. Data (#139) and the History pop-up (#174, #176) built |
+| INV-07 | Physical count                                                            | S   | Built, switched OFF (#214) | Products > Physical count ("Physical count" switch); Owner and Special                                   |
+| INV-08 | Weighted average cost on stock-in                                         | S   | Tested                     | Stock-in, then the products CSV (average cost); Owner                                                    |
 
 ## 6. Customer credit, utang (CRED)
 
-| ID      | Name                         | P   | Status                  | Where to test |
-| ------- | ---------------------------- | --- | ----------------------- | ------------- |
-| CRED-01 | Credit customers             | M   | After go-live (step 12) | -             |
-| CRED-02 | Credit sale and credit limit | M   | After go-live (step 12) | -             |
-| CRED-03 | Utang payments               | M   | After go-live (step 12) | -             |
-| CRED-04 | Customer ledger              | M   | After go-live (step 12) | -             |
-| CRED-05 | Aging report                 | S   | After go-live (step 12) | -             |
+| ID      | Name                         | P   | Status                           | Where to test                                                        |
+| ------- | ---------------------------- | --- | -------------------------------- | -------------------------------------------------------------------- |
+| CRED-01 | Credit customers             | M   | Built, switched OFF (#220)       | Customers ("Utang (credit)" switch); every role, limits by the Owner |
+| CRED-02 | Credit sale and credit limit | M   | Built, switched OFF (#220)       | Sell > Pay > Utang; over the limit in Approvals                      |
+| CRED-03 | Utang payments               | M   | Built, switched OFF (#220, #243) | Customers > a customer > Record a payment                            |
+| CRED-04 | Customer ledger              | M   | Built, switched OFF (#220)       | Customers > a customer                                               |
+| CRED-05 | Aging report                 | S   | Built, switched OFF (#220)       | Customers, with CSV; Owner                                           |
 
 ## 7. Reports (REP)
 
@@ -146,17 +147,17 @@ done, and the store owner's answers from the demo.
 
 ## 11. Payroll (PAY)
 
-| ID     | Name                           | P   | Status                  | Where to test |
-| ------ | ------------------------------ | --- | ----------------------- | ------------- |
-| PAY-01 | Pick the pay period            | M   | After go-live (step 14) | -             |
-| PAY-02 | Draft payslips from attendance | M   | After go-live (step 14) | -             |
-| PAY-03 | Additions and deductions       | M   | After go-live (step 14) | -             |
-| PAY-04 | Cash advances (vale)           | S   | After go-live (step 14) | -             |
-| PAY-05 | Warnings before finalizing     | M   | After go-live (step 14) | -             |
-| PAY-06 | Finalize and lock              | M   | After go-live (step 14) | -             |
-| PAY-07 | Mark paid                      | M   | After go-live (step 14) | -             |
-| PAY-08 | Payslip                        | M   | After go-live (step 14) | -             |
-| PAY-09 | Payroll history and CSV        | M   | After go-live (step 14) | -             |
+| ID     | Name                           | P   | Status                                   | Where to test                                             |
+| ------ | ------------------------------ | --- | ---------------------------------------- | --------------------------------------------------------- |
+| PAY-01 | Pick the pay period            | M   | Built, switched OFF (#195)               | Payroll ("Payroll" switch); Owner                         |
+| PAY-02 | Draft payslips from attendance | M   | Built, switched OFF (#195)               | Payroll ("Payroll" switch); Owner                         |
+| PAY-03 | Additions and deductions       | M   | Built, switched OFF (#197)               | Payroll ("Payroll" switch); Owner                         |
+| PAY-04 | Cash advances (vale)           | S   | Built, switched OFF (#194, #195)         | Payroll ("Payroll" switch); Owner                         |
+| PAY-05 | Warnings before finalizing     | M   | Built, switched OFF (#197)               | Payroll ("Payroll" switch); Owner                         |
+| PAY-06 | Finalize and lock              | M   | Built, switched OFF (#197)               | Payroll ("Payroll" switch); Owner                         |
+| PAY-07 | Mark paid                      | M   | Built, switched OFF (#199)               | Payroll ("Payroll" switch); Owner                         |
+| PAY-08 | Payslip                        | M   | Built, switched OFF (#199)               | Payroll > a run > Open payslip; staff: More > My payslips |
+| PAY-09 | Payroll history and CSV        | M   | Built, waiting for the owner's OK (#202) | Payroll > Pay history; Owner                              |
 
 ## 12. Quality (NFR)
 
