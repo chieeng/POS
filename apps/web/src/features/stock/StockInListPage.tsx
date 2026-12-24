@@ -32,7 +32,7 @@ export function StockInListPage() {
   );
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageTitle backTo="/products" backLabel="Back to products">
         Stock-in
       </PageTitle>

@@ -97,7 +97,7 @@ export function SaleDetailPage() {
   }, [saleId, reloads]);
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
       {/* "Sale" with its date and time small beside it, so the date always fits (Dec 6). */}
       <PageTitle
         backTo="/sales"

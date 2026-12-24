@@ -101,7 +101,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
       <form
         onSubmit={onSubmit}
         noValidate
-        className="flex w-full flex-col items-center gap-[14px] px-[28px] pt-[56px] pb-[28px] md:w-[440px] md:items-start md:rounded-[40px] md:bg-bg md:p-[36px] md:shadow-[var(--shadow-lg)]"
+        className="flex w-full flex-col items-center gap-[14px] px-[16px] pt-[56px] pb-[28px] md:w-[440px] md:items-start md:rounded-[40px] md:bg-bg md:p-[36px] md:shadow-[var(--shadow-lg)]"
       >
         <div
           aria-hidden
@@ -109,7 +109,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
         >
           {initialsOf(user.displayName)}
         </div>
-        <h1 id="lock-title" className="text-center text-[30px] leading-[1.1] md:text-left">
+        <h1 id="lock-title" className="text-center text-[20px] leading-[1.2]">
           Locked after {minutes} {minutes === 1 ? 'minute' : 'minutes'} idle
         </h1>
         <div className="text-[14.5px] text-neutral-800">
@@ -152,16 +152,8 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
         {/* SEC-06: Turnstile. Empty unless Cloudflare asks for a challenge. */}
         <div ref={containerRef} className="empty:hidden" />
 
-        <Button
-          type="submit"
-          size="lg"
-          className="min-h-[54px] justify-between px-[22px] text-[18px]"
-          disabled={isSubmitting || (!online && !offlineReady)}
-        >
-          <span>{isSubmitting ? 'Unlocking…' : 'Unlock'}</span>
-          <kbd className="hidden rounded-[8px] bg-bg/22 px-[8px] py-[3px] font-body text-[12px] font-semibold md:inline">
-            Enter
-          </kbd>
+        <Button type="submit" size="lg" disabled={isSubmitting || (!online && !offlineReady)}>
+          {isSubmitting ? 'Unlocking…' : 'Unlock'}
         </Button>
         <div className="flex-1 md:hidden" />
         <Button variant="quiet" size="touch" onClick={() => void requestSignOut()}>

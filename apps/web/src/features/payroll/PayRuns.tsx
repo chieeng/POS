@@ -41,7 +41,7 @@ import {
   undoPayslipPaid,
 } from './data';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[16px] md:px-[18px] py-[16px]';
+const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
 const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
@@ -221,7 +221,7 @@ export function PayRunPage() {
   const { runId = '' } = useParams();
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay run
         </PageTitle>
@@ -298,7 +298,7 @@ function PayRunView({ runId }: { runId: string }) {
 
   if (runs.loading || slips.loading) {
     return (
-      <main className="p-[16px]">
+      <main className="px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay run
         </PageTitle>
@@ -308,7 +308,7 @@ function PayRunView({ runId }: { runId: string }) {
   }
   if (!run) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay run
         </PageTitle>
@@ -384,7 +384,7 @@ function PayRunView({ runId }: { runId: string }) {
     });
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo="/payroll" backLabel="Back to Payroll" detail={draft ? 'Draft' : 'Final'}>
         {period}
       </PageTitle>

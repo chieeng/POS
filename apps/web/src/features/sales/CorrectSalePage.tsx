@@ -61,7 +61,7 @@ export function CorrectSalePage() {
   }, [saleId]);
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
       <PageTitle backTo={`/sales/${saleId}`} backLabel="Back to the sale">
         Correct sale
       </PageTitle>

@@ -102,7 +102,7 @@ function Detail({ id }: { id: string }) {
   const contact = [customer?.phone, customer?.address].filter(Boolean).join(' · ');
   const over = customer ? overBy(customer, 0) : 0;
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo="/customers" backLabel="Back to customers">
         {customer?.name ?? 'Customer'}
       </PageTitle>

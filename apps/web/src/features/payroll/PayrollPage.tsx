@@ -27,7 +27,7 @@ import {
 } from './data';
 import { PayRunsCard } from './PayRuns';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[16px] md:px-[18px] py-[16px]';
+const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
 const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
@@ -108,7 +108,7 @@ function PayrollOn() {
   const failed = users.error || rates.error || advances.error;
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Payroll</PageTitle>
       {failed && (
         <PageNotice variant="danger">Could not load payroll. Check the connection.</PageNotice>

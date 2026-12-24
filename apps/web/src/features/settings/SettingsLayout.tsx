@@ -46,7 +46,7 @@ export function SettingsLayout() {
     <div className="flex min-w-0 flex-1 flex-col md:flex-row">
       <aside
         className={cn(
-          'flex-none flex-col gap-[2px] pt-[8px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
+          'flex-none flex-col gap-[2px] pt-[4px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
           atIndex ? 'flex' : 'hidden',
         )}
       >

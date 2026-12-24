@@ -61,7 +61,7 @@ export function AuditLogPage() {
   const canLoadMore = logs.data.length >= count && count < AUDIT_MAX;
 
   return (
-    <div className="flex flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Audit log" backTo="/settings" backLabel="Back to settings" />
 
       {/* Both filters on one row, two equal halves (Ritchie, Dec 6, 2026). */}

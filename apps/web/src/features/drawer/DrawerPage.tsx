@@ -32,7 +32,7 @@ export function DrawerPage() {
   const session = drawer.data?.session ?? null;
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {/* The day sits beside the name, like the Owner's "Today" (no row of its own). */}
       <PageTitle detail={drawer.data ? shortDay(drawer.data.today) : undefined}>
         {drawer.data && !session ? 'Open drawer' : 'Cash drawer'}
