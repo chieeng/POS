@@ -113,15 +113,20 @@ select is(pg_temp.report(private.manila_today(), private.manila_today()) -> 'tot
   '{"count": 2, "sales": 244.00, "discounts": 15.00, "refunds": 85.00, "net": 159.00}'::jsonb,
   'today: 2 sales, ₱244; both refunds were made today, ₱159 net');
 
--- ---- A renamed product ------------------------------------------------------------------------------
-update public.products set name = 'Zesty chips' where id = '00000000-0000-4000-8000-0000000000a1';
+-- ---- A renamed product, a changed unit, a renamed staff member ---------------------------------------
+update public.products set name = 'Zesty chips', unit = 'pc' where id = '00000000-0000-4000-8000-0000000000a1';
+update public.profiles set display_name = 'Zed' where id = tests.uid('sales');
 select pg_temp.sale(5, 'sales', 0, 'a1', 1, 45, 30, 0, 0, 'cash');
+update public.sales set salesperson_name = 'Zed' where id = pg_temp.sid(5);
 select is(
   (select jsonb_agg(i - 'productId') from jsonb_array_elements(pg_temp.report(private.manila_today() - 1, private.manila_today()) -> 'items') i),
-  '[{"name": "Zesty chips", "unit": "pack", "qty": 6, "amount": 255.00, "cost": 180.00}, {"name": "Rice", "unit": "kg", "qty": 1.25, "amount": 123.75, "cost": 87.50}]'::jsonb,
-  'a renamed product is one row under its name now, its sales before and after the new name together');
-select is((select string_agg(name, ', ' order by name) from public.sale_items where product_id = '00000000-0000-4000-8000-0000000000a1' and sale_id in (pg_temp.sid(1), pg_temp.sid(5))),
-  'Chips, Zesty chips', 'the slips keep the name they were sold under');
+  '[{"name": "Zesty chips", "unit": "pc", "qty": 6, "amount": 255.00, "cost": 180.00}, {"name": "Rice", "unit": "kg", "qty": 1.25, "amount": 123.75, "cost": 87.50}]'::jsonb,
+  'a renamed product is one row under its name and unit now, its sales before and after together');
+select is(pg_temp.report(private.manila_today() - 1, private.manila_today()) -> 'byPerson',
+  '[{"name": "Zed", "count": 3, "sales": 255.00}, {"name": "Special", "count": 1, "sales": 124.00}]'::jsonb,
+  'a renamed staff member is one row under their name now');
+select is((select string_agg(i.name || '/' || i.unit || '/' || s.salesperson_name, ', ' order by i.name) from public.sale_items i join public.sales s on s.id = i.sale_id where s.id in (pg_temp.sid(1), pg_temp.sid(5))),
+  'Chips/pack/Sales, Zesty chips/pc/Zed', 'the slips keep the names and the unit they were sold under');
 
 -- ---- Stock value (REP-05) ---------------------------------------------------------------------------
 select tests.as('owner');

@@ -1,8 +1,9 @@
--- Reports, best and slow sellers (SRS REP-04): a renamed product shows under its name now.
--- owner_report took the first of the names kept on its sale lines (min(name)), which could be the
--- old one. The name now comes from the product itself (sale_items.product_id always points to one);
--- the slips keep the name they were sold under. Only that list changes: every other line of the
--- function is as in 20261203000100. No data changes; the grants stay.
+-- Reports: names and units as they are now (SRS REP-02, REP-04).
+-- owner_report took the first of the names kept on the sales (min(...)), so a renamed product, a
+-- product whose unit changed or a renamed staff member could show the old one. They now come from
+-- the product and the profile (sales always point to both); the slips stay as sold. Only
+-- "byPerson" and "items" change: the rest of the function is as in 20261203000100. No data
+-- changes; the grants stay.
 
 create or replace function private.owner_report(p_from date, p_to date)
 returns jsonb
@@ -86,18 +87,19 @@ begin
       'byPerson', coalesce((
         select jsonb_agg(x order by x.sales desc, x.name)
         from (
-          select min(salesperson_name) as name, count(*) as count, sum(total) as sales
-          from sold group by salesperson_id
+          select u.display_name as name, count(*) as count, sum(sold.total) as sales
+          from sold join public.profiles u on u.id = sold.salesperson_id
+          group by sold.salesperson_id, u.display_name
         ) x
       ), '[]'::jsonb),
       'items', coalesce((
         select jsonb_agg(it order by it.amount desc, it.name)
         from (
-          select l.product_id as "productId", p.name, min(l.unit) as unit, sum(l.qty) as qty,
+          select l.product_id as "productId", p.name, p.unit, sum(l.qty) as qty,
             sum(l.line_total) as amount,
             case when bool_and(l.unit_cost is not null) then round(sum(l.qty * l.unit_cost), 2) end as cost
           from lines l join public.products p on p.id = l.product_id
-          group by l.product_id, p.name
+          group by l.product_id, p.name, p.unit
         ) it
       ), '[]'::jsonb)
     )
