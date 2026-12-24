@@ -124,9 +124,7 @@ export function DrawerReportPage() {
       </PageHeader>
 
       {drawer.error ? (
-        <PageNotice variant="danger">
-          <b>The drawer needs internet.</b> Connect and try again.
-        </PageNotice>
+        <PageNotice variant="danger">The drawer needs internet. Try again.</PageNotice>
       ) : drawer.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -250,13 +248,9 @@ function Report({
       </section>
 
       {record.status === 'not_counted' && (
-        <Alert variant="warn">
-          {countedBefore
-            ? 'Nobody counted this drawer again after it was reopened.'
-            : 'Nobody counted this drawer.'}{' '}
-          {earlier && `${earlier}. `}
-          It was closed when the next day&apos;s drawer opened.
-        </Alert>
+        <PageNotice variant="warn">
+          {countedBefore ? 'Nobody counted this drawer again.' : 'Nobody counted this drawer.'}
+        </PageNotice>
       )}
 
       <section aria-labelledby="cash-heading">
@@ -304,9 +298,7 @@ function Report({
         <SalesSection sales={sales} />
       ) : (
         salesFailed && (
-          <Alert variant="danger">
-            <b>The sales could not be loaded.</b> Connect and try again.
-          </Alert>
+          <PageNotice variant="danger">Couldn&apos;t load the sales. Try again.</PageNotice>
         )
       )}
 

@@ -304,7 +304,7 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.salesError = true;
     renderReport();
     expect(screen.getAllByText('Needs internet').length).toBeGreaterThan(0);
-    expect(screen.getByText('The sales could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the sales. Try again.")).toBeInTheDocument();
     // Not the opening cash alone, which would look like a shortage of every cash sale.
     expect(screen.getByRole('region', { name: 'Drawer result' })).toHaveTextContent(
       'Needs internet',
@@ -648,17 +648,14 @@ describe('a drawer that was reopened (SHIFT-04)', () => {
     ]);
   });
 
-  it('keeps the earlier result in the headline, the banner and the CSV', () => {
+  it('keeps the earlier result in the headline and the CSV', () => {
     state.record = REOPENED;
     state.entries = [];
     state.events = EVENTS;
     renderReport();
     expect(screen.getByText('Earlier count before the reopen: short ₱10.00')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /again after it was reopened\. Earlier count before the reopen: short ₱10\.00\./,
-      ),
-    ).toBeInTheDocument();
+    // The banner is one short line; the headline has the earlier count.
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Nobody counted this drawer again\.$/);
     expect(drawerCsv(REOPENED, [], EVENTS)).toContain(
       '2026-11-01,,Over/short,Not counted · Earlier count before the reopen: short ₱10.00,,\r\n',
     );
@@ -690,7 +687,7 @@ describe('a drawer that was reopened (SHIFT-04)', () => {
     expect(screen.getByText('Reason: test reopen')).toBeInTheDocument();
     expect(screen.getByText('₱1,140.00')).toBeInTheDocument();
     expect(screen.getByText('Not counted again after the reopen')).toBeInTheDocument();
-    expect(screen.getByText(/Nobody counted this drawer again/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Nobody counted this drawer again\.$/);
     expect(screen.queryByText('Never counted')).toBeNull();
   });
 });
