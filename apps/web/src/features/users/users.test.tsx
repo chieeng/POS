@@ -186,6 +186,26 @@ describe('UserDetailPage', () => {
     expect(mocked.deactivateUser).toHaveBeenCalledWith({ uid: 's1', reason: 'Left the store' });
   });
 
+  test('shows the latest 3 devices, and all of them on a tap', async () => {
+    const extra: DeviceRecord[] = [1, 2, 3, 4].map((n) => ({
+      uid: 's1',
+      deviceTag: `OLD${n}`,
+      label: 'Old phone',
+      lastSeenAt: new Date(2026, 0, n),
+    }));
+    DEVICES.push(...extra);
+    try {
+      const user = renderAt('/settings/users/s1');
+      const total = DEVICES.filter((device) => device.uid === 's1').length;
+      expect(screen.queryByText(/OLD1/)).toBeNull();
+      await user.click(screen.getByRole('button', { name: `Show all ${total}` }));
+      expect(screen.getByText(/OLD1/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+    } finally {
+      DEVICES.splice(-extra.length);
+    }
+  });
+
   test('signs out of all devices and shows the device list (AUTH-04, SYS-02)', async () => {
     mocked.signOutEverywhere.mockResolvedValue({ uid: 's1' });
     const user = renderAt('/settings/users/s1');

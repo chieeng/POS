@@ -28,6 +28,9 @@ import { editUserSchema, STAFF_ROLE_OPTIONS, type EditUserValues } from './schem
 import { RoleTag, StatusTag } from './UsersPage';
 import { PageNotice, DoneNotice } from '@/components/page-chrome';
 
+/** The latest few devices show; the rest are one tap away, so the actions stay near. */
+const FEW_DEVICES = 3;
+
 type Pending =
   | { kind: 'role'; role: Role }
   | { kind: 'signOut' }
@@ -142,6 +145,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
     }
   };
 
+  const [allDevices, setAllDevices] = useState(false);
   const sortedDevices = [...devices].sort(
     (a, b) => (b.lastSeenAt?.getTime() ?? 0) - (a.lastSeenAt?.getTime() ?? 0),
   );
@@ -252,7 +256,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         <p className="text-[14px] text-neutral-700">No device has signed in yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
-          {sortedDevices.map((device) => {
+          {(allDevices ? sortedDevices : sortedDevices.slice(0, FEW_DEVICES)).map((device) => {
             const Icon = deviceIcon(device.label);
             return (
               <li
@@ -273,6 +277,15 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
             );
           })}
         </ul>
+      )}
+      {!allDevices && sortedDevices.length > FEW_DEVICES && (
+        <Button
+          variant="ghost"
+          className="-my-[8px] min-h-[44px] self-start px-0 font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+          onClick={() => setAllDevices(true)}
+        >
+          Show all {sortedDevices.length}
+        </Button>
       )}
 
       {user.active && (
