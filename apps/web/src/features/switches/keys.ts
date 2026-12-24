@@ -33,7 +33,7 @@ export const FEATURES: Record<FeatureKey, { label: string; detail: string; srs: 
   },
   physicalCount: {
     label: 'Physical count',
-    detail: 'Count the shelves; you approve the changes.',
+    detail: 'Count the shelves; you approve.',
     srs: 'INV-07',
   },
   saleCorrections: {
