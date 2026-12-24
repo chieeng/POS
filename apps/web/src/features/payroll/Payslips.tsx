@@ -18,11 +18,11 @@ import {
 } from './data';
 import { payslipImage, shareOrDownload } from './payslipImage';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[16px] md:px-[18px] py-[16px]';
+const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
 
 function Off({ title, backTo }: { title: string; backTo: string }) {
   return (
-    <main className="flex flex-col gap-[12px] p-[16px]">
+    <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo={backTo} backLabel="Back">
         {title}
       </PageTitle>
@@ -45,7 +45,7 @@ function MyPayslips({ uid }: { uid: string }) {
     .filter((slip) => slip.finalized)
     .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd));
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>My payslips</PageTitle>
       {slips.loading ? (
         <p className="text-neutral-700">Loading…</p>
@@ -61,7 +61,7 @@ function MyPayslips({ uid }: { uid: string }) {
             <li key={slip.id}>
               <Link
                 to={`/payslips/${slip.id}`}
-                className="flex min-h-[64px] items-center gap-[10px] rounded-[20px] bg-surface px-[16px] py-[12px] text-text no-underline"
+                className="flex min-h-[64px] items-center gap-[10px] rounded-[16px] bg-surface px-[16px] py-[12px] text-text no-underline"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
@@ -99,7 +99,7 @@ function PayslipView({ payslipId, owner }: { payslipId: string; owner: boolean }
 
   if (doc.loading) {
     return (
-      <main className="p-[16px]">
+      <main className="px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo={backTo} backLabel={backLabel}>
           Payslip
         </PageTitle>
@@ -109,7 +109,7 @@ function PayslipView({ payslipId, owner }: { payslipId: string; owner: boolean }
   }
   if (!slip) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo={backTo} backLabel={backLabel}>
           Payslip
         </PageTitle>
@@ -157,16 +157,14 @@ function PayslipDocument({
   };
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
-      <div className="print:hidden">
-        <PageTitle
-          backTo={backTo}
-          backLabel={backLabel}
-          detail={slip.finalized ? undefined : 'Draft'}
-        >
-          Payslip
-        </PageTitle>
-      </div>
+    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+      <PageTitle
+        backTo={backTo}
+        backLabel={backLabel}
+        detail={slip.finalized ? undefined : 'Draft'}
+      >
+        Payslip
+      </PageTitle>
       <section className={card} aria-label={`Payslip of ${slip.userName}`}>
         {storeName && <p className="text-[13px] text-neutral-700">{storeName} · Payslip</p>}
         <p className="font-heading text-[22px]">{slip.userName}</p>

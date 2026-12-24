@@ -71,7 +71,7 @@ export function AttendancePage() {
   return (
     <div
       className={cn(
-        'flex w-full flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]',
+        'flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]',
         isOwner ? 'max-w-[1180px]' : 'max-w-[560px]',
       )}
     >

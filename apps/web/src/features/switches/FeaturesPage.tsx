@@ -41,7 +41,7 @@ export function FeaturesPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[22px] md:pt-[22px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[22px] md:pt-[22px]">
       <PageTitle backTo="/settings" backLabel="Back to settings">
         Features
       </PageTitle>

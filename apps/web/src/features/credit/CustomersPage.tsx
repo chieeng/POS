@@ -56,7 +56,7 @@ function Customers() {
     .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Customers</PageTitle>
       {customers.error && (
         <PageNotice variant="danger">

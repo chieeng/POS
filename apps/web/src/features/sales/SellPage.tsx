@@ -75,14 +75,14 @@ export function SellPage() {
   // Only the first time on this phone: after that the day's state is kept on the phone.
   if (clockState.loading) {
     return (
-      <p role="status" className="px-[16px] pt-[14px] text-neutral-700 md:px-[26px]">
+      <p role="status" className="px-[16px] pt-[4px] text-neutral-700 md:px-[26px]">
         Loading…
       </p>
     );
   }
   if (clockState.canClock && !clockState.clockedIn) {
     return (
-      <div className="flex w-full max-w-[492px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
+      <div className="flex w-full max-w-[492px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
         {/* Round 3, pop-up set 4: one raised card, the time now big, Clock in inside. */}
         <PageTitle>Sell</PageTitle>
         <ClockPanel state={clockState} compact />
@@ -256,7 +256,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col gap-[10px] px-[16px] pt-[2px] pb-[160px] md:px-[20px] md:pt-[16px] md:pb-[20px] xl:px-[24px] xl:pt-[22px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-[10px] px-[16px] pt-[4px] pb-[160px] md:px-[20px] md:pt-[16px] md:pb-[20px] xl:px-[24px] xl:pt-[22px]">
         {/* Round 3: the title, then search (beside it on a laptop); the product list is the
             working area, flat on the ground. */}
         <div className="flex flex-col gap-[10px] xl:flex-row xl:items-center xl:gap-[20px]">
