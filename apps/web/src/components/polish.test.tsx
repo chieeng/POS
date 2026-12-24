@@ -55,6 +55,24 @@ describe('polish', () => {
     expect(days.some((button) => button.getAttribute('aria-label')?.includes('17'))).toBe(false);
   });
 
+  it('today stays in the list while its fix request waits, and is left out otherwise', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-19T04:00:00Z'), toFake: ['Date'] });
+    const days = (asked: string[]) => (
+      <RecentDays
+        uid="u1"
+        version="1"
+        person={{ since: '2026-12-01', firstIn: '2026-12-01', restWeekday: null } as never}
+        onAskFix={() => undefined}
+        asked={asked}
+      />
+    );
+    const { rerender } = render(days([]));
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    rerender(days(['2026-12-19']));
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Fix asked');
+  });
+
   it('only staging leaves out "has been notified"', () => {
     expect(isStaging('dev.pos-duz.pages.dev')).toBe(true);
     expect(isStaging('pos-duz.pages.dev')).toBe(false);

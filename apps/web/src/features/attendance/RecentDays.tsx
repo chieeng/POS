@@ -9,7 +9,8 @@ const MONTH = 30;
 
 /**
  * Whether today's line says something the card above it doesn't: a late deduction in pesos, or
- * the Owner's mark, change or reason. Otherwise today shows once, on the card (Dec 24, 2026).
+ * the Owner's mark, change or reason. Otherwise today shows once, on the card (Dec 24, 2026),
+ * unless a fix was asked for today: then its line says "Fix asked".
  */
 function addsToCard(row: DayRow | null): boolean {
   if (!row) return false;
@@ -89,7 +90,13 @@ export function RecentDays({
             today,
             person ? person.firstIn : today,
           );
-          if (day === today && state !== 'rest' && !addsToCard(row) && asking?.day !== today)
+          if (
+            day === today &&
+            state !== 'rest' &&
+            !addsToCard(row) &&
+            asking?.day !== today &&
+            !asked.includes(day)
+          )
             return null;
           return (
             <Fragment key={day}>
