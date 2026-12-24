@@ -588,7 +588,7 @@ describe('the new request types on the Approvals page', () => {
     );
     expect(screen.getByText('Expiry')).toBeInTheDocument();
     expect(screen.getByText('−2 pack')).toBeInTheDocument();
-    expect(screen.getByText(/now 10 in stock/)).toBeInTheDocument();
+    expect(screen.getByText(/^10 now$/)).toBeInTheDocument();
   });
 
   test('a correction shows the lines as recorded and as requested, and a new supplier', () => {
@@ -836,6 +836,6 @@ describe('Correct a stock-in in kg (PROD-01)', () => {
       />,
     );
     expect(screen.getByText('−0.25 kg')).toBeInTheDocument();
-    expect(screen.getByText(/now 4\.75 in stock/)).toBeInTheDocument();
+    expect(screen.getByText(/^4\.75 now$/)).toBeInTheDocument();
   });
 });

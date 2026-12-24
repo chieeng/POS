@@ -11,22 +11,36 @@ import {
 } from '@/features/users/data';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
-import { ACTION_LABELS, describeAudit } from './describe';
+import { ACTION_GROUPS, describeAudit } from './describe';
 import { ReloadNotice } from '@/components/page-chrome';
 import { ResolveSheet } from './ResolveSheet';
 
 const selectClass =
   'h-[44px] w-full min-w-0 truncate rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] text-text hover:border-text/45';
 
-const formatWhen = (when: Date | null) =>
-  when
-    ? when.toLocaleString('en-PH', {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      })
-    : 'Just now';
+const formatTime = (when: Date | null) =>
+  when ? when.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) : 'Just now';
+
+/** "Dec 25", with the year only when it is not this year. */
+const formatDay = (when: Date, today: Date) =>
+  when.toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    year: when.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  });
+
+/** The entries (newest first) under their day, so the date is said once. */
+function byDay(entries: AuditRecord[]) {
+  const today = new Date();
+  const days: { day: string; entries: AuditRecord[] }[] = [];
+  for (const entry of entries) {
+    const day = formatDay(entry.createdAt ?? today, today);
+    const last = days.at(-1);
+    if (last?.day === day) last.entries.push(entry);
+    else days.push({ day, entries: [entry] });
+  }
+  return days;
+}
 
 /**
  * Settings > Audit log (design 15f, SYS-03). Read-only; the rules allow the Owner only. Rows are
@@ -86,10 +100,14 @@ export function AuditLogPage() {
           onChange={(event) => setAction(event.target.value)}
         >
           <option value="">All actions</option>
-          {Object.entries(ACTION_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+          {ACTION_GROUPS.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.actions.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>
@@ -103,55 +121,61 @@ export function AuditLogPage() {
       ) : shown.length === 0 ? (
         <p className="text-neutral-700">Nothing to show for this filter.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {shown.map((entry) => {
-            const line = describeAudit(entry, nameOf(entry.targetId));
-            const Icon = line.icon;
-            return (
-              // One left edge for the words, the time at the right of the first line, and no
-              // empty line when there is no device (Dec 6, 2026).
-              <li
-                key={entry.id}
-                className="grid min-h-[56px] grid-cols-[32px_minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
-              >
-                <span className="row-span-3 grid size-[32px] place-items-center self-start rounded-full bg-bg">
-                  <Icon
-                    size={15}
-                    strokeWidth={ICON_STROKE}
-                    className="text-accent-700"
-                    aria-hidden
-                  />
-                </span>
-                <span className="min-w-0">
-                  <b>{nameOf(entry.actorId)}</b> <Whole>{line.what}</Whole>
-                </span>
-                <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
-                  {formatWhen(entry.createdAt)}
-                </span>
-                {line.change && (
-                  <span className="col-span-2 col-start-2 text-neutral-800">
-                    <Whole>{line.change}</Whole>
-                  </span>
-                )}
-                {entry.deviceTag && (
-                  <span className="col-span-2 col-start-2 text-[12.5px] text-neutral-700">
+        byDay(shown).map(({ day, entries }) => (
+          <section key={day} aria-label={day}>
+            <h2 className="border-b border-divider pb-[6px] text-[14px]">{day}</h2>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {entries.map((entry) => {
+                const line = describeAudit(entry, nameOf(entry.targetId));
+                const Icon = line.icon;
+                const device = entry.deviceTag && (
+                  <span className="text-[12.5px] whitespace-nowrap text-neutral-700">
                     Device {entry.deviceTag}
                   </span>
-                )}
-                {entry.action === 'outbox.rejected' && !resolved.has(entry.targetId) && (
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    className="col-span-2 col-start-2 mt-[6px] justify-self-start"
-                    onClick={() => setResolving(entry)}
+                );
+                return (
+                  // One left edge for the words, the time at the right of the first line, and the
+                  // device at the end of the last one, not on a line of its own.
+                  <li
+                    key={entry.id}
+                    className="grid min-h-[56px] grid-cols-[32px_minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
                   >
-                    Mark as resolved
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="row-span-2 grid size-[32px] place-items-center self-start rounded-full bg-bg">
+                      <Icon
+                        size={15}
+                        strokeWidth={ICON_STROKE}
+                        className="text-accent-700"
+                        aria-hidden
+                      />
+                    </span>
+                    <span className="min-w-0">
+                      <b>{nameOf(entry.actorId)}</b> <Whole>{line.what}</Whole>{' '}
+                      {!line.change && device}
+                    </span>
+                    <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
+                      {formatTime(entry.createdAt)}
+                    </span>
+                    {line.change && (
+                      <span className="col-span-2 col-start-2 text-neutral-800">
+                        <Whole>{line.change}</Whole> {device}
+                      </span>
+                    )}
+                    {entry.action === 'outbox.rejected' && !resolved.has(entry.targetId) && (
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        className="col-span-2 col-start-2 mt-[6px] justify-self-start"
+                        onClick={() => setResolving(entry)}
+                      >
+                        Mark as resolved
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
       )}
 
       <ResolveSheet entry={resolving} onClose={() => setResolving(null)} />

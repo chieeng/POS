@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_LABELS, describeAudit } from './describe';
+import { ACTION_GROUPS, ACTION_LABELS, describeAudit } from './describe';
 
 const entry = {
   id: 'a1',
@@ -12,6 +12,13 @@ const entry = {
   reason: 'The drawer is closed.',
   createdAt: new Date('2026-10-31T06:05:00Z'),
 };
+
+describe('the action filter', () => {
+  it('has every action once, under a heading', () => {
+    const grouped = ACTION_GROUPS.flatMap((group) => group.actions.map(([action]) => action));
+    expect([...grouped].sort()).toEqual(Object.keys(ACTION_LABELS).sort());
+  });
+});
 
 describe('offline entries the server refused (NFR-02)', () => {
   it('reads as a sale or clock-in that was not saved, with why and where it is kept', () => {

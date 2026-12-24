@@ -107,6 +107,26 @@ export const ACTION_LABELS: Record<string, string> = {
   'payroll.paidUndo': 'Paid marks undone',
 };
 
+const GROUPS: [string, string[]][] = [
+  ['Sales', ['sale', 'payment', 'discount', 'deal']],
+  ['Drawer', ['drawer']],
+  ['Requests', ['approval', 'outbox']],
+  ['Products and stock', ['product', 'products', 'category', 'supplier', 'stock']],
+  ['Customers', ['customer', 'credit']],
+  ['Attendance', ['attendance']],
+  ['Payroll', ['payroll']],
+  ['Users and sign-ins', ['auth', 'user']],
+  ['Settings', ['branch']],
+];
+
+/** The actions of the filter under short headings, so one is found without reading them all. */
+export const ACTION_GROUPS = GROUPS.map(([label, prefixes]) => ({
+  label,
+  actions: Object.entries(ACTION_LABELS).filter(([action]) =>
+    prefixes.includes(action.split('.')[0] ?? ''),
+  ),
+}));
+
 /** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
 const dealText = (kind: unknown, setSize: unknown, productIds: unknown, price: unknown) =>
   kind === 'bundle'
