@@ -49,6 +49,13 @@ describe('ConnectionPill', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Offline$/);
   });
 
+  it('takes no room while online: only screen readers hear it', () => {
+    const { rerender } = render(<ConnectionPill variant="topbar" />);
+    expect(screen.getByRole('status')).toHaveClass('sr-only');
+    rerender(<ConnectionPill variant="topbar" pending={2} />);
+    expect(screen.getByRole('status')).not.toHaveClass('sr-only');
+  });
+
   it('shows the changes waiting to sync, short in the top bar and long in the sidebar', () => {
     const { rerender } = render(<ConnectionPill variant="topbar" pending={3} />);
     expect(screen.getByRole('status')).toHaveTextContent('3 to sync');
@@ -253,10 +260,9 @@ describe('LoadMore', () => {
     expect(onLoadMore).toHaveBeenCalledOnce();
   });
 
-  it('hides the button once everything is shown', () => {
-    render(<LoadMore shown={42} total={42} onLoadMore={() => {}} />);
-    expect(screen.getByText('Showing 42 of 42')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  it('says nothing once everything is shown', () => {
+    const { container } = render(<LoadMore shown={42} total={42} onLoadMore={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

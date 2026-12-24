@@ -187,7 +187,7 @@ describe('Approvals (Owner)', () => {
     expect(screen.getByRole('button', { name: /^Reject: / })).toBeEnabled();
   });
 
-  test('decided requests are listed with their status and note', () => {
+  test('decided requests are listed with their status and note', async () => {
     state.requests = [
       request({
         id: 'r2',
@@ -197,12 +197,15 @@ describe('Approvals (Owner)', () => {
         ownerNote: 'Still selling',
       }),
     ];
-    renderPage(<ApprovalsPage />);
+    const user = renderPage(<ApprovalsPage />);
     expect(screen.getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
-    expect(screen.getByText('Owner', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
-      'Still selling',
-    );
+    // The answer and the note show; the rest opens with one tap.
+    expect(screen.getByText('Owner: Still selling')).toBeInTheDocument();
+    expect(screen.queryByText('Reason', { selector: 'dt' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Details:/ }));
+    expect(screen.getByText('Reason', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText('Answered', { selector: 'dt' })).toBeInTheDocument();
   });
 });
 
@@ -215,7 +218,7 @@ describe('My requests (APPR-05)', () => {
     ];
     renderPage(<MyRequestsPage />);
     expect(screen.getByText('Approved')).toBeInTheDocument();
-    expect(screen.getByText('OK')).toBeInTheDocument();
+    expect(screen.getByText('Owner: OK')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   });
 

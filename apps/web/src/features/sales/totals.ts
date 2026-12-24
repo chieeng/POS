@@ -91,5 +91,7 @@ export function saleTotals(
 export function quickCash(due: number): number[] {
   if (due <= 0) return [];
   const steps = [20, 50, 100, 500, 1000].map((step) => Math.ceil(due / step) * step);
-  return [due, ...[...new Set(steps)].filter((amount) => amount > due)].slice(0, 6);
+  const above = [...new Set(steps)].filter((amount) => amount > due);
+  // Smallest first: for ₱49 the next ₱20 step (₱60) is above the next ₱50 (₱50).
+  return [due, ...above.sort((a, b) => a - b)].slice(0, 6);
 }

@@ -6,7 +6,7 @@ import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
 import { fetchCreditSummary, type CreditSummary } from './data';
 
-/** REP-01: the outstanding utang on the Owner's home. Nothing at all while the switch is off. */
+/** REP-01: the outstanding utang on the Owner's home. Nothing while the switch is off or nobody owes. */
 export function OwedCard() {
   const on = useFeature('credit');
   return on ? <Owed /> : null;
@@ -24,7 +24,7 @@ function Owed() {
       cancelled = true;
     };
   }, []);
-  if (!summary) return null;
+  if (!summary || (summary.customers === 0 && summary.total === 0)) return null;
   return (
     <section aria-labelledby="owed" className="flex w-full flex-col gap-[4px]">
       <h2 id="owed" className="font-body text-[15px] font-bold">
@@ -36,9 +36,8 @@ function Owed() {
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span>
-            {summary.customers === 0
-              ? 'Nobody owes the store'
-              : `${summary.customers} ${summary.customers === 1 ? 'customer owes' : 'customers owe'} the store`}
+            {summary.customers} {summary.customers === 1 ? 'customer owes' : 'customers owe'} the
+            store
           </span>
           {summary.over90 > 0 && (
             <span className="text-[12.5px] text-danger-fg">

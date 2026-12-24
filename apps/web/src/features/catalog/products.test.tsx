@@ -199,7 +199,7 @@ describe('Products list', () => {
     expect(screen.getByText('Showing 200 of 250')).toBeInTheDocument();
     expect(screen.getByText('Item 199')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Search by name or SKU'), 'item 2');
-    expect(screen.getByText('Showing 50 of 50')).toBeInTheDocument();
+    expect(screen.getByText('50 products')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 

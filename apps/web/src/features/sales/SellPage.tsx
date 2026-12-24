@@ -581,6 +581,7 @@ function CartContents({
             const offers = rulesFor(rules, product);
             const price = pricing.perLine.get(line.productId);
             const inDealLine = price?.kind === 'deal';
+            const priceChanged = line.wasPrice !== undefined && line.wasPrice !== product.sellPrice;
             return (
               <li
                 key={line.productId}
@@ -593,11 +594,17 @@ function CartContents({
                       <Whole>{product.name}</Whole>
                     </div>
                     <div className="text-[13px] text-neutral-700">
-                      {formatPeso(product.sellPrice)} {weighed ? `per ${product.unit}` : 'each'}
-                      {line.wasPrice !== undefined && line.wasPrice !== product.sellPrice && (
+                      {/* One piece: its price is the line's amount, already at the right. A price that
+                          changed while held always shows both. */}
+                      {(weighed || line.qty !== 1 || priceChanged) && (
+                        <>
+                          {formatPeso(product.sellPrice)} {weighed ? `per ${product.unit}` : 'each'}
+                        </>
+                      )}
+                      {priceChanged && (
                         <span className="font-semibold text-warn-fg">
                           {' '}
-                          · was {formatPeso(line.wasPrice)} when held
+                          · was {formatPeso(line.wasPrice ?? 0)} when held
                         </span>
                       )}
                     </div>

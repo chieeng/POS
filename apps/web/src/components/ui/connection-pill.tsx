@@ -29,7 +29,9 @@ interface ConnectionPillProps {
 }
 
 /**
- * Online, offline or waiting to sync, from the app's one connection status (useOnline: the
+ * Shown only when it says something (the owner's decision of Nov 23, 2026, SRS 7.2): offline,
+ * or changes waiting. While online it is there for screen readers only, so going offline and
+ * coming back are read out. Online, offline or waiting to sync, from the app's one connection status (useOnline: the
  * browser's network link plus the connection check in lib/connection.ts).
  */
 export function ConnectionPill({ variant, pending = 0, className }: ConnectionPillProps) {
@@ -37,6 +39,14 @@ export function ConnectionPill({ variant, pending = 0, className }: ConnectionPi
   const state: State = pending > 0 ? 'pending' : online ? 'online' : 'offline';
   const { icon: Icon, color } = looks[state];
   const labels = connectionLabels(state, pending);
+
+  if (state === 'online') {
+    return (
+      <span role="status" className="sr-only">
+        {labels.long}
+      </span>
+    );
+  }
 
   if (variant === 'rail') {
     return (

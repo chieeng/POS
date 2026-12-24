@@ -223,11 +223,12 @@ export function ApprovalsPage() {
                     context={context}
                     outdated={false}
                     waiting={false}
-                    sub={`${nameOf(request.requestedBy)} asked ${formatWhen(request.createdAt)}${
+                    sub={`${nameOf(request.requestedBy)} · ${formatWhen(request.createdAt)}`}
+                    answered={
                       request.decidedAt
-                        ? ` · ${request.status === 'withdrawn' ? 'withdrawn' : `by ${nameOf(request.decidedBy)}`} ${formatWhen(request.decidedAt)}`
-                        : ''
-                    }`}
+                        ? `${request.status === 'withdrawn' ? 'Withdrawn' : `By ${nameOf(request.decidedBy)}`}, ${formatWhen(request.decidedAt)}`
+                        : undefined
+                    }
                   />
                 ))}
               </ul>

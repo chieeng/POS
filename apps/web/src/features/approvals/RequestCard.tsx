@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
-import { cn } from '@/lib/utils';
+import { cn, ICON_STROKE } from '@/lib/utils';
 import type { RequestContext } from './context';
 import type { ApprovalRequest } from './data';
 import { RequestDetails } from './RequestDetails';
@@ -10,7 +11,8 @@ import { StatusTag } from './StatusTag';
 /**
  * One request on My requests and Approvals (the owner, Dec 6, 2026). Waiting: a raised card,
  * its title and status on one line, who and when small under it, then the aligned grid with
- * the money as the one big number. Answered: the same grid as a plain row, smaller.
+ * the money as the one big number. Answered: one short row with the answer and the Owner's
+ * note; the grid opens with "Details" (Dec 24, 2026: the list was a wall of old details).
  */
 export function RequestCard({
   request,
@@ -19,6 +21,7 @@ export function RequestCard({
   waiting,
   top,
   sub,
+  answered,
   notice,
   footer,
 }: {
@@ -30,11 +33,15 @@ export function RequestCard({
   top?: string;
   /** The small grey line under the title: the receipt or product, and when. */
   sub: string;
+  /** Answered: who answered and when, first in the details. */
+  answered?: string;
   /** The outdated warning, when there is one. */
   notice?: ReactNode;
   /** Withdraw, or Approve and Reject. */
   footer?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
   const title = context.title(request);
   // "Return · TT-…" shows as "Return", with the receipt on the small line under it.
   const [head, ...rest] = title.label.split(' · ');
@@ -61,21 +68,56 @@ export function RequestCard({
         </Link>
         <StatusTag status={request.status} outdated={outdated} />
       </div>
-      {subLine && (
-        <span className="text-[12.5px] [overflow-wrap:anywhere] text-neutral-700">{subLine}</span>
+      {waiting ? (
+        subLine && <SubLine>{subLine}</SubLine>
+      ) : (
+        <div className="flex items-center gap-[10px]">
+          <span className="min-w-0 flex-1">
+            <SubLine>{subLine}</SubLine>
+          </span>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            aria-label={`Details: ${title.label}`}
+            onClick={() => setOpen((value) => !value)}
+            className="-my-[8px] flex min-h-[44px] flex-none items-center gap-[4px] text-[13px] font-semibold text-neutral-800 hover:text-text"
+          >
+            Details
+            <ChevronDown
+              size={15}
+              strokeWidth={ICON_STROKE}
+              className={cn('transition-transform', open && 'rotate-180')}
+              aria-hidden
+            />
+          </button>
+        </div>
       )}
       {notice && <div className="mt-[6px]">{notice}</div>}
-      <InfoList
-        compact={!waiting}
-        className={waiting ? 'mt-[8px] border-t border-divider pt-[12px]' : 'mt-[6px]'}
-      >
-        <RequestDetails request={request} context={context} outdated={outdated} />
-        <InfoRow label="Reason">{request.reason}</InfoRow>
-        {request.ownerNote && <InfoRow label="Owner">{request.ownerNote}</InfoRow>}
-      </InfoList>
+      {!waiting && request.ownerNote && (
+        <span className="text-[13.5px] [overflow-wrap:anywhere]">Owner: {request.ownerNote}</span>
+      )}
+      {(waiting || open) && (
+        <InfoList
+          id={detailsId}
+          compact={!waiting}
+          className={waiting ? 'mt-[8px] border-t border-divider pt-[12px]' : 'mt-[6px]'}
+        >
+          <RequestDetails request={request} context={context} outdated={outdated} />
+          <InfoRow label="Reason">{request.reason}</InfoRow>
+          {waiting && request.ownerNote && <InfoRow label="Owner">{request.ownerNote}</InfoRow>}
+          {answered && <InfoRow label="Answered">{answered}</InfoRow>}
+        </InfoList>
+      )}
       {footer && (
         <div className={waiting ? 'mt-[10px] border-t border-divider pt-[6px]' : ''}>{footer}</div>
       )}
     </li>
+  );
+}
+
+function SubLine({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-[12.5px] [overflow-wrap:anywhere] text-neutral-700">{children}</span>
   );
 }

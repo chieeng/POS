@@ -397,7 +397,7 @@ export function PaymentSheet({
                     setTendered(amount.toFixed(2));
                     setProblem(null);
                   }}
-                  className="flex h-[44px] min-w-0 flex-1 basis-0 items-center justify-center rounded-[10px] bg-neutral-200 px-[4px] text-[14px] font-semibold whitespace-nowrap hover:bg-neutral-300"
+                  className="flex h-[44px] flex-auto items-center justify-center rounded-[10px] bg-neutral-200 px-[5px] text-[14px] font-semibold whitespace-nowrap hover:bg-neutral-300"
                 >
                   {index === 0 ? 'Exact' : formatPeso(amount).replace('.00', '')}
                 </button>

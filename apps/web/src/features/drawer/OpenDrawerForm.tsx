@@ -88,8 +88,8 @@ export function OpenDrawerForm({
           </Alert>
         ) : (
           <Alert variant="info">
-            An earlier drawer was never counted. Ask the Owner or Special Sales to count it first;
-            opening today’s closes it as “not counted”, and the Owner sees it on the drawer report.
+            <b>An earlier drawer was never counted.</b> Ask the Owner or Special Sales to count it
+            first. Opening today’s closes it as “not counted”.
           </Alert>
         ))}
 

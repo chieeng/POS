@@ -221,6 +221,8 @@ describe('cash (POS-04)', () => {
   test('quick amounts: exact, then round amounts above it', () => {
     expect(quickCash(311)).toEqual([311, 320, 350, 400, 500, 1000]);
     expect(quickCash(124)).toEqual([124, 140, 150, 200, 500, 1000]);
+    // Always smallest first (Dec 24, 2026: ₱60 stood before ₱50).
+    expect(quickCash(49)).toEqual([49, 50, 60, 100, 500, 1000]);
     expect(quickCash(0)).toEqual([]);
   });
 
