@@ -16,3 +16,15 @@ export function Whole({ children }: { children: string }) {
     </>
   );
 }
+
+/** "Voids · 2": the count at the end stays with the word before it, never alone on a line. */
+export function KeepCount({ children }: { children: string }) {
+  const end = /\S+ · \d+(?: \S+)?$/.exec(children);
+  if (!end) return <>{children}</>;
+  return (
+    <>
+      {children.slice(0, end.index)}
+      <span className="whitespace-nowrap">{end[0]}</span>
+    </>
+  );
+}

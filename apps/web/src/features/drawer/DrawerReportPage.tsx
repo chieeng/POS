@@ -1,12 +1,9 @@
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
   CircleAlert,
   CircleCheck,
   CircleMinus,
   CirclePlus,
   Download,
-  Lock,
   LockOpen,
   RotateCcw,
   TriangleAlert,
@@ -70,15 +67,6 @@ const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'As
 
 const signed = (amount: number) =>
   `${amount < 0 ? '−' : amount > 0 ? '+' : ''}${formatPeso(Math.abs(amount))}`;
-
-const MOVE_ICONS: Record<Movement['kind'], LucideIcon> = {
-  opened: LockOpen,
-  cash_in: ArrowDownToLine,
-  cash_out: ArrowUpFromLine,
-  closed: Lock,
-  reopened: RotateCcw,
-  not_counted: CircleAlert,
-};
 
 /**
  * Cash Drawer.dc.html 8e (SHIFT-04): the Owner's drawer report for one day, live: how it
@@ -144,7 +132,7 @@ export function DrawerReportPage() {
           Loading…
         </p>
       ) : !record ? (
-        <p className="px-[4px] text-neutral-700">No drawer was opened on this day.</p>
+        <p className="text-neutral-700">No drawer was opened on this day.</p>
       ) : (
         <Report
           record={record}
@@ -417,7 +405,6 @@ function Result({
 
 /** One thing that happened to the drawer: what and how much, then when, who and why under it. */
 function MovementRow({ move, businessDate }: { move: Movement; businessDate: string }) {
-  const Icon = MOVE_ICONS[move.kind];
   const day = movementDay(move.at, businessDate);
   const when = move.at
     ? day === businessDate
@@ -426,12 +413,6 @@ function MovementRow({ move, businessDate }: { move: Movement; businessDate: str
     : '';
   return (
     <li className="flex items-start gap-[10px] py-[10px]">
-      <Icon
-        size={16}
-        strokeWidth={ICON_STROKE}
-        aria-hidden
-        className="mt-[2px] flex-none text-neutral-700"
-      />
       <div className="min-w-0 flex-1">
         <p className="text-[14.5px] font-semibold">{move.type}</p>
         <p className="text-[12.5px] text-neutral-700">
