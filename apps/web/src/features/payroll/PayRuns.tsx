@@ -36,6 +36,9 @@ import {
   type PayRun,
   type Payslip,
   type PayslipLine,
+  markPayslipPaid,
+  paidText,
+  undoPayslipPaid,
 } from './data';
 
 const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
@@ -244,6 +247,8 @@ function PayRunView({ runId }: { runId: string }) {
   const [lineFor, setLineFor] = useState<Payslip | null>(null);
   const [removing, setRemoving] = useState<{ slip: Payslip; line: PayslipLine } | null>(null);
   const [lineBusy, setLineBusy] = useState(false);
+  const [paidFor, setPaidFor] = useState<{ slip: Payslip; undo: boolean } | null>(null);
+  const [paidBusy, setPaidBusy] = useState(false);
   const [pendingFixes, setPendingFixes] = useState(0);
   const run = runs.data.find((r) => r.id === runId);
   const draft = run?.status === 'draft';
@@ -330,6 +335,9 @@ function PayRunView({ runId }: { runId: string }) {
     negative.length > 0 &&
       `Net below zero: ${negative.map((slip) => `${slip.userName} ${netText(slip.net)}`).join(', ')}.`,
   ].filter((text): text is string => Boolean(text));
+  const toPay = slips.data.filter((slip) => slip.net > 0);
+  const paidCount = toPay.filter((slip) => slip.paidOn !== null).length;
+  const paidLine = toPay.length > 0 ? `Paid: ${paidCount} of ${toPay.length}.` : '';
   const blocked = pendingFixes > 0 || openDays > 0 || noRate.length > 0 || run.periodEnd >= today;
 
   const recalculate = () =>
@@ -424,7 +432,7 @@ function PayRunView({ runId }: { runId: string }) {
         <p className="text-[13px] text-neutral-700">
           {draft
             ? 'Recalculate after a fixed attendance day, a new rate or a new advance.'
-            : 'Final: its attendance days and payslips are locked. Reopen it to change anything.'}
+            : `Final: its attendance days and payslips are locked. Reopen it to change anything.${paidLine ? ` ${paidLine}` : ''}`}
         </p>
         {notice && <Alert variant="warn">{notice}</Alert>}
         {error && !sheet && !removing && <Alert variant="danger">{error}</Alert>}
@@ -462,6 +470,10 @@ function PayRunView({ runId }: { runId: string }) {
               onRemove={(line) => {
                 setError(null);
                 setRemoving({ slip, line });
+              }}
+              onPaid={(undo) => {
+                setError(null);
+                setPaidFor({ slip, undo });
               }}
             />
           ))}
@@ -594,6 +606,30 @@ function PayRunView({ runId }: { runId: string }) {
       </Sheet>
 
       <Sheet
+        open={paidFor !== null}
+        onOpenChange={(open) => !open && !paidBusy && setPaidFor(null)}
+      >
+        <SheetContent aria-describedby={undefined}>
+          {paidFor && (
+            <PaidForm
+              slip={paidFor.slip}
+              undo={paidFor.undo}
+              periodStart={run.periodStart}
+              onBusy={setPaidBusy}
+              onCancel={() => setPaidFor(null)}
+              onSaved={(message) => {
+                setPaidBusy(false);
+                setPaidFor(null);
+                setNotice(null);
+                setDone(message);
+                setVersion((v) => v + 1);
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <Sheet
         open={lineFor !== null}
         onOpenChange={(open) => !open && !lineBusy && setLineFor(null)}
       >
@@ -624,12 +660,15 @@ function PayslipCard({
   busy,
   onAdd,
   onRemove,
+  onPaid,
 }: {
   slip: Payslip;
   draft: boolean;
   busy: boolean;
   onAdd: () => void;
   onRemove: (line: PayslipLine) => void;
+  /** Mark paid (false) or undo the mark (true); finalized runs only. */
+  onPaid: (undo: boolean) => void;
 }) {
   const advances = slip.lines.filter((line) => line.category === 'advance');
   const own = slip.lines.filter((line) => line.category !== 'advance');
@@ -702,12 +741,35 @@ function PayslipCard({
           Overtime {slip.overtimeMinutes} min (recorded, not paid).
         </p>
       )}
-      {draft && (
+      {draft ? (
         <div>
           <Button variant="secondary" size="md" disabled={busy} onClick={onAdd}>
             Add or deduct
           </Button>
         </div>
+      ) : (
+        <>
+          <p className="text-[13px] text-neutral-700">{paidText(slip)}</p>
+          <div className="flex flex-wrap gap-[8px]">
+            <Link
+              to={`/payslips/${slip.id}`}
+              className="inline-flex min-h-11 items-center rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
+            >
+              Open payslip
+            </Link>
+            {slip.paidOn === null ? (
+              slip.net > 0 && (
+                <Button size="md" disabled={busy} onClick={() => onPaid(false)}>
+                  Mark paid
+                </Button>
+              )
+            ) : (
+              <Button variant="ghost" size="md" disabled={busy} onClick={() => onPaid(true)}>
+                Undo paid
+              </Button>
+            )}
+          </div>
+        </>
       )}
     </li>
   );
@@ -900,6 +962,158 @@ function ReopenForm({
       {error && <Alert variant="danger">{error}</Alert>}
       <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
         {busy ? 'Reopening…' : 'Reopen'}
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        className="w-full"
+        disabled={busy}
+        onClick={onCancel}
+      >
+        Cancel
+      </Button>
+    </form>
+  );
+}
+
+const METHODS = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'gcash', label: 'GCash' },
+] as const;
+
+/** PAY-07: mark a finalized payslip paid (day, cash or GCash, reference), or undo the mark. */
+function PaidForm({
+  slip,
+  undo,
+  periodStart,
+  onSaved,
+  onCancel,
+  onBusy,
+}: {
+  slip: Payslip;
+  undo: boolean;
+  periodStart: string;
+  onSaved: (message: string) => void;
+  onCancel: () => void;
+  onBusy: (busy: boolean) => void;
+}) {
+  const today = manilaDay(new Date());
+  const [paidOn, setPaidOn] = useState(today);
+  const [method, setMethod] = useState<'cash' | 'gcash'>('cash');
+  const [reference, setReference] = useState('');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setOwnBusy] = useState(false);
+  const setBusy = (next: boolean) => {
+    setOwnBusy(next);
+    onBusy(next);
+  };
+
+  const submit = async () => {
+    setError(null);
+    if (undo && !reason.trim()) {
+      setError('Give a reason.');
+      return;
+    }
+    if (!undo && (!paidOn || paidOn > today || paidOn < periodStart)) {
+      setError('Choose the day it was paid: today or earlier, not before the pay run starts.');
+      return;
+    }
+    if (!undo && method === 'gcash' && !reference.trim()) {
+      setError('Type the GCash reference.');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (undo) {
+        await undoPayslipPaid(slip.id, reason.trim());
+        onSaved(`${slip.userName}’s payslip is no longer marked paid.`);
+      } else {
+        await markPayslipPaid({ payslipId: slip.id, paidOn, method, reference });
+        onSaved(`${slip.userName}’s payslip is marked paid: ${netText(slip.net)}.`);
+      }
+    } catch (caught) {
+      setError(describePayrollError(caught));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-[14px]"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <SheetTitle>
+        {undo ? `Undo paid: ${slip.userName}` : `Mark paid: ${slip.userName}`}
+      </SheetTitle>
+      <p className={grey}>
+        {undo
+          ? `${paidText(slip)}. The mark goes; the pay run stays final.`
+          : 'This records the payment only. Cash paid out is not taken from the cash drawer.'}
+      </p>
+      <p className="text-[15px] font-semibold">Net pay {netText(slip.net)}</p>
+      {undo ? (
+        <>
+          <div className="flex flex-col gap-[6px]">
+            <Label htmlFor="unpaid-reason" className="text-[13px]">
+              Reason
+            </Label>
+            <Input
+              id="unpaid-reason"
+              size="touch"
+              value={reason}
+              maxLength={200}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col gap-[6px]">
+            <Label htmlFor="paid-on" className="text-[13px]">
+              Paid on
+            </Label>
+            <Input
+              id="paid-on"
+              type="date"
+              size="touch"
+              value={paidOn}
+              min={periodStart}
+              max={today}
+              onChange={(event) => setPaidOn(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-[6px]">
+            <span className="text-[13px] font-semibold">How</span>
+            <Segmented
+              label="How it was paid"
+              options={METHODS}
+              value={method}
+              onChange={setMethod}
+            />
+          </div>
+          <div className="flex flex-col gap-[6px]">
+            <Label htmlFor="paid-reference" className="text-[13px]">
+              {method === 'gcash' ? 'GCash reference' : 'Reference (if any)'}
+            </Label>
+            <Input
+              id="paid-reference"
+              size="touch"
+              value={reference}
+              maxLength={100}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </div>
+        </>
+      )}
+      {error && <Alert variant="danger">{error}</Alert>}
+      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+        {busy ? 'Saving…' : undo ? 'Undo paid' : 'Mark paid'}
       </Button>
       <Button
         type="button"
