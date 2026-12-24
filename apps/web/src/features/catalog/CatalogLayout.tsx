@@ -30,16 +30,18 @@ export function CatalogLayout() {
       ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }, [pathname, counts]);
 
+  // The everyday tabs first: on a phone the last ones start outside the screen, and Stock-in
+  // was one of them. The next tab shows a little at the edge, so the row is seen to slide.
   const tabs = [
     { to: '/products', label: 'Products', end: true },
     ...(manages
       ? [
-          { to: '/products/categories', label: 'Categories', end: false },
-          { to: '/products/suppliers', label: 'Suppliers', end: false },
           // INV-02: Stock-in shares the "Products & stock-in" menu item, so it is reached here.
           { to: '/stock-in', label: 'Stock-in', end: false },
           // INV-07: only with the Owner's Physical count switch on.
           ...(counts ? [{ to: '/products/count', label: 'Count', end: false }] : []),
+          { to: '/products/categories', label: 'Categories', end: false },
+          { to: '/products/suppliers', label: 'Suppliers', end: false },
         ]
       : []),
   ];
@@ -66,7 +68,7 @@ export function CatalogLayout() {
                     end={end}
                     className={({ isActive }) =>
                       cn(
-                        'flex min-h-[40px] flex-none items-center rounded-full px-[16px] text-[14px] whitespace-nowrap text-text no-underline',
+                        'flex min-h-[40px] flex-none items-center rounded-full px-[12px] text-[14px] whitespace-nowrap text-text no-underline',
                         isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
                       )
                     }
