@@ -1,7 +1,6 @@
 import { Download, TriangleAlert } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
 import { Input } from '@/components/ui/input';
@@ -129,7 +128,7 @@ export function ReportsPage() {
         <ReportView key={`${days.from}|${days.to}`} from={days.from} to={days.to} />
       ) : (
         <>
-          <Alert variant="danger">The first day must be on or before the last day.</Alert>
+          <PageNotice variant="danger">The first day is after the last day.</PageNotice>
           <StockValue />
         </>
       )}
@@ -145,7 +144,10 @@ function ReportView({ from, to }: { from: string; to: string }) {
     return (
       <>
         <PageNotice variant="danger">
-          Couldn&apos;t load the report. Reports need internet; a range is at most one year.
+          {/* The server refuses more than 366 days. */}
+          {addDays(from, 365) < to
+            ? 'Pick at most one year.'
+            : "Couldn't load the report. Try again."}
         </PageNotice>
         {/* It doesn't depend on the days, so it stays when they can't load. */}
         <StockValue />
