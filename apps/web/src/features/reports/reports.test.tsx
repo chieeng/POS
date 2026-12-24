@@ -207,6 +207,12 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     render(withBranch({ reports: true }, <ReportsPage />));
     expect(await screen.findByText(/Couldn't load the report/)).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Stock value' })).toBeInTheDocument();
+    // One short line that says what to do, also with a day left empty.
+    fireEvent.click(screen.getByRole('button', { name: 'Pick days' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2020-01-01' } });
+    expect(await screen.findByText('Pick at most one year.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
+    expect(await screen.findByText('Pick both days.')).toBeInTheDocument();
   });
 
   it('warns on screen when sold items have no cost yet', async () => {

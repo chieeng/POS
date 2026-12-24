@@ -145,9 +145,11 @@ function ReportView({ from, to }: { from: string; to: string }) {
       <>
         <PageNotice variant="danger">
           {/* The server refuses more than 366 days. */}
-          {addDays(from, 365) < to
-            ? 'Pick at most one year.'
-            : "Couldn't load the report. Try again."}
+          {!from || !to
+            ? 'Pick both days.'
+            : addDays(from, 365) < to
+              ? 'Pick at most one year.'
+              : "Couldn't load the report. Try again."}
         </PageNotice>
         {/* It doesn't depend on the days, so it stays when they can't load. */}
         <StockValue />
