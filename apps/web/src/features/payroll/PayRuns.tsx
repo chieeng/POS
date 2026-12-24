@@ -31,6 +31,7 @@ import {
   removePayslipLine,
   reopenPayRun,
   runTotal,
+  usePayRun,
   usePayRuns,
   usePayslips,
   type PayRun,
@@ -101,6 +102,14 @@ export function PayRunsCard() {
               ? `Last finalized run: ${periodText(last.periodStart, last.periodEnd)}.`
               : 'No finalized pay run yet.'}
           </p>
+          {last && (
+            <Link
+              to="/payroll/history"
+              className="inline-flex min-h-11 items-center self-start rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
+            >
+              Pay history
+            </Link>
+          )}
         </>
       )}
       <Sheet open={open} onOpenChange={(next) => (next || !busy) && setOpen(next)}>
@@ -234,9 +243,8 @@ export function PayRunPage() {
 
 function PayRunView({ runId }: { runId: string }) {
   const navigate = useNavigate();
-  const branchId = useSession((s) => s.user?.branchId ?? '');
   const [version, setVersion] = useState(0);
-  const runs = usePayRuns(branchId, version);
+  const runs = usePayRun(runId, version);
   const slips = usePayslips(runId, version);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -386,10 +394,11 @@ function PayRunView({ runId }: { runId: string }) {
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo="/payroll" backLabel="Back to Payroll" detail={draft ? 'Draft' : 'Final'}>
-        {period}
+        Pay run
       </PageTitle>
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <section className={card} aria-label="Totals">
+        <h2 className="text-[17px] font-semibold">{period}</h2>
         <p className="text-[14px] text-neutral-700">
           {plural(slips.data.length, 'person', 'people')} · net total
         </p>
@@ -431,7 +440,9 @@ function PayRunView({ runId }: { runId: string }) {
         )}
         <p className="text-[13px] text-neutral-700">
           {draft
-            ? 'Recalculate after a fixed attendance day, a new rate or a new advance.'
+            ? run.reopenedAt
+              ? 'Reopened: it keeps the daily rates it was finished with. To use today’s rates, delete it and start the run again.'
+              : 'Recalculate after a fixed attendance day, a new rate or a new advance.'
             : `Final: its attendance days and payslips are locked. Reopen it to change anything.${paidLine ? ` ${paidLine}` : ''}`}
         </p>
         {notice && <Alert variant="warn">{notice}</Alert>}

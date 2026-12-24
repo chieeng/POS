@@ -7,6 +7,7 @@ import { flagText, toRecord } from './clock';
 import { OwnerAttendance } from './OwnerAttendance';
 import { RecentDays } from './RecentDays';
 import {
+  computedPay,
   daysCsv,
   fetchDays,
   flatDeduction,
@@ -440,6 +441,46 @@ describe('what a late day costs: one source (ATT-06)', () => {
     );
     expect(totalsFor(person(), days).flatDeductions).toBe(50);
     expect(daysCsv(days).split(/\r?\n/)[1]?.split(',')).toContain('50');
+  });
+});
+
+describe('computed pay in Summary (ATT-14), as the payslip works it out', () => {
+  const paid = (rule: 'minutes' | 'flat', timeOut: string | null) =>
+    personDays(
+      [person()],
+      [
+        toDayRow(
+          worked('two', '2026-11-20', '08:30', timeOut, {
+            late_minutes: 30,
+            day_credit: 0.5,
+            rules: { lateRule: rule, lateFlat: 50, paidMinutesPerDay: 480 },
+          }),
+        ),
+        toDayRow(worked('two', '2026-11-21', '08:00', '18:00', { day_credit: 1 })),
+      ],
+      { from: '2026-11-20', to: '2026-11-21' },
+      TODAY,
+      new Map([['two', '2026-11-01']]),
+    );
+
+  it('days × rate, less late by the minute', () => {
+    // 1.5 × ₱612.55 = ₱918.83; late 612.55 ÷ 480 × 30 = ₱38.28 (the same numbers as 540_payroll_runs).
+    expect(computedPay('two', paid('minutes', '18:00'), 612.55)).toBe(880.55);
+  });
+  it('less the flat amount; a day with no time out pays nothing and costs nothing', () => {
+    expect(computedPay('two', paid('flat', '18:00'), 500)).toBe(700);
+    expect(computedPay('two', paid('flat', null), 500)).toBe(500);
+  });
+  it('no rate, no pay shown; the CSV gets the column only with Payroll on', () => {
+    expect(computedPay('two', paid('flat', '18:00'), null)).toBeNull();
+    const totals = [totalsFor(person(), paid('flat', '18:00'))];
+    const range = { from: '2026-11-20', to: '2026-11-21' };
+    expect(summaryCsv(totals, range)).not.toContain('Pay before');
+    const withPay = summaryCsv(totals, range, new Map([['two', 700]]))
+      .trim()
+      .split('\r\n');
+    expect(withPay[0]).toMatch(/,Pay before vale and additions$/);
+    expect(withPay[1]).toMatch(/,700$/);
   });
 });
 
