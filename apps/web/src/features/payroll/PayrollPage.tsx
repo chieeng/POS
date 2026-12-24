@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { OpenMore } from '@/components/ui/open-more';
@@ -52,7 +51,7 @@ export function PayrollPage() {
   const on = useFeature('payroll');
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle>Payroll</PageTitle>
         <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
       </main>
@@ -125,16 +124,14 @@ function PayrollOn() {
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[22px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Payroll</PageTitle>
-      {failed && (
-        <PageNotice variant="danger">Could not load payroll. Check the connection.</PageNotice>
-      )}
+      {failed && <PageNotice variant="danger">Couldn&apos;t load payroll. Try again.</PageNotice>}
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
 
       <PayRunsCard />
 
       <section className={flat} aria-labelledby="rates-heading">
         <h2 id="rates-heading" className={heading}>
-          Daily rates <InfoTip label="About daily rates">Only you see these.</InfoTip>
+          Daily rates
         </h2>
         {users.loading || rates.loading ? (
           <p className="text-neutral-700">Loading…</p>
@@ -144,7 +141,7 @@ function PayrollOn() {
           <RateList people={staff} rateOf={rateOf} onEdit={editRate} />
         )}
         {former.length > 0 && !users.loading && !rates.loading && (
-          <OpenMore title={`Former staff (${former.length})`}>
+          <OpenMore title={`Former staff · ${former.length}`}>
             <RateList people={former} rateOf={rateOf} onEdit={editRate} />
           </OpenMore>
         )}
@@ -153,10 +150,7 @@ function PayrollOn() {
       <section className={flat} aria-labelledby="advances-heading">
         <div className="flex items-center gap-[10px]">
           <h2 id="advances-heading" className={`${heading} flex-1`}>
-            Cash advances (vale){' '}
-            <InfoTip label="About cash advances">
-              Each advance comes off the next pay runs: all at once, or a set amount each run.
-            </InfoTip>
+            Cash advances (vale)
           </h2>
           <Button
             variant="secondary"
@@ -180,44 +174,47 @@ function PayrollOn() {
             {open.map((advance) => {
               const name = names.get(advance.userId) ?? 'Former staff';
               return (
-                <li key={advance.id} className="flex items-start gap-[10px] py-[10px]">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">
-                      {name} · {formatPeso(advance.amount)}
-                    </p>
-                    <p className="text-[13px] text-neutral-700">
-                      {dayText(advance.givenOn)} ·{' '}
-                      {advance.perRun === null
-                        ? 'all in the next pay run'
-                        : `${formatPeso(advance.perRun)} each pay run`}
-                    </p>
-                    <p className="text-[13px] break-words text-neutral-700">{advance.note}</p>
-                    {advance.taken > 0 && (
-                      <p className="text-[13px] font-semibold">{formatPeso(advance.left)} left</p>
+                <li key={advance.id} className="py-[10px]">
+                  <div className="flex items-baseline gap-[10px] font-semibold">
+                    <p className="min-w-0 flex-1 break-words">{name}</p>
+                    <p className="flex-none tabular-nums">{formatPeso(advance.amount)}</p>
+                  </div>
+                  <div className="flex items-start gap-[10px]">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] text-neutral-700">
+                        {dayText(advance.givenOn)} ·{' '}
+                        {advance.perRun === null
+                          ? 'all in the next pay run'
+                          : `${formatPeso(advance.perRun)} each pay run`}
+                      </p>
+                      <p className="text-[13px] break-words text-neutral-700">{advance.note}</p>
+                      {advance.taken > 0 && (
+                        <p className="text-[13px] font-semibold">{formatPeso(advance.left)} left</p>
+                      )}
+                    </div>
+                    {/* Once a finalized payslip took some off, it can't be cancelled (the server refuses too). */}
+                    {advance.taken === 0 && (
+                      <Button
+                        variant="quiet"
+                        size="touch"
+                        className="px-0 text-danger-fg"
+                        aria-label={`Cancel ${name}'s advance of ${formatPeso(advance.amount)}`}
+                        onClick={() => {
+                          setDone(null);
+                          setEditing({ kind: 'cancel', advance, name });
+                        }}
+                      >
+                        Cancel
+                      </Button>
                     )}
                   </div>
-                  {/* Once a finalized payslip took some off, it can't be cancelled (the server refuses too). */}
-                  {advance.taken === 0 && (
-                    <Button
-                      variant="quiet"
-                      size="touch"
-                      className="text-danger-fg"
-                      aria-label={`Cancel ${name}'s advance of ${formatPeso(advance.amount)}`}
-                      onClick={() => {
-                        setDone(null);
-                        setEditing({ kind: 'cancel', advance, name });
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  )}
                 </li>
               );
             })}
           </ul>
         )}
         {paidBack.length > 0 && (
-          <OpenMore title={`Paid back (${paidBack.length})`}>
+          <OpenMore title={`Paid back · ${paidBack.length}`}>
             <ul className="flex flex-col gap-[8px]">
               {paidBack.map((advance) => (
                 <li key={advance.id} className="text-[13px] text-neutral-700">
@@ -229,7 +226,7 @@ function PayrollOn() {
           </OpenMore>
         )}
         {cancelled.length > 0 && (
-          <OpenMore title={`Cancelled (${cancelled.length})`}>
+          <OpenMore title={`Cancelled · ${cancelled.length}`}>
             <ul className="flex flex-col gap-[8px]">
               {cancelled.map((advance) => (
                 <li key={advance.id} className="text-[13px] text-neutral-700">
@@ -382,7 +379,7 @@ function RateForm({
           onChange={(event) => setAmount(event.target.value)}
         />
         <p className="text-[13px] text-neutral-700">
-          A half day is half of this. Pay runs already finished keep the rate they used.
+          A half day is half of this. Finished pay runs keep their rate.
         </p>
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
@@ -438,11 +435,11 @@ function AdvanceForm({
       return;
     }
     if (deduct === 'split' && (each === null || each <= 0 || each > value)) {
-      setError('Enter how much comes off each pay run: more than ₱0, at most the advance.');
+      setError('Enter an amount up to the advance.');
       return;
     }
     if (!givenOn || givenOn > today) {
-      setError('Choose the day it was given: today or earlier.');
+      setError('Choose today or an earlier day.');
       return;
     }
     if (!note.trim()) {
@@ -596,8 +593,7 @@ function CancelForm({
         Cancel {name}'s advance of {formatPeso(advance.amount)}?
       </SheetTitle>
       <p className="text-[14px] text-neutral-700">
-        Given {dayText(advance.givenOn)}: {advance.note}. It stays in the list as cancelled, and the
-        audit log keeps the reason.
+        Given {dayText(advance.givenOn)}: {advance.note}
       </p>
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="cancel-reason" className="text-[13px]">

@@ -3,12 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { useBranch } from '@/features/store/data';
 import { useFeature } from '@/features/switches/data';
 import { useSession } from '@/stores/session';
 import {
   netText,
-  paidText,
   payslipRows,
   periodText,
   useMyPayslips,
@@ -16,6 +16,7 @@ import {
   type PayslipDoc,
   WITH_YEAR,
 } from './data';
+import { PaidWords } from './PaidWords';
 import { payslipImage, shareOrDownload } from './payslipImage';
 
 /** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
@@ -54,9 +55,7 @@ function MyPayslips({ uid }: { uid: string }) {
       ) : slips.error ? (
         <PageNotice variant="danger">Could not load your payslips.</PageNotice>
       ) : sorted.length === 0 ? (
-        <p className="text-neutral-700">
-          No payslips yet. They show here once the Owner finalizes a pay run.
-        </p>
+        <p className="text-neutral-700">No payslips yet.</p>
       ) : (
         <ul
           className="flex flex-col divide-y divide-divider border-y border-divider"
@@ -72,12 +71,12 @@ function MyPayslips({ uid }: { uid: string }) {
                   <span className="block font-semibold">
                     {periodText(slip.periodStart, slip.periodEnd)}
                   </span>
-                  <span className="block text-[13px] text-neutral-700">{paidText(slip)}</span>
+                  <span className="block text-[13px] text-neutral-700">
+                    <PaidWords slip={slip} />
+                  </span>
                 </span>
                 <span className="font-heading text-[18px]">{netText(slip.net)}</span>
-                <span aria-hidden className="text-[20px]">
-                  ›
-                </span>
+                <RowArrow className="text-neutral-700" />
               </Link>
             </li>
           ))}
@@ -147,7 +146,7 @@ function PayslipDocument({
     try {
       const blob = await payslipImage(slip, storeName);
       if (!blob) {
-        setError('This phone could not make the image. Use Print or save as PDF instead.');
+        setError('Couldn’t make the image. Print it instead.');
         return;
       }
       await shareOrDownload(blob, `Payslip ${slip.userName} ${slip.periodStart}.png`);
@@ -172,7 +171,7 @@ function PayslipDocument({
       </PageTitle>
       <section className={card} aria-label={`Payslip of ${slip.userName}`}>
         {storeName && <p className="text-[13px] text-neutral-700">{storeName} · Payslip</p>}
-        <p className="font-heading text-[22px]">{slip.userName}</p>
+        <p className="font-heading text-[22px] break-words">{slip.userName}</p>
         <p className="text-[14px]">{periodText(slip.periodStart, slip.periodEnd, WITH_YEAR)}</p>
         <ul className="flex flex-col gap-[6px] border-y border-divider py-[10px] text-[14px]">
           {payslipRows(slip).map((row) => (
@@ -188,7 +187,9 @@ function PayslipDocument({
             {netText(slip.net)}
           </p>
         </div>
-        <p className="text-[13px] text-neutral-700">{paidText(slip, WITH_YEAR)}</p>
+        <p className="text-[13px] text-neutral-700">
+          <PaidWords slip={slip} today={WITH_YEAR} />
+        </p>
       </section>
       <div className="flex flex-col gap-[8px] print:hidden">
         <Button size="lg" disabled={busy} onClick={() => void share()}>
