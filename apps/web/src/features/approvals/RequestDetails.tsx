@@ -289,7 +289,7 @@ export function RequestDetails({
     <div className="col-span-2 flex flex-col gap-[8px] text-[14px]">
       {deleting && (
         <p className="text-[15px] font-semibold text-danger-fg">
-          Delete this stock-in: every quantity on it comes back out of stock.
+          Delete this stock-in; its stock comes back out.
         </p>
       )}
       {!deleting && request.before.supplier_id !== request.after.supplier_id && (

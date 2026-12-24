@@ -120,8 +120,8 @@ export function CountDrawerPage() {
                 <>
                   <Alert variant="warn">{target.day} drawer was never closed</Alert>
                   <p className="m-0 text-[14px] text-neutral-700">
-                    Opened by {stale.openedByName} with {formatPeso(stale.openingCash)}. Count it
-                    before today’s opens, and keep the cash of today’s sales apart.
+                    Opened by {stale.openedByName} with {formatPeso(stale.openingCash)}. Keep
+                    today’s cash apart.
                   </p>
                 </>
               )

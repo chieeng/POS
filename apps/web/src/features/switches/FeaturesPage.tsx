@@ -41,9 +41,7 @@ export function FeaturesPage() {
       <PageTitle backTo="/settings" backLabel="Back to settings">
         Features
       </PageTitle>
-      <p className="m-0 text-[14px] text-neutral-700">
-        Each stays off, and hidden from staff, until you turn it on.
-      </p>
+      <p className="m-0 text-[14px] text-neutral-700">Off means hidden from staff.</p>
       {!online && <PageNotice variant="offline">Needs internet to change.</PageNotice>}
       {problem && <Alert variant="danger">{problem}</Alert>}
       <section

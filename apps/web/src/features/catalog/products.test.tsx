@@ -430,7 +430,7 @@ describe('Product page', () => {
     const { user } = renderAt('/products/p1');
     // A quiet link at the bottom of the page (the owner's look, Dec 3).
     await user.click(screen.getByRole('button', { name: 'Deactivate this product' }));
-    expect(screen.getByText(/disappears from selling and searches/)).toBeInTheDocument();
+    expect(screen.getByText(/It leaves Sell/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!);
     expect(updateProduct).toHaveBeenCalledWith('p1', { active: false });
   });

@@ -294,8 +294,7 @@ function DealForm({
       />
       {deal ? (
         <p className="text-[13.5px] text-neutral-700">
-          {deal.kind === 'quantity' ? 'An "N for ₱" deal.' : 'A bundle.'} To change its kind, switch
-          it off and add a new deal.
+          {deal.kind === 'quantity' ? 'An "N for ₱" deal.' : 'A bundle.'} The kind can’t be changed.
         </p>
       ) : (
         <Segmented

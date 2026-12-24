@@ -290,8 +290,7 @@ export function SuppliersPage() {
               </DialogActions>
               {editing.active && (
                 <p className="text-[12.5px] text-neutral-700">
-                  A deactivated supplier stays on past stock-ins but can no longer be chosen for new
-                  ones.
+                  Past stock-ins keep it. New ones can’t use it.
                 </p>
               )}
             </form>

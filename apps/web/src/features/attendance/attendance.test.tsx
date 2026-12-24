@@ -321,11 +321,7 @@ describe('My attendance (ATT-01)', () => {
     // "Done for today" is behind the card's (i) (Round 3, set 5).
     expect(screen.queryByRole('button', { name: 'Clock out' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'How days count' }));
-    expect(
-      within(screen.getByRole('note')).getByText(
-        'Done for today. If a time is wrong, tap Fix on that day to ask the Owner.',
-      ),
-    ).toBeInTheDocument();
+    expect(within(screen.getByRole('note')).getByText('Done for today.')).toBeInTheDocument();
   });
 
   it('the Owner doesn’t clock in unless turned on, and fixes days instead', async () => {

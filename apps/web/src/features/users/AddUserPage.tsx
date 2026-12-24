@@ -136,14 +136,13 @@ export function AddUserPage() {
               {...register('userCode')}
             />
             <p id="userCode-hint" className="mt-[5px] text-[12.5px] text-neutral-700">
-              2 to 6 letters or digits. It starts this person&apos;s receipt numbers.
+              2 to 6 letters or digits, on their receipts.
             </p>
             {fieldError(errors.userCode?.message)}
           </div>
 
           <p className="text-[13px] text-neutral-700">
-            No password is set here. You&apos;ll get a one-time link to send them so they choose
-            their own.
+            You get a one-time link for them to set a password.
           </p>
 
           <div className="flex justify-end gap-[10px]">

@@ -171,7 +171,7 @@ function Counting() {
         <div className="sticky bottom-[76px] z-10 flex flex-col gap-[6px] rounded-[16px] bg-surface p-[12px] shadow-[var(--shadow-md)]">
           {full && (
             <p className="m-0 text-[13px] text-neutral-700">
-              {MAX_COUNTED} products is the most in one count. Send it, then start another.
+              {MAX_COUNTED} is the most in one count.
             </p>
           )}
           <Button size="lg" needsInternet onClick={() => setSending(true)}>

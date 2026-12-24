@@ -343,9 +343,6 @@ export function NewStockInPage() {
           {lines.length} {lines.length === 1 ? 'line' : 'lines'} · total <b>{formatPeso(total)}</b>
         </span>
       </div>
-      <p className="text-[12.5px] text-neutral-700">
-        Saving adds the quantities to stock at once. A mistake is fixed with a correction later.
-      </p>
 
       <Dialog open={addingProduct} onOpenChange={(open) => !open && setAddingProduct(false)}>
         <DialogContent className="w-[min(560px,calc(100vw-32px))]">

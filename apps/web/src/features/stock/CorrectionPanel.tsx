@@ -211,8 +211,7 @@ export function CorrectionPanel({
           {isOwner ? 'Correct this stock-in' : 'Request a correction'}
         </h2>
         <p className="text-[13.5px] text-neutral-700">
-          The stock-in stays as it was recorded; the correction is saved as a new, linked stock-in
-          and the stock and cost follow it.
+          Saved as a new, linked stock-in. Stock and cost follow it.
           {!isOwner && ' Nothing changes until the Owner approves.'}
         </p>
         <CheckboxField
@@ -309,9 +308,7 @@ export function CorrectionPanel({
                 );
               })}
             </ol>
-            <p className="text-[12.5px] text-neutral-700">
-              A quantity of 0 takes that product off this stock-in.
-            </p>
+            <p className="text-[12.5px] text-neutral-700">0 takes a product off.</p>
           </>
         )}
         <div>

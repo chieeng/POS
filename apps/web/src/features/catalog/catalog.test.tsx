@@ -147,7 +147,7 @@ describe('Products > Categories (PROD-03)', () => {
   test('the Owner deactivates and reactivates after confirming', async () => {
     const user = renderPage(<CategoriesPage />);
     await user.click(screen.getByRole('button', { name: 'Deactivate Drinks' }));
-    expect(screen.getByText(/can no longer be chosen for a new product/)).toBeInTheDocument();
+    expect(screen.getByText(/New products can’t/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(updateCategory).toHaveBeenCalledWith('c1', { active: false });
 

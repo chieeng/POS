@@ -112,7 +112,7 @@ describe('Settings > Backups (read-only)', () => {
     expect(screen.getByText(/3 days ago/)).toBeInTheDocument();
     expect(screen.getByText(/Last automatic nightly copy:/)).toBeInTheDocument();
     expect(screen.queryByText(OVERDUE)).toBeNull();
-    expect(screen.getByText(/made and kept safe by your system administrator/)).toBeInTheDocument();
+    expect(screen.getByText(/Your system administrator makes the backups/)).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText(/GitHub/i)).toBeNull();

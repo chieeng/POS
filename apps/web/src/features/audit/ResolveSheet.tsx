@@ -66,8 +66,7 @@ function ResolveForm({ entry, onClose }: { entry: AuditRecord; onClose: () => vo
     >
       <SheetTitle>Mark as resolved</SheetTitle>
       <SheetDescription>
-        Do this after you entered it by hand, or when it isn’t needed. It leaves the phone that
-        keeps it, and can’t be tried again.
+        Only if you entered it by hand or don’t need it. It can’t be tried again.
       </SheetDescription>
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="resolve-reason" className="text-[13px]">

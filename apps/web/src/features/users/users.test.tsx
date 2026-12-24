@@ -171,9 +171,7 @@ describe('UserDetailPage', () => {
     // The full name, never the first name only (the Nov 29, 2026 test).
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText("Change Jun Reyes's role to Special Sales?")).toBeInTheDocument();
-    expect(
-      dialog.getByText('Jun Reyes will be signed out of every device and must sign in again.'),
-    ).toBeInTheDocument();
+    expect(dialog.getByText('They must sign in again on every device.')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Change role' }));
     expect(mocked.setUserRole).toHaveBeenCalledWith({ uid: 's1', role: 'special_sales' });
   });
@@ -220,7 +218,7 @@ describe('UserDetailPage', () => {
 
   test('a deactivated user can only be reactivated', () => {
     renderAt('/settings/users/s2');
-    expect(screen.getByText(/turned off/)).toBeInTheDocument();
+    expect(screen.getByText(/Turned off/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reactivate Ricky Flores' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Deactivate|Sign out|reset/i })).toBeNull();
   });
@@ -238,7 +236,7 @@ describe('UserDetailPage', () => {
     const user = renderAt('/settings/users/s2');
     await user.click(screen.getByRole('button', { name: 'Reactivate Ricky Flores' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/same role, user code and password/)).toBeInTheDocument();
+    expect(dialog.getByText(/sign in again with the same password/)).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Reactivate' }));
     expect(mocked.reactivateUser).toHaveBeenCalledWith({ uid: 's2' });
     // Good news reads as a plain status line, not a warning.

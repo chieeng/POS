@@ -300,9 +300,8 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
             </Field>
             <Alert variant="warn">A flat amount may not be allowed</Alert>
             <p className="m-0 text-[13.5px] text-warn-fg">
-              Philippine rules limit deductions from wages, and a fine larger than the pay for the
-              time actually missed may not be allowed. Ask your accountant or DOLE. Deducting only
-              the minutes late is generally safe.
+              A fine above the pay for the time missed may break labor rules. Ask DOLE. “Minutes
+              late” is generally safe.
             </p>
           </>
         )}
@@ -357,9 +356,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         </div>
       </section>
 
-      <p className="text-[13px] text-neutral-700">
-        Changes apply from the next clock-in. Past attendance and pay never change.
-      </p>
+      <p className="text-[13px] text-neutral-700">Applies from the next clock-in.</p>
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button
           needsInternet
