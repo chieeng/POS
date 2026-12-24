@@ -40,12 +40,12 @@ export function PayHistoryPage() {
   const on = useFeature('payroll');
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay history
         </PageTitle>
         <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
-      </main>
+      </div>
     );
   }
   return <PayHistory />;
@@ -90,7 +90,7 @@ function PayHistory() {
     : `payroll-${year}.csv`;
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo={back} backLabel={person ? 'Back to everyone' : 'Back to Payroll'}>
         {person ? person.name : 'Pay history'}
       </PageTitle>
@@ -232,7 +232,7 @@ function PayHistory() {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

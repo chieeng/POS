@@ -224,12 +224,12 @@ export function PayRunPage() {
   const { runId = '' } = useParams();
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay run
         </PageTitle>
         <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
-      </main>
+      </div>
     );
   }
   return <PayRunView runId={runId} />;
@@ -300,24 +300,24 @@ function PayRunView({ runId }: { runId: string }) {
 
   if (runs.loading || slips.loading) {
     return (
-      <main className="px-[16px] pt-[4px] pb-[24px]">
+      <div className="px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay run
         </PageTitle>
         <p className="text-neutral-700">Loading…</p>
-      </main>
+      </div>
     );
   }
   if (!run) {
     return (
-      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay run
         </PageTitle>
         <PageNotice variant="danger">
           {runs.error ? 'Could not load the pay run.' : 'This pay run is no longer here.'}
         </PageNotice>
-      </main>
+      </div>
     );
   }
 
@@ -382,7 +382,7 @@ function PayRunView({ runId }: { runId: string }) {
     });
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo="/payroll" backLabel="Back to Payroll" detail={draft ? 'Draft' : 'Final'}>
         Pay run
       </PageTitle>
@@ -670,7 +670,7 @@ function PayRunView({ runId }: { runId: string }) {
           )}
         </SheetContent>
       </Sheet>
-    </main>
+    </div>
   );
 }
 

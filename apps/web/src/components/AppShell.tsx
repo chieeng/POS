@@ -296,7 +296,10 @@ export function AppShell() {
             </PageNotice>
           )}
           <RefusedSheet open={showRefused} onOpenChange={setShowRefused} />
-          <Outlet />
+          {/* One main landmark for every page; it adds no box, so pages lay out as before. */}
+          <main className="contents">
+            <Outlet />
+          </main>
           <KeepSellReady />
         </PageChromeContext.Provider>
       </div>

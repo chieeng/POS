@@ -89,6 +89,12 @@ describe('phone account menu', () => {
     },
   );
 
+  it('holds every page in one main landmark', () => {
+    signInAs('sales');
+    renderAt('/sell');
+    expect(screen.getByRole('main')).toContainElement(screen.getByText('Page'));
+  });
+
   it('shows the role under the name', async () => {
     signInAs('special_sales');
     const user = renderAt('/stock-in');

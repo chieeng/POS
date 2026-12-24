@@ -82,15 +82,15 @@ export function ReportsPage() {
 
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle>Reports</PageTitle>
         <p className="text-neutral-700">Reports are off. Turn them on in Settings &gt; Features.</p>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Reports</PageTitle>
       <FilterChips label="Days" className="mx-0 gap-[6px] px-0">
         {RANGES.map(({ key, label, name }) => (
@@ -145,7 +145,7 @@ export function ReportsPage() {
           <StockValue />
         </>
       )}
-    </main>
+    </div>
   );
 }
 
