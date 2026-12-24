@@ -51,10 +51,10 @@ export function PayrollPage() {
   const on = useFeature('payroll');
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle>Payroll</PageTitle>
         <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
-      </main>
+      </div>
     );
   }
   return <PayrollOn />;
@@ -122,7 +122,7 @@ function PayrollOn() {
   const failed = users.error || rates.error || advances.error;
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[22px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[22px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Payroll</PageTitle>
       {failed && <PageNotice variant="danger">Couldn&apos;t load payroll. Try again.</PageNotice>}
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
@@ -264,7 +264,7 @@ function PayrollOn() {
           )}
         </SheetContent>
       </Sheet>
-    </main>
+    </div>
   );
 }
 

@@ -25,12 +25,12 @@ const card =
 
 function Off({ title, backTo }: { title: string; backTo: string }) {
   return (
-    <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo={backTo} backLabel="Back">
         {title}
       </PageTitle>
       <p className="text-neutral-700">Payroll is off.</p>
-    </main>
+    </div>
   );
 }
 
@@ -48,7 +48,7 @@ function MyPayslips({ uid }: { uid: string }) {
     .filter((slip) => slip.finalized)
     .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd));
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>My payslips</PageTitle>
       {slips.loading ? (
         <p className="text-neutral-700">Loading…</p>
@@ -82,7 +82,7 @@ function MyPayslips({ uid }: { uid: string }) {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -103,24 +103,24 @@ function PayslipView({ payslipId, owner }: { payslipId: string; owner: boolean }
 
   if (doc.loading) {
     return (
-      <main className="px-[16px] pt-[4px] pb-[24px]">
+      <div className="px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo={backTo} backLabel={backLabel}>
           Payslip
         </PageTitle>
         <p className="text-neutral-700">Loading…</p>
-      </main>
+      </div>
     );
   }
   if (!slip) {
     return (
-      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo={backTo} backLabel={backLabel}>
           Payslip
         </PageTitle>
         <PageNotice variant="danger">
           {doc.error ? 'Could not load the payslip.' : 'This payslip is not here.'}
         </PageNotice>
-      </main>
+      </div>
     );
   }
   return <PayslipDocument slip={slip} backTo={backTo} backLabel={backLabel} />;
@@ -161,7 +161,7 @@ function PayslipDocument({
   };
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle
         backTo={backTo}
         backLabel={backLabel}
@@ -200,6 +200,6 @@ function PayslipDocument({
         </Button>
         {error && <Alert variant="danger">{error}</Alert>}
       </div>
-    </main>
+    </div>
   );
 }

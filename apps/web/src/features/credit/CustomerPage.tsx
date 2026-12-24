@@ -44,12 +44,12 @@ export function CustomerPage() {
   return on ? (
     <Detail key={customerId} id={customerId} />
   ) : (
-    <main className="flex flex-col gap-[12px] p-[16px]">
+    <div className="flex flex-col gap-[12px] p-[16px]">
       <PageTitle>Customers</PageTitle>
       <p className="text-neutral-700">
         Utang is off. The Owner turns it on in Settings &gt; Features.
       </p>
-    </main>
+    </div>
   );
 }
 
@@ -102,7 +102,7 @@ function Detail({ id }: { id: string }) {
   const contact = [customer?.phone, customer?.address].filter(Boolean).join(' · ');
   const over = customer ? overBy(customer, 0) : 0;
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo="/customers" backLabel="Back to customers">
         {customer?.name ?? 'Customer'}
       </PageTitle>
@@ -257,7 +257,7 @@ function Detail({ id }: { id: string }) {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

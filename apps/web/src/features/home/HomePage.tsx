@@ -31,7 +31,7 @@ export function HomePage() {
   const waiting = requests.data.filter((request) => request.status === 'pending').length;
 
   return (
-    <main className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle detail={today()}>Today</PageTitle>
 
       <section
@@ -62,6 +62,6 @@ export function HomePage() {
       <TopItemsCard />
       <LowStockCard />
       <OwedCard />
-    </main>
+    </div>
   );
 }

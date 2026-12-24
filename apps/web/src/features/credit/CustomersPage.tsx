@@ -30,12 +30,12 @@ export function CustomersPage() {
   const on = useFeature('credit');
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <div className="flex flex-col gap-[12px] p-[16px]">
         <PageTitle>Customers</PageTitle>
         <p className="text-neutral-700">
           Utang is off. The Owner turns it on in Settings &gt; Features.
         </p>
-      </main>
+      </div>
     );
   }
   return <Customers />;
@@ -56,7 +56,7 @@ function Customers() {
     .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Customers</PageTitle>
       {customers.error && <ReloadNotice>Customers need the internet</ReloadNotice>}
       <div className="flex items-center gap-[8px]">
@@ -126,7 +126,7 @@ function Customers() {
           }
         />
       )}
-    </main>
+    </div>
   );
 }
 
