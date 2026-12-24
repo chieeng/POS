@@ -166,9 +166,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
 
       {!user.active ? (
         <>
-          <p className="text-[14px] text-neutral-700">
-            This account is turned off and cannot sign in. Its sales and history are kept.
-          </p>
+          <p className="text-[14px] text-neutral-700">Turned off. Its sales are kept.</p>
           {!isSelf && (
             <Button
               needsInternet
@@ -324,9 +322,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
             <DialogTitle>
               Change {user.displayName}'s role to {ROLE_LABELS[pending.role]}?
             </DialogTitle>
-            <DialogDescription>
-              {user.displayName} will be signed out of every device and must sign in again.
-            </DialogDescription>
+            <DialogDescription>They must sign in again on every device.</DialogDescription>
             <DialogActions>
               <DialogClose asChild>
                 <Button variant="secondary" size="md" disabled={busy}>
@@ -354,9 +350,8 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
           <DialogContent>
             <DialogTitle>Sign {user.displayName} out of all devices?</DialogTitle>
             <DialogDescription>
-              Use this for a lost phone. The account stays on; {user.displayName} can sign in again
-              with their password. A device that is open right now may keep working for up to an
-              hour.
+              For a lost phone. An open device may keep working for up to an hour. They can sign in
+              again.
             </DialogDescription>
             <DialogActions>
               <DialogClose asChild>
@@ -385,8 +380,8 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
           <DialogContent>
             <DialogTitle>Deactivate {user.displayName}?</DialogTitle>
             <DialogDescription>
-              {user.displayName} will be signed out everywhere and can no longer sign in. Their
-              sales and history are kept. You can reactivate {user.displayName} later.
+              They are signed out and can’t sign in. Their sales are kept. You can reactivate them
+              later.
             </DialogDescription>
             <div>
               <Label htmlFor="deactivate-reason">Reason (optional)</Label>
@@ -429,10 +424,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         {pending?.kind === 'reactivate' && (
           <DialogContent>
             <DialogTitle>Reactivate {user.displayName}?</DialogTitle>
-            <DialogDescription>
-              {user.displayName} can sign in again with the same role, user code and password. Their
-              sales and history are as they were.
-            </DialogDescription>
+            <DialogDescription>They can sign in again with the same password.</DialogDescription>
             <DialogActions>
               <DialogClose asChild>
                 <Button variant="secondary" size="md" disabled={busy}>

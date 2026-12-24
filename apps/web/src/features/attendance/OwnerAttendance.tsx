@@ -446,7 +446,7 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
       {/* Money: a day with no time out isn't paid until it's fixed (ATT-11). */}
       {noOut.length > 0 && (
         <p className="m-0 pb-[6px] text-[13px] text-neutral-700">
-          A day with no time out counts for nothing until it’s fixed.
+          No time out: not counted until fixed.
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">

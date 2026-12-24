@@ -18,32 +18,32 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export const FEATURES: Record<FeatureKey, { label: string; detail: string; srs: string }> = {
   ownClockIn: {
     label: 'Own clock-in times',
-    detail: 'Give a staff member their own latest time in, instead of the store’s.',
+    detail: 'A different latest time in for one person.',
     srs: 'ATT-08',
   },
   heldSales: {
     label: 'Held sales',
-    detail: 'Staff can put a sale on hold and finish it later on the same phone.',
+    detail: 'Pause a sale and finish it later.',
     srs: 'POS-05',
   },
   reports: {
     label: 'Reports',
-    detail: 'Sales by day, person and method, profit, best and slow sellers, stock value.',
+    detail: 'Sales, profit and best sellers.',
     srs: 'REP-01 to REP-06',
   },
   physicalCount: {
     label: 'Physical count',
-    detail: 'Count the shelves; the differences go to you as one request.',
+    detail: 'Count the shelves; you approve.',
     srs: 'INV-07',
   },
   saleCorrections: {
     label: 'Sale corrections',
-    detail: 'Staff can ask to correct a sale; you approve it like a void or a return.',
+    detail: 'Staff ask to fix a sale; you approve.',
     srs: 'POS-11, POS-12',
   },
   credit: {
     label: 'Utang (credit)',
-    detail: 'Credit customers, credit sales, payments and balances.',
+    detail: 'Credit sales and payments.',
     srs: 'CRED-01 to CRED-05',
   },
   payroll: {

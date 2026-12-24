@@ -239,11 +239,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
     ) : null
   ) : (
     <>
-      {state.clockedOut && (
-        <span className="mb-[6px] block">
-          Done for today. If a time is wrong, tap Fix on that day to ask the Owner.
-        </span>
-      )}
+      {state.clockedOut && <span className="mb-[6px] block">Done for today.</span>}
       {state.rules && <RulesText rules={state.rules} />}
     </>
   );

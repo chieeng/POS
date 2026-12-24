@@ -7,14 +7,12 @@ import { Tag } from '@/components/ui/tag';
 import { useSuppliers } from '@/features/catalog/data';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
-import { useSession } from '@/stores/session';
 import { useStockReceipts } from './data';
 import { formatWhen, receiptTotal } from './format';
 import { PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /** Stock-in (INV-02): the Owner sees every stock-in; Special Sales sees their own. */
 export function StockInListPage() {
-  const isOwner = useSession((s) => s.user?.role === 'owner');
   const receipts = useStockReceipts();
   const suppliers = useSuppliers();
   const corrected = useMemo(
@@ -44,11 +42,6 @@ export function StockInListPage() {
           </Link>
         </Button>
       </div>
-      <p className="text-[13.5px] text-neutral-700">
-        {isOwner
-          ? 'Every delivery and the opening stock, newest first.'
-          : 'The stock-ins you recorded, newest first.'}
-      </p>
 
       {receipts.error ? (
         <ReloadNotice>Couldn&apos;t load the stock-ins</ReloadNotice>
@@ -57,9 +50,7 @@ export function StockInListPage() {
           Loading…
         </p>
       ) : receipts.data.length === 0 ? (
-        <p className="text-neutral-700">
-          No stock-ins yet. Start with the opening stock: what is on the shelves today.
-        </p>
+        <p className="text-neutral-700">No stock-ins yet. Start with the opening stock.</p>
       ) : (
         <ul className="border-t border-divider">
           {receipts.data.map((receipt) => (

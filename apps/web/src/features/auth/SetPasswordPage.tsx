@@ -119,8 +119,7 @@ export function SetPasswordPage() {
           </div>
           <h1 className="text-[32px] leading-[1.1]">Set your password</h1>
           <p className="text-[15px] leading-[1.5] text-neutral-800">
-            This one-time link lets you choose the password for your POS account. It works only
-            once, so continue when you are ready to choose it.
+            This link works only once. Continue when you are ready to choose your password.
           </p>
           <div className="flex-1 md:hidden" />
           <Button needsInternet size="lg" onClick={continueWithLink} disabled={link === 'using'}>
@@ -179,7 +178,7 @@ export function SetPasswordPage() {
         </div>
         <h1 className="text-[32px] leading-[1.1]">Choose your password</h1>
         <p className="text-[15px] leading-[1.5] text-neutral-800">
-          This is for <b>{user.email}</b>. Only you should know it; the Owner never sees it.
+          This is for <b>{user.email}</b>. Don’t share it.
         </p>
 
         {error && (

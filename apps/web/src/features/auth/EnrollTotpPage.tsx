@@ -82,8 +82,7 @@ export function EnrollTotpPage() {
           <span className="whitespace-nowrap">sign-in</span>
         </h1>
         <p className="text-[15px] leading-[1.5] text-neutral-800">
-          The Owner account needs a code from an authenticator app (such as Google Authenticator) at
-          every sign-in.
+          Sign-in needs a code from an app like Google Authenticator.
         </p>
 
         {error && (

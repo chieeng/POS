@@ -433,7 +433,7 @@ export function OwnerFixPanel({
           Usual rest day
         </h2>
         <p className="m-0 text-[13.5px] text-neutral-700">
-          Shown as “Rest day” instead of “not in yet” on that day each week.
+          Shows “Rest day” on that day each week.
         </p>
         {members.map((member) => (
           <div key={member.id} className="flex items-center justify-between gap-[10px] text-[15px]">

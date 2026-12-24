@@ -419,8 +419,8 @@ function FixSection({
             {anyEnabled && (
               <InfoTip label="About voids and returns">
                 {isOwner
-                  ? 'You do these straight away, with a reason; each is audit-logged.'
-                  : 'Each one goes to the Owner with your reason. Nothing changes until it is approved; you’ll see the answer under My requests.'}
+                  ? 'Done at once, with a reason, and kept in the audit log.'
+                  : 'Nothing changes until the Owner approves.'}
               </InfoTip>
             )}
           </h2>

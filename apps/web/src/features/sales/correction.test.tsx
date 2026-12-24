@@ -417,7 +417,7 @@ describe('Correct this sale (POS-11)', () => {
   it('can’t be sent with nothing left on it', async () => {
     const user = show();
     await user.click(await screen.findByRole('button', { name: 'Take off Chips' }));
-    expect(screen.getByText(/void it or return it instead/)).toBeInTheDocument();
+    expect(screen.getByText(/Void or return the sale instead/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check it' })).toBeDisabled();
   });
 

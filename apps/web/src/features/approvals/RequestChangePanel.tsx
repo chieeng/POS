@@ -164,9 +164,7 @@ export function RequestChangePanel({
   return (
     <div className="flex flex-col gap-[10px]">
       <h2 className="text-[18px]">Request a change</h2>
-      <p className="text-[13.5px] text-neutral-700">
-        Change what should be different. Nothing changes until the Owner approves.
-      </p>
+      <p className="text-[13.5px] text-neutral-700">Nothing changes until the Owner approves.</p>
       {error && <Alert variant="danger">{error}</Alert>}
       <ProductForm
         defaultValues={{

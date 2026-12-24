@@ -93,16 +93,14 @@ export function OpenDrawerForm({
               {shortDay(drawer.stale.businessDate)}’s drawer was never closed
             </Alert>
             <p className="m-0 text-[14px] text-neutral-700">
-              Count it before any of today’s cash goes in. Opening today’s drawer now closes it as
-              “not counted”.
+              Count it first, or it closes as “not counted”.
             </p>
           </>
         ) : (
           <>
             <Alert variant="warn">An earlier drawer was never counted</Alert>
             <p className="m-0 text-[14px] text-neutral-700">
-              Ask the Owner or Special Sales to count it first. Opening today’s closes it as “not
-              counted”.
+              Ask the Owner or Special Sales to count it first, or it closes as “not counted”.
             </p>
           </>
         ))}

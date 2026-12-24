@@ -218,9 +218,7 @@ function AgingReport({ customers }: { customers: Customer[] }) {
           );
         })}
       </dl>
-      <p className="m-0 text-[12.5px] text-neutral-700">
-        Counted from the day of each sale. Payments cover the oldest first.
-      </p>
+      <p className="m-0 text-[12.5px] text-neutral-700">Payments cover the oldest first.</p>
     </section>
   );
 }

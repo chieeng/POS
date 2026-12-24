@@ -71,7 +71,6 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
       <Label htmlFor="own-clock-in">Own latest time in</Label>
       <p id="own-clock-in-hint" className="m-0 text-[12.5px] text-neutral-700">
         Replaces the store&apos;s {clockText(branch.morningClockIn)} for {user.displayName} only.
-        Leave it empty to use the store&apos;s time.
       </p>
       <div className="flex items-center gap-[10px]">
         <Input

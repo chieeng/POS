@@ -207,9 +207,7 @@ export function CategoriesPage() {
                 className="flex flex-col gap-[14px]"
               >
                 <DialogTitle>Rename category</DialogTitle>
-                <DialogDescription>
-                  Products in “{pending.category.name}” keep their category under the new name.
-                </DialogDescription>
+                <DialogDescription>Its products keep it, under the new name.</DialogDescription>
                 <div>
                   <Label htmlFor="rename-category" className="text-[13px]">
                     Name
@@ -252,7 +250,7 @@ export function CategoriesPage() {
                 </DialogTitle>
                 <DialogDescription>
                   {pending.category.active
-                    ? 'It stays on the products that already use it and in their history, but it can no longer be chosen for a new product.'
+                    ? 'Products that use it keep it. New products can’t.'
                     : 'It can be chosen for products again.'}
                 </DialogDescription>
                 {dialogError && <Alert variant="danger">{dialogError}</Alert>}

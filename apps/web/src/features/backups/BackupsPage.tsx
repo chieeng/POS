@@ -67,8 +67,7 @@ export function BackupsPage() {
       )}
 
       <p className="text-[13px] leading-[1.5] text-neutral-700">
-        Backups of all the store&apos;s data are made and kept safe by your system administrator.
-        There is nothing you need to do here.
+        Your system administrator makes the backups.
       </p>
     </div>
   );

@@ -337,7 +337,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
         </ul>
         {lines.length === 0 && (
           <p className="my-[10px] text-[14px] text-neutral-700">
-            No items left. To cancel the whole sale, void it or return it instead.
+            No items left. Void or return the sale instead.
           </p>
         )}
       </section>
@@ -456,9 +456,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
             onChange={setCustomerId}
           />
           {customers.error && (
-            <p className="m-0 text-[13px] text-danger-fg">
-              The customers could not be loaded. Connect and open this page again.
-            </p>
+            <p className="m-0 text-[13px] text-danger-fg">Customers need the internet.</p>
           )}
         </div>
       )}

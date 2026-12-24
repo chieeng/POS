@@ -129,7 +129,7 @@ export function StockReceiptPage() {
           </Card>
           {found.isDeletion ? (
             <p className="text-[14px] text-neutral-700">
-              No lines: this deletion took every quantity of the earlier stock-in back out of stock.
+              The earlier stock-in was taken back out of stock.
             </p>
           ) : (
             <section aria-label="Lines">

@@ -304,7 +304,7 @@ function ProductDetail({ product }: { product: Product }) {
           </DialogTitle>
           <DialogDescription>
             {product.active
-              ? 'It disappears from selling and searches, but stays in sales history and reports. You can reactivate it later.'
+              ? 'It leaves Sell, but stays in history and reports. You can reactivate it.'
               : 'It can be sold again.'}
           </DialogDescription>
           <DialogActions>

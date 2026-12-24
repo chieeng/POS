@@ -121,7 +121,7 @@ export function DrawerPage() {
           className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]"
         >
           <p className="text-[15px] leading-[1.4]">
-            <b>Today’s drawer is closed.</b> Sales from now on go to tomorrow’s drawer.
+            <b>Today’s drawer is closed.</b> New sales go to tomorrow’s.
           </p>
           {/* No dead end (Round 3 states board): selling goes on. */}
           <Button
