@@ -228,6 +228,17 @@ describe('the CSV and the sums', () => {
     expect(lines[3]).toBe('Total,,,,1,0.3,0,0,0,0.3,,,');
   });
 
+  it('keeps a GCash reference of only digits as typed in Excel', () => {
+    const paid = part(1, {
+      paidOn: '2026-11-16',
+      paidMethod: 'gcash',
+      paidReference: '0012345678901',
+    });
+    const run = { id: 'r', periodStart: '2026-11-01', periodEnd: '2026-11-15', slips: [paid] };
+    const lines = historyCsv([{ run, slip: paid }]).split('\r\n');
+    expect(lines[1]).toMatch(/,2026-11-16,GCash,"=""0012345678901"""$/);
+  });
+
   it('adds centavos without drift and groups a renamed person under one name', () => {
     expect(payTotals(Array.from({ length: 10 }, () => part(0.1))).net).toBe(1);
     const runs: HistoryRun[] = [

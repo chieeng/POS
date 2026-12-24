@@ -1,4 +1,4 @@
-import { BOM, csvCell } from '@/features/catalog/export';
+import { BOM, csvCell, skuCell } from '@/features/catalog/export';
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { supabase } from '@/lib/supabase';
 import { SLIP_COLUMNS, toPayslip, type Payslip } from './data';
@@ -100,6 +100,9 @@ export function byPerson(runs: readonly HistoryRun[]): PersonHistory[] {
   return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The CSV column of the payment reference, the last one. */
+const REFERENCE = 12;
+
 /** PAY-09: one row per payslip and a total row, for Excel (UTF-8 with a BOM, CRLF, safe cells). */
 export function historyCsv(rows: readonly { run: HistoryRun; slip: Payslip }[]): string {
   const totals = payTotals(rows.map((row) => row.slip));
@@ -150,5 +153,8 @@ export function historyCsv(rows: readonly { run: HistoryRun; slip: Payslip }[]):
       null,
     ],
   ];
-  return `${BOM}${lines.map((line) => line.map(csvCell).join(',')).join('\r\n')}\r\n`;
+  // A GCash reference is digits: written like a SKU, so Excel keeps it as typed.
+  const cell = (value: string | number | null, column: number) =>
+    column === REFERENCE && typeof value === 'string' ? skuCell(value) : csvCell(value);
+  return `${BOM}${lines.map((line) => line.map(cell).join(',')).join('\r\n')}\r\n`;
 }
