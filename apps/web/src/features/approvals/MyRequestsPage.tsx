@@ -92,7 +92,7 @@ export function MyRequestsPage() {
                 }
                 footer={
                   waiting && (
-                    <div className="flex justify-end">
+                    <div className="-mb-[10px] flex justify-end">
                       <Button
                         needsInternet
                         variant="ghost"
