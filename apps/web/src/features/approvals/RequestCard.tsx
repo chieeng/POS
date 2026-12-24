@@ -69,7 +69,8 @@ export function RequestCard({
         >
           {head}
         </Link>
-        <StatusTag status={request.status} outdated={outdated} />
+        {/* The Owner's waiting list says "3 waiting" once, at the top; each card repeats nothing. */}
+        {!(top && !outdated) && <StatusTag status={request.status} outdated={outdated} />}
       </div>
       {waiting ? (
         subLine && <SubLine>{subLine}</SubLine>
