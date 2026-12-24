@@ -9,7 +9,7 @@ it('a long name in the top bar is smaller and wraps, instead of being cut', () =
   const bar = document.body.appendChild(document.createElement('div'));
   const title = (text: string) => (
     <MemoryRouter>
-      <PageChromeContext.Provider value={{ title: bar, notices: null }}>
+      <PageChromeContext.Provider value={{ title: bar, notices: null, done: null }}>
         <PageTitle backTo="/products">{text}</PageTitle>
       </PageChromeContext.Provider>
     </MemoryRouter>
