@@ -46,7 +46,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
       <div className="flex flex-col gap-[14px]">
         <PageTitle>Sale complete</PageTitle>
         {/* Round 3: one card, the label at the left and the change, the big figure, at the right. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]">
           <div className="flex min-w-0 flex-col gap-[2px]">
             <span className="text-[15px] font-semibold">
               {slip.change > 0 ? 'Give change' : 'Change'}
@@ -127,7 +127,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
       <article
         aria-label={`Slip ${slip.receiptNo}`}
         className={cn(
-          'flex-col gap-[10px] rounded-[12px] border border-divider bg-surface px-[20px] pt-[20px] pb-[16px] [font-variant-numeric:tabular-nums] md:flex',
+          'flex-col gap-[10px] rounded-[12px] border border-divider bg-surface px-[16px] md:px-[20px] pt-[20px] pb-[16px] [font-variant-numeric:tabular-nums] md:flex',
           showSlip ? 'flex' : 'hidden',
         )}
       >

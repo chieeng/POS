@@ -1,6 +1,6 @@
-import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { OfflineHintContext } from '@/components/ui/offline-hint';
@@ -19,7 +19,7 @@ import { isLowStock, useProductCost } from '@/features/stock/data';
 import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
-import { cn, ICON_STROKE } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useOnline } from '@/hooks/useOnline';
 import { useSession } from '@/stores/session';
 import {
@@ -275,7 +275,7 @@ function ProductDetail({ product }: { product: Product }) {
               <span className="text-[15px] font-bold">History</span>
               <span className="text-[13px] text-neutral-700">Price and stock changes</span>
             </span>
-            <ChevronRight size={20} strokeWidth={ICON_STROKE} aria-hidden />
+            <RowArrow />
           </button>
           <HistorySheet
             product={product}

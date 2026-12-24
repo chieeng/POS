@@ -46,7 +46,7 @@ export function DayLine({
         )}
       >
         <span
-          className="row-span-2 flex flex-col items-center leading-[1.1] md:row-span-1"
+          className="row-span-2 flex flex-col items-start leading-[1.1] md:row-span-1"
           aria-hidden
         >
           <span className={cn('text-[12px] font-semibold text-neutral-700', wide && 'md:hidden')}>

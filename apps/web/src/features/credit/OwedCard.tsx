@@ -1,9 +1,8 @@
-import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
-import { ICON_STROKE } from '@/lib/utils';
 import { fetchCreditSummary, type CreditSummary } from './data';
 
 /** REP-01: the outstanding utang on the Owner's home. Nothing while the switch is off or nobody owes. */
@@ -46,7 +45,7 @@ function Owed() {
           )}
         </span>
         <span className="font-semibold tabular-nums">{formatPeso(summary.total)}</span>
-        <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+        <RowArrow />
       </Link>
     </section>
   );

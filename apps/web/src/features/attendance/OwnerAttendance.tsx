@@ -230,7 +230,7 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
 
       <section
         aria-label="Today’s board"
-        className="flex flex-col rounded-[12px] bg-surface px-[14px] pt-[10px] pb-[4px] md:px-[18px]"
+        className="flex flex-col rounded-[12px] bg-surface px-[16px] pt-[10px] pb-[4px] md:px-[18px]"
       >
         <h2 className="m-0 pb-[4px] font-body text-[15px] font-extrabold">
           Everyone · {dayName(today)}
@@ -441,7 +441,7 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
   return (
     <section
       aria-label="Needs you"
-      className="flex flex-col rounded-[12px] bg-surface px-[14px] pt-[10px] md:px-[18px]"
+      className="flex flex-col rounded-[12px] bg-surface px-[16px] pt-[10px] md:px-[18px]"
     >
       <h2 className="m-0 font-body text-[15px] font-extrabold">Needs you · {items.length}</h2>
       {/* Money: a day with no time out isn't paid until it's fixed (ATT-11). */}
@@ -721,7 +721,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
       )}
       <section
         aria-label="Summary"
-        className="rounded-[16px] bg-surface px-[12px] py-[6px] shadow-[var(--shadow-md)] md:px-[16px]"
+        className="rounded-[16px] bg-surface px-[16px] py-[6px] shadow-[var(--shadow-md)] md:px-[16px]"
       >
         {/* Phone: one line per person, the numbers that need a look under the name. */}
         <ul className="m-0 flex list-none flex-col p-0 md:hidden">

@@ -1,9 +1,8 @@
-import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { NEEDS_ROW } from '@/features/home/needsRow';
-import { ICON_STROKE } from '@/lib/utils';
 import { needsALookText, useNeedsALook, whenText } from './data';
 
 /**
@@ -30,7 +29,7 @@ export function NeedsALookCard() {
         <span className="flex-1">
           {count} security {count === 1 ? 'alert' : 'alerts'}
         </span>
-        <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+        <RowArrow />
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent aria-describedby={undefined}>
@@ -51,12 +50,12 @@ export function NeedsALookCard() {
             </ul>
             <Link to="/settings/audit-log" className={NEEDS_ROW}>
               <span className="flex-1">Open the audit log</span>
-              <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <RowArrow />
             </Link>
             {requests && (
               <Link to="/approvals" className={NEEDS_ROW}>
                 <span className="flex-1">Open Approvals</span>
-                <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+                <RowArrow />
               </Link>
             )}
           </section>

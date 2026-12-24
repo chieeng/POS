@@ -152,7 +152,7 @@ export function NewStockInPage() {
         alwaysBack
       />
 
-      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[18px] py-[16px] sm:grid-cols-2 md:px-[22px]">
+      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[16px] py-[16px] sm:grid-cols-2 md:px-[22px]">
         <div>
           <Label htmlFor="stock-supplier" className="text-[13px]">
             Supplier (optional)
@@ -185,7 +185,7 @@ export function NewStockInPage() {
           />
           <button
             type="button"
-            className="mt-[6px] text-[13px] text-accent-700 underline"
+            className="mt-[6px] text-left text-[13px] text-accent-700 underline"
             onClick={() => {
               setReference(OPENING_STOCK);
               setSupplierId('');
@@ -266,7 +266,7 @@ export function NewStockInPage() {
           </ul>
         )}
         {message && (
-          <p role="status" className="px-[4px] text-[14px] font-semibold text-warn-fg">
+          <p role="status" className="text-[14px] font-semibold text-warn-fg">
             {message}
           </p>
         )}
@@ -278,7 +278,7 @@ export function NewStockInPage() {
             <li
               key={line.productId}
               aria-label={`Line ${index + 1}: ${line.name}`}
-              className="grid grid-cols-[28px_1fr_auto] items-center gap-x-[10px] gap-y-[8px] rounded-[12px] bg-surface px-[14px] py-[10px] md:grid-cols-[28px_1fr_110px_140px_110px_auto]"
+              className="grid grid-cols-[28px_1fr_auto] items-center gap-x-[10px] gap-y-[8px] rounded-[12px] bg-surface px-[16px] py-[10px] md:grid-cols-[28px_1fr_110px_140px_110px_auto]"
             >
               <span className="text-[13px] text-neutral-700">{index + 1}</span>
               <span className="min-w-0 leading-[1.25]">
@@ -343,7 +343,7 @@ export function NewStockInPage() {
           {lines.length} {lines.length === 1 ? 'line' : 'lines'} · total <b>{formatPeso(total)}</b>
         </span>
       </div>
-      <p className="px-[4px] text-[12.5px] text-neutral-700">
+      <p className="text-[12.5px] text-neutral-700">
         Saving adds the quantities to stock at once. A mistake is fixed with a correction later.
       </p>
 

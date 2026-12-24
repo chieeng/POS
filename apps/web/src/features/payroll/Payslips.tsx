@@ -18,7 +18,7 @@ import {
 } from './data';
 import { payslipImage, shareOrDownload } from './payslipImage';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
+const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[16px] md:px-[18px] py-[16px]';
 
 function Off({ title, backTo }: { title: string; backTo: string }) {
   return (

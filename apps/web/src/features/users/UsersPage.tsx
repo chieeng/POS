@@ -1,6 +1,7 @@
-import { ChevronRight, UserPlus, UserX } from 'lucide-react';
+import { UserPlus, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '@/components/Avatar';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Tag } from '@/components/ui/tag';
@@ -94,7 +95,7 @@ export function UsersPage() {
                   <Link
                     to={user.uid}
                     className={cn(
-                      'flex items-center gap-[10px] rounded-[20px] px-[8px] py-[10px] text-[14px] text-text no-underline hover:bg-text/4 md:rounded-none md:px-0',
+                      'flex items-center gap-[10px] py-[10px] text-[14px] text-text no-underline hover:bg-text/4 md:rounded-none md:px-0',
                       GRID,
                     )}
                   >
@@ -137,12 +138,7 @@ export function UsersPage() {
                     <div className="hidden md:block md:px-[8px]">
                       <StatusTag active={user.active} />
                     </div>
-                    <ChevronRight
-                      size={17}
-                      strokeWidth={ICON_STROKE}
-                      className="flex-none text-neutral-700"
-                      aria-hidden
-                    />
+                    <RowArrow className="text-neutral-700" />
                   </Link>
                 </li>
               );

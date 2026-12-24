@@ -1,12 +1,11 @@
-import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { useApprovalRequests } from '@/features/approvals/data';
 import { BackupReminder } from '@/features/backups/BackupReminder';
 import { OwedCard } from '@/features/credit/OwedCard';
 import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
 import { TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
-import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { NEEDS_ROW } from './needsRow';
 import { PageTitle } from '@/components/page-chrome';
@@ -48,7 +47,7 @@ export function HomePage() {
               <span className="flex-1">
                 {waiting} {waiting === 1 ? 'request' : 'requests'} waiting
               </span>
-              <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <RowArrow />
             </Link>
           )}
           <BackupReminder />

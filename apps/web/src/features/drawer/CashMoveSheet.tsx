@@ -193,9 +193,7 @@ function CashMoveForm({
         />
       </div>
       {isOwner && after !== null && (
-        <p className="px-[6px] text-[13.5px] text-neutral-700">
-          Expected cash after: {formatPeso(after)}
-        </p>
+        <p className="text-[13.5px] text-neutral-700">Expected cash after: {formatPeso(after)}</p>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
       <Button needsInternet type="submit" size="lg" disabled={busy}>

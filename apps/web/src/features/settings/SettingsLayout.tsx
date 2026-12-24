@@ -1,5 +1,4 @@
 import {
-  ChevronRight,
   Clock,
   DatabaseBackup,
   ScrollText,
@@ -9,6 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useMatch } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { PageTitle } from '@/components/page-chrome';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
@@ -66,12 +66,7 @@ export function SettingsLayout() {
                   <div className="text-[15px]">{label}</div>
                   <div className="text-[12.5px] text-neutral-700">{sub}</div>
                 </div>
-                <ChevronRight
-                  size={16}
-                  strokeWidth={ICON_STROKE}
-                  className="text-neutral-700"
-                  aria-hidden
-                />
+                <RowArrow className="text-neutral-700" />
               </NavLink>
             ))}
           </div>

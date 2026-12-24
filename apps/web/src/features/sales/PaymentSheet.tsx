@@ -453,7 +453,7 @@ export function PaymentSheet({
             {rows.map((row, index) => (
               <div
                 key={row.key}
-                className="flex flex-col gap-[10px] rounded-[16px] bg-surface px-[14px] py-[12px] shadow-[var(--shadow-sm)]"
+                className="flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] py-[12px] shadow-[var(--shadow-sm)]"
               >
                 <div className="flex items-center gap-[10px]">
                   <select
@@ -652,7 +652,7 @@ export function AccountPicker({
   if (accounts.length === 0) return null;
   if (accounts.length === 1) {
     return (
-      <p className="px-[6px] text-[13.5px] text-neutral-700">
+      <p className="text-[13.5px] text-neutral-700">
         To {accounts[0]!.label} · {accounts[0]!.number}
       </p>
     );
@@ -720,7 +720,7 @@ export function ReferenceField({
         )}
       />
       {problem && (
-        <p id={`${id}-error`} className="mt-[8px] px-[6px] text-[14px] text-danger-fg">
+        <p id={`${id}-error`} className="mt-[8px] text-[14px] text-danger-fg">
           {problem}
         </p>
       )}

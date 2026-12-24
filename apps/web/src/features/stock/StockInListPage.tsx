@@ -1,6 +1,7 @@
-import { ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/tag';
 import { useSuppliers } from '@/features/catalog/data';
@@ -91,12 +92,7 @@ export function StockInListPage() {
                 <span className="flex-none text-[15px] font-semibold tabular-nums">
                   {formatPeso(receiptTotal(receipt))}
                 </span>
-                <ChevronRight
-                  size={17}
-                  strokeWidth={ICON_STROKE}
-                  className="flex-none text-neutral-700"
-                  aria-hidden
-                />
+                <RowArrow className="text-neutral-700" />
               </Link>
             </li>
           ))}

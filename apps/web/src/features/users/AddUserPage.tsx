@@ -63,7 +63,7 @@ export function AddUserPage() {
       />
 
       {created ? (
-        <div className="flex flex-col gap-[16px] rounded-card bg-surface p-[20px]">
+        <div className="flex flex-col gap-[16px] md:p-[20px] rounded-card bg-surface p-[16px]">
           <ResetLinkPanel link={created.link} name={created.name} />
           <Button asChild size="lg" className="min-h-[50px] text-[16px]">
             <Link to="/settings/users">Done</Link>

@@ -100,7 +100,7 @@ export function CountDrawerPage() {
       ) : !target ? (
         <>
           {error && <Alert variant="danger">{error}</Alert>}
-          <p className="px-[4px] text-neutral-700">
+          <p className="text-neutral-700">
             There is no open drawer to count. <Link to="/drawer">Back to the drawer</Link>
           </p>
         </>
@@ -226,7 +226,7 @@ function Revealed({ result }: { result: CloseResult }) {
       {/* Round 3: the result is the main thing; the difference is the colour that matters. */}
       <section
         aria-label="Count result"
-        className="flex flex-col gap-[8px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]"
+        className="flex flex-col gap-[8px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]"
       >
         {/* The difference is the one big figure, at the right; counted and expected sit under it
             on the same grid as every other page (the owner, Dec 6, 2026). */}

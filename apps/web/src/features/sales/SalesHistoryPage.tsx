@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
-import { ReceiptText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
-import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useUsers } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
@@ -200,7 +198,7 @@ export function SalesHistoryPage() {
           Loading…
         </p>
       ) : empty ? (
-        <EmptyState icon={ReceiptText} title="No sales" compact />
+        <p className="text-neutral-700">No sales</p>
       ) : (
         groups.map(([day, sales]) => {
           const totals = dayTotals.get(day);
@@ -249,7 +247,7 @@ export function SalesHistoryPage() {
         <Button
           variant="secondary"
           size="md"
-          className="mt-[4px] self-center"
+          className="mt-[4px] self-start"
           disabled={history.loadingMore}
           onClick={history.loadMore}
         >

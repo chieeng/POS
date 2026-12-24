@@ -41,7 +41,7 @@ import {
   undoPayslipPaid,
 } from './data';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
+const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[16px] md:px-[18px] py-[16px]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
 const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';

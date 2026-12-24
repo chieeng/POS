@@ -2,12 +2,12 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Calculator,
-  ChevronRight,
   ClipboardList,
   LockOpen,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
@@ -61,7 +61,7 @@ export function DrawerPage() {
           {/* Round 3: the open drawer is the main thing, with its one money action inside. */}
           <section
             aria-label="Today’s drawer"
-            className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[18px] pt-[16px] pb-[18px] shadow-[var(--shadow-md)]"
+            className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] pt-[16px] pb-[18px] shadow-[var(--shadow-md)]"
           >
             <div className="flex items-center gap-[8px] text-[14px] text-neutral-700">
               <LockOpen
@@ -120,7 +120,7 @@ export function DrawerPage() {
       ) : (
         <section
           aria-label="Today’s drawer"
-          className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]"
+          className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]"
         >
           <p className="text-[15px] leading-[1.4]">
             <b>Today’s drawer is closed.</b> Sales from now on go to tomorrow’s drawer.
@@ -143,12 +143,7 @@ export function DrawerPage() {
         >
           <ClipboardList size={18} strokeWidth={ICON_STROKE} aria-hidden />
           Drawer report
-          <ChevronRight
-            size={18}
-            strokeWidth={ICON_STROKE}
-            className="ml-auto text-neutral-700"
-            aria-hidden
-          />
+          <RowArrow className="ml-auto text-neutral-700" />
         </Link>
       )}
 
