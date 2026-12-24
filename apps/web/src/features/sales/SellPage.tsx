@@ -1088,13 +1088,13 @@ function DrawerBanner() {
     return (
       <PageNotice variant="warn">
         <span className="flex w-full items-center gap-[8px]">
-          <b>{day} drawer was never counted</b>
+          <b>{day} drawer not counted</b>
           <InfoTip label="About the uncounted drawer">
             Count it, then open today’s. You can still sell meanwhile.
           </InfoTip>
           <span className="flex-1" />
           <Link to="/drawer/count" aria-label={`Count ${day} drawer`} className={STRIP_LINK}>
-            Count it
+            Count
           </Link>
         </span>
       </PageNotice>
