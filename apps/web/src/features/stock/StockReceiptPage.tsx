@@ -112,15 +112,21 @@ export function StockReceiptPage() {
             className="grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[8px] py-[16px] text-[15px]"
           >
             <dl>
-              <dt className="text-neutral-700">Reference</dt>
-              <dd className="font-semibold">{found.reference ?? '—'}</dd>
-              <dt className="text-neutral-700">Supplier</dt>
-              <dd className="font-semibold">
-                {found.supplierId
-                  ? (suppliers.data.find((supplier) => supplier.id === found.supplierId)?.name ??
-                    '—')
-                  : '—'}
-              </dd>
+              {found.reference && (
+                <>
+                  <dt className="text-neutral-700">Reference</dt>
+                  <dd className="font-semibold">{found.reference}</dd>
+                </>
+              )}
+              {found.supplierId && (
+                <>
+                  <dt className="text-neutral-700">Supplier</dt>
+                  <dd className="font-semibold">
+                    {suppliers.data.find((supplier) => supplier.id === found.supplierId)?.name ??
+                      '—'}
+                  </dd>
+                </>
+              )}
               <dt className="text-neutral-700">Received</dt>
               <dd className="font-semibold">
                 {formatWhen(found.createdAt)} · {found.receivedByName}
