@@ -194,7 +194,7 @@ export function refusalText(code: string): string {
   switch (code) {
     case 'tap_too_old':
       // The owner's decision D of Nov 23, 2026 (ATT-12).
-      return 'It reached the server more than 24 hours after the tap, so it wasn’t counted. Send a fix request for that day.';
+      return 'It was sent more than 24 hours after the tap.';
     case 'already_clocked_in':
       return 'There was already a time in that day.';
     case 'already_clocked_out':
@@ -305,18 +305,18 @@ export function describeClockError(error: unknown): string {
     switch (error.message) {
       case 'outside_radius':
         return error.distance !== null
-          ? `You’re ${error.distance.toLocaleString('en-PH')} m from the store. Move closer and try again.`
-          : 'You’re too far from the store. Move closer and try again.';
+          ? `You’re ${error.distance.toLocaleString('en-PH')} m from the store. Move closer.`
+          : 'Too far from the store. Move closer.';
       case 'already_clocked_in':
-        return 'You already clocked in today. One time in a day counts.';
+        return 'You already clocked in today.';
       case 'already_clocked_out':
         return 'You already clocked out today.';
       case 'not_clocked_in':
-        return 'Clock in first. If you forgot to clock in, ask the Owner to fix it.';
+        return 'No time in yet. Clock in first.';
       case 'out_before_in':
-        return 'The time out can’t be before the time in. Check the phone’s clock and try again.';
+        return 'Time out is before time in. Check clock.';
       case 'past_midnight':
-        return 'It’s past midnight, so yesterday’s time out can’t be added here. Send a fix request for yesterday with your time out.';
+        return 'It’s past midnight. Tap Fix on yesterday.';
     }
     if (/no access/i.test(error.message)) return 'This account doesn’t clock in.';
   }

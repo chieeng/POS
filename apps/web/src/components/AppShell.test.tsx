@@ -121,7 +121,7 @@ describe('the outbox on every screen (NFR-02)', () => {
     outbox.needsAttention = 1;
     signInAs('sales');
     renderAt('/products');
-    expect(screen.getByRole('alert')).toHaveTextContent("1 sale on this device couldn't be saved");
+    expect(screen.getByRole('alert')).toHaveTextContent("1 sale couldn't be saved");
   });
 });
 

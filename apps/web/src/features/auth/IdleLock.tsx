@@ -19,7 +19,7 @@ import { useTurnstile } from './useTurnstile';
 const NEEDS_INTERNET: AuthErrorMessage = {
   kind: 'offline',
   title: 'Connect to the internet to unlock.',
-  detail: 'This device can check your password offline only after one online sign-in or unlock.',
+  detail: '',
 };
 
 interface IdleLockProps {
@@ -58,11 +58,11 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
     } else {
       setError({
         kind: 'wrong-credentials',
-        title: 'That password is wrong.',
+        title: 'Wrong password.',
         detail:
           checked.triesLeft > 0
-            ? `${checked.triesLeft} ${checked.triesLeft === 1 ? 'try' : 'tries'} left before this device needs the internet to unlock.`
-            : 'Too many tries. Connect to the internet to unlock.',
+            ? `${checked.triesLeft} ${checked.triesLeft === 1 ? 'try' : 'tries'} left.`
+            : 'Connect to unlock.',
       });
     }
   };
@@ -82,7 +82,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
         // The device says online, but the server or the CAPTCHA could not be reached.
         await unlockOffline(password);
       } else if (described.kind === 'wrong-credentials') {
-        setError({ ...described, title: 'That password is wrong.', detail: 'Try again.' });
+        setError({ ...described, title: 'Wrong password.', detail: 'Try again.' });
       } else if (described.kind === 'disabled' || described.kind === 'recent-sign-in-needed') {
         await signOutUser();
       } else {

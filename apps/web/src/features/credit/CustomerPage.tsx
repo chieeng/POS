@@ -239,7 +239,7 @@ function Detail({ id }: { id: string }) {
               onGiven={() => void load()}
               onAsked={() => {
                 setSheet(null);
-                setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+                setNotice('Request sent. The Owner will decide.');
                 void load();
               }}
             />

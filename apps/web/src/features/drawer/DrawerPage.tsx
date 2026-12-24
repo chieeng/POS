@@ -16,7 +16,7 @@ import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
 import { shortDay, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
-import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * Cash drawer (SRS 3.4): open today's drawer and record cash in and out (every role); the
@@ -41,9 +41,7 @@ export function DrawerPage() {
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {drawer.error ? (
-        <PageNotice variant="danger">
-          <b>The drawer needs internet.</b> Connect and try again.
-        </PageNotice>
+        <ReloadNotice>The drawer needs internet</ReloadNotice>
       ) : drawer.loading || !drawer.data ? (
         <p className="text-neutral-700" role="status">
           Loading…

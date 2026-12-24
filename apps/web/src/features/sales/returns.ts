@@ -108,29 +108,29 @@ export function describeReturnError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'return_qty':
-      return 'That is more than is left to return on this sale. Reload the page.';
+      return 'More than is left to return. Reload.';
     case 'refund_method_invalid':
       return 'Refund the way the customer paid.';
     case 'refund_too_large':
-      return 'That is more than was paid this way. Pick the other way the customer paid, or return fewer items.';
+      return 'Too much for this way. Use the other way.';
     case 'return_window_passed':
-      return 'This sale is past the return window. Only a defective item can be returned now.';
+      return 'Past the window. Defective items only.';
     case 'drawer_not_open':
-      return 'A cash refund comes out of today’s drawer. Open today’s drawer first.';
+      return 'Open today’s drawer first.';
     case 'refund_reference_required':
-      return 'Type the reference of the GCash or Maya refund you sent.';
+      return 'Type the refund’s GCash/Maya reference.';
     case 'request_pending':
-      return 'You already asked for a return on this sale. Wait for the Owner, or withdraw it in My requests.';
+      return 'Already asked. Wait for the Owner.';
     case 'sale_not_completed':
-      return 'This sale was voided or corrected, so it can’t be returned.';
+      return 'Already voided or corrected.';
     case 'invalid_input':
-      return 'Check the quantities (whole units, or up to 3 decimals for kg and L), the reason and the reference.';
+      return 'Check quantities, reason and reference.';
     case 'not_found':
-      return 'This sale isn’t in your history any more. Reload the page.';
+      return 'Not in your history now. Reload.';
   }
   if (code === '42501') return 'This account cannot do that.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

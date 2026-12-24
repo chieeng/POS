@@ -46,7 +46,7 @@ export function UpdateBanner() {
           )
         }
       >
-        {unsent > 0 ? 'New version ready · after your sales are sent' : 'New version ready'}
+        {unsent > 0 ? 'New version after your sales are sent' : 'New version ready'}
       </Alert>,
       slot,
     );
@@ -59,9 +59,7 @@ export function UpdateBanner() {
       >
         <RefreshCw size={15} strokeWidth={ICON_STROKE} aria-hidden className="flex-none" />
         {unsent > 0 ? (
-          <span className="min-w-0 flex-1 truncate">
-            New version ready · after your sales are sent
-          </span>
+          <span className="min-w-0 flex-1 truncate">New version after your sales are sent</span>
         ) : (
           <>
             <span className="min-w-0 flex-1 truncate">New version ready</span>

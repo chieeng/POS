@@ -245,10 +245,10 @@ describe('server messages', () => {
       ),
     ).toBe('Chips Classic is already on line 3.');
     expect(describeStockError({ message: 'product_inactive', details: 'p2' }, name)).toBe(
-      'Water 500 ml is inactive and cannot be stocked in.',
+      'Water 500 ml is inactive.',
     );
     expect(describeStockError({ message: 'supplier_inactive' }, name)).toBe(
-      'This supplier is inactive. Choose another.',
+      'Inactive supplier. Choose another.',
     );
   });
 

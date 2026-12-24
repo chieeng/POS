@@ -119,9 +119,7 @@ describe('Products > Categories (PROD-03)', () => {
     await user.type(screen.getByLabelText('New category'), 'drinks');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
     expect(
-      await screen.findByText(
-        'A category with this name already exists. If it is inactive, reactivate it instead.',
-      ),
+      await screen.findByText('A category with this name already exists.'),
     ).toBeInTheDocument();
   });
 

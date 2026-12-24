@@ -371,7 +371,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                 onClick={() =>
                   run(
                     () => api.signOutEverywhere({ uid: user.uid }),
-                    `${user.displayName} has been signed out of all devices.`,
+                    `${user.displayName} is signed out everywhere.`,
                   )
                 }
               >
@@ -416,7 +416,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                         uid: user.uid,
                         ...(reason.trim() ? { reason: reason.trim() } : {}),
                       }),
-                    `${user.displayName} has been deactivated and signed out of all devices.`,
+                    `${user.displayName} is deactivated and signed out.`,
                   )
                 }
               >
@@ -446,7 +446,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                 onClick={() =>
                   run(
                     () => api.reactivateUser({ uid: user.uid }),
-                    `${user.displayName} can sign in again with their old password. If they forgot it, use Password reset link below.`,
+                    `${user.displayName} can sign in again.`,
                   )
                 }
               >

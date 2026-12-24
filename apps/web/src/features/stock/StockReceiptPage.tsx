@@ -12,7 +12,7 @@ import { useSession } from '@/stores/session';
 import { CorrectionPanel } from './CorrectionPanel';
 import { useStockReceipt } from './data';
 import { formatWhen, receiptTotal } from './format';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * One stock-in: who, when, supplier, reference and its lines with their costs. A corrected
@@ -56,14 +56,12 @@ export function StockReceiptPage() {
       {doneShown && (state?.saved || state?.corrected) && (
         <DoneNotice onGone={() => setDoneShown(false)}>
           {state.corrected
-            ? 'Correction saved. Stock and cost are updated.'
+            ? 'Correction saved. Stock is updated.'
             : 'Stock-in saved. The stock is updated.'}
         </DoneNotice>
       )}
       {receipts.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load this stock-in.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load this stock-in</ReloadNotice>
       ) : receipts.loading || products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -88,7 +86,6 @@ export function StockReceiptPage() {
               }
             >
               {found.isDeletion ? 'Deletes' : 'Corrects'} an earlier stock-in
-              {found.correctedByName && `, by ${found.correctedByName}`}.
             </PageNotice>
           )}
           {correction && (
@@ -106,13 +103,7 @@ export function StockReceiptPage() {
                 </AlertAction>
               }
             >
-              <b>
-                {correction.isDeletion ? 'Deleted' : 'Corrected'} on{' '}
-                {formatWhen(correction.createdAt)}
-                {correction.correctedByName && ` by ${correction.correctedByName}`}.
-              </b>{' '}
-              This is how it was first recorded; stock and cost follow the{' '}
-              {correction.isDeletion ? 'deletion' : 'correction'}.
+              {correction.isDeletion ? 'Deleted' : 'Corrected'} {formatWhen(correction.createdAt)}
             </PageNotice>
           )}
           <Card

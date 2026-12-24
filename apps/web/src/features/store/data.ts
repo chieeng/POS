@@ -184,14 +184,14 @@ export async function updateBranchSettings(changes: BranchChanges): Promise<void
 
 export function describeSaveError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  if (code === '42501') return 'Only the Owner can change store settings.';
-  if (message === 'invalid_input') return 'Some details are not valid. Check the form.';
+  if (code === '42501') return 'Only the Owner can change settings.';
+  if (message === 'invalid_input') return 'Some details are not valid. Check them.';
   if (message === 'name_taken') {
-    return 'Another payment account already has this label. If it is inactive, reactivate it instead.';
+    return 'This label is already used.';
   }
-  if (message === 'not_found') return 'This payment account no longer exists. Reload the page.';
+  if (message === 'not_found') return 'Account is gone. Reload the page.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. Settings need to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

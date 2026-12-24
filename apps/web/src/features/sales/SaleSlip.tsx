@@ -80,14 +80,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
 
         {slip.firstTry && (
           <PageNotice variant="warn">
-            <b>The first try was already saved{slip.customer ? ' as utang' : ''}.</b> Nothing new
-            was recorded. Don&apos;t take another payment; to change it, open it in Sales.
+            Already saved{slip.customer ? ' as utang' : ''}. Don&apos;t take payment again.
           </PageNotice>
         )}
         {sending === 'waiting' && (
           <PageNotice variant="offline" icon={CloudOff}>
-            Saved on this phone. It is sent to the store as soon as there is a connection;
-            don&apos;t sign out until it has.
+            Saved on this phone. Don&apos;t sign out yet.
           </PageNotice>
         )}
         {sending === 'sent' && (
@@ -96,10 +94,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           </PageNotice>
         )}
         {sending !== null && typeof sending === 'object' && (
-          <PageNotice variant="danger">
-            <b>The store refused this sale.</b> {sending.refused} It stays on this phone and the
-            Owner has been told.
-          </PageNotice>
+          <>
+            <PageNotice variant="danger">The store refused this sale</PageNotice>
+            <p className="m-0 text-[14px] text-neutral-700">
+              {sending.refused} It stays on this phone and the Owner has been told.
+            </p>
+          </>
         )}
 
         <button

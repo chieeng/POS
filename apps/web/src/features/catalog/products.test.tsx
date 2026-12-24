@@ -179,9 +179,7 @@ describe('Products list', () => {
   test('offline, it says the list is the copy saved on this device, and when it was updated', () => {
     state.savedAt = new Date('2026-10-31T14:05:00+08:00');
     renderAt('/products');
-    expect(
-      screen.getByText(/Offline\. Showing the product list saved on this device/),
-    ).toHaveTextContent(/last updated Oct 31, 2026/);
+    expect(screen.getByText(/^Offline\. List of/)).toHaveTextContent(/Oct 31, 2026/);
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
   });
 
@@ -425,9 +423,7 @@ describe('Product page', () => {
     await user.clear(screen.getByLabelText('Reorder level (pack)'));
     await user.type(screen.getByLabelText('Reorder level (pack)'), '3');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(
-      await screen.findByText(/has part of a unit in stock or in its reorder level/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Make stock and reorder level whole first/)).toBeInTheDocument();
   });
 
   test('the Owner deactivates after confirming', async () => {
@@ -576,9 +572,7 @@ describe('Product page', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     try {
       renderAt('/products/p1');
-      expect(
-        screen.getByText('Offline · editing, photos and stock requests need internet'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Offline · changes need internet')).toBeInTheDocument();
       expect(screen.queryByText('Needs internet')).toBeNull();
       expect(screen.getByRole('button', { name: 'Edit product' })).toBeDisabled();
     } finally {
@@ -612,7 +606,7 @@ describe('messages and audit log', () => {
       describeCatalogError({ code: '23503', message: 'category_in_use', details: '1' }, 'category'),
     ).toBe('Move or deactivate its 1 product first.');
     expect(describeCatalogError({ message: 'category_inactive' }, 'product')).toBe(
-      'This category is inactive. Choose an active one.',
+      'Inactive category. Choose another.',
     );
   });
 

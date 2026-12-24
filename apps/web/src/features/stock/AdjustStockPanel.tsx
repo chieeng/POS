@@ -95,7 +95,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
         setNotice(`Stock adjusted: ${signedQty(signed)} ${product.unit}.`);
       } else {
         await requestStockAdjustment(product.id, type, signed, reason.trim());
-        setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+        setNotice('Request sent. The Owner will decide.');
       }
       setOpen(false);
       reset();

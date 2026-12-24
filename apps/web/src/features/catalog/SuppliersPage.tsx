@@ -22,7 +22,7 @@ import {
   type Supplier,
   type SupplierFields,
 } from './data';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const EMPTY: SupplierFields = { name: '', contact_person: '', phone: '', address: '' };
 
@@ -202,9 +202,7 @@ export function SuppliersPage() {
       )}
 
       {suppliers.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the suppliers.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the suppliers</ReloadNotice>
       ) : suppliers.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

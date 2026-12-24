@@ -54,14 +54,14 @@ describe('api', () => {
   test('no answer at all reads as offline', async () => {
     invoke.mockResolvedValue({ data: null, error: new Error('Failed to send a request') });
     const error = await api.deactivateUser({ uid: 'u1' }).catch((e: unknown) => e);
-    expect(describeApiError(error)).toMatch(/No internet connection/);
+    expect(describeApiError(error)).toMatch(/No internet/);
   });
 });
 
 describe('describeApiError', () => {
   test('invalid input points at the form', () => {
     expect(describeApiError(new ApiError('invalid-argument', 'Invalid input.'))).toBe(
-      'Some details are not valid. Check the form.',
+      'Some details are not valid. Check them.',
     );
   });
 

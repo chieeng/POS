@@ -273,12 +273,14 @@ export function AppShell() {
             className="absolute inset-x-[16px] top-[6px] flex flex-col gap-[6px] empty:hidden"
           />
         </div>
-        {/* One notice area for every page: warnings, errors and information stack here. */}
+        {/* One notice area for every page: warnings, errors and information, one line each. It
+            stays at the top while the page scrolls, so an error is seen from the Save button far
+            down (the owner, Dec 24, 2026). */}
         <div
           ref={noticeRef}
           aria-label="Notices"
           role="region"
-          className="flex flex-col gap-[6px] px-[16px] pt-[2px] pb-[4px] empty:hidden"
+          className="sticky top-0 z-20 flex flex-col gap-[6px] bg-bg px-[16px] pt-[2px] pb-[4px] empty:hidden print:hidden"
         />
         <PageChromeContext.Provider
           value={{ title: titleSlot, notices: noticeSlot, done: doneSlot }}
@@ -289,8 +291,8 @@ export function AppShell() {
               action={<AlertAction onClick={() => setShowRefused(true)}>Show</AlertAction>}
             >
               {outbox.needsAttention === 1
-                ? "1 sale on this device couldn't be saved. It's kept here, and the Owner sees it in the audit log."
-                : `${outbox.needsAttention} sales on this device couldn't be saved. They're kept here, and the Owner sees them in the audit log.`}
+                ? "1 sale couldn't be saved"
+                : `${outbox.needsAttention} sales couldn't be saved`}
             </PageNotice>
           )}
           <RefusedSheet open={showRefused} onOpenChange={setShowRefused} />

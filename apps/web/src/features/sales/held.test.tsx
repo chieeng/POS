@@ -236,9 +236,7 @@ describe('held sales (POS-05)', () => {
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: /^Resume/ }),
     );
-    expect(
-      (await cartSheet()).getByText(/A deal or discount on this sale is no longer on/),
-    ).toBeInTheDocument();
+    expect((await cartSheet()).getByText(/A deal or discount has ended/)).toBeInTheDocument();
     expect((await cartSheet()).getByRole('button', { name: 'Pay ₱90.00' })).toBeInTheDocument();
   });
 
@@ -258,9 +256,7 @@ describe('held sales (POS-05)', () => {
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: /^Resume/ }),
     );
-    expect(
-      (await cartSheet()).getByText(/Left out, no longer sold: Cola 1.5 L/),
-    ).toBeInTheDocument();
+    expect((await cartSheet()).getByText(/No longer sold: Cola 1.5 L/)).toBeInTheDocument();
     expect((await cartSheet()).getByRole('button', { name: 'Pay ₱45.00' })).toBeInTheDocument();
   });
 

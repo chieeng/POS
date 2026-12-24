@@ -154,13 +154,12 @@ export async function removeProductPhoto(productId: string, oldKey: string | nul
 
 export function describePhotoError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  if (message === 'photo_too_large') return 'This photo is too large. Choose one under 20 MB.';
-  if (message === 'photo_unreadable')
-    return 'This photo couldn’t be read. Try a JPEG or PNG photo.';
-  if (message === 'photo_missing') return 'The photo didn’t finish uploading. Try again.';
-  if (code === '42501') return 'Only the Owner can replace or remove a photo. Request a change.';
+  if (message === 'photo_too_large') return 'Photo too large. Use one under 20 MB.';
+  if (message === 'photo_unreadable') return 'Can’t read this photo. Try JPEG or PNG.';
+  if (message === 'photo_missing') return 'The photo didn’t upload. Try again.';
+  if (code === '42501') return 'Only the Owner can. Request a change.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'The photo couldn’t be saved. Try again.';
 }

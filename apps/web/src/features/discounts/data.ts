@@ -73,11 +73,10 @@ export const updateDiscount = (
 export function describeDiscountError(error: unknown): string {
   const { message } = (error ?? {}) as { message?: unknown };
   if (message === 'name_taken') return 'Another discount already has this name.';
-  if (message === 'not_found')
-    return 'A product or category was removed meanwhile. Reload the page.';
+  if (message === 'not_found') return 'An item was removed. Reload the page.';
   if (message === 'invalid_input') return 'Check the amount and what it applies to.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. Settings need to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

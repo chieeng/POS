@@ -1,7 +1,7 @@
 import { Download, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PageNotice, PageTitle } from '@/components/page-chrome';
+import { PageTitle, ReloadNotice } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -58,11 +58,7 @@ function Customers() {
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Customers</PageTitle>
-      {customers.error && (
-        <PageNotice variant="danger">
-          Customers need the internet. Connect and open this page again.
-        </PageNotice>
-      )}
+      {customers.error && <ReloadNotice>Customers need the internet</ReloadNotice>}
       <div className="flex items-center gap-[8px]">
         <label className="relative block min-w-0 flex-1">
           <Search

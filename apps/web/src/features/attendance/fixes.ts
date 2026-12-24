@@ -67,25 +67,25 @@ export function describeFixError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'invalid_input':
-      return 'Give a time in (or keep the one recorded), the times in order, and a reason.';
+      return 'Check the times and give a reason.';
     case 'out_before_in':
       return 'The time out must be after the time in.';
     case 'payroll_locked':
-      return 'This day is in a finalized pay run. Reopen the pay run on the Payroll page first.';
+      return 'Day is in a finalized pay run. Reopen it.';
     case 'future_time':
-      return 'That time hasn’t happened yet. Give the real time in and time out.';
+      return 'That time hasn’t happened yet.';
     case 'too_old':
-      return 'Only the last 30 days can be fixed by request. Ask the Owner for older days.';
+      return 'Over 30 days ago. Ask the Owner.';
     case 'request_pending':
-      return 'You already asked to fix this day. Wait for the Owner, or withdraw it in My requests.';
+      return 'You already asked to fix this day.';
     case 'has_times':
-      return 'This day has times. Fix the times instead, or clear them first.';
+      return 'This day has times. Fix those instead.';
     case 'not_found':
-      return 'That person isn’t in this store. Reload the page.';
+      return 'Not in this store. Reload the page.';
   }
   if (code === '42501') return 'This account cannot do that.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

@@ -10,7 +10,7 @@ import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { useStockReceipts } from './data';
 import { formatWhen, receiptTotal } from './format';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /** Stock-in (INV-02): the Owner sees every stock-in; Special Sales sees their own. */
 export function StockInListPage() {
@@ -51,9 +51,7 @@ export function StockInListPage() {
       </p>
 
       {receipts.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the stock-ins.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the stock-ins</ReloadNotice>
       ) : receipts.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

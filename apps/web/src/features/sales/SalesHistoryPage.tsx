@@ -191,7 +191,7 @@ export function SalesHistoryPage() {
           variant="danger"
           action={<AlertAction onClick={history.reload}>Try again</AlertAction>}
         >
-          <b>Sales history needs internet.</b> Connect and try again.
+          Sales history needs internet
         </PageNotice>
       ) : history.loading && history.sales.length === 0 ? (
         <p role="status" className="py-[16px] text-neutral-700">

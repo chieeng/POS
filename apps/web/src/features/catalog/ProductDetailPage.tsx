@@ -33,7 +33,7 @@ import { toFields } from './helpers';
 import { HistorySheet } from './HistorySheet';
 import { PhotoPanel } from './PhotoPanel';
 import { ProductForm } from './ProductForm';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 /**
@@ -49,9 +49,7 @@ export function ProductDetailPage() {
   return (
     <div className="flex max-w-[640px] flex-col gap-[14px]">
       {products.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the product.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the product</ReloadNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -92,7 +90,7 @@ function ProductDetail({ product }: { product: Product }) {
   const [notice, setNotice] = useState<string | null>(
     (location.state as { added?: boolean; photoFailed?: boolean } | null)?.added
       ? (location.state as { photoFailed?: boolean }).photoFailed
-        ? 'Product added. The photo didn’t upload; add it again below.'
+        ? 'Added, but the photo didn’t upload.'
         : 'Product added.'
       : null,
   );
@@ -136,9 +134,7 @@ function ProductDetail({ product }: { product: Product }) {
       </PageHeader>
       {/* One line for the page instead of "Needs internet" under each button (Dec 3). */}
       {!online && (role === 'owner' || role === 'special_sales') && (
-        <PageNotice variant="offline">
-          Offline · editing, photos and stock requests need internet
-        </PageNotice>
+        <PageNotice variant="offline">Offline · changes need internet</PageNotice>
       )}
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {error && <Alert variant="danger">{error}</Alert>}

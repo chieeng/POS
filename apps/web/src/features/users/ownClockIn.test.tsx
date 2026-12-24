@@ -68,11 +68,7 @@ describe('own latest time in (ATT-08, behind its switch)', () => {
       p_time: '07:30',
       p_device_tag: 'A1B2',
     });
-    expect(
-      await screen.findByText(
-        "Jun Reyes's latest time in is now 7:30 AM, from their next clock-in.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Latest time in is now 7:30 AM.')).toBeInTheDocument();
   });
 
   it('goes back to the store time, and explains a refused time', async () => {

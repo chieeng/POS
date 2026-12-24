@@ -191,14 +191,12 @@ describe('Settings > Store (SYS-01)', () => {
     const user = renderPage();
     await user.type(screen.getByLabelText('Contact number'), '0917');
     await user.click(screen.getByRole('button', { name: 'Save details' }));
-    expect(
-      await screen.findByText('Some details are not valid. Check the form.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Some details are not valid. Check them.')).toBeInTheDocument();
   });
 
   test('reminds the Owner while the store location is not set (ATT-02)', () => {
     renderPage();
-    expect(screen.getByText('Not set yet.')).toBeInTheDocument();
+    expect(screen.getByText('Location not set: clock-in doesn’t check it')).toBeInTheDocument();
     expect(screen.getByLabelText('Allowed distance (metres)')).toHaveValue('100');
   });
 
@@ -230,12 +228,12 @@ describe('Settings > Store (SYS-01)', () => {
     fakeLocation({ code: 1 });
     const user = renderPage();
     await user.click(screen.getByRole('button', { name: 'Use my current location' }));
-    expect(screen.getByText(/Location permission is off for this site/)).toBeInTheDocument();
+    expect(screen.getByText(/Location is blocked/)).toBeInTheDocument();
   });
 
   test('typed coordinates work too; emptying them turns the check off', async () => {
     const user = renderPage({ ...BRANCH, storeLat: 14.6, storeLng: 120.98, radiusM: 150 });
-    expect(screen.queryByText('Not set yet.')).toBeNull();
+    expect(screen.queryByText('Location not set: clock-in doesn’t check it')).toBeNull();
     expect(screen.getByRole('link', { name: /Check the saved location/ })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=14.6,120.98',
@@ -362,9 +360,7 @@ describe('GCash and Maya accounts (POS-04)', () => {
     await user.type(within(form).getByLabelText('Label'), 'main gcash');
     await user.type(within(form).getByLabelText('Number'), '09171111111');
     await user.click(within(form).getByRole('button', { name: 'Add account' }));
-    expect(
-      await within(form).findByText(/Another payment account already has this label/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/This label is already used/)).toBeInTheDocument();
   });
 
   test('one account is picked automatically; it can be edited, deactivated, reactivated', async () => {

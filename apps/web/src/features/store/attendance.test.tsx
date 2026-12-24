@@ -106,9 +106,9 @@ describe('Settings > Attendance (ATT-07)', () => {
 
   test('"Flat amount" asks for the amount and shows the labor-rules warning', async () => {
     const user = renderPage();
-    expect(screen.queryByText(/Check before using a flat amount/)).toBeNull();
+    expect(screen.queryByText('A flat amount may not be allowed')).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Flat amount' }));
-    expect(screen.getByText(/Check before using a flat amount/)).toBeInTheDocument();
+    expect(screen.getByText('A flat amount may not be allowed')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Amount per late day (₱)'));
     await user.type(screen.getByLabelText('Amount per late day (₱)'), '25.50');
     expect(

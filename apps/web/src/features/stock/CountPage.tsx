@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DoneNotice, PageNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -72,10 +72,10 @@ function Counting() {
           {done === 1 ? '1 product' : `${done} products`} sent.{' '}
           {isOwner ? (
             <Link to="/approvals" className="font-bold text-current underline">
-              See what is different in Approvals
+              See Approvals
             </Link>
           ) : (
-            'The Owner decides. Stock has not changed yet.'
+            'The Owner decides.'
           )}
         </>
       ),
@@ -84,11 +84,7 @@ function Counting() {
 
   if (products.loading) return <p className="text-neutral-700">Loading…</p>;
   if (products.error) {
-    return (
-      <PageNotice variant="danger">
-        <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-      </PageNotice>
-    );
+    return <ReloadNotice>Couldn&apos;t load the products</ReloadNotice>;
   }
   return (
     <div className="flex flex-col gap-[12px] pb-[84px]">

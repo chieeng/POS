@@ -21,7 +21,7 @@ import {
   useCategories,
   type Category,
 } from './data';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const NAME_MAX = 60;
 
@@ -143,9 +143,7 @@ export function CategoriesPage() {
       )}
 
       {categories.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the categories.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the categories</ReloadNotice>
       ) : categories.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

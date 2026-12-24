@@ -151,14 +151,14 @@ export function PaymentSheet({
   const checkReference = (provider: PaymentProvider, text: string, account: string | null) => {
     const ref = normalizeReference(text);
     if (!REFERENCE.test(ref)) {
-      return `Enter the ${PROVIDER_LABELS[provider]} reference number from the customer's screen.`;
+      return `Enter the ${PROVIDER_LABELS[provider]} reference number.`;
     }
     const usedOn = referenceUsedOnDevice(provider, ref);
     if (usedOn) {
-      return `This reference was already used on receipt ${usedOn}. Check the customer's ${PROVIDER_LABELS[provider]} screen and type it again.`;
+      return `Used on receipt ${usedOn}.`;
     }
     if (accountsFor(provider).length > 1 && !account) {
-      return `Choose which ${PROVIDER_LABELS[provider]} account the customer paid.`;
+      return `Choose the ${PROVIDER_LABELS[provider]} account paid.`;
     }
     return null;
   };
@@ -173,7 +173,7 @@ export function PaymentSheet({
         return;
       }
       if (!utangAllowed(customer, creditAmount, user.role === 'owner')) {
-        setProblem('This goes over the limit. Ask the Owner to allow it first.');
+        setProblem('Over the limit. Ask the Owner first.');
         return;
       }
     }
@@ -186,7 +186,7 @@ export function PaymentSheet({
     } else if (method === 'split') {
       for (const row of rows) {
         if (pesoValue(row.amount) === null || Number(row.amount) <= 0) {
-          setProblem('Enter an amount on every line, or remove the line.');
+          setProblem('Every line needs an amount.');
           return;
         }
         if (row.method !== 'cash' && row.method !== 'credit') {
@@ -209,7 +209,7 @@ export function PaymentSheet({
         setProblem(
           usesCredit
             ? 'The lines add up to more than the total.'
-            : 'GCash and Maya add up to more than the total.',
+            : 'GCash and Maya are over the total.',
         );
         return;
       }
@@ -220,8 +220,8 @@ export function PaymentSheet({
       if (totals.problem === 'cash_not_needed') {
         setProblem(
           usesCredit
-            ? 'The other lines already cover the total: remove the cash line.'
-            : 'GCash and Maya already cover the total: remove the cash line.',
+            ? 'Already covered. Remove the cash line.'
+            : 'Already covered. Remove the cash line.',
         );
         return;
       }
@@ -249,25 +249,15 @@ export function PaymentSheet({
       onDone(slip);
     } catch (error) {
       if (error instanceof CheckoutError && error.reason === 'no_user_code') {
-        setProblem(
-          'Connect to the internet once so this device can number receipts, then try again.',
-        );
+        setProblem('Connect once to number receipts.');
       } else if (error instanceof CheckoutError && error.reason === 'storage') {
-        setProblem(
-          "This device couldn't keep the sale. Connect to the internet and try again, or record it on paper.",
-        );
+        setProblem('Not saved. Connect, or write it on paper.');
       } else if (error instanceof CheckoutError && error.reason === 'unanswered') {
-        setProblem(
-          `The first try (receipt ${String(error.detail)}) has no answer yet, so it may be saved already. Connect to the internet, then press Complete sale again.`,
-        );
+        setProblem('May be saved. Press Complete again.');
       } else if (error instanceof CheckoutError && error.reason === 'first_saved') {
-        setProblem(
-          `The first try was saved after all: receipt ${String(error.detail)}. Look at it in Sales first; nothing new is recorded yet.`,
-        );
+        setProblem(`Already saved: ${String(error.detail)}`);
       } else if (error instanceof CheckoutError && error.reason === 'connection') {
-        setProblem(
-          'The connection dropped, so this utang sale may not be recorded yet. Change nothing and press Complete sale again: it is recorded only once.',
-        );
+        setProblem('Change nothing. Press Complete again.');
       } else {
         if (usesCredit) void customers.reload();
         const cause = error instanceof CheckoutError ? error.detail : error;
@@ -620,9 +610,7 @@ export function PaymentSheet({
         {problem && <Alert variant="danger">{problem}</Alert>}
         {!online && (
           <Alert variant="offline">
-            {usesCredit
-              ? 'Utang needs the internet, because the limit is checked first. Choose another way to pay, or connect.'
-              : 'Offline: the sale is kept on this phone and sent when the connection is back.'}
+            {usesCredit ? 'Utang needs the internet.' : 'Offline: kept here, sent when online.'}
           </Alert>
         )}
         <Button

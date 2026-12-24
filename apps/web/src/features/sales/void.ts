@@ -51,7 +51,7 @@ export const VOID_BLOCKED: Record<string, string> = {
   drawer_waiting:
     'This sale is waiting for today’s drawer. Once the drawer is open, it can be voided.',
   drawer_closed: 'Its drawer was closed, so it can no longer be voided. Return the items instead.',
-  sale_not_completed: 'This sale was already voided or corrected.',
+  sale_not_completed: 'Already voided or corrected.',
   sale_is_correction: 'This is a corrected sale, so it can’t be voided. Return the items instead.',
   sale_has_returns:
     'Part of this sale was returned, so it can’t be voided. Return the rest instead.',
@@ -62,17 +62,17 @@ export function describeVoidError(error: unknown): string {
   if (typeof message === 'string' && message in VOID_BLOCKED) return VOID_BLOCKED[message]!;
   switch (message) {
     case 'request_pending':
-      return 'You already asked to void this sale. Withdraw that request in My requests first.';
+      return 'Withdraw your waiting request first.';
     case 'refund_reference_required':
-      return 'Type the reference of the GCash or Maya refund you sent.';
+      return 'Type the refund’s GCash/Maya reference.';
     case 'invalid_input':
-      return 'Check the reason (up to 200 characters) and the reference (4 to 40 letters or digits).';
+      return 'Check the reason and the reference.';
     case 'not_found':
-      return 'This sale isn’t in your history any more. Reload the page.';
+      return 'Not in your history now. Reload.';
   }
   if (code === '42501') return 'This account cannot do that.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

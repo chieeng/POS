@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
 import { cn, focusDialogItself } from '@/lib/utils';
+import { OverlayNotices } from './overlay-notices';
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -33,7 +34,7 @@ const DialogContent = React.forwardRef<
         props.onOpenAutoFocus?.(event);
       }}
     >
-      {children}
+      <OverlayNotices>{children}</OverlayNotices>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>
 ));

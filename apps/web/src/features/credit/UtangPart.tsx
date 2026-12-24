@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -129,9 +129,7 @@ export function UtangPart({
         </div>
       </div>
       {loading && <p className="m-0 text-[13.5px] text-neutral-700">Loading customers…</p>}
-      {failed && (
-        <Alert variant="danger">Customers need the internet. Connect and try again.</Alert>
-      )}
+      {failed && <Alert variant="danger">Customers need the internet.</Alert>}
       {customer && (
         <p className="m-0 text-[13.5px] text-neutral-700">
           {balanceWords(customer.balance)} ·{' '}
@@ -141,25 +139,17 @@ export function UtangPart({
         </p>
       )}
       {over > 0 && isOwner && (
-        <Alert variant="warn">
-          This goes {formatPeso(over)} over the limit. As the Owner you can still complete it.
-        </Alert>
+        <Alert variant="warn">{formatPeso(over)} over the limit. You can allow it.</Alert>
       )}
       {over > 0 && !isOwner && allowed && (
-        <Alert variant="info">
-          The Owner approved up to {formatPeso(customer?.approved ?? 0)}. Complete the sale.
-        </Alert>
+        <Alert variant="info">Approved up to {formatPeso(customer?.approved ?? 0)}</Alert>
       )}
       {over > 0 && !allowed && customer?.pending && (
         <Alert
           variant="warn"
-          action={
-            <Button variant="secondary" size="md" needsInternet onClick={() => void reload()}>
-              Check again
-            </Button>
-          }
+          action={<AlertAction onClick={() => void reload()}>Check again</AlertAction>}
         >
-          Waiting for the Owner to allow this. Keep the items here until then.
+          Waiting for the Owner
         </Alert>
       )}
       {over > 0 && !allowed && !customer?.pending && (

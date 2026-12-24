@@ -50,6 +50,6 @@ test('a wrong code is reported and nothing is turned on', async () => {
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText('6-digit code'), '000000');
   await user.click(screen.getByRole('button', { name: 'Turn on' }));
-  expect(await screen.findByText('That code is wrong.')).toBeInTheDocument();
+  expect(await screen.findByText('Wrong code.')).toBeInTheDocument();
   expect(signOutUser).not.toHaveBeenCalled();
 });

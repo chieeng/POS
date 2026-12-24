@@ -109,7 +109,7 @@ export function FixRequestForm({
     setBusy(true);
     try {
       await requestFix(day, timeIn, timeOut, reason);
-      setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+      setNotice('Request sent. The Owner will decide.');
       setOpen(false);
       setTimeIn('');
       setTimeOut('');
@@ -309,7 +309,7 @@ export function OwnerFixPanel({
       const whom = `${members.find((member) => member.id === chosen)?.name ?? 'this person'}, ${dayName(day)}`;
       setNotice(
         action === 'times'
-          ? `Saved for ${whom}. Late, early and overtime are worked out again.`
+          ? `Saved for ${whom}.`
           : action === 'absent'
             ? `Saved for ${whom}: marked Absent.`
             : action === 'rest'

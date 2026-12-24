@@ -32,7 +32,7 @@ const item = (over: Partial<OutboxItem>): OutboxItem => ({
   madeAt: Date.parse('2026-12-19T02:00:00Z'),
   status: 'needsAttention',
   attempts: 1,
-  error: 'A product or account in this sale no longer exists.',
+  error: 'A product or account is gone.',
   ...over,
 });
 
@@ -62,7 +62,7 @@ describe('refused entries on this phone (NFR-02, A4)', () => {
     const [mine, theirs] = screen.getAllByRole('listitem');
     expect(mine).toHaveTextContent('Sale · ₱121.50');
     expect(mine).toHaveTextContent('Dec 19, 10:00 AM · TT-20261219-A1B2-3');
-    expect(mine).toHaveTextContent('A product or account in this sale no longer exists.');
+    expect(mine).toHaveTextContent('A product or account is gone.');
     expect(theirs).toHaveTextContent('Clock in');
     expect(theirs).toHaveTextContent('There was already a time in that day.');
     expect(theirs).toHaveTextContent('Someone else made this.');

@@ -435,7 +435,7 @@ describe('paying by utang', () => {
     );
     people = [NENA, { ...BEN, approved: 90 }];
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    expect(await screen.findByText(/approved up to ₱90.00/)).toBeTruthy();
+    expect(await screen.findByText(/Approved up to ₱90.00/)).toBeTruthy();
     unmount();
 
     signIn('owner');
@@ -444,7 +444,7 @@ describe('paying by utang', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
     await screen.findByRole('option', { name: 'Kuya Ben' });
     await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'ben');
-    expect(screen.getByText(/As the Owner you can still complete it/)).toBeTruthy();
+    expect(screen.getByText(/over the limit\. You can allow it/)).toBeTruthy();
   });
 
   it('never waits on the phone: a dropped connection sends the very same sale again', async () => {

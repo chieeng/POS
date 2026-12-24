@@ -17,42 +17,42 @@ export interface AuthErrorMessage {
 
 const MESSAGES: Record<AuthErrorKind, Omit<AuthErrorMessage, 'kind'>> = {
   'wrong-credentials': {
-    title: 'Email or password is wrong.',
-    detail: 'Check both and try again.',
+    title: 'Wrong email or password.',
+    detail: '',
   },
   disabled: {
-    title: 'This account is turned off.',
-    detail: 'Ask the Owner to turn it back on.',
+    title: 'Account turned off.',
+    detail: 'Ask the Owner.',
   },
   'no-access': {
-    title: 'This account has no access to POS.',
-    detail: 'Ask the Owner to check your account.',
+    title: 'No access to POS.',
+    detail: 'Ask the Owner.',
   },
   'too-many-attempts': {
     title: 'Too many tries.',
-    detail: 'This account is locked for a while. Wait a few minutes, then try again.',
+    detail: 'Wait a few minutes.',
   },
   offline: {
-    title: 'No internet connection.',
-    detail: 'Connect to the internet, then try again.',
+    title: 'No internet.',
+    detail: 'Connect first.',
   },
   // SEC-06: Cloudflare's check loaded but didn't finish (the Nov 29, 2026 test: it said "No
   // internet" while the connection was fine).
   'security-check': {
-    title: "The security check didn't finish.",
+    title: 'Security check failed.',
     detail: 'Try again.',
   },
   'wrong-code': {
-    title: 'That code is wrong.',
-    detail: 'Enter the current 6-digit code from your authenticator app.',
+    title: 'Wrong code.',
+    detail: 'Enter the current one.',
   },
   'recent-sign-in-needed': {
     title: 'Please sign in again.',
-    detail: 'For your security this step needs a fresh sign-in.',
+    detail: '',
   },
   unknown: {
     title: 'Something went wrong.',
-    detail: 'Try again. If it keeps happening, tell the Owner.',
+    detail: 'Try again.',
   },
 };
 

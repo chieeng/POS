@@ -133,7 +133,6 @@ export function AttendancePage() {
 /** "Sat, Nov 21, 7:58 AM", store time. */
 const refusedWhen = (at: Date) =>
   at.toLocaleString('en-PH', {
-    weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -199,10 +198,10 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
       setNotice({
         text:
           result === 'saved'
-            ? `${what} saved on this phone. It’s sent when you’re back online.`
+            ? `${what} saved. Sent when you’re online.`
             : located
               ? `${what} recorded.`
-              : `${what} recorded. Your location couldn’t be read, so the Owner will check it.`,
+              : `${what} recorded. Location not checked.`,
         saved: result === 'saved' ? kind : null,
       });
       state.reload();
@@ -394,10 +393,12 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
       {notice && <DoneNotice onGone={() => setNotice(null)}>{noticeText}</DoneNotice>}
       {state.refused && (
         <PageNotice variant="danger">
-          Your {state.refused.kind === 'clock_in' ? 'time in' : 'time out'} of{' '}
-          {refusedWhen(state.refused.at)}, saved on this phone, wasn’t counted.{' '}
-          {state.refused.reason} If that day’s times are wrong, tap Fix on that day
-          {compact ? ' on the Attendance page.' : ' below.'}
+          {state.refused.kind === 'clock_in' ? 'Time in' : 'Time out'}{' '}
+          {refusedWhen(state.refused.at)} wasn’t counted{' '}
+          <InfoTip label="Why it wasn’t counted" align="end">
+            {state.refused.reason} If that day’s times are wrong, tap Fix on that day
+            {compact ? ' on the Attendance page.' : '.'}
+          </InfoTip>
         </PageNotice>
       )}
 

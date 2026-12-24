@@ -147,22 +147,22 @@ export function describeSaleError(error: unknown): string {
   };
   if (message === 'duplicate_reference') {
     const reference = typeof details === 'string' && details ? `${details} ` : '';
-    return `Reference ${reference}is already on another sale. Check the number on the customer's phone.`;
+    return `Reference ${reference}is already used. Check it.`;
   }
   if (message === 'over_limit') {
-    return 'This goes over the customer’s limit. Ask the Owner to allow it first.';
+    return 'Over the limit. Ask the Owner first.';
   }
   if (message === 'customer_inactive') return 'This customer is switched off for new utang.';
-  if (message === 'customer_not_found') return 'This customer no longer exists. Choose another.';
-  if (message === 'credit_offline') return 'Utang needs the internet. Connect and try again.';
+  if (message === 'customer_not_found') return 'Customer is gone. Choose another.';
+  if (message === 'credit_offline') return 'Utang needs the internet.';
   if (message === 'feature_off') return 'Utang is off. Choose another way to pay.';
   if (message === 'cash_short') return 'The cash given is less than what is due.';
-  if (message === 'receipt_taken') return 'This receipt number is already used. Try again.';
-  if (message === 'not_found') return 'A product or account in this sale no longer exists.';
-  if (message === 'invalid_input') return 'This sale does not add up. Check the cart and payment.';
+  if (message === 'receipt_taken') return 'Receipt number already used. Try again.';
+  if (message === 'not_found') return 'A product or account is gone.';
+  if (message === 'invalid_input') return 'It doesn’t add up. Check the payment.';
   if (code === '42501') return 'This account cannot record sales.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. The sale is kept on this device and sent later.';
+    return 'No internet. Kept here and sent later.';
   }
   return 'Something went wrong. Try again.';
 }

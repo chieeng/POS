@@ -70,11 +70,10 @@ export const updateDeal = (
 export function describeDealError(error: unknown): string {
   const { message } = (error ?? {}) as { message?: unknown };
   if (message === 'name_taken') return 'Another deal already has this name.';
-  if (message === 'not_found') return 'A product was removed meanwhile. Reload the page.';
-  if (message === 'invalid_input')
-    return 'Check the price, the counts and the products (whole units only, no kg or L).';
+  if (message === 'not_found') return 'A product was removed. Reload the page.';
+  if (message === 'invalid_input') return 'Check price, counts and products (no kg/L).';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. Settings need to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

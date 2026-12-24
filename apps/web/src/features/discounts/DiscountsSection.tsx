@@ -27,7 +27,7 @@ import {
   type DiscountRule,
   type DiscountTarget,
 } from './rules';
-import { DoneNotice, PageNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -92,9 +92,7 @@ export function DiscountsSection() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {discounts.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the discounts.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the discounts</ReloadNotice>
       ) : discounts.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…

@@ -206,7 +206,7 @@ describe('voiding a sale (POS-10)', () => {
       p_reason: 'Customer returned at once',
       p_refund_reference: 'GC555',
     });
-    expect(await screen.findByText(/Voided .* by Owner\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Voided .* by Owner/)).toBeInTheDocument();
     expect(screen.getByText(/GCash\/Maya refund ref GC555/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
   });
@@ -215,7 +215,7 @@ describe('voiding a sale (POS-10)', () => {
     signInAs('owner');
     server.details = [detail({ pendingVoid: { id: 'r1', mine: false, reason: 'Wrong item' } })];
     renderSale();
-    expect(await screen.findByText('Test Two asked to void this sale:')).toBeInTheDocument();
+    expect(await screen.findByText('Void asked by Test')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/approvals');
   });
 

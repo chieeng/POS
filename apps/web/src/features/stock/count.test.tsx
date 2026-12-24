@@ -138,9 +138,7 @@ describe('physical count (INV-07)', () => {
       p_note: 'Snack shelf',
       p_device_tag: expect.any(String) as string,
     });
-    expect(
-      await screen.findByText(/2 products sent\. The Owner decides\. Stock has not changed yet\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/2 products sent\. The Owner decides\./)).toBeInTheDocument();
     expect(screen.getByLabelText('Counted Chips Classic')).toHaveValue('');
   });
 

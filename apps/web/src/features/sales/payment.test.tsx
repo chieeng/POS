@@ -320,9 +320,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     expect(within(sheet).getByLabelText('Total to pay ₱123.75')).toBeInTheDocument();
     expect(within(sheet).getByText('To Main GCash · 0917 123 4567')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      within(sheet).getByText("Enter the GCash reference number from the customer's screen."),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Enter the GCash reference number.')).toBeInTheDocument();
     await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012 345 678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).toHaveBeenCalledWith(
@@ -347,9 +345,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.click(within(sheet).getByRole('radio', { name: 'GCash' }));
     await user.type(within(sheet).getByLabelText(/GCash reference no/), 'AB1234');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      within(sheet).getByText('Choose which GCash account the customer paid.'),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Choose the GCash account paid.')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('radio', { name: /Second GCash/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).toHaveBeenCalledWith(
@@ -371,11 +367,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.click(within(sheet).getByRole('radio', { name: 'Maya' }));
     await user.type(within(sheet).getByLabelText(/Maya reference no/), 'my 7788');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      within(sheet).getByText(
-        "This reference was already used on receipt TT-20261107-A1B2-3. Check the customer's Maya screen and type it again.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Used on receipt TT-20261107-A1B2-3.')).toBeInTheDocument();
     expect(addToOutbox).not.toHaveBeenCalled();
   });
 
@@ -391,9 +383,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012345678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(
-      await within(sheet).findByText(
-        "Reference 1012345678 is already on another sale. Check the number on the customer's phone.",
-      ),
+      await within(sheet).findByText('Reference 1012345678 is already used. Check it.'),
     ).toBeInTheDocument();
     expect(useCart.getState().lines).toHaveLength(1);
     expect(addToOutbox).not.toHaveBeenCalled();
@@ -702,7 +692,7 @@ describe('offline and lost connections (NFR-02, POS-06)', () => {
     setOnline(false);
     const user = renderSell();
     const sheet = await cartWithRice(user);
-    expect(within(sheet).getByText(/Offline: the sale is kept on this phone/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/Offline: kept here/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).not.toHaveBeenCalled();
@@ -729,7 +719,7 @@ describe('offline and lost connections (NFR-02, POS-06)', () => {
     expect(watchedId).toBe(saleId);
 
     act(() => report({ status: 'needsAttention', error: 'Reference already used.' }));
-    expect(screen.getByText('The store refused this sale.')).toBeInTheDocument();
+    expect(screen.getByText('The store refused this sale')).toBeInTheDocument();
     expect(screen.getByText(/Reference already used\./)).toBeInTheDocument();
 
     act(() => report(null));
@@ -813,7 +803,7 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     const field = within(sheet).getByLabelText(/GCash reference no/);
     await user.type(field, '1012345678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(await within(sheet).findByText(/is already on another sale/)).toBeInTheDocument();
+    expect(await within(sheet).findByText(/is already used/)).toBeInTheDocument();
     expect(await onPhone()).toEqual([]);
 
     await user.clear(field);
@@ -832,9 +822,7 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     const sheet = await cartWithRice(user);
     await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      await within(sheet).findByText(/This device couldn't keep the sale/),
-    ).toBeInTheDocument();
+    expect(await within(sheet).findByText(/Not saved\. Connect/)).toBeInTheDocument();
     // It did arrive: the stock on the screen went down meanwhile. It is still the same sale.
     state.products = [{ ...RICE, stockQty: RICE.stockQty - 1 }, CHIPS];
     act(() => useCart.setState((cart) => ({ lines: [...cart.lines] })));
@@ -856,7 +844,7 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     db.close();
     act(() => useCart.getState().add('u1', CHIPS, 1));
     renderSell();
-    expect(await screen.findByText(/The app closed during your last sale/)).toBeInTheDocument();
+    expect(await screen.findByText(/Last sale is saved/)).toBeInTheDocument();
     expect(useCart.getState().lines).toEqual([]);
     expect(await onPhone()).toMatchObject([{ id: 's9', status: 'waiting' }]);
   });

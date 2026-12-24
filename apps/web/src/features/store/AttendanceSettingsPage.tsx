@@ -11,7 +11,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
 import { attendanceSchema, LATE_DEDUCTION_OPTIONS, type AttendanceValues } from './schemas';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -94,9 +94,7 @@ export function AttendanceSettingsPage() {
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Attendance" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the attendance settings.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the attendance settings</ReloadNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -300,14 +298,12 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
                 {...register('latePenalty')}
               />
             </Field>
-            <Alert variant="warn">
-              <span>
-                <b>Check before using a flat amount.</b> Philippine rules limit deductions from
-                wages, and a fine larger than the pay for the time actually missed may not be
-                allowed. Ask your accountant or DOLE. Deducting only the minutes late is generally
-                safe.
-              </span>
-            </Alert>
+            <Alert variant="warn">A flat amount may not be allowed</Alert>
+            <p className="m-0 text-[13.5px] text-warn-fg">
+              Philippine rules limit deductions from wages, and a fine larger than the pay for the
+              time actually missed may not be allowed. Ask your accountant or DOLE. Deducting only
+              the minutes late is generally safe.
+            </p>
           </>
         )}
         {example && (

@@ -135,7 +135,7 @@ export function CorrectionPanel({
       } else {
         await requestStockInCorrection(receipt.id, correction);
         setOpen(false);
-        setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+        setNotice('Request sent. The Owner will decide.');
       }
     } catch (caught) {
       const { message } = (caught ?? {}) as { message?: unknown };
