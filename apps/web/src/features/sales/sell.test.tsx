@@ -345,7 +345,7 @@ describe('the drawer banner (POS-14)', () => {
     };
     useSession.setState({ user: { ...useSession.getState().user!, role: 'special_sales' } });
     renderSell();
-    expect(screen.getByText('Nov 4’s drawer was never counted')).toBeInTheDocument();
+    expect(screen.getByText('Nov 4’s drawer not counted')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Count Nov 4’s drawer' })).toHaveAttribute(
       'href',
       '/drawer/count',
@@ -362,7 +362,7 @@ describe('the drawer banner (POS-14)', () => {
     };
     renderSell();
     expect(screen.getByText('Drawer not open')).toBeInTheDocument();
-    expect(screen.queryByText(/was never counted/)).toBeNull();
+    expect(screen.queryByText(/not counted/)).toBeNull();
   });
 
   test("today's drawer closed: new sales go to the next one", () => {
