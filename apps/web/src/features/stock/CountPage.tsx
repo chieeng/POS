@@ -135,7 +135,7 @@ function Counting() {
               key={product.id}
               className="flex min-h-[64px] items-center gap-[12px] border-b border-divider py-[8px] last:border-b-0"
             >
-              <Label htmlFor={`count-${product.id}`} className="min-w-0 flex-1 leading-[1.3]">
+              <Label htmlFor={`count-${product.id}`} className="mb-0 min-w-0 flex-1 leading-[1.3]">
                 <span className="block text-[15px] font-semibold text-text [overflow-wrap:anywhere]">
                   {product.name}
                 </span>
