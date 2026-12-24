@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -165,6 +165,76 @@ const SALES: DrawerSales = {
   ],
 };
 
+/** The same sales with a void and two returns. */
+const FIXED: DrawerSales = {
+  ...SALES,
+  cashRefunds: 90,
+  voids: [
+    {
+      id: 'v1',
+      receiptNo: 'TS-20261108-KY96-3',
+      salesperson: 'Test Special 5',
+      total: 90,
+      cash: 45,
+      ewallet: 45,
+      credit: 0,
+      customer: null,
+      refundReference: 'GCREF01',
+      at: new Date('2026-11-08T10:05:00+08:00'),
+      by: 'Owner',
+      reason: 'Rang up twice',
+    },
+  ],
+  returns: [
+    {
+      id: 'r1',
+      receiptNo: 'TT-20261108-KY96-4',
+      salesperson: 'Test Two',
+      at: new Date('2026-11-08T11:00:00+08:00'),
+      by: 'Owner',
+      reason: 'Spoiled',
+      refund: 90,
+      method: 'cash',
+      cashRefund: 90,
+      refundReference: null,
+      defective: false,
+      items: [
+        {
+          name: 'Test Chips',
+          unit: 'pack',
+          qty: 2,
+          refund: 90,
+          condition: 'damaged',
+          unitCost: 30,
+        },
+      ],
+    },
+    {
+      id: 'r2',
+      receiptNo: 'TT-20261108-KY96-5',
+      salesperson: 'Test Two',
+      at: new Date('2026-11-08T12:00:00+08:00'),
+      by: 'Owner',
+      reason: 'Wrong item',
+      refund: 45,
+      method: 'gcash',
+      cashRefund: null,
+      refundReference: 'GCBACK1',
+      defective: false,
+      items: [
+        {
+          name: 'Test Chips',
+          unit: 'pack',
+          qty: 1,
+          refund: 45,
+          condition: 'stock',
+          unitCost: 30,
+        },
+      ],
+    },
+  ],
+};
+
 const OPEN: DrawerRecord = {
   ...CLOSED,
   businessDate: '2026-11-08',
@@ -199,30 +269,26 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.entries = [];
     state.sales = SALES;
     renderReport();
-    expect(screen.getAllByText('₱1,318.00').length).toBe(2);
-    // Round 3: how the expected cash is worked out sits behind (i).
-    fireEvent.click(screen.getByRole('button', { name: 'About expected so far' }));
-    expect(
-      screen.getByText('Opening + cash sales + cash in − cash out − refunds'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Not in the drawer: GCash ₱90.00 · Maya ₱20.00')).toBeInTheDocument();
+    // Said once (the owner, Dec 24, 2026: less noise).
+    expect(screen.getAllByText('₱1,318.00').length).toBe(1);
     const sales = within(screen.getByRole('region', { name: 'Sales' }));
     for (const [label, value] of [
-      ['6 sales', '₱428.00'],
-      ['Cash · 5 sales', '₱318.00'],
-      ['GCash · 1 sale', '₱90.00'],
-      ['Maya · 1 sale', '₱20.00'],
-      ['Test Two · 5 sales', '₱383.00'],
-      ['Test Special 5 · 1 sale', '₱45.00'],
+      ['Cash · 5', '₱318.00'],
+      ['GCash · 1', '₱90.00'],
+      ['Maya · 1', '₱20.00'],
     ]) {
-      expect(sales.getByText(label!).nextSibling).toHaveTextContent(value!);
+      expect(sales.getByText(label!).closest('li')).toHaveTextContent(`${label}${value}`);
     }
+    expect(sales.getByRole('heading', { name: /^6 sales/ }).nextSibling).toHaveTextContent(
+      '₱428.00',
+    );
+    const people = within(screen.getByRole('region', { name: 'By salesperson' }));
+    expect(people.getByText('Test Two · 5 sales').nextSibling).toHaveTextContent('₱383.00');
+    expect(people.getByText('Test Special 5 · 1 sale').nextSibling).toHaveTextContent('₱45.00');
     expect(sales.getByRole('heading', { name: 'Sales to check · 1' })).toBeInTheDocument();
     expect(sales.getByText('TT-20261107-KY96-9')).toBeInTheDocument();
     expect(sales.getByText('Late: made on an earlier day')).toBeInTheDocument();
-    expect(
-      sales.getByText(/Test Two · made Nov 7, 8:15 PM offline, reached the store Nov 8, 8:02 AM/),
-    ).toBeInTheDocument();
+    expect(sales.getByText(/Test Two · Nov 7, 8:15 PM, sent Nov 8, 8:02 AM/)).toBeInTheDocument();
   });
 
   it('shows no expected figure for an open drawer until its sales load', () => {
@@ -232,9 +298,9 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.salesError = true;
     renderReport();
     expect(screen.getAllByText('Needs internet').length).toBeGreaterThan(0);
-    expect(screen.getByText('The sales could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the sales. Try again.")).toBeInTheDocument();
     // Not the opening cash alone, which would look like a shortage of every cash sale.
-    expect(screen.getByText('Expected so far').closest('dt')?.nextElementSibling).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Drawer result' })).toHaveTextContent(
       'Needs internet',
     );
   });
@@ -285,84 +351,13 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
 });
 
 describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
-  const FIXED: DrawerSales = {
-    ...SALES,
-    cashRefunds: 90,
-    voids: [
-      {
-        id: 'v1',
-        receiptNo: 'TS-20261108-KY96-3',
-        salesperson: 'Test Special 5',
-        total: 90,
-        cash: 45,
-        ewallet: 45,
-        credit: 0,
-        customer: null,
-        refundReference: 'GCREF01',
-        at: new Date('2026-11-08T10:05:00+08:00'),
-        by: 'Owner',
-        reason: 'Rang up twice',
-      },
-    ],
-    returns: [
-      {
-        id: 'r1',
-        receiptNo: 'TT-20261108-KY96-4',
-        salesperson: 'Test Two',
-        at: new Date('2026-11-08T11:00:00+08:00'),
-        by: 'Owner',
-        reason: 'Spoiled',
-        refund: 90,
-        method: 'cash',
-        cashRefund: 90,
-        refundReference: null,
-        defective: false,
-        items: [
-          {
-            name: 'Test Chips',
-            unit: 'pack',
-            qty: 2,
-            refund: 90,
-            condition: 'damaged',
-            unitCost: 30,
-          },
-        ],
-      },
-      {
-        id: 'r2',
-        receiptNo: 'TT-20261108-KY96-5',
-        salesperson: 'Test Two',
-        at: new Date('2026-11-08T12:00:00+08:00'),
-        by: 'Owner',
-        reason: 'Wrong item',
-        refund: 45,
-        method: 'gcash',
-        cashRefund: null,
-        refundReference: 'GCBACK1',
-        defective: false,
-        items: [
-          {
-            name: 'Test Chips',
-            unit: 'pack',
-            qty: 1,
-            refund: 45,
-            condition: 'stock',
-            unitCost: 30,
-          },
-        ],
-      },
-    ],
-  };
-
   it('lists each void and return, and the damaged items at cost', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = FIXED;
     renderReport();
     expect(screen.getByText('Cash refunds').nextSibling).toHaveTextContent('−₱90.00');
-    expect(screen.getByText('Expected so far').closest('dt')?.nextElementSibling).toHaveTextContent(
-      '₱1,228.00',
-    );
+    expect(screen.getByRole('region', { name: 'Drawer result' })).toHaveTextContent('₱1,228.00');
     const fixes = within(screen.getByRole('region', { name: 'Voids and returns' }));
     expect(fixes.getByRole('heading', { name: 'Voids · 1' })).toBeInTheDocument();
     expect(
@@ -373,7 +368,8 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     expect(fixes.getByText('Test Chips × 2 damaged')).toBeInTheDocument();
     expect(fixes.getByText('₱90.00 cash from the drawer')).toBeInTheDocument();
     expect(fixes.getByText('₱45.00 GCash, ref GCBACK1')).toBeInTheDocument();
-    expect(fixes.getByText('Written off at cost').nextSibling).toHaveTextContent('₱60.00');
+    expect(fixes.getByRole('heading', { name: 'Damaged, at cost · 1' })).toBeInTheDocument();
+    expect(fixes.getByText('Test Chips × 2').nextSibling).toHaveTextContent('₱60.00');
   });
 
   it('a correction names the original sale, and only its difference moves the cash (POS-11)', () => {
@@ -413,17 +409,16 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     };
     renderReport();
     // 1,000 + 318 − 45.
-    expect(screen.getByText('Expected so far').closest('dt')?.nextElementSibling).toHaveTextContent(
-      '₱1,273.00',
-    );
+    expect(screen.getByRole('region', { name: 'Drawer result' })).toHaveTextContent('₱1,273.00');
     expect(screen.getByText('Sale corrections').nextSibling).toHaveTextContent('−₱45.00');
     const list = within(screen.getByRole('region', { name: 'Corrections' }));
     expect(list.getByText('TT-20261107-KY96-2')).toBeInTheDocument();
     expect(list.getByText('Test Chips 3 → 2')).toBeInTheDocument();
     expect(list.getByText('−₱45.00 cash')).toBeInTheDocument();
     expect(list.getByText('+₱20.00 GCash, ref GC77')).toBeInTheDocument();
-    expect(screen.getByText(/Not in the drawer: GCash/)).toHaveTextContent(
-      'GCash ₱110.00 (₱90.00 paid, +₱20.00 from corrections)',
+    expect(list.getByText('₱135.00 → ₱90.00')).toBeInTheDocument();
+    expect(screen.getByText('GCash · 1').closest('li')).toHaveTextContent(
+      'GCash · 1+₱20.00 from corrections, ₱110.00 kept₱90.00',
     );
     const csv = drawerCsv(OPEN, [], [], state.sales as DrawerSales);
     expect(csv).toContain('Corrected TT-20261107-KY96-2');
@@ -435,14 +430,10 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     state.entries = [];
     state.sales = FIXED;
     renderReport();
-    expect(
-      screen.getByText(
-        'Not in the drawer: GCash ₱45.00 (₱90.00 paid, ₱45.00 refunded) · Maya ₱20.00',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Voided sales are already left out of the sales and the cash sales.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('GCash · 1').closest('li')).toHaveTextContent(
+      'GCash · 1₱45.00 refunded, ₱45.00 kept₱90.00',
+    );
+    expect(screen.getByText('Already left out of the sales.')).toBeInTheDocument();
     const csv = drawerCsv(OPEN, [], [], FIXED);
     expect(csv).toContain('2026-11-08,,Cash sales,In the drawer; voided sales not counted,,318.00');
     expect(csv).toContain(
@@ -650,17 +641,12 @@ describe('a drawer that was reopened (SHIFT-04)', () => {
     ]);
   });
 
-  it('keeps the earlier result in the headline, the banner and the CSV', () => {
+  it('keeps the earlier result in the headline and the CSV', () => {
     state.record = REOPENED;
     state.entries = [];
     state.events = EVENTS;
     renderReport();
     expect(screen.getByText('Earlier count before the reopen: short ₱10.00')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /again after it was reopened\. Earlier count before the reopen: short ₱10\.00\./,
-      ),
-    ).toBeInTheDocument();
     expect(drawerCsv(REOPENED, [], EVENTS)).toContain(
       '2026-11-01,,Over/short,Not counted · Earlier count before the reopen: short ₱10.00,,\r\n',
     );
@@ -690,9 +676,11 @@ describe('a drawer that was reopened (SHIFT-04)', () => {
     state.events = EVENTS;
     renderReport();
     expect(screen.getByText('Reason: test reopen')).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: '₱1,140.00' })).toBeInTheDocument();
-    expect(screen.getByText('Not counted again after the reopen')).toBeInTheDocument();
-    expect(screen.getByText(/Nobody counted this drawer again/)).toBeInTheDocument();
+    expect(screen.getByText('₱1,140.00')).toBeInTheDocument();
+    // Said once, big on the card: no notice and no empty Counted line.
+    const card = screen.getByRole('region', { name: 'Drawer result' });
+    expect(within(card).getAllByText(/counted/i)).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('Never counted')).toBeNull();
   });
 });
@@ -762,6 +750,64 @@ describe('utang on the drawer report (CRED-03)', () => {
     );
   });
 
+  it('shows the utang cash, each payment and each amount given back on the page', () => {
+    state.record = OPEN;
+    state.entries = [];
+    state.sales = {
+      ...PAID,
+      utangBackCash: BACK.utangBackCash,
+      utangBack: BACK.utangBack,
+      voids: [{ ...FIXED.voids[0]!, cash: 0, ewallet: 0, credit: 90, customer: 'Aling Nena' }],
+    };
+    renderReport();
+    // 1,000 + 318 + 240 − 101.
+    expect(screen.getByRole('region', { name: 'Drawer result' })).toHaveTextContent('₱1,457.00');
+    expect(screen.getByText('Utang paid in cash').nextSibling).toHaveTextContent('₱240.00');
+    expect(
+      screen.getByText('Utang money given back', { selector: 'dt' }).nextSibling,
+    ).toHaveTextContent('−₱101.00');
+    expect(screen.getByText('Utang · 1').closest('li')).toHaveTextContent('₱50.00');
+    expect(screen.getByText('₱90.00 off what Aling Nena owes')).toBeInTheDocument();
+    const paid = within(screen.getByRole('region', { name: 'Utang paid' }));
+    // The closed row already tells the total: 240 cash + 100 GCash.
+    expect(paid.getByRole('heading', { name: 'Utang paid · 2' }).nextSibling).toHaveTextContent(
+      '₱340.00',
+    );
+    expect(paid.getByText('Aling Nena').closest('li')).toHaveTextContent('₱240.00');
+    expect(paid.getByText(/^GCash, ref GC7730/).closest('li')).toHaveTextContent('₱100.00');
+    const back = within(screen.getByRole('region', { name: 'Utang money given back' }));
+    expect(back.getByText('Ate Joy').closest('li')).toHaveTextContent('−₱101.00');
+    expect(back.getByText(/approved by Ritchie$/)).toBeInTheDocument();
+  });
+
+  it('gives GCash its own row when it only came in through a correction', () => {
+    state.record = OPEN;
+    state.entries = [];
+    state.sales = {
+      ...SALES,
+      methods: [{ method: 'cash', count: 5, amount: 318 }],
+      corrections: [
+        {
+          id: 'c1',
+          receiptNo: 'TT-20261107-KY96-2',
+          salesperson: 'Test Two',
+          at: new Date('2026-11-08T11:00:00+08:00'),
+          by: 'Owner',
+          reason: 'One more',
+          totalBefore: 20,
+          totalAfter: 40,
+          cash: 0,
+          ewallet: [{ method: 'gcash', amount: 20, reference: 'GC77' }],
+          items: [],
+        },
+      ],
+    };
+    renderReport();
+    expect(screen.getByText('GCash').closest('li')).toHaveTextContent(
+      '+₱20.00 from corrections, ₱20.00 kept',
+    );
+  });
+
   it('names the money given back in the CSV, with who approved it', () => {
     const csv = drawerCsv(OPEN, [], [], BACK);
     expect(csv).toContain('Utang money given back to Ate Joy');
@@ -771,15 +817,46 @@ describe('utang on the drawer report (CRED-03)', () => {
 });
 
 describe('the Owner’s drawer report', () => {
+  // Round 3 polish (Dec 19): the page was redrawn, so this list is what the old page showed for
+  // the same drawer. An amount that goes missing or changes fails here.
+  it('shows every amount the report showed before the redesign', () => {
+    state.sales = { ...FIXED, discounts: 13.2, dealDiscounts: 2, presetDiscounts: 11.2 };
+    renderReport();
+    const shown = new Set(document.body.textContent?.match(/[−+]?₱[\d,]+\.\d\d/g));
+    expect([...shown].sort()).toEqual([
+      '+₱500.00',
+      '₱1,800.00',
+      '₱1,930.00',
+      '₱1,950.00',
+      '₱20.00',
+      '₱200.00',
+      '₱318.00',
+      '₱383.00',
+      '₱428.00',
+      '₱45.00',
+      '₱500.00',
+      '₱60.00',
+      '₱90.00',
+      '−₱11.20',
+      '−₱2.00',
+      '−₱20.00',
+      '−₱350.00',
+      '−₱45.00',
+      '−₱90.00',
+    ]);
+  });
+
   it('shows the opening difference, expected, counted and the exact shortage', () => {
     renderReport();
-    expect(screen.getByRole('heading', { name: 'Drawer · Nov 1' })).toBeInTheDocument();
-    expect(screen.getByText('₱200.00 less than the last count · reason given')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Drawer report' })).toBeInTheDocument();
+    expect(
+      screen.getByText('₱200.00 less than the last count: Ice before opening'),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('₱1,950.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Short')).toBeInTheDocument();
     expect(screen.getByText('−₱20.00')).toBeInTheDocument();
-    expect(screen.getByText('Why the opening differed: Ice before opening')).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: '−₱350.00' })).toBeInTheDocument();
+    expect(screen.queryByText(/later update/)).toBeNull();
+    expect(screen.getAllByText('−₱350.00')[0]).toBeInTheDocument();
   });
 
   it('reopens the latest drawer with a reason', async () => {
@@ -797,6 +874,24 @@ describe('the Owner’s drawer report', () => {
     state.latestId = 'd2';
     renderReport();
     expect(screen.queryByRole('button', { name: 'Reopen this drawer' })).toBeNull();
+  });
+
+  it('leaves out the breakdown when every sale was paid one way, unless the amounts differ', () => {
+    const one = { ...NO_SALES, count: 3, total: 98 };
+    state.sales = { ...one, methods: [{ method: 'cash', count: 3, amount: 98 }] };
+    const { unmount } = render(
+      <MemoryRouter>
+        <DrawerReportPage />
+      </MemoryRouter>,
+    );
+    const region = () => within(screen.getByRole('region', { name: 'Sales' }));
+    expect(region().getByRole('heading', { name: '3 sales' })).toBeInTheDocument();
+    expect(region().getByText('₱98.00')).toBeInTheDocument();
+    expect(region().queryByText('Cash · 3')).toBeNull();
+    unmount();
+    state.sales = { ...one, methods: [{ method: 'cash', count: 3, amount: 98.5 }] };
+    renderReport();
+    expect(region().getByText('₱98.50')).toBeInTheDocument();
   });
 
   it('says when no drawer was opened that day', () => {
