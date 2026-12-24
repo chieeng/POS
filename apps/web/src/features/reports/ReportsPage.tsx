@@ -1,4 +1,4 @@
-import { Download, TriangleAlert } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
@@ -30,12 +30,13 @@ import {
 } from './data';
 import { WeekChart } from './WeekChart';
 
-const RANGES: { key: Range; label: string }[] = [
+/** Short, so all five fit on one row of a phone; `name` is what a screen reader says. */
+const RANGES: { key: Range; label: string; name?: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'yesterday', label: 'Yesterday' },
-  { key: 'week', label: 'This week' },
-  { key: 'month', label: 'This month' },
-  { key: 'custom', label: 'Pick days' },
+  { key: 'week', label: 'Week', name: 'This week' },
+  { key: 'month', label: 'Month', name: 'This month' },
+  { key: 'custom', label: 'Dates' },
 ];
 const GROUPINGS: { key: Grouping; label: string }[] = [
   { key: 'day', label: 'By day' },
@@ -91,9 +92,15 @@ export function ReportsPage() {
   return (
     <main className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Reports</PageTitle>
-      <FilterChips label="Days" className="mx-0 flex-wrap overflow-visible px-0">
-        {RANGES.map(({ key, label }) => (
-          <FilterChip key={key} selected={range === key} onClick={() => setRange(key)}>
+      <FilterChips label="Days" className="mx-0 gap-[6px] px-0">
+        {RANGES.map(({ key, label, name }) => (
+          <FilterChip
+            key={key}
+            aria-label={name}
+            selected={range === key}
+            onClick={() => setRange(key)}
+            className="flex-auto justify-center px-[8px]"
+          >
             {label}
           </FilterChip>
         ))}
@@ -125,7 +132,13 @@ export function ReportsPage() {
         </div>
       )}
       {valid ? (
-        <ReportView key={`${days.from}|${days.to}`} from={days.from} to={days.to} />
+        <ReportView
+          key={`${days.from}|${days.to}`}
+          from={days.from}
+          to={days.to}
+          // The chip or the two date boxes already say which day; a week or month adds its dates.
+          showDays={range === 'week' || range === 'month'}
+        />
       ) : (
         <>
           <PageNotice variant="danger">The first day is after the last day.</PageNotice>
@@ -136,7 +149,7 @@ export function ReportsPage() {
   );
 }
 
-function ReportView({ from, to }: { from: string; to: string }) {
+function ReportView({ from, to, showDays }: { from: string; to: string; showDays: boolean }) {
   const report = useReport(from, to);
   const [grouping, setGrouping] = useState<Grouping>('day');
   if (report.loading) return <p className="text-neutral-700">Loading…</p>;
@@ -159,6 +172,10 @@ function ReportView({ from, to }: { from: string; to: string }) {
   const r = report.data;
   const { totals, profit } = r;
   const periods = groupDays(r.byDay, grouping);
+  const any = totals.count > 0 || totals.refunds > 0;
+  // Paid one way, net sales already says the amount (unless the cash was rounded).
+  const oneWay =
+    r.byMethod.length === 1 && r.byMethod[0]!.amount === totals.sales ? r.byMethod[0]! : null;
 
   return (
     <>
@@ -167,52 +184,55 @@ function ReportView({ from, to }: { from: string; to: string }) {
         className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
       >
         <div>
-          <h2 className="font-body text-[14px] leading-[1.4] font-normal text-neutral-700">
-            Net sales · {daysText(from, to)}
-          </h2>
+          <div className="flex min-h-[40px] items-center justify-between gap-[10px]">
+            <h2 className="font-body text-[14px] leading-[1.4] font-normal text-neutral-700">
+              Net sales{showDays && ` · ${daysText(from, to)}`}
+            </h2>
+            {any && <DownloadSheet report={r} from={from} to={to} />}
+          </div>
           <p className="font-heading text-[34px] leading-[1.15] tabular-nums">
             {formatPeso(totals.net)}
           </p>
         </div>
-        <dl className="m-0 grid grid-cols-[auto_auto] justify-between gap-x-[16px] border-t border-divider pt-[12px]">
-          <div>
-            <dt className="text-[13px] text-neutral-700">Gross profit</dt>
-            <dd className="m-0 font-heading text-[20px] tabular-nums">
-              {formatPeso(profit.gross)}
-            </dd>
-          </div>
-          <div className="text-right">
-            <dt className="text-[13px] text-neutral-700">Number of sales</dt>
-            <dd className="m-0 font-heading text-[20px] tabular-nums">{totals.count}</dd>
-          </div>
-        </dl>
-        {profit.linesWithoutCost > 0 && (
-          <p className="m-0 flex items-start gap-[6px] text-[13px] text-warn-fg">
-            <TriangleAlert
-              size={14}
-              strokeWidth={ICON_STROKE}
-              aria-hidden
-              className="mt-[2px] flex-none"
-            />
-            Real profit is lower: {profit.linesWithoutCost} sold{' '}
-            {profit.linesWithoutCost === 1 ? 'item has' : 'items have'} no cost yet.
-          </p>
+        {any && (
+          <dl className="m-0 grid grid-cols-[auto_auto] justify-between gap-x-[16px] border-t border-divider pt-[12px]">
+            <div>
+              <dt className="text-[13px] text-neutral-700">Gross profit</dt>
+              <dd className="m-0 font-heading text-[20px] tabular-nums">
+                {formatPeso(profit.gross)}
+              </dd>
+              {profit.linesWithoutCost > 0 && (
+                <dd className="m-0 text-[13px] text-warn-fg">
+                  {profit.linesWithoutCost}{' '}
+                  {profit.linesWithoutCost === 1 ? 'item has' : 'items have'} no cost
+                </dd>
+              )}
+            </div>
+            <div className="text-right">
+              <dt className="text-[13px] text-neutral-700">Number of sales</dt>
+              <dd className="m-0 font-heading text-[20px] tabular-nums">{totals.count}</dd>
+            </div>
+          </dl>
         )}
-        <DownloadSheet report={r} from={from} to={to} />
       </section>
 
       <WeekChart to={to} />
 
       {r.byMethod.length > 0 && (
         <section aria-label="By method">
-          <h2 className={cn(heading, 'mb-[10px]')}>How it was paid</h2>
-          <SplitBar
-            parts={r.byMethod.map((m) => ({
-              key: m.method,
-              label: `${METHOD[m.method]} · ${m.count}`,
-              amount: m.amount,
-            }))}
-          />
+          <div className={cn('flex items-baseline justify-between', !oneWay && 'mb-[10px]')}>
+            <h2 className={cn(heading, 'mb-0')}>How it was paid</h2>
+            {oneWay && <span className="text-[14.5px] font-semibold">{METHOD[oneWay.method]}</span>}
+          </div>
+          {!oneWay && (
+            <SplitBar
+              parts={r.byMethod.map((m) => ({
+                key: m.method,
+                label: `${METHOD[m.method]} · ${m.count}`,
+                amount: m.amount,
+              }))}
+            />
+          )}
         </section>
       )}
 
@@ -230,7 +250,7 @@ function ReportView({ from, to }: { from: string; to: string }) {
             </OpenMore>
           </section>
         )}
-        {(totals.count > 0 || totals.refunds > 0) && (
+        {(totals.refunds > 0 || totals.discounts > 0) && (
           <section aria-label="Sales and refunds">
             <OpenMore title="Sales and refunds">
               <Rows>
@@ -238,10 +258,12 @@ function ReportView({ from, to }: { from: string; to: string }) {
                 {totals.refunds > 0 && (
                   <Row label="Refunds" value={`−${formatPeso(totals.refunds)}`} />
                 )}
-                <Row label="Net sales" value={formatPeso(totals.net)} strong />
+                {totals.refunds > 0 && (
+                  <Row label="Net sales" value={formatPeso(totals.net)} strong />
+                )}
                 {totals.discounts > 0 && (
                   <Row
-                    label="Discounts and deals, already taken off"
+                    label="Discounts and deals, already off"
                     value={formatPeso(totals.discounts)}
                   />
                 )}
@@ -249,7 +271,7 @@ function ReportView({ from, to }: { from: string; to: string }) {
             </OpenMore>
           </section>
         )}
-        {(totals.count > 0 || totals.refunds > 0) && (
+        {any && (
           <section aria-label="Profit">
             <OpenMore title="Profit details">
               <Rows>
@@ -271,7 +293,7 @@ function ReportView({ from, to }: { from: string; to: string }) {
         )}
         {r.byDay.length > 1 && (
           <section aria-label="Sales over time">
-            <OpenMore title="Sales by day, week or month">
+            <OpenMore title="Sales over time">
               <FilterChips label="Group">
                 {GROUPINGS.map(({ key, label }) => (
                   <FilterChip
@@ -312,9 +334,9 @@ function DownloadSheet({ report, from, to }: { report: Report; from: string; to:
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="secondary" size="md" className="w-full">
-          <Download size={16} strokeWidth={ICON_STROKE} aria-hidden />
-          Download
+        <Button variant="secondary" className="min-h-[40px] flex-none" aria-label="Download CSV">
+          <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
+          CSV
         </Button>
       </SheetTrigger>
       <SheetContent aria-describedby={undefined}>
@@ -420,16 +442,14 @@ function StockValue() {
   const v = value.data;
   return (
     <section aria-label="Stock value">
-      <OpenMore title="Stock value now" value={formatPeso(v.atCost)}>
+      <OpenMore title="Stock value, at cost" value={formatPeso(v.atCost)}>
         <Rows>
-          <Row label="At cost" value={formatPeso(v.atCost)} />
           <Row label="At selling price" value={formatPeso(v.atPrice)} />
           <Row label="Products in stock" value={String(v.products)} />
         </Rows>
         {v.withoutCost > 0 && (
           <p className="m-0 text-[12.5px] text-neutral-700">
-            {v.withoutCost} {v.withoutCost === 1 ? 'product has' : 'products have'} no cost yet and
-            {v.withoutCost === 1 ? ' is' : ' are'} left out of the value at cost.
+            {v.withoutCost} {v.withoutCost === 1 ? 'product has' : 'products have'} no cost yet.
           </p>
         )}
       </OpenMore>

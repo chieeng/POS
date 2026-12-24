@@ -115,7 +115,9 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
       '5 pack sold',
     ]);
     const stock = within(await screen.findByRole('region', { name: 'Stock value' }));
-    expect(stock.getByText('At cost').nextSibling).toHaveTextContent('₱2,200.00');
+    expect(
+      stock.getByRole('heading', { name: 'Stock value, at cost' }).nextSibling,
+    ).toHaveTextContent('₱2,200.00');
     expect(rpc).toHaveBeenCalledWith(
       'owner_report',
       expect.objectContaining({ p_from: expect.any(String) }),
@@ -183,6 +185,23 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     expect(document.body.textContent).not.toMatch(/₱0\.00|Refund|Discounts and deals/);
   });
 
+  it('says only how it was paid when that was one way, unless the amounts differ', async () => {
+    const answer = (amount: number) =>
+      rpc.mockResolvedValue({
+        data: { ...ROW, byMethod: [{ method: 'cash', count: 3, amount }] },
+        error: null,
+      });
+    answer(334);
+    const { unmount } = render(withBranch({ reports: true }, <ReportsPage />));
+    expect(await screen.findByRole('region', { name: 'By method' })).toHaveTextContent(
+      /^How it was paidCash$/,
+    );
+    unmount();
+    answer(334.5);
+    render(withBranch({ reports: true }, <ReportsPage />));
+    expect(await screen.findByRole('region', { name: 'By method' })).toHaveTextContent('₱334.50');
+  });
+
   it('still shows the refunds of a day with no sales', async () => {
     rpc.mockResolvedValue({
       data: {
@@ -208,7 +227,7 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     expect(await screen.findByText(/Couldn't load the report/)).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Stock value' })).toBeInTheDocument();
     // One short line that says what to do, also with a day left empty.
-    fireEvent.click(screen.getByRole('button', { name: 'Pick days' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2020-01-01' } });
     expect(await screen.findByText('Pick at most one year.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
@@ -222,14 +241,17 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     });
     render(withBranch({ reports: true }, <ReportsPage />));
     const totals = within(await screen.findByRole('region', { name: 'Totals' }));
-    expect(totals.getByText(/Real profit is lower: 2 sold items have no cost yet\./)).toBeVisible();
+    // By the profit it belongs to.
+    expect(totals.getByText('Gross profit').parentElement).toHaveTextContent(
+      '2 items have no cost',
+    );
   });
 
   it('puts every file behind one Download button', async () => {
     render(withBranch({ reports: true }, <ReportsPage />));
     await screen.findByRole('region', { name: 'Totals' });
-    expect(screen.queryByRole('button', { name: /CSV/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(screen.getAllByRole('button', { name: /CSV/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Summary',
@@ -250,7 +272,8 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     render(withBranch({ reports: true }, <ReportsPage />));
     const chart = within(await screen.findByRole('region', { name: 'Sales, 7 days' }));
     expect(chart.getAllByRole('button')).toHaveLength(7);
-    expect(chart.getByText('₱244.00')).toBeInTheDocument();
+    // The card above already has the day's amount: only a tapped bar writes one.
+    expect(chart.queryByText(/₱/)).toBeNull();
     fireEvent.click(chart.getByRole('button', { name: 'Wed, Dec 2: ₱90.00, 1 sale' }));
     expect(chart.getByText('₱90.00')).toBeInTheDocument();
     vi.useRealTimers();

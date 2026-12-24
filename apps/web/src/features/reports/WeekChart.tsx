@@ -13,7 +13,7 @@ const PLOT = 96;
 /**
  * Sales of the seven days that end on the last day shown. One bar per day, the first and the last
  * on the page's edges; the chosen day
- * (the last one at first) is dark, and its exact amount is written above the bars.
+ * (the last one at first) is dark, and a tapped day's exact amount is written above the bars.
  */
 export function WeekChart({ to }: { to: string }) {
   const from = addDays(to, -6);
@@ -36,8 +36,12 @@ export function WeekChart({ to }: { to: string }) {
       <div className="mb-[10px] flex items-baseline justify-between gap-[10px]">
         <h2 className="font-heading text-[16px] leading-[1.3]">Sales, 7 days</h2>
         <p aria-live="polite" className="text-right text-[13px] text-neutral-700 tabular-nums">
-          {part(chosen.day, { weekday: 'short', month: 'short', day: 'numeric' })}{' '}
-          <b className="text-text">{formatPeso(chosen.sales)}</b>
+          {picked && (
+            <>
+              {part(chosen.day, { month: 'short', day: 'numeric' })}{' '}
+              <b className="text-text">{formatPeso(chosen.sales)}</b>
+            </>
+          )}
         </p>
       </div>
       <div className="grid grid-cols-7 gap-[10px]">
@@ -67,7 +71,6 @@ export function WeekChart({ to }: { to: string }) {
                 className={cn('text-[12px] leading-[1.25]', on ? 'font-bold' : 'text-neutral-700')}
               >
                 {part(d.day, { weekday: 'short' })}
-                <span className="block">{part(d.day, { day: 'numeric' })}</span>
               </span>
             </button>
           );
