@@ -107,7 +107,7 @@ export function CategoriesPage() {
       <form
         onSubmit={(event) => void add(event)}
         noValidate
-        className="flex flex-col gap-[8px] rounded-[30px] bg-surface px-[18px] py-[16px] md:px-[22px]"
+        className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[18px] py-[16px] md:px-[22px]"
       >
         <Label htmlFor="new-category" className="text-[13px]">
           New category
@@ -153,11 +153,11 @@ export function CategoriesPage() {
       ) : rows.length === 0 ? (
         <p className="text-neutral-700">No categories yet.</p>
       ) : (
-        <ul className="rounded-[30px] bg-surface px-[14px] py-[6px] md:px-[22px]">
+        <ul className="border-t border-divider">
           {rows.map((category) => (
             <li
               key={category.id}
-              className="flex min-h-[56px] flex-wrap items-center gap-[10px] border-b border-text/8 py-[8px] last:border-b-0"
+              className="flex min-h-[56px] flex-wrap items-center gap-[10px] border-b border-divider py-[8px]"
             >
               <span
                 className={

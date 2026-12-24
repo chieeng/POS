@@ -106,11 +106,16 @@ export function UsersPage() {
                     >
                       <Avatar name={user.displayName} className="size-[34px] text-[12px]" />
                       <div className="min-w-0 leading-[1.25]">
-                        <div className="truncate font-semibold">{user.displayName}</div>
-                        <div className="truncate text-[12.5px] text-neutral-700">{user.email}</div>
+                        <div className="font-semibold [overflow-wrap:anywhere]">
+                          {user.displayName}
+                        </div>
+                        <div className="text-[12.5px] text-neutral-700 [overflow-wrap:anywhere]">
+                          {user.email}
+                        </div>
                         <div className="mt-[4px] flex flex-wrap gap-[6px] md:hidden">
                           <RoleTag role={user.role} />
-                          <StatusTag active={user.active} />
+                          {/* Active is the normal case: only the other one is said. */}
+                          {!user.active && <StatusTag active={false} />}
                         </div>
                       </div>
                     </div>

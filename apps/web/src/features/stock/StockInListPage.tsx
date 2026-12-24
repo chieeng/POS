@@ -43,7 +43,7 @@ export function StockInListPage() {
           </Link>
         </Button>
       </div>
-      <p className="px-[4px] text-[13.5px] text-neutral-700">
+      <p className="text-[13.5px] text-neutral-700">
         {isOwner
           ? 'Every delivery and the opening stock, newest first.'
           : 'The stock-ins you recorded, newest first.'}
@@ -58,24 +58,24 @@ export function StockInListPage() {
           Loading…
         </p>
       ) : receipts.data.length === 0 ? (
-        <p className="px-[4px] text-neutral-700">
+        <p className="text-neutral-700">
           No stock-ins yet. Start with the opening stock: what is on the shelves today.
         </p>
       ) : (
-        <ul className="rounded-[30px] bg-surface px-[8px] py-[6px] md:px-[14px]">
+        <ul className="border-t border-divider">
           {receipts.data.map((receipt) => (
-            <li key={receipt.id} className="border-b border-text/8 last:border-b-0">
+            <li key={receipt.id} className="border-b border-divider">
               <Link
                 to={receipt.id}
-                className="flex min-h-[60px] items-center gap-[12px] rounded-[18px] px-[8px] py-[8px] text-text no-underline hover:bg-text/5"
+                className="flex min-h-[60px] items-center gap-[12px] py-[10px] text-text no-underline hover:bg-text/5"
               >
                 <span className="min-w-0 flex-1 leading-[1.3]">
-                  <span className="block truncate text-[15px] font-semibold">
+                  <span className="block text-[15px] font-semibold [overflow-wrap:anywhere]">
                     {receipt.reference ?? 'No reference'}
                     {receipt.supplierId &&
                       ` · ${supplierName.get(receipt.supplierId) ?? 'Supplier'}`}
                   </span>
-                  <span className="block truncate text-[12.5px] text-neutral-700">
+                  <span className="block text-[12.5px] text-neutral-700">
                     {formatWhen(receipt.createdAt)} · {receipt.receivedByName}
                     {receipt.correctedByName &&
                       receipt.correctedByName !== receipt.receivedByName &&
@@ -88,7 +88,7 @@ export function StockInListPage() {
                   <Tag variant="accent-2">Correction</Tag>
                 )}
                 {corrected.has(receipt.id) && <Tag variant="neutral">Corrected</Tag>}
-                <span className="text-[15px] font-semibold">
+                <span className="flex-none text-[15px] font-semibold tabular-nums">
                   {formatPeso(receiptTotal(receipt))}
                 </span>
                 <ChevronRight
