@@ -124,6 +124,21 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
 
   // Round 3 polish (Dec 19): the page was redrawn, so this list is what the old page showed for
   // the same report. An amount that goes missing or changes fails here.
+  it('shows the sales on utang beside cash, GCash and Maya', async () => {
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        data:
+          fn === 'owner_report'
+            ? { ...ROW, byMethod: [...ROW.byMethod, { method: 'credit', count: 2, amount: 61.5 }] }
+            : { products: 3, atCost: 2200, atPrice: 3290, withoutCost: 1 },
+        error: null,
+      }),
+    );
+    render(withBranch({ reports: true }, <ReportsPage />));
+    const paid = within(await screen.findByRole('region', { name: 'By method' }));
+    expect(paid.getByText('Utang · 2').closest('li')).toHaveTextContent('₱61.50');
+  });
+
   it('shows every amount the page showed before the redesign', async () => {
     render(withBranch({ reports: true }, <ReportsPage />));
     await screen.findByRole('region', { name: 'Stock value' });

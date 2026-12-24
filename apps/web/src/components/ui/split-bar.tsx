@@ -10,8 +10,16 @@ export interface SplitPart {
   note?: ReactNode;
 }
 
-/** Ink, then two greys, always in this order: no new colours, and never lime (SRS 7.2). */
-const FILLS = ['bg-text', 'bg-neutral-600', 'bg-neutral-400'] as const;
+/**
+ * Ink, two greys, then hollow for a fourth part, always in this order: no new colours, and never
+ * lime (SRS 7.2).
+ */
+const FILLS = [
+  'bg-text',
+  'bg-neutral-600',
+  'bg-neutral-400',
+  'bg-transparent ring-1 ring-inset ring-text',
+] as const;
 
 /**
  * How one amount splits, such as cash, GCash and Maya: one thin bar with a row per part under
