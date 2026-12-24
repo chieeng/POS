@@ -66,6 +66,7 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | ---- | ------------------------------------------------------ | ------------------------------------------------------- |
 | #205 | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                   |
 | #206 | A waiting cash return shows the cash really given back | On the owner's OK, before the release                   |
+| #245 | The polish list (replaces #222)                        | After the owner's yes on the staging backup sentence    |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
 | #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
 | #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
