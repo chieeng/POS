@@ -460,12 +460,24 @@ function ProductItem({
         aria-label={`${product.name}, ${formatPeso(product.sellPrice)}${weighed ? ` per ${product.unit}` : ''}`}
         className="relative flex min-h-[64px] w-full items-center gap-[12px] py-[8px] text-left hover:bg-text/5 md:min-h-[120px] md:flex-col md:items-stretch md:gap-[6px] md:rounded-[12px] md:bg-surface md:p-[12px] md:hover:bg-surface/70"
       >
-        <ProductPhoto
-          productId={product.id}
-          photoKey={product.photoKey}
-          size={200}
-          className="size-[40px] rounded-full md:size-[36px]"
-        />
+        {/* The count sits on the picture, so every price stays in one column and nothing moves
+            when an item is tapped (the owner, Dec 24, 2026: nothing offset). */}
+        <span className="relative flex-none">
+          <ProductPhoto
+            productId={product.id}
+            photoKey={product.photoKey}
+            size={200}
+            className="size-[40px] rounded-full md:size-[36px]"
+          />
+          {inCart > 0 && (
+            <span
+              aria-label={`${formatQty(inCart)} in the cart`}
+              className="absolute -top-[6px] -right-[8px] grid h-[24px] min-w-[24px] place-items-center rounded-full bg-accent px-[6px] text-[13px] font-bold text-bg"
+            >
+              {formatQty(inCart)}
+            </span>
+          )}
+        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
           <span className="text-[15px] leading-[1.3] font-semibold break-words md:text-[14px] md:leading-[1.25]">
             <Whole>{product.name}</Whole>
@@ -479,14 +491,6 @@ function ProductItem({
           {formatPeso(product.sellPrice)}
           {weighed && <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>}
         </span>
-        {inCart > 0 && (
-          <span
-            aria-label={`${formatQty(inCart)} in the cart`}
-            className="grid h-[28px] min-w-[28px] place-items-center rounded-full bg-accent px-[8px] text-[13px] font-bold text-bg md:absolute md:top-[10px] md:right-[10px] md:h-[30px] md:min-w-[30px] md:text-[14px]"
-          >
-            {formatQty(inCart)}
-          </span>
-        )}
       </button>
     </li>
   );
@@ -695,7 +699,7 @@ function CartContents({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-neutral-700"
+                    className="justify-end px-0 text-neutral-700"
                     aria-label={`Remove ${product.name}`}
                     onClick={() => cart.remove(product.id)}
                   >
