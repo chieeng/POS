@@ -229,6 +229,24 @@ export const refundRequest = (request: ApprovalRequest) => ({
     : 'cash') as 'cash' | 'gcash' | 'maya',
 });
 
+/** The money a request is about, shown on its row even when the details are closed (SRS 7.2). */
+export function requestAmount(request: ApprovalRequest): number | null {
+  switch (request.type) {
+    case 'sale_void': {
+      const back = voidRefund(request);
+      return Math.round((back.cash + back.ewallet + back.credit) * 100) / 100;
+    }
+    case 'sale_return':
+      return returnRefund(request).refund;
+    case 'credit_over_limit':
+      return overLimitRequest(request).amount;
+    case 'credit_refund':
+      return refundRequest(request).amount;
+    default:
+      return null;
+  }
+}
+
 /**
  * After a product change request is closed, deletes the photo files nothing shows any more:
  * the replaced photo when approved, the proposed one when rejected or withdrawn (PROD-07).

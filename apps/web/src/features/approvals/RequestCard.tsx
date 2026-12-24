@@ -2,9 +2,10 @@ import { ChevronDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
+import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import type { RequestContext } from './context';
-import type { ApprovalRequest } from './data';
+import { requestAmount, type ApprovalRequest } from './data';
 import { RequestDetails } from './RequestDetails';
 import { StatusTag } from './StatusTag';
 
@@ -40,7 +41,9 @@ export function RequestCard({
   /** Withdraw, or Approve and Reject. */
   footer?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  // A corrected sale is all money, so it is never folded.
+  const [open, setOpen] = useState(request.type === 'sale_correction');
+  const amount = requestAmount(request);
   const detailsId = useId();
   const title = context.title(request);
   // "Return · TT-…" shows as "Return", with the receipt on the small line under it.
@@ -73,6 +76,11 @@ export function RequestCard({
       ) : (
         <div className="flex items-center gap-[10px]">
           <span className="min-w-0 flex-1">
+            {amount !== null && (
+              <span className="block text-[14px] font-semibold tabular-nums">
+                {formatPeso(amount)}
+              </span>
+            )}
             <SubLine>{subLine}</SubLine>
           </span>
           <button
