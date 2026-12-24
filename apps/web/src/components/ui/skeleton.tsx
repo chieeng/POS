@@ -27,7 +27,7 @@ export function SkeletonList({
 }) {
   const row =
     on === 'card'
-      ? 'flex items-center gap-3 rounded-[24px] bg-surface px-[14px] py-3'
+      ? 'flex items-center gap-3 rounded-[24px] bg-surface px-[16px] py-3'
       : 'flex items-center gap-3 py-[7px]';
   return (
     <div role="status" className={cn('flex flex-col gap-2', className)}>

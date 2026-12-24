@@ -95,7 +95,7 @@ export function RequestCard({
             <ChevronDown
               size={15}
               strokeWidth={ICON_STROKE}
-              className={cn('transition-transform', open && 'rotate-180')}
+              className={cn('-mr-[3px] transition-transform', open && 'rotate-180')}
               aria-hidden
             />
           </button>

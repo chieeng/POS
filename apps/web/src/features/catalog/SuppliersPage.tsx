@@ -152,7 +152,7 @@ export function SuppliersPage() {
           onSubmit={(event) => void add(event)}
           noValidate
           aria-label="New supplier"
-          className="flex flex-col gap-[12px] rounded-[12px] bg-surface px-[18px] py-[16px] md:px-[22px]"
+          className="flex flex-col gap-[12px] rounded-[12px] bg-surface px-[16px] py-[16px] md:px-[22px]"
         >
           <h2 className="font-heading text-[16px]">New supplier</h2>
           <SupplierFieldset idPrefix="new-supplier" values={draft} onChange={setDraft} />
@@ -196,7 +196,7 @@ export function SuppliersPage() {
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {!isOwner && (
-        <p className="px-[4px] text-[13px] text-neutral-700">
+        <p className="text-[13px] text-neutral-700">
           To change or deactivate a supplier, ask the Owner.
         </p>
       )}

@@ -1,6 +1,6 @@
-import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
@@ -21,7 +21,6 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure } from '@/lib/quantity';
-import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { CORRECTION_BLOCKED } from './correction';
 import { fetchSaleDetail, METHOD_LABELS, type PayMethod, type SaleDetail } from './history';
@@ -489,7 +488,7 @@ function ActionRow({
         <span>{label}</span>
         <span className="text-[12.5px] font-medium whitespace-normal text-neutral-700">{hint}</span>
       </span>
-      <ChevronRight size={20} strokeWidth={ICON_STROKE} aria-hidden />
+      <RowArrow />
     </Button>
   );
 }

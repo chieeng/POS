@@ -1,7 +1,6 @@
-import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { NEEDS_ROW } from '@/features/home/needsRow';
-import { ICON_STROKE } from '@/lib/utils';
 import { backupStatus, useBackups } from './data';
 
 /**
@@ -18,7 +17,7 @@ export function BackupReminder() {
   return (
     <Link to="/settings/backups" className={NEEDS_ROW}>
       <span className="flex-1">Backup overdue</span>
-      <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+      <RowArrow />
     </Link>
   );
 }

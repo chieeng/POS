@@ -69,7 +69,7 @@ export function MyRequestsPage() {
           Loading…
         </p>
       ) : requests.data.length === 0 ? (
-        <p className="px-[4px] text-neutral-700">You have not made any requests yet.</p>
+        <p className="text-neutral-700">You have not made any requests yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-[12px] p-0">
           {requests.data.map((request) => {
@@ -102,7 +102,7 @@ export function MyRequestsPage() {
                       <Button
                         needsInternet
                         variant="ghost"
-                        className="min-h-[44px] px-[4px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+                        className="min-h-[44px] px-0 font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
                         disabled={busyId === request.id}
                         onClick={() => void withdraw(request.id)}
                       >

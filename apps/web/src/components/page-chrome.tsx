@@ -41,7 +41,9 @@ export function PageTitle({ children, detail, backTo, backLabel }: PageTitleProp
         <Link
           to={backTo}
           aria-label={backLabel ?? 'Back'}
-          className="-ml-[10px] grid size-[44px] flex-none place-items-center rounded-full text-text no-underline hover:bg-text/7"
+          // The arrow's own drawing starts on the page's left edge; the 44 px touch area is
+          // around it (the owner, Dec 24, 2026: nothing offset).
+          className="-mr-[8px] -ml-[16px] flex size-[44px] flex-none items-center rounded-full pl-[9px] text-text no-underline hover:bg-text/7"
         >
           <ChevronLeft size={22} strokeWidth={ICON_STROKE} aria-hidden />
         </Link>

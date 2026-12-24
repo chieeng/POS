@@ -163,16 +163,14 @@ export function AuditLogPage() {
       {canLoadMore && (
         <Button
           variant="secondary"
-          className="min-h-[44px] self-center px-[20px]"
+          className="min-h-[44px] self-start px-[20px]"
           onClick={() => setCount(AUDIT_MAX)}
         >
           Show older entries
         </Button>
       )}
       {!logs.loading && logs.data.length >= AUDIT_MAX && (
-        <p className="text-center text-[12.5px] text-neutral-700">
-          Showing the latest {AUDIT_MAX} entries.
-        </p>
+        <p className="text-[12.5px] text-neutral-700">Showing the latest {AUDIT_MAX} entries.</p>
       )}
     </div>
   );

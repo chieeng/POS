@@ -172,8 +172,8 @@ export function RequestChangePanel({
 
   return (
     <div className="flex flex-col gap-[10px]">
-      <h2 className="px-[4px] text-[18px]">Request a change</h2>
-      <p className="px-[4px] text-[13.5px] text-neutral-700">
+      <h2 className="text-[18px]">Request a change</h2>
+      <p className="text-[13.5px] text-neutral-700">
         Change what should be different. Nothing changes until the Owner approves.
       </p>
       {error && <Alert variant="danger">{error}</Alert>}

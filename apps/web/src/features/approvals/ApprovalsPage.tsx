@@ -155,7 +155,7 @@ export function ApprovalsPage() {
         <>
           <h2 className="sr-only">Waiting for you · {pending.length}</h2>
           {pending.length === 0 ? (
-            <p className="px-[4px] text-neutral-700">Nothing is waiting for your approval.</p>
+            <p className="text-neutral-700">Nothing is waiting for your approval.</p>
           ) : (
             <ul className="flex flex-col gap-[12px]">
               {pending.map((request) => {

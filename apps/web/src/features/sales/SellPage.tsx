@@ -380,7 +380,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           type="button"
           onClick={() => setCartOpen(true)}
           aria-label={`View cart · ${count} ${count === 1 ? 'item' : 'items'} · ${formatPeso(totalCents / 100)}`}
-          className="fixed right-[12px] bottom-[88px] left-[12px] z-30 mx-auto flex max-w-[456px] h-[60px] items-center gap-[10px] rounded-[14px] bg-text px-[18px] text-bg shadow-[var(--shadow-lg)] md:hidden"
+          className="fixed right-[16px] bottom-[88px] left-[16px] z-30 mx-auto flex max-w-[456px] h-[60px] items-center gap-[10px] rounded-[14px] bg-text px-[16px] text-bg shadow-[var(--shadow-lg)] md:hidden"
         >
           <span className="text-[15px] font-semibold">
             {count} {count === 1 ? 'item' : 'items'}

@@ -94,7 +94,7 @@ export function EnrollTotpPage() {
 
         {enrollment && (
           <>
-            <div className="flex flex-col gap-[8px] rounded-card bg-surface p-[20px]">
+            <div className="flex flex-col gap-[8px] rounded-card bg-surface p-[16px] md:p-[20px]">
               <div className="text-[13px] text-text/70">
                 1. Scan this code with your authenticator app, or add an account with the setup key
               </div>

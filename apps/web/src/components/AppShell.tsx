@@ -1,6 +1,7 @@
-import { ChevronRight, LogOut, Menu } from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { useApprovalRequests } from '@/features/approvals/data';
 import { ROLE_LABELS } from '@/features/auth/roles';
 import { RefusedSheet } from '@/features/outbox/RefusedSheet';
@@ -44,7 +45,7 @@ function Badge({ count, className }: { count?: number; className?: string }) {
 /** Who is signed in, at the top of the phone's Account and More sheets. */
 function AccountHeader({ name, roleLabel }: { name: string; roleLabel: string }) {
   return (
-    <div className="flex items-center gap-[10px] px-[4px]">
+    <div className="flex items-center gap-[10px]">
       <Avatar name={name} className="size-[40px] text-[14px]" />
       <div className="flex min-w-0 flex-col leading-[1.25]">
         <span className="truncate text-[15px] font-semibold">{name}</span>
@@ -60,7 +61,7 @@ function SignOutButton() {
     <button
       type="button"
       onClick={() => void requestSignOut()}
-      className="flex min-h-[56px] items-center gap-[12px] px-[4px] text-[16px] text-neutral-700 hover:text-text"
+      className="flex min-h-[56px] items-center gap-[12px] text-[16px] text-neutral-700 hover:text-text"
     >
       <LogOut size={19} strokeWidth={ICON_STROKE} aria-hidden />
       Sign out
@@ -124,17 +125,12 @@ function MoreSheet({
                 to={to}
                 aria-current={isAtItem(pathname, item) ? 'page' : undefined}
                 onClick={() => onOpenChange(false)}
-                className="flex min-h-[56px] items-center gap-[12px] border-b border-divider px-[4px] text-[16px] text-text no-underline aria-[current=page]:font-semibold"
+                className="flex min-h-[56px] items-center gap-[12px] border-b border-divider text-[16px] text-text no-underline aria-[current=page]:font-semibold"
               >
                 <Icon size={19} strokeWidth={ICON_STROKE} aria-hidden />
                 <span className="flex-1">{label}</span>
                 <Badge count={badge} className="h-[22px] min-w-[22px] px-[7px] text-[12px]" />
-                <ChevronRight
-                  size={16}
-                  strokeWidth={ICON_STROKE}
-                  className="text-neutral-700"
-                  aria-hidden
-                />
+                <RowArrow className="text-neutral-700" />
               </Link>
             );
           })}
