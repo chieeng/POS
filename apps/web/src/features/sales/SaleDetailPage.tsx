@@ -685,7 +685,7 @@ function ReturnSheet({
                 className="flex flex-col gap-[10px] border-b border-divider py-[12px] first:pt-[4px]"
               >
                 <div className="flex items-center gap-[12px]">
-                  <Label htmlFor={id} className="flex min-w-0 flex-1 flex-col text-[14.5px]">
+                  <Label htmlFor={id} className="mb-0 flex min-w-0 flex-1 flex-col text-[14.5px]">
                     <span className="font-semibold">{line.name}</span>
                     <span className="text-[12.5px] font-normal text-neutral-700">
                       {formatQty(leftOf(line))}

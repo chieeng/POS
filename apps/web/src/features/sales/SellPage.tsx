@@ -971,7 +971,7 @@ function WeighDialog({
         <form onSubmit={submit} noValidate className="flex flex-col gap-[12px]">
           <div className="flex flex-col gap-[6px]">
             <span className="flex items-center gap-[6px]">
-              <Label htmlFor="weigh-qty" className="text-[13px]">
+              <Label htmlFor="weigh-qty" className="mb-0 text-[13px]">
                 Amount ({unit})
               </Label>
               <InfoTip label="About the amount">Up to 3 decimals, for example 0.5 or 1.25.</InfoTip>
