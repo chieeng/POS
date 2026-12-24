@@ -1,17 +1,22 @@
 import { Download } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert } from '@/components/ui/alert';
+import { PageNotice, PageTitle } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { OpenMore } from '@/components/ui/open-more';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { SplitBar } from '@/components/ui/split-bar';
+import { KeepCount } from '@/components/ui/whole';
 import { manilaDay } from '@/features/attendance/clock';
 import { useProducts } from '@/features/catalog/data';
 import { download } from '@/features/catalog/export';
+import { shortDay } from '@/features/drawer/format';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty } from '@/lib/quantity';
-import { ICON_STROKE } from '@/lib/utils';
+import { cn, ICON_STROKE } from '@/lib/utils';
 import { itemsCsv, periodsCsv, summaryCsv } from './csv';
 import {
   addDays,
@@ -23,14 +28,15 @@ import {
   type Range,
   type Report,
 } from './data';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { WeekChart } from './WeekChart';
 
-const RANGES: { key: Range; label: string }[] = [
+/** Short, so all five fit on one row of a phone; `name` is what a screen reader says. */
+const RANGES: { key: Range; label: string; name?: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'yesterday', label: 'Yesterday' },
-  { key: 'week', label: 'This week' },
-  { key: 'month', label: 'This month' },
-  { key: 'custom', label: 'Pick days' },
+  { key: 'week', label: 'Week', name: 'This week' },
+  { key: 'month', label: 'Month', name: 'This month' },
+  { key: 'custom', label: 'Dates' },
 ];
 const GROUPINGS: { key: Grouping; label: string }[] = [
   { key: 'day', label: 'By day' },
@@ -38,15 +44,33 @@ const GROUPINGS: { key: Grouping; label: string }[] = [
   { key: 'month', label: 'By month' },
 ];
 const METHOD = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', credit: 'Utang' } as const;
+/** Best and slow sellers listed; the first few best sellers show before "Show more". */
 const SHOWN = 10;
+const FIRST = 5;
 
-const card = 'flex flex-col gap-[8px] rounded-[24px] bg-surface px-[18px] py-[16px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+const heading = 'mb-[4px] font-heading text-[16px] leading-[1.3]';
+
+/** "Dec 2", or "Dec 2 to Dec 3". */
+const daysText = (from: string, to: string) =>
+  from === to ? shortDay(from) : `${shortDay(from)} to ${shortDay(to)}`;
+
+/** A day, "Week from Nov 30" or "December 2026". */
+const periodText = (key: string, grouping: Grouping) =>
+  grouping === 'day'
+    ? shortDay(key)
+    : grouping === 'week'
+      ? `Week from ${shortDay(key)}`
+      : new Date(`${key}-15T12:00:00+08:00`).toLocaleDateString('en-PH', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'Asia/Manila',
+        });
 
 /**
  * Reports for the Owner (SRS REP-01 to REP-06), behind the "Reports" switch (the owner's
- * decision of Dec 3, 2026). A range of days, then: totals, by method, by salesperson, profit,
- * sales by day/week/month, best and slow sellers, stock value, and CSV files.
+ * decision of Dec 3, 2026). Round 3 order: the chips pick the days; one raised card has net
+ * sales, gross profit and the number of sales; then the last 7 days, how it was paid and the
+ * best sellers. The rest opens with one tap, and all CSV files sit behind one Download button.
  */
 export function ReportsPage() {
   const on = useFeature('reports');
@@ -58,7 +82,7 @@ export function ReportsPage() {
 
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle>Reports</PageTitle>
         <p className="text-neutral-700">Reports are off. Turn them on in Settings &gt; Features.</p>
       </main>
@@ -66,11 +90,17 @@ export function ReportsPage() {
   }
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Reports</PageTitle>
-      <FilterChips label="Days">
-        {RANGES.map(({ key, label }) => (
-          <FilterChip key={key} selected={range === key} onClick={() => setRange(key)}>
+      <FilterChips label="Days" className="mx-0 gap-[6px] px-0">
+        {RANGES.map(({ key, label, name }) => (
+          <FilterChip
+            key={key}
+            aria-label={name}
+            selected={range === key}
+            onClick={() => setRange(key)}
+            className="flex-auto justify-center px-[8px]"
+          >
             {label}
           </FilterChip>
         ))}
@@ -102,118 +132,286 @@ export function ReportsPage() {
         </div>
       )}
       {valid ? (
-        <ReportView key={`${days.from}|${days.to}`} from={days.from} to={days.to} />
+        <ReportView
+          key={`${days.from}|${days.to}`}
+          from={days.from}
+          to={days.to}
+          // The chip or the two date boxes already say which day; a week or month adds its dates.
+          showDays={range === 'week' || range === 'month'}
+        />
       ) : (
-        <Alert variant="danger">The first day must be on or before the last day.</Alert>
+        <>
+          <PageNotice variant="danger">The first day is after the last day.</PageNotice>
+          <StockValue />
+        </>
       )}
-      <StockValueCard />
     </main>
   );
 }
 
-function ReportView({ from, to }: { from: string; to: string }) {
+function ReportView({ from, to, showDays }: { from: string; to: string; showDays: boolean }) {
   const report = useReport(from, to);
   const [grouping, setGrouping] = useState<Grouping>('day');
   if (report.loading) return <p className="text-neutral-700">Loading…</p>;
   if (report.error || !report.data) {
     return (
-      <PageNotice variant="danger">
-        Couldn&apos;t load the report. Reports need internet; a range is at most one year.
-      </PageNotice>
+      <>
+        <PageNotice variant="danger">
+          {/* The server refuses more than 366 days. */}
+          {!from || !to
+            ? 'Pick both days.'
+            : addDays(from, 365) < to
+              ? 'Pick at most one year.'
+              : "Couldn't load the report. Try again."}
+        </PageNotice>
+        {/* It doesn't depend on the days, so it stays when they can't load. */}
+        <StockValue />
+      </>
     );
   }
   const r = report.data;
+  const { totals, profit } = r;
   const periods = groupDays(r.byDay, grouping);
-  const name = (what: string) => `report-${what}-${from}_${to}.csv`;
+  const any = totals.count > 0 || totals.refunds > 0;
+  // Paid one way, net sales already says the amount (unless the cash was rounded).
+  const oneWay =
+    r.byMethod.length === 1 && r.byMethod[0]!.amount === totals.sales ? r.byMethod[0]! : null;
 
   return (
     <>
-      <section aria-label="Totals" className={card}>
-        <h2 className={heading}>{from === to ? from : `${from} to ${to}`}</h2>
-        <Row label="Sales" value={formatPeso(r.totals.sales)} big />
-        <Row label="Number of sales" value={String(r.totals.count)} />
-        <Row label="Discounts (deals and presets)" value={formatPeso(r.totals.discounts)} />
-        <Row label="Refunds" value={formatPeso(r.totals.refunds)} />
-        <Row label="Net sales" value={formatPeso(r.totals.net)} strong />
+      <section
+        aria-label="Totals"
+        className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+      >
+        <div>
+          <div className="flex min-h-[40px] items-center justify-between gap-[10px]">
+            <h2 className="font-body text-[14px] leading-[1.4] font-normal text-neutral-700">
+              Net sales{showDays && ` · ${daysText(from, to)}`}
+            </h2>
+            {any && <DownloadSheet report={r} from={from} to={to} />}
+          </div>
+          <p className="font-heading text-[34px] leading-[1.15] tabular-nums">
+            {formatPeso(totals.net)}
+          </p>
+        </div>
+        {any && (
+          <dl className="m-0 grid grid-cols-[auto_auto] justify-between gap-x-[16px] border-t border-divider pt-[12px]">
+            <div>
+              <dt className="text-[13px] text-neutral-700">Gross profit</dt>
+              <dd className="m-0 font-heading text-[20px] tabular-nums">
+                {formatPeso(profit.gross)}
+              </dd>
+              {profit.linesWithoutCost > 0 && (
+                <dd className="m-0 text-[13px] text-warn-fg">
+                  {profit.linesWithoutCost}{' '}
+                  {profit.linesWithoutCost === 1 ? 'item has' : 'items have'} no cost
+                </dd>
+              )}
+            </div>
+            <div className="text-right">
+              <dt className="text-[13px] text-neutral-700">Number of sales</dt>
+              <dd className="m-0 font-heading text-[20px] tabular-nums">{totals.count}</dd>
+            </div>
+          </dl>
+        )}
       </section>
 
-      <section aria-label="By method" className={card}>
-        <h2 className={heading}>By method</h2>
-        {r.byMethod.length === 0 && <Empty />}
-        {r.byMethod.map((m) => (
-          <Row
-            key={m.method}
-            label={`${METHOD[m.method]} · ${m.count}`}
-            value={formatPeso(m.amount)}
-          />
-        ))}
-      </section>
+      <WeekChart to={to} />
 
-      <section aria-label="By salesperson" className={card}>
-        <h2 className={heading}>By salesperson</h2>
-        {r.byPerson.length === 0 && <Empty />}
-        {r.byPerson.map((p) => (
-          <Row key={p.name} label={`${p.name} · ${p.count}`} value={formatPeso(p.sales)} />
-        ))}
-      </section>
+      {r.byMethod.length > 0 && (
+        <section aria-label="By method">
+          <div className={cn('flex items-baseline justify-between', !oneWay && 'mb-[10px]')}>
+            <h2 className={cn(heading, 'mb-0')}>How it was paid</h2>
+            {oneWay && <span className="text-[14.5px] font-semibold">{METHOD[oneWay.method]}</span>}
+          </div>
+          {!oneWay && (
+            <SplitBar
+              parts={r.byMethod.map((m) => ({
+                key: m.method,
+                label: `${METHOD[m.method]} · ${m.count}`,
+                amount: m.amount,
+              }))}
+            />
+          )}
+        </section>
+      )}
 
-      <Profit report={r} />
+      <BestSellers items={r.items} />
 
-      <section aria-label="Sales over time" className={card}>
-        <h2 className={heading}>Sales over time</h2>
-        <FilterChips label="Group">
-          {GROUPINGS.map(({ key, label }) => (
-            <FilterChip key={key} selected={grouping === key} onClick={() => setGrouping(key)}>
-              {label}
-            </FilterChip>
-          ))}
-        </FilterChips>
-        {periods.length === 0 && <Empty />}
-        {periods.map((p) => (
-          <Row
-            key={p.key}
-            label={`${grouping === 'week' ? `Week from ${p.key}` : p.key} · ${p.count}`}
-            value={formatPeso(p.sales)}
-          />
-        ))}
-      </section>
-
-      <Sellers report={r} />
-
-      <section aria-label="Download" className="flex flex-wrap gap-[8px]">
-        <Csv label="Summary CSV" onClick={() => download(name('summary'), summaryCsv(r))} />
-        <Csv
-          label={`${GROUPINGS.find((g) => g.key === grouping)?.label ?? ''} CSV`}
-          onClick={() => download(name(grouping), periodsCsv(periods, grouping))}
-        />
-        <Csv label="Items CSV" onClick={() => download(name('items'), itemsCsv(r))} />
-      </section>
+      <div className="border-t border-divider">
+        {r.byPerson.length > 0 && (
+          <section aria-label="By salesperson">
+            <OpenMore title="By salesperson" value={r.byPerson.length}>
+              <Rows>
+                {r.byPerson.map((p) => (
+                  <Row key={p.name} label={`${p.name} · ${p.count}`} value={formatPeso(p.sales)} />
+                ))}
+              </Rows>
+            </OpenMore>
+          </section>
+        )}
+        {(totals.refunds > 0 || totals.discounts > 0) && (
+          <section aria-label="Sales and refunds">
+            <OpenMore title="Sales and refunds">
+              <Rows>
+                <Row label="Sales" value={formatPeso(totals.sales)} />
+                {totals.refunds > 0 && (
+                  <Row label="Refunds" value={`−${formatPeso(totals.refunds)}`} />
+                )}
+                {totals.refunds > 0 && (
+                  <Row label="Net sales" value={formatPeso(totals.net)} strong />
+                )}
+                {totals.discounts > 0 && (
+                  <Row
+                    label="Discounts and deals, already off"
+                    value={formatPeso(totals.discounts)}
+                  />
+                )}
+              </Rows>
+            </OpenMore>
+          </section>
+        )}
+        {any && (
+          <section aria-label="Profit">
+            <OpenMore title="Profit details">
+              <Rows>
+                <Row label="Goods sold (after discounts)" value={formatPeso(profit.goods)} />
+                <Row label="Cost of goods sold" value={`−${formatPeso(profit.cost)}`} />
+                {profit.returnedRefunds > 0 && (
+                  <Row label="Refunded" value={`−${formatPeso(profit.returnedRefunds)}`} />
+                )}
+                {profit.returnedCost > 0 && (
+                  <Row
+                    label="Cost of items back in stock"
+                    value={`+${formatPeso(profit.returnedCost)}`}
+                  />
+                )}
+                <Row label="Gross profit" value={formatPeso(profit.gross)} strong />
+              </Rows>
+            </OpenMore>
+          </section>
+        )}
+        {r.byDay.length > 1 && (
+          <section aria-label="Sales over time">
+            <OpenMore title="Sales over time">
+              <FilterChips label="Group">
+                {GROUPINGS.map(({ key, label }) => (
+                  <FilterChip
+                    key={key}
+                    selected={grouping === key}
+                    onClick={() => setGrouping(key)}
+                  >
+                    {label}
+                  </FilterChip>
+                ))}
+              </FilterChips>
+              <Rows>
+                {periods.map((p) => (
+                  <Row
+                    key={p.key}
+                    label={`${periodText(p.key, grouping)} · ${p.count}`}
+                    value={formatPeso(p.sales)}
+                  />
+                ))}
+              </Rows>
+            </OpenMore>
+          </section>
+        )}
+        <SlowSellers report={r} />
+        <StockValue />
+      </div>
     </>
   );
 }
 
-/** REP-03: the Owner only (the whole page is). */
-function Profit({ report: { profit } }: { report: Report }) {
+/** REP-06: one button; the file is chosen in the sheet. */
+function DownloadSheet({ report, from, to }: { report: Report; from: string; to: string }) {
+  const [open, setOpen] = useState(false);
+  const save = (what: string, csv: string) => {
+    download(`report-${what}-${from}_${to}.csv`, csv);
+    setOpen(false);
+  };
   return (
-    <section aria-label="Profit" className={card}>
-      <h2 className={heading}>Profit</h2>
-      <Row label="Goods sold (after discounts)" value={formatPeso(profit.goods)} />
-      <Row label="Cost of goods sold" value={`−${formatPeso(profit.cost)}`} />
-      <Row label="Refunded" value={`−${formatPeso(profit.returnedRefunds)}`} />
-      <Row label="Cost of items back in stock" value={`+${formatPeso(profit.returnedCost)}`} />
-      <Row label="Gross profit" value={formatPeso(profit.gross)} strong />
-      {profit.linesWithoutCost > 0 && (
-        <p className="m-0 text-[12.5px] text-neutral-700">
-          {profit.linesWithoutCost} sale {profit.linesWithoutCost === 1 ? 'line has' : 'lines have'}{' '}
-          no cost yet (no stock-in with a cost): the profit is higher than it really is.
-        </p>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="secondary" className="min-h-[40px] flex-none" aria-label="Download CSV">
+          <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
+          CSV
+        </Button>
+      </SheetTrigger>
+      <SheetContent aria-describedby={undefined}>
+        <SheetTitle>Download for Excel</SheetTitle>
+        <ul className="flex flex-col divide-y divide-divider border-y border-divider">
+          <FileRow label="Summary" onClick={() => save('summary', summaryCsv(report))} />
+          {GROUPINGS.map(({ key, label }) => (
+            <FileRow
+              key={key}
+              label={`Sales ${label.toLowerCase()}`}
+              onClick={() => save(key, periodsCsv(groupDays(report.byDay, key), key))}
+            />
+          ))}
+          <FileRow label="Items sold" onClick={() => save('items', itemsCsv(report))} />
+        </ul>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function FileRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-[52px] w-full items-center justify-between gap-[10px] text-left text-[15px] font-semibold"
+      >
+        {label}
+        <Download
+          size={18}
+          strokeWidth={ICON_STROKE}
+          aria-hidden
+          className="-mr-[1px] flex-none text-neutral-700"
+        />
+      </button>
+    </li>
+  );
+}
+
+/** REP-04: best sellers by amount, ranked; names wrap and are never cut. */
+function BestSellers({ items }: { items: Report['items'] }) {
+  const [all, setAll] = useState(false);
+  const top = items.slice(0, SHOWN);
+  if (top.length === 0) return null;
+  return (
+    <section aria-label="Best sellers">
+      <h2 className={heading}>Best sellers</h2>
+      <ol className="flex flex-col divide-y divide-divider">
+        {(all ? top : top.slice(0, FIRST)).map((i, index) => (
+          <li key={i.productId} className="flex items-baseline gap-[10px] py-[10px] text-[14.5px]">
+            <span className="w-[20px] flex-none font-heading text-[14px] text-neutral-700 tabular-nums">
+              {index + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold [overflow-wrap:anywhere]">{i.name}</span>
+              <span className="block text-[12.5px] text-neutral-700">
+                {formatQty(i.qty)} {i.unit}
+              </span>
+            </span>
+            <span className="flex-none font-semibold tabular-nums">{formatPeso(i.amount)}</span>
+          </li>
+        ))}
+      </ol>
+      {!all && top.length > FIRST && (
+        <Button variant="quiet" size="touch" className="px-0" onClick={() => setAll(true)}>
+          Show {top.length - FIRST} more
+        </Button>
       )}
     </section>
   );
 }
 
-/** REP-04: best sellers by amount; slow sellers are active products that sold least, or none. */
-function Sellers({ report }: { report: Report }) {
+/** REP-04: active products that sold least, or none. */
+function SlowSellers({ report }: { report: Report }) {
   const products = useProducts();
   const slow = useMemo(() => {
     const sold = new Map(report.items.map((i) => [i.productId, i.qty]));
@@ -223,87 +421,58 @@ function Sellers({ report }: { report: Report }) {
       .sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name))
       .slice(0, SHOWN);
   }, [products.data, report.items]);
-
+  if (slow.length === 0) return null;
   return (
-    <>
-      <section aria-label="Best sellers" className={card}>
-        <h2 className={heading}>Best sellers</h2>
-        {report.items.length === 0 && <Empty />}
-        {report.items.slice(0, SHOWN).map((i) => (
-          <Row
-            key={i.productId}
-            label={`${i.name} · ${formatQty(i.qty)} ${i.unit}`}
-            value={formatPeso(i.amount)}
-          />
-        ))}
-      </section>
-      <section aria-label="Slow sellers" className={card}>
-        <h2 className={heading}>Slow sellers</h2>
-        {slow.map((p) => (
-          <Row key={p.name} label={p.name} value={`${formatQty(p.qty)} ${p.unit} sold`} />
-        ))}
-      </section>
-    </>
-  );
-}
-
-/** REP-05: what the stock on hand is worth now. */
-function StockValueCard() {
-  const value = useStockValue();
-  if (value.loading || value.error || !value.data) return null;
-  const v = value.data;
-  return (
-    <section aria-label="Stock value" className={card}>
-      <h2 className={heading}>Stock value now</h2>
-      <Row label="At cost" value={formatPeso(v.atCost)} />
-      <Row label="At selling price" value={formatPeso(v.atPrice)} />
-      <Row label="Products in stock" value={String(v.products)} />
-      {v.withoutCost > 0 && (
-        <p className="m-0 text-[12.5px] text-neutral-700">
-          {v.withoutCost} {v.withoutCost === 1 ? 'product has' : 'products have'} no cost yet and
-          {v.withoutCost === 1 ? ' is' : ' are'} left out of the value at cost.
-        </p>
-      )}
+    <section aria-label="Slow sellers">
+      <OpenMore title="Slow sellers">
+        <Rows>
+          {slow.map((p) => (
+            <Row key={p.name} label={p.name} value={`${formatQty(p.qty)} ${p.unit} sold`} />
+          ))}
+        </Rows>
+      </OpenMore>
     </section>
   );
 }
 
-function Row({
-  label,
-  value,
-  big = false,
-  strong = false,
-}: {
-  label: string;
-  value: string;
-  big?: boolean;
-  strong?: boolean;
-}) {
+/** REP-05: what the stock on hand is worth now. */
+function StockValue() {
+  const value = useStockValue();
+  if (value.loading || value.error || !value.data) return null;
+  const v = value.data;
   return (
-    <div className="flex items-baseline justify-between gap-[10px] text-[14px]">
-      <span className={strong ? 'font-semibold' : undefined}>{label}</span>
-      <span
-        className={
-          big
-            ? 'font-heading text-[26px] tabular-nums'
-            : `tabular-nums ${strong ? 'font-bold' : ''}`
-        }
-      >
-        {value}
-      </span>
-    </div>
+    <section aria-label="Stock value">
+      <OpenMore title="Stock value, at cost" value={formatPeso(v.atCost)}>
+        <Rows>
+          <Row label="At selling price" value={formatPeso(v.atPrice)} />
+          <Row label="Products in stock" value={String(v.products)} />
+        </Rows>
+        {v.withoutCost > 0 && (
+          <p className="m-0 text-[12.5px] text-neutral-700">
+            {v.withoutCost} {v.withoutCost === 1 ? 'product has' : 'products have'} no cost yet.
+          </p>
+        )}
+      </OpenMore>
+    </section>
   );
 }
 
-function Empty(): ReactNode {
-  return <p className="m-0 text-[14px] text-neutral-700">No sales in these days.</p>;
+function Rows({ children }: { children: ReactNode }) {
+  return <dl className="m-0 flex flex-col divide-y divide-divider">{children}</dl>;
 }
 
-function Csv({ label, onClick }: { label: string; onClick: () => void }) {
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <Button variant="secondary" size="md" onClick={onClick}>
-      <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
-      {label}
-    </Button>
+    <div
+      className={cn(
+        'grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] py-[10px] text-[14.5px]',
+        strong && 'font-bold',
+      )}
+    >
+      <dt>
+        <KeepCount>{label}</KeepCount>
+      </dt>
+      <dd className="m-0 text-right tabular-nums">{value}</dd>
+    </div>
   );
 }
