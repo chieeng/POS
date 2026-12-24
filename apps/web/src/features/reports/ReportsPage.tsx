@@ -82,7 +82,7 @@ export function ReportsPage() {
 
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle>Reports</PageTitle>
         <p className="text-neutral-700">Reports are off. Turn them on in Settings &gt; Features.</p>
       </main>
@@ -90,7 +90,7 @@ export function ReportsPage() {
   }
 
   return (
-    <main className="flex w-full flex-col gap-[20px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Reports</PageTitle>
       <FilterChips label="Days" className="mx-0 flex-wrap overflow-visible px-0">
         {RANGES.map(({ key, label }) => (
