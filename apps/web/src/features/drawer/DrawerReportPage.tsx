@@ -91,7 +91,7 @@ export function DrawerReportPage() {
   const canReopen = record !== null && record.status !== 'open' && latest.data[0]?.id === record.id;
 
   return (
-    <div className="flex w-full flex-col gap-[20px] px-[16px] pt-[14px] pb-[24px]">
+    <div className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
       <PageHeader
         title="Drawer"
         detail={shortDay(day)}
