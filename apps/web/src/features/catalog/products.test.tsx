@@ -179,7 +179,7 @@ describe('Products list', () => {
   test('offline, it says the list is the copy saved on this device, and when it was updated', () => {
     state.savedAt = new Date('2026-10-31T14:05:00+08:00');
     renderAt('/products');
-    expect(screen.getByText(/^Offline\. List of/)).toHaveTextContent(/Oct 31, 2026/);
+    expect(screen.getByText(/^Offline\. List of/)).toHaveTextContent(/Oct 31/);
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
   });
 

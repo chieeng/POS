@@ -260,11 +260,11 @@ export function CorrectionPanel({
                     asChild
                     tone="inset"
                     key={line.productId}
-                    className="grid grid-cols-1 sm:grid-cols-[1fr_120px_150px] sm:items-end"
+                    className="grid grid-cols-2 items-end sm:grid-cols-[1fr_120px_150px]"
                   >
                     <li>
                       {/* As tall as the inputs, so the name lines up with them, not with their labels. */}
-                      <span className="flex min-h-[48px] items-center text-[15px] font-semibold">
+                      <span className="col-span-2 flex items-center text-[15px] font-semibold sm:col-span-1 sm:min-h-[48px]">
                         {name}
                       </span>
                       <div>

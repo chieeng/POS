@@ -13,6 +13,7 @@ import {
   type Movement,
   type StockReceipt,
 } from './data';
+import { formatWhen } from './format';
 import { LowStockCard } from './LowStockCard';
 import { NewStockInPage } from './NewStockInPage';
 import { StockHistory } from './StockHistory';
@@ -522,5 +523,14 @@ describe('audit log', () => {
         'x',
       ).what,
     ).toBe('changed product “Chips Classic” (approved request)');
+  });
+});
+
+describe('formatWhen', () => {
+  test('leaves the year out in the same year, and shows it for an older date', () => {
+    const today = new Date(2026, 11, 25);
+    expect(formatWhen(new Date(2026, 11, 14, 7, 10), today)).not.toContain('2026');
+    expect(formatWhen(new Date(2026, 11, 14, 7, 10), today)).toContain('Dec 14');
+    expect(formatWhen(new Date(2025, 11, 14, 7, 10), today)).toContain('2025');
   });
 });

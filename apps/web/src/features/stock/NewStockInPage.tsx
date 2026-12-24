@@ -278,47 +278,49 @@ export function NewStockInPage() {
             <li
               key={line.productId}
               aria-label={`Line ${index + 1}: ${line.name}`}
-              className="grid grid-cols-[28px_1fr_auto] items-center gap-x-[10px] gap-y-[8px] rounded-[12px] bg-surface px-[16px] py-[10px] md:grid-cols-[28px_1fr_110px_140px_110px_auto]"
+              className="grid grid-cols-2 items-center gap-x-[10px] gap-y-[8px] rounded-[12px] bg-surface px-[16px] py-[12px] md:grid-cols-[28px_1fr_110px_140px_110px_auto] md:py-[10px]"
             >
-              <span className="text-[13px] text-neutral-700">{index + 1}</span>
-              <span className="min-w-0 leading-[1.25]">
-                <span className="block text-[15px] break-words font-semibold">{line.name}</span>
-                <span className="block text-[12.5px] text-neutral-700">
-                  {line.sku} · per {line.unit}
+              {/* On a phone: name and Remove on top, the two boxes below them, edge to edge. */}
+              <div className="col-span-2 flex items-center gap-[10px] md:contents">
+                <span className="text-[13px] text-neutral-700 max-md:hidden">{index + 1}</span>
+                <span className="min-w-0 flex-1 leading-[1.25]">
+                  <span className="block text-[15px] break-words font-semibold">{line.name}</span>
+                  <span className="block text-[12.5px] text-neutral-700">
+                    {line.sku} · per {line.unit}
+                  </span>
                 </span>
-              </span>
-              <Button
-                variant="secondary"
-                size="icon"
-                className="md:order-last"
-                aria-label={`Remove ${line.name}`}
-                onClick={() => setLines((current) => current.filter((_, i) => i !== index))}
-              >
-                <Trash2 size={16} strokeWidth={ICON_STROKE} aria-hidden />
-              </Button>
-              <label className="col-start-2 flex flex-col gap-[2px] text-[12px] text-neutral-700 md:col-start-auto">
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="md:order-last"
+                  aria-label={`Remove ${line.name}`}
+                  onClick={() => setLines((current) => current.filter((_, i) => i !== index))}
+                >
+                  <Trash2 size={16} strokeWidth={ICON_STROKE} aria-hidden />
+                </Button>
+              </div>
+              <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
                 Qty ({line.unit})
                 <Input
                   aria-label={`Quantity of ${line.name}`}
-                  placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : 'Qty'}
+                  placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : undefined}
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
                   className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
-              <label className="col-start-2 flex flex-col gap-[2px] text-[12px] text-neutral-700 md:col-start-auto">
+              <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
                 Unit cost ₱
                 <Input
                   aria-label={`Unit cost of ${line.name}`}
-                  placeholder="Unit cost ₱"
                   inputMode="decimal"
                   value={line.cost}
                   onChange={(event) => update(index, { cost: event.target.value })}
                   className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
-              <span className="col-start-2 text-right text-[14px] font-semibold md:col-start-auto">
+              <span className="col-span-2 text-right text-[14px] font-semibold empty:max-md:hidden md:col-span-1">
                 {lineQty(line) !== null && COST.test(line.cost)
                   ? formatPeso((lineQty(line) ?? 0) * Number(line.cost))
                   : // Nothing until there is a cost to multiply (QA row 5).
