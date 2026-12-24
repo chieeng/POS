@@ -66,9 +66,11 @@ export function BackupsPage() {
         )
       )}
 
-      <p className="text-[13px] leading-[1.5] text-neutral-700">
-        Your system administrator makes the backups.
-      </p>
+      {!status.overdue && (
+        <p className="text-[13px] leading-[1.5] text-neutral-700">
+          Your system administrator makes the backups.
+        </p>
+      )}
     </div>
   );
 }

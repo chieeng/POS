@@ -191,7 +191,7 @@ export function NewStockInPage() {
               setSupplierId('');
             }}
           >
-            This is the opening stock (what is on the shelves today)
+            This is the opening stock
           </button>
         </div>
       </section>

@@ -173,16 +173,15 @@ export function RequestDetails({
     };
     const timeIn = asked(request.after.in);
     const timeOut = asked(request.after.out);
-    const note = 'Late, early and overtime are worked out again.';
     return (
       <>
         {timeIn && (
-          <InfoRow label="Time in" note={timeOut ? undefined : note}>
+          <InfoRow label="Time in">
             {recorded(day.in)} → <b>{timeIn}</b>
           </InfoRow>
         )}
         {timeOut && (
-          <InfoRow label="Time out" note={note}>
+          <InfoRow label="Time out">
             {recorded(day.out)} → <b>{timeOut}</b>
           </InfoRow>
         )}
@@ -241,7 +240,7 @@ export function RequestDetails({
     return (
       <>
         <InfoRow label="Sale">
-          {formatPeso(Number(request.after.total ?? 0))} · every item back to stock
+          {formatPeso(Number(request.after.total ?? 0))} · items back to stock
         </InfoRow>
         {cash > 0 && <MoneyRow request={request} amount={cash} method="cash" />}
         {ewallet > 0 &&

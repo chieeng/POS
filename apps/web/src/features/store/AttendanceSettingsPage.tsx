@@ -40,8 +40,8 @@ function Field({
   return (
     <div>
       {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
-      <span className="flex items-center gap-[4px]">
-        <Label htmlFor={id} className="text-[13px]">
+      <span className="mb-[5px] flex items-center gap-[6px]">
+        <Label htmlFor={id} className="mb-0 text-[13px]">
           {label}
         </Label>
         {hint && (
