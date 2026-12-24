@@ -16,7 +16,6 @@ import { InfoList, InfoRow } from '@/components/ui/info-list';
 import { Button } from '@/components/ui/button';
 import { OpenMore } from '@/components/ui/open-more';
 import { SplitBar } from '@/components/ui/split-bar';
-import { InfoTip } from '@/components/ui/info-tip';
 import {
   Dialog,
   DialogActions,
@@ -92,12 +91,7 @@ export function DrawerReportPage() {
 
   return (
     <div className="flex w-full flex-col gap-[20px] px-[16px] pt-[4px] pb-[24px]">
-      <PageHeader
-        title="Drawer"
-        detail={shortDay(day)}
-        backTo="/drawer"
-        backLabel="Back to the drawer"
-      >
+      <PageHeader title="Drawer report" backTo="/drawer" backLabel="Back to the drawer">
         <div className="flex w-full items-center justify-between gap-[10px]">
           <DateInput
             aria-label="Day"
@@ -191,19 +185,11 @@ function Report({
   );
   const utangCash = sales?.utangCash ?? 0;
   const utangBackCash = sales?.utangBackCash ?? 0;
-  const formula = (
-    <>
-      Opening + cash sales{utangCash > 0 && ' + utang paid in cash'}
-      {utangBackCash > 0 && ' − utang money given back'} + cash in − cash out − refunds
-      {cashCorrections !== 0 && ' ± sale corrections'}
-    </>
-  );
   // A closed drawer keeps the server's figure; an open one waits for its sales.
   const expected = record.expectedCash ?? (sales ? expectedNow : null);
   const pending = salesFailed ? 'Needs internet' : '…';
   const difference = record.prefillDifference ?? 0;
   const rows = movements(record, entries, events);
-  const countedBefore = events.some((event) => event.kind === 'closed');
   const earlier = earlierCount(record, events);
 
   const late = countedLater(record.businessDate, record.closedAt);
@@ -217,41 +203,27 @@ function Report({
       >
         <Result
           status={record.status}
-          formula={formula}
           overShort={record.overShort}
           expected={expected === null ? pending : formatPeso(expected)}
           note={
             record.status === 'closed'
               ? `${late ?? `Closed ${record.closedAt ? timeLabel(record.closedAt) : ''}`} by ${record.closedByName ?? ''}`
-              : record.status === 'open'
-                ? 'Still open'
-                : (earlier ?? '')
+              : (earlier ?? '')
           }
         />
         {record.status !== 'open' && (
           <InfoList className="border-t border-divider pt-[12px]">
-            <InfoRow label={<ExpectedLabel open={false} formula={formula} />}>
+            <InfoRow label="Expected">
               <b>{expected === null ? pending : formatPeso(expected)}</b>
             </InfoRow>
-            <InfoRow
-              label="Counted"
-              note={
-                record.status === 'not_counted' && countedBefore
-                  ? 'Not counted again after the reopen'
-                  : undefined
-              }
-            >
-              <b>{record.countedCash === null ? '—' : formatPeso(record.countedCash)}</b>
-            </InfoRow>
+            {record.countedCash !== null && (
+              <InfoRow label="Counted">
+                <b>{formatPeso(record.countedCash)}</b>
+              </InfoRow>
+            )}
           </InfoList>
         )}
       </section>
-
-      {record.status === 'not_counted' && (
-        <PageNotice variant="warn">
-          {countedBefore ? 'Nobody counted this drawer again.' : 'Nobody counted this drawer.'}
-        </PageNotice>
-      )}
 
       <section aria-labelledby="cash-heading">
         <h2 id="cash-heading" className={heading}>
@@ -269,7 +241,9 @@ function Report({
               )
             }
           />
-          <Line label="Cash sales" value={sales ? formatPeso(cashSales) : pending} />
+          {(!sales || cashSales > 0) && (
+            <Line label="Cash sales" value={sales ? formatPeso(cashSales) : pending} />
+          )}
           {utangCash > 0 && <Line label="Utang paid in cash" value={formatPeso(utangCash)} />}
           {utangBackCash > 0 && (
             <Line label="Utang money given back" value={`−${formatPeso(utangBackCash)}`} negative />
@@ -286,11 +260,6 @@ function Report({
               negative={cashCorrections < 0}
             />
           )}
-          <Line
-            label={record.status === 'open' ? 'Expected now' : 'Expected'}
-            value={expected === null ? pending : formatPeso(expected)}
-            strong
-          />
         </dl>
       </section>
 
@@ -302,18 +271,18 @@ function Report({
         )
       )}
 
-      <section aria-labelledby="day-heading">
-        <h2 id="day-heading" className={heading}>
-          Through the day
-        </h2>
-        <ul className="flex flex-col divide-y divide-divider">
-          {rows.map((move, index) => (
-            <MovementRow key={index} move={move} businessDate={record.businessDate} />
-          ))}
-        </ul>
-      </section>
-
-      {sales && <MoreSection sales={sales} />}
+      <div className="border-t border-divider">
+        <section aria-label="Through the day">
+          <OpenMore title="Through the day">
+            <ul className="flex flex-col divide-y divide-divider">
+              {rows.map((move, index) => (
+                <MovementRow key={index} move={move} businessDate={record.businessDate} />
+              ))}
+            </ul>
+          </OpenMore>
+        </section>
+        {sales && <MoreSection sales={sales} />}
+      </div>
 
       {canReopen && (
         <Button
@@ -349,46 +318,36 @@ const madeLabel = (date: Date) =>
     minute: '2-digit',
   });
 
-function ExpectedLabel({ open, formula }: { open: boolean; formula: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-[4px]">
-      {open ? 'Expected so far' : 'Expected'}
-      <InfoTip label={open ? 'About expected so far' : 'About expected'}>{formula}</InfoTip>
-    </span>
-  );
-}
-
 /** The card's one answer: exact, short or over. An open drawer shows the cash expected so far. */
 function Result({
   status,
-  formula,
   overShort,
   expected,
   note,
 }: {
   status: DrawerRecord['status'];
-  /** What the expected cash is made of, behind its (i). */
-  formula: ReactNode;
   overShort: number | null;
   expected: string;
   note: string;
 }) {
-  const [Icon, label, value, tone]: [LucideIcon, ReactNode, string, string] =
+  const [Icon, label, value, tone]: [LucideIcon, string | null, string, string] =
     status === 'open'
-      ? [LockOpen, <ExpectedLabel key="open" open formula={formula} />, expected, 'text-text']
+      ? [LockOpen, 'Expected so far', expected, 'text-text']
       : overShort === null
-        ? [CircleAlert, 'Over / short', 'Not counted', 'text-warn-fg']
+        ? [CircleAlert, null, 'Not counted', 'text-warn-fg']
         : overShort === 0
-          ? [CircleCheck, 'Exact', formatPeso(0), 'text-accent-2-800']
+          ? [CircleCheck, null, 'Exact', 'text-accent-2-800']
           : overShort < 0
             ? [CircleMinus, 'Short', signed(overShort), 'text-danger-fg']
             : [CirclePlus, 'Over', signed(overShort), 'text-accent-2-800'];
   return (
     <div className={cn('flex flex-col gap-[2px]', tone)}>
-      <span className="flex items-center gap-[6px] text-[15px] font-bold">
-        <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
-        {label}
-      </span>
+      {label && (
+        <span className="flex items-center gap-[6px] text-[15px] font-bold">
+          <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
+          {label}
+        </span>
+      )}
       <span className="font-heading text-[38px] leading-[1.15] tabular-nums">{value}</span>
       {note && <span className="text-[13px] text-neutral-700">{note}</span>}
     </div>
@@ -446,42 +405,47 @@ function SalesSection({ sales }: { sales: DrawerSales }) {
       )
       .map((method) => ({ method, count: 0, amount: 0 })),
   ];
+  const parts = methods.map((m) => {
+    const ewallet = m.method === 'gcash' || m.method === 'maya' ? m.method : null;
+    const back = ewallet ? refundedBy(sales, ewallet) : 0;
+    const fixed = ewallet ? correctedBy(sales, ewallet) : 0;
+    const notes = [
+      back > 0 ? `${formatPeso(back)} refunded` : null,
+      fixed !== 0 ? `${signed(fixed)} from corrections` : null,
+    ].filter(Boolean);
+    return {
+      key: m.method,
+      label: `${METHOD_LABELS[m.method]}${m.count > 0 ? ` · ${m.count}` : ''}`,
+      amount: m.amount,
+      note:
+        notes.length > 0
+          ? `${notes.join(', ')}, ${formatPeso(m.amount - back + fixed)} kept`
+          : undefined,
+    };
+  });
+  // Paid one way, the total above already says it all (unless the cash was rounded).
+  const split = parts.length > 1 || parts.some((part) => part.note || part.amount !== sales.total);
+  const only = methods.length === 1 ? methods[0]!.method : null;
   return (
     <section aria-label="Sales" className="flex flex-col gap-[20px]">
       <div>
-        <div className="mb-[8px] flex items-baseline justify-between gap-[10px]">
-          <h2 className="flex items-center gap-[6px] font-heading text-[16px] leading-[1.3]">
-            {plural(sales.count, 'sale')}
-            {sales.methods.length > 1 && (
-              <InfoTip label="About sales by payment">
-                A sale paid two ways counts under each. Cash is what stayed in the drawer.
-              </InfoTip>
-            )}
+        <div className={cn('flex items-baseline justify-between gap-[10px]', split && 'mb-[8px]')}>
+          <h2 className="font-heading text-[16px] leading-[1.3]">
+            {sales.count === 0 ? 'No sales' : plural(sales.count, 'sale')}
+            {!split && only && only !== 'cash' && ` · ${METHOD_LABELS[only]}`}
           </h2>
-          <span className="font-heading text-[20px] tabular-nums">{formatPeso(sales.total)}</span>
+          {sales.count > 0 && (
+            <span className="font-heading text-[20px] tabular-nums">{formatPeso(sales.total)}</span>
+          )}
         </div>
-        <SplitBar
-          parts={methods.map((m) => {
-            const ewallet = m.method === 'gcash' || m.method === 'maya' ? m.method : null;
-            const back = ewallet ? refundedBy(sales, ewallet) : 0;
-            const fixed = ewallet ? correctedBy(sales, ewallet) : 0;
-            const notes = [
-              back > 0 ? `${formatPeso(back)} refunded` : null,
-              fixed !== 0 ? `${signed(fixed)} from corrections` : null,
-            ].filter(Boolean);
-            return {
-              key: m.method,
-              label: `${METHOD_LABELS[m.method]} · ${plural(m.count, 'sale')}`,
-              amount: m.amount,
-              note:
-                notes.length > 0
-                  ? `${notes.join(', ')}, ${formatPeso(m.amount - back + fixed)} kept`
-                  : undefined,
-            };
-          })}
-        />
+        {split && <SplitBar parts={parts} />}
         {discountLines(sales).length > 0 && (
-          <dl className="m-0 flex flex-col divide-y divide-divider border-t border-divider">
+          <dl
+            className={cn(
+              'm-0 flex flex-col divide-y divide-divider',
+              split && 'border-t border-divider',
+            )}
+          >
             {discountLines(sales).map((line) => (
               <Line key={line.label} label={line.label} value={`−${formatPeso(line.amount)}`} />
             ))}
@@ -498,7 +462,7 @@ function SalesSection({ sales }: { sales: DrawerSales }) {
                 key={sale.id}
                 receiptNo={sale.receiptNo}
                 amount={formatPeso(sale.total)}
-                who={`${sale.salesperson} · made ${madeLabel(sale.madeAt)}${sale.madeOffline ? ` offline, reached the store ${madeLabel(sale.syncedAt)}` : ''}`}
+                who={`${sale.salesperson} · ${madeLabel(sale.madeAt)}${sale.madeOffline ? `, sent ${madeLabel(sale.syncedAt)}` : ''}`}
               >
                 <p className="flex items-start gap-[5px] text-[13px] font-semibold text-warn-fg">
                   <TriangleAlert
@@ -539,7 +503,7 @@ function MoreSection({ sales }: { sales: DrawerSales }) {
   )
     return null;
   return (
-    <div className="border-t border-divider">
+    <>
       {sales.salespeople.length > 0 && (
         <section aria-label="By salesperson">
           <OpenMore title="By salesperson" value={sales.salespeople.length}>
@@ -598,9 +562,7 @@ function MoreSection({ sales }: { sales: DrawerSales }) {
         <section aria-label="Voids and returns">
           {sales.voids.length > 0 && (
             <OpenMore title={`Voids · ${sales.voids.length}`}>
-              <p className="text-[12.5px] text-neutral-700">
-                Voided sales are already left out of the sales and the cash sales.
-              </p>
+              <p className="text-[12.5px] text-neutral-700">Already left out of the sales.</p>
               <ul className="flex flex-col divide-y divide-divider">
                 {sales.voids.map((sale) => (
                   <SaleRow
@@ -649,7 +611,7 @@ function MoreSection({ sales }: { sales: DrawerSales }) {
             </OpenMore>
           )}
           {damaged.length > 0 && (
-            <OpenMore title={`Damaged · ${damaged.length}`}>
+            <OpenMore title={`Damaged, at cost · ${damaged.length}`}>
               <dl className="m-0 flex flex-col divide-y divide-divider">
                 {damaged.map((item, index) => (
                   <Line
@@ -658,11 +620,13 @@ function MoreSection({ sales }: { sales: DrawerSales }) {
                     value={formatPeso(item.cost)}
                   />
                 ))}
-                <Line
-                  label="Written off at cost"
-                  value={formatPeso(damaged.reduce((sum, item) => sum + item.cost, 0))}
-                  strong
-                />
+                {damaged.length > 1 && (
+                  <Line
+                    label="Written off at cost"
+                    value={formatPeso(damaged.reduce((sum, item) => sum + item.cost, 0))}
+                    strong
+                  />
+                )}
               </dl>
             </OpenMore>
           )}
@@ -671,9 +635,7 @@ function MoreSection({ sales }: { sales: DrawerSales }) {
       {sales.corrections.length > 0 && (
         <section aria-label="Corrections">
           <OpenMore title={`Corrections · ${sales.corrections.length}`}>
-            <p className="text-[12.5px] text-neutral-700">
-              The sales above are as first entered; only the difference counts here.
-            </p>
+            <p className="text-[12.5px] text-neutral-700">The sales above are as first entered.</p>
             <ul className="flex flex-col divide-y divide-divider">
               {sales.corrections.map((fix) => {
                 const words = correctionWords(fix);
@@ -694,7 +656,7 @@ function MoreSection({ sales }: { sales: DrawerSales }) {
           </OpenMore>
         </section>
       )}
-    </div>
+    </>
   );
 }
 

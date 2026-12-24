@@ -27,9 +27,11 @@ const FILLS = [
  */
 export function SplitBar({ parts }: { parts: SplitPart[] }) {
   const drawn = parts.filter((part) => part.amount > 0);
+  // One part is the whole amount: no picture needed.
+  const bar = drawn.length > 1;
   return (
     <div className="flex flex-col gap-[4px]">
-      {drawn.length > 0 && (
+      {bar && (
         <div aria-hidden className="flex h-[12px] gap-[2px] overflow-hidden rounded-[4px]">
           {drawn.map((part) => (
             <span
@@ -43,10 +45,12 @@ export function SplitBar({ parts }: { parts: SplitPart[] }) {
       <ul className="flex flex-col divide-y divide-divider">
         {parts.map((part, index) => (
           <li key={part.key} className="flex items-baseline gap-[10px] py-[10px] text-[14.5px]">
-            <span
-              aria-hidden
-              className={cn('size-[10px] flex-none rounded-[3px]', FILLS[index % FILLS.length])}
-            />
+            {bar && (
+              <span
+                aria-hidden
+                className={cn('size-[10px] flex-none rounded-[3px]', FILLS[index % FILLS.length])}
+              />
+            )}
             <span className="min-w-0 flex-1">
               <span className="block">{part.label}</span>
               {part.note && (
