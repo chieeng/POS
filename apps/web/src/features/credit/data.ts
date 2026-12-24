@@ -305,6 +305,21 @@ export const roomLeft = (customer: Pick<Customer, 'balance' | 'creditLimit'>) =>
 export const overBy = (customer: Pick<Customer, 'balance' | 'creditLimit'>, amount: number) =>
   Math.max(0, cents(customer.balance) + cents(amount) - cents(customer.creditLimit)) / 100;
 
+/**
+ * Where the balance stands against the limit; null while the store owes them, because "₱700.00
+ * left of the ₱500.00 limit" makes no sense (the #243 test, Dec 23, 2026).
+ */
+export const limitWords = (customer: Pick<Customer, 'balance' | 'creditLimit'>) =>
+  customer.balance < 0
+    ? null
+    : overBy(customer, 0) > 0
+      ? `${formatPeso(overBy(customer, 0))} over the ${formatPeso(customer.creditLimit)} limit`
+      : `${formatPeso(roomLeft(customer))} left of the ${formatPeso(customer.creditLimit)} limit`;
+
+/** What the store owes once this much comes off the utang; 0 while the customer still owes. */
+export const storeOwesAfter = (balance: number, amount: number) =>
+  Math.max(0, cents(amount) - cents(balance)) / 100;
+
 /** CRED-02: may this sale go on the customer's utang now? The server checks it again. */
 export const utangAllowed = (customer: Customer, amount: number, isOwner: boolean) =>
   customer.active &&

@@ -10,9 +10,9 @@ import { CustomerSheet } from './CustomerSheet';
 import {
   balanceWords,
   describeCreditError,
+  limitWords,
   overBy,
   requestOverLimit,
-  roomLeft,
   utangAllowed,
   type Customer,
 } from './data';
@@ -132,10 +132,14 @@ export function UtangPart({
       {failed && <Alert variant="danger">Customers need the internet.</Alert>}
       {customer && (
         <p className="m-0 text-[13.5px] text-neutral-700">
-          {balanceWords(customer.balance)} ·{' '}
-          {overBy(customer, 0) > 0
-            ? `over the ${formatPeso(customer.creditLimit)} limit`
-            : `${formatPeso(roomLeft(customer))} left of the ${formatPeso(customer.creditLimit)} limit`}
+          {[
+            balanceWords(customer.balance),
+            overBy(customer, 0) > 0
+              ? `over the ${formatPeso(customer.creditLimit)} limit`
+              : limitWords(customer),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       )}
       {over > 0 && isOwner && (

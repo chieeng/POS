@@ -13,6 +13,8 @@ const server = vi.hoisted(() => ({
   details: [] as Json[],
   calls: [] as { fn: string; args: Json }[],
   error: null as string | null,
+  /** What Nena owes now; null when the answer doesn't come. */
+  balance: 250 as number | null,
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -22,6 +24,16 @@ vi.mock('@/lib/supabase', () => ({
       if (fn === 'sale_detail') {
         const detail = server.details.length > 1 ? server.details.shift() : server.details[0];
         return Promise.resolve({ data: detail, error: null });
+      }
+      if (fn === 'credit_customers') {
+        return Promise.resolve(
+          server.balance === null
+            ? { data: null, error: { message: 'feature_off' } }
+            : {
+                data: { customers: [{ id: 'nena', name: 'Nena', balance: server.balance }] },
+                error: null,
+              },
+        );
       }
       if (server.error) {
         return Promise.resolve({ data: null, error: { message: server.error } });
@@ -229,5 +241,32 @@ describe('voiding a sale (POS-10)', () => {
     expect(
       await sheet.findByText(/Its drawer was closed, so it can no longer be voided/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('voiding a utang sale says the real effect (the #243 test, Dec 23, 2026)', () => {
+  const utang = () => {
+    server.details = [
+      detail({
+        customer: { id: 'nena', name: 'Nena' },
+        total: 450,
+        payments: [{ method: 'credit', amount: 450, reference: null, accountLabel: null }],
+      }),
+    ];
+  };
+
+  it.each([
+    [250, 'The store will owe Nena', '₱200.00'],
+    [-50, 'The store will owe Nena', '₱500.00'],
+    [450, 'Off what Nena owes', '₱450.00'],
+    [null, 'Off the utang', '₱450.00'],
+  ])('owes %s: %s %s', async (balance, label, amount) => {
+    server.balance = balance;
+    utang();
+    signInAs('sales');
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Void the sale/ }));
+    const row = (await within(screen.getByRole('dialog')).findByText(label)).parentElement!;
+    expect(row).toHaveTextContent(amount);
   });
 });

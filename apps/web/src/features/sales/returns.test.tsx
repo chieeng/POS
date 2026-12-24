@@ -19,6 +19,12 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     rpc: (fn: string, args: Json) => {
       server.calls.push({ fn, args });
+      if (fn === 'credit_customers') {
+        return Promise.resolve({
+          data: { customers: [{ id: 'nena', name: 'Nena', balance: 25 }] },
+          error: null,
+        });
+      }
       if (fn === 'sale_detail') {
         const detail = server.details.length > 1 ? server.details.shift() : server.details[0];
         return Promise.resolve({ data: detail, error: null });
@@ -255,6 +261,22 @@ describe('returning items', () => {
     expect(await screen.findByText(/Return asked/)).toBeInTheDocument();
     // One message, the one with the amount (the Tester, Nov 29, 2026).
     expect(screen.queryByText(/Request sent/)).toBeNull();
+  });
+
+  it('off the utang: says when the store ends up owing the customer', async () => {
+    server.details = [
+      detail({
+        customer: { id: 'nena', name: 'Nena' },
+        payments: [{ method: 'credit', amount: 120, reference: null, accountLabel: null }],
+      }),
+    ];
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Return items/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText('no cash moves')).toBeInTheDocument();
+    // ₱40.00 comes off the ₱25.00 she owes.
+    await more(user, sheet, 'Test Chips', 1);
+    expect(await sheet.findByText('the store will owe Nena ₱15.00')).toBeInTheDocument();
   });
 
   it('past the window, only a defective item, marked so', async () => {

@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { storeOwesAfter, useCustomers } from '@/features/credit/data';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { formatQty, isSoldByMeasure } from '@/lib/quantity';
@@ -591,6 +592,12 @@ function ReturnSheet({
   const plan = planRefund(sale, picks, method);
   const left = methods.find((m) => m.method === method)?.left ?? 0;
   const ewallet = method !== 'cash' && method !== 'credit';
+  // Off the utang: if they owe less than the refund now, the store ends up owing them.
+  const customer = sale.customer?.name ?? 'the customer';
+  const owes = useCustomers(method === 'credit').data.find(
+    (each) => each.id === sale.customer?.id,
+  )?.balance;
+  const storeOwes = owes === undefined ? 0 : storeOwesAfter(owes, plan.refund);
 
   const submit = async () => {
     setError(null);
@@ -758,7 +765,9 @@ function ReturnSheet({
               {method === 'cash'
                 ? 'from today’s drawer'
                 : method === 'credit'
-                  ? `${sale.customer?.name ?? 'the customer'} owes less; no cash moves`
+                  ? storeOwes > 0
+                    ? `the store will owe ${customer} ${formatPeso(storeOwes)}`
+                    : 'no cash moves'
                   : isOwner
                     ? 'you send it back'
                     : 'the Owner sends it back'}
@@ -847,6 +856,12 @@ function VoidSheet({
   const [error, setError] = useState<string | null>(null);
   const { cash, ewallet } = voidAmounts(sale);
   const credit = creditOf(sale);
+  // The real effect: if they owe less than this now, the store ends up owing them.
+  const customer = sale.customer?.name ?? 'the customer';
+  const owes = useCustomers(open && credit > 0).data.find(
+    (each) => each.id === sale.customer?.id,
+  )?.balance;
+  const storeOwes = owes === undefined ? 0 : storeOwesAfter(owes, credit);
   const ewalletName = sale.payments
     .filter((payment) => payment.method !== 'cash' && payment.method !== 'credit')
     .map((payment) => METHOD_LABELS[payment.method])
@@ -916,8 +931,14 @@ function VoidSheet({
           )}
           {credit > 0 && (
             <Row
-              label={`Off what ${sale.customer?.name ?? 'the customer'} owes`}
-              value={formatPeso(credit)}
+              label={
+                owes === undefined
+                  ? 'Off the utang'
+                  : storeOwes > 0
+                    ? `The store will owe ${customer}`
+                    : `Off what ${customer} owes`
+              }
+              value={formatPeso(storeOwes || credit)}
               big
             />
           )}
