@@ -11,7 +11,8 @@ const part = (day: string, options: Intl.DateTimeFormatOptions) =>
 const PLOT = 96;
 
 /**
- * Sales of the seven days that end on the last day shown. One ink bar per day; the chosen day
+ * Sales of the seven days that end on the last day shown. One bar per day, the first and the last
+ * on the page's edges; the chosen day
  * (the last one at first) is dark, and its exact amount is written above the bars.
  */
 export function WeekChart({ to }: { to: string }) {
@@ -39,7 +40,7 @@ export function WeekChart({ to }: { to: string }) {
           <b className="text-text">{formatPeso(chosen.sales)}</b>
         </p>
       </div>
-      <div className="grid grid-cols-7 gap-[6px]">
+      <div className="grid grid-cols-7 gap-[10px]">
         {days.map((d) => {
           const on = d.day === chosen.day;
           return (
@@ -57,7 +58,7 @@ export function WeekChart({ to }: { to: string }) {
                 style={{ height: PLOT }}
               >
                 <span
-                  className={cn('w-[24px] rounded-t-[4px]', on ? 'bg-text' : 'bg-neutral-500')}
+                  className={cn('w-full rounded-t-[4px]', on ? 'bg-text' : 'bg-neutral-500')}
                   style={{ height: Math.max(2, (d.sales / best) * (PLOT - 4)) }}
                 />
               </span>

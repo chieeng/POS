@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { OpenMore } from '@/components/ui/open-more';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SplitBar } from '@/components/ui/split-bar';
+import { KeepCount } from '@/components/ui/whole';
 import { manilaDay } from '@/features/attendance/clock';
 import { useProducts } from '@/features/catalog/data';
 import { download } from '@/features/catalog/export';
@@ -176,7 +177,7 @@ function ReportView({ from, to }: { from: string; to: string }) {
               {formatPeso(profit.gross)}
             </dd>
           </div>
-          <div>
+          <div className="text-right">
             <dt className="text-[13px] text-neutral-700">Number of sales</dt>
             <dd className="m-0 font-heading text-[20px] tabular-nums">{totals.count}</dd>
           </div>
@@ -343,7 +344,7 @@ function FileRow({ label, onClick }: { label: string; onClick: () => void }) {
           size={18}
           strokeWidth={ICON_STROKE}
           aria-hidden
-          className="flex-none text-neutral-700"
+          className="-mr-[1px] flex-none text-neutral-700"
         />
       </button>
     </li>
@@ -375,7 +376,7 @@ function BestSellers({ items }: { items: Report['items'] }) {
         ))}
       </ol>
       {!all && top.length > FIRST && (
-        <Button variant="quiet" size="touch" onClick={() => setAll(true)}>
+        <Button variant="quiet" size="touch" className="px-0" onClick={() => setAll(true)}>
           Show {top.length - FIRST} more
         </Button>
       )}
@@ -444,7 +445,9 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
         strong && 'font-bold',
       )}
     >
-      <dt>{label}</dt>
+      <dt>
+        <KeepCount>{label}</KeepCount>
+      </dt>
       <dd className="m-0 text-right tabular-nums">{value}</dd>
     </div>
   );
