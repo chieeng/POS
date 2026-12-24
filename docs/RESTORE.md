@@ -231,6 +231,6 @@ moment, so any test data made after the backup is lost.
    per table (users, profiles, products and so on). Nothing is restored into production. Then
    clean up as in step 8.
 
-| Date | Backup file | Result | Notes |
-| ---- | ----------- | ------ | ----- |
-|      |             |        |       |
+| Date         | Backup file                              | Result | Notes                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------ | ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dec 20, 2026 | `pos-staging-2026-12-20-1353.tar.gz.age` | Passed | Restored into staging with no `ERROR`; every row count matched the manifest (10 users, 429 audit lines, 39 sales). "Restore Test" and its audit line were gone, and the newest earlier audit line was back. The first try stopped on a wrong password and changed nothing. The nightly production backup of 05:34 was unlocked and unpacked, not restored: its 5 files match their checksums; last migration 20261030000200. |

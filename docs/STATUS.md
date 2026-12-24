@@ -64,8 +64,6 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 
 | PR   | What                                                   | When to merge                                           |
 | ---- | ------------------------------------------------------ | ------------------------------------------------------- |
-| #205 | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                   |
-| #206 | A waiting cash return shows the cash really given back | On the owner's OK, before the release                   |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
 | #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
 | #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
@@ -165,9 +163,11 @@ the other dates on Dec 13:
 3. Done Dec 14: the owner's full test on staging passed, every amount matched. Still open: the
    sign-in seconds on the phone (#193 check 1). It found two bugs, fixed in #205 (live updates
    missed after a 2-step sign-in) and #206 (a waiting cash return showed the unrounded amount);
-   both wait for his merge OK, for `dev` and `release/v1.4.0`.
-4. Mon Dec 14: the restore rehearsal on staging ([RESTORE.md](RESTORE.md)). After it
-   passed, and only on the owner's merge OK, payroll (#194, #195, #197, #199, #202) merges into
+   both merged Dec 20.
+4. Done Dec 20: the restore rehearsal on staging passed ([RESTORE.md](RESTORE.md)). The same day
+   #205, #206, #207, #223 and #224 went into `dev` and `release/v1.4.0` (both at 81cab64). Next:
+   the owner's staging checks of these fixes, then the release PR; the dates below have passed
+   and he gives new ones. Only on the owner's merge OK, payroll (#194, #195, #197, #199, #202) merges into
    `dev`, so he can test it on staging before Thursday. Payroll is not in v1.4.0, and the
    release and the store setup go first if time is short.
 5. Tue Dec 15: the release ([GO-LIVE.md](GO-LIVE.md), "Release"): Claude opens the
