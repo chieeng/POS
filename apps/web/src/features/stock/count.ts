@@ -82,7 +82,7 @@ export function describeCountError(error: unknown): string {
   const { code, message, details } = (error ?? {}) as Record<string, unknown>;
   switch (message) {
     case 'feature_off':
-      return 'Physical count is off. The Owner turns it on in Settings > Features.';
+      return 'Physical count is off. Ask the Owner.';
     case 'count_pending': {
       let name = 'One of these products';
       try {
@@ -95,15 +95,15 @@ export function describeCountError(error: unknown): string {
     case 'count_too_old':
       return `Some of these were counted more than ${COUNT_HOURS} hours ago. Count them again.`;
     case 'count_whole_units':
-      return 'Products sold by kg or L can’t be counted here.';
+      return 'kg and L products can’t be counted here.';
     case 'product_inactive':
     case 'not_found':
-      return 'A product on this count is no longer sold. Reload the page.';
+      return 'A product is no longer sold. Reload.';
     case 'invalid_input':
       return 'Type whole numbers, 0 or more.';
   }
   if (code === '42501') return 'This account cannot do that.';
-  return 'The count wasn’t sent. Check the connection and try again.';
+  return 'The count wasn’t sent. Try again.';
 }
 
 export interface CountItem {

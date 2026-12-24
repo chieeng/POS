@@ -624,7 +624,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
   it('shows no totals without internet', async () => {
     db.failing = true;
     showOwner('/attendance?tab=summary');
-    expect(await screen.findByText('Attendance needs internet.')).toBeInTheDocument();
+    expect(await screen.findByText('Attendance needs internet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /CSV/ })).toBeNull();
   });
 });

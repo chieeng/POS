@@ -266,45 +266,45 @@ export function describeApprovalError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'no_change':
-      return 'Change at least one thing, or close the form.';
+      return 'Change at least one thing first.';
     case 'request_pending':
-      return 'You already have a pending request for this product. Withdraw it first to make a new one.';
+      return 'Withdraw your waiting request first.';
     case 'customer_inactive':
-      return 'This customer is switched off for new utang, so it can only be rejected.';
+      return 'Customer is off for utang. Reject it.';
     case 'feature_off':
-      return 'This part is switched off in Settings > Features. Turn it on first, or reject it.';
+      return 'Turn it on in Features first, or reject.';
     case 'request_outdated':
-      return 'This changed since the request was made, so it can only be rejected.';
+      return 'It changed since. You can only reject it.';
     case 'duplicate_reference':
-      return 'Its GCash or Maya reference is now on another sale. Reject it; they can ask again.';
+      return 'Reference is on another sale. Reject it.';
     case 'refund_reference_required':
-      return 'Type the reference of the GCash or Maya refund you sent.';
+      return 'Type the refund’s GCash/Maya reference.';
     case 'out_before_in':
       return 'The time out must be after the time in.';
     case 'payroll_locked':
-      return 'This day is in a finalized pay run. Reopen the pay run on the Payroll page first.';
+      return 'Day is in a finalized pay run. Reopen it.';
     case 'drawer_not_open':
-      return 'This moves cash in today’s drawer. Open today’s drawer first, then approve.';
+      return 'Open today’s drawer first.';
     case 'stock_negative':
-      return 'Approving this would take stock below zero. Reject it, or adjust the stock first.';
+      return 'Not enough stock. Reject it, or adjust.';
     case 'request_closed':
-      return 'This request was already decided or withdrawn.';
+      return 'Already decided or withdrawn.';
     case 'sku_taken':
       return 'Another product already uses this SKU.';
     case 'category_inactive':
-      return 'This category is inactive. Choose an active one.';
+      return 'Inactive category. Choose another.';
     case 'stock_fractional':
       return STOCK_FRACTIONAL;
     case 'invalid_input':
-      return 'Some details are not valid. Check the form.';
+      return 'Some details are not valid. Check them.';
     case 'photo_missing':
-      return 'The new photo didn’t finish uploading. Try again.';
+      return 'The photo didn’t upload. Try again.';
     case 'not_found':
-      return 'This request or product no longer exists. Reload the page.';
+      return 'No longer here. Reload the page.';
   }
   if (code === '42501') return 'This account cannot do that.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

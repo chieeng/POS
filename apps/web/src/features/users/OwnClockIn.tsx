@@ -45,9 +45,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
       await saveOwnClockIn(user.uid, time);
       setMessage({
         ok: true,
-        text: time
-          ? `${user.displayName}'s latest time in is now ${clockText(time)}, from their next clock-in.`
-          : `${user.displayName} uses the store's time again, from their next clock-in.`,
+        text: time ? `Latest time in is now ${clockText(time)}.` : `Uses the store's time again.`,
       });
       if (!time) setValue('');
     } catch (error) {
@@ -57,7 +55,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
         text:
           code === 'invalid_input'
             ? `Choose a morning time before ${clockText(branch.afternoonLine)}.`
-            : 'That didn’t save. Check your connection and try again.',
+            : 'That didn’t save. Try again.',
       });
     } finally {
       setBusy(false);
@@ -101,7 +99,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
           </Button>
         )}
       </div>
-      {message && <Alert variant={message.ok ? 'info' : 'danger'}>{message.text}</Alert>}
+      {message && <Alert variant={message.ok ? 'done' : 'danger'}>{message.text}</Alert>}
     </form>
   );
 }

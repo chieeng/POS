@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn, focusDialogItself } from '@/lib/utils';
 import { DialogContent } from './dialog';
+import { OverlayNotices } from './overlay-notices';
 
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
@@ -51,7 +52,7 @@ const SheetContent = React.forwardRef<
           aria-hidden
           className="mx-auto mt-[10px] h-[5px] w-[44px] flex-none rounded-full bg-neutral-400"
         />
-        {children}
+        <OverlayNotices>{children}</OverlayNotices>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

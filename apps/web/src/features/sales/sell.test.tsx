@@ -368,7 +368,7 @@ describe('the drawer banner (POS-14)', () => {
   test("today's drawer closed: new sales go to the next one", () => {
     state.drawer = { ...OPEN, session: { ...OPEN.session!, status: 'closed' } };
     renderSell();
-    expect(screen.getByText(/Today’s drawer is closed/)).toBeInTheDocument();
+    expect(screen.getByText(/Drawer closed\. Sales go to the next one/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the drawer' })).toBeNull();
   });
 

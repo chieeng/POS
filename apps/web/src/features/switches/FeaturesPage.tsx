@@ -6,7 +6,7 @@ import { useBranch } from '@/features/store/data';
 import { useOnline } from '@/hooks/useOnline';
 import { setFeature } from './data';
 import { FEATURE_KEYS, FEATURES, type FeatureKey } from './keys';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * Settings > Features (the owner's decision of Nov 29, 2026): the parts built early, each OFF
@@ -21,11 +21,7 @@ export function FeaturesPage() {
 
   if (loading) return <p className="p-[18px] text-neutral-700">Loading…</p>;
   if (error || !branch) {
-    return (
-      <PageNotice variant="danger" className="m-[18px]">
-        Couldn&apos;t load the settings. Check your connection and reload.
-      </PageNotice>
-    );
+    return <ReloadNotice>Couldn&apos;t load the settings</ReloadNotice>;
   }
 
   const toggle = async (key: FeatureKey, on: boolean) => {
@@ -34,7 +30,7 @@ export function FeaturesPage() {
     try {
       await setFeature(key, on);
     } catch {
-      setProblem('That didn’t save. Check your connection and try again.');
+      setProblem('That didn’t save. Try again.');
     } finally {
       setBusy(null);
     }

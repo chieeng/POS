@@ -12,7 +12,7 @@ import {
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { ACTION_LABELS, describeAudit } from './describe';
-import { PageNotice } from '@/components/page-chrome';
+import { ReloadNotice } from '@/components/page-chrome';
 import { ResolveSheet } from './ResolveSheet';
 
 const selectClass =
@@ -94,11 +94,7 @@ export function AuditLogPage() {
         </select>
       </div>
 
-      {logs.error && (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the audit log.</b> Check your connection and reload.
-        </PageNotice>
-      )}
+      {logs.error && <ReloadNotice>Couldn&apos;t load the audit log</ReloadNotice>}
 
       {logs.loading ? (
         <p className="text-neutral-700" role="status">

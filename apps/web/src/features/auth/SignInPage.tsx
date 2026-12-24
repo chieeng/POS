@@ -22,11 +22,11 @@ import { useTurnstile } from './useTurnstile';
 const NOTICES: Record<Exclude<SignInNotice, null>, { variant: 'danger' | 'warn'; text: string }> = {
   'no-access': {
     variant: 'danger',
-    text: 'This account has no access to POS. Ask the Owner to check your account.',
+    text: 'No access to POS. Ask the Owner.',
   },
   'two-step-ready': {
     variant: 'warn',
-    text: 'Two-step sign-in is on. Sign in again and enter the code from your authenticator app.',
+    text: 'Two-step is on. Sign in again.',
   },
 };
 
@@ -92,7 +92,7 @@ export function SignInPage() {
 
         {!online && (
           <Alert variant="offline">
-            <b>You are offline.</b> Signing in needs an internet connection.
+            <b>You are offline.</b> Connect to sign in.
           </Alert>
         )}
         {error && (

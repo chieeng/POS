@@ -46,7 +46,7 @@ import {
   type PersonDay,
   type Totals,
 } from './report';
-import { PageNotice } from '@/components/page-chrome';
+import { ReloadNotice } from '@/components/page-chrome';
 
 /** Two views (Round 3): Today and Days. Fixing a day opens from a row's "Fix ›" or "Fix a day". */
 const TABS = [
@@ -124,11 +124,7 @@ function Loading() {
 }
 
 function NeedsInternet() {
-  return (
-    <PageNotice variant="danger">
-      <b>Attendance needs internet.</b> Connect and try again.
-    </PageNotice>
-  );
+  return <ReloadNotice>Attendance needs internet</ReloadNotice>;
 }
 
 /** What every view needs before it can tell "absent" from "no record". */
@@ -711,12 +707,9 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
       {/* One line for both (the #145 test, Nov 29): red when a day has no time out. */}
       {(unfixed > 0 || stillOpen) && (
         <Alert variant={unfixed > 0 ? 'danger' : 'info'}>
-          {unfixed > 0 &&
-            `${unfixed} ${unfixed === 1 ? 'day has' : 'days have'} no time out and ${
-              unfixed === 1 ? 'counts' : 'count'
-            } for nothing until fixed.`}
-          {unfixed > 0 && stillOpen && ' '}
-          {stillOpen && 'Today is still open: it counts once each person clocks out.'}
+          {unfixed > 0
+            ? `${unfixed} ${unfixed === 1 ? 'day' : 'days'} not counted: no time out`
+            : 'Today counts once everyone clocks out'}
         </Alert>
       )}
       <section

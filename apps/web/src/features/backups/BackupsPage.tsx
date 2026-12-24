@@ -1,7 +1,7 @@
 import { PageHeader } from '@/features/settings/PageHeader';
 import { isStaging } from './staging';
 import { backupStatus, describeDaysAgo, formatBackupTime, useBackups } from './data';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * Settings > Backups (SYS-04), read-only. Backups are made and kept by the developer who
@@ -16,11 +16,7 @@ export function BackupsPage() {
     <div className="flex flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Backups" backTo="/settings" backLabel="Back to settings" />
 
-      {backups.error && (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the backups.</b> Check your connection and reload.
-        </PageNotice>
-      )}
+      {backups.error && <ReloadNotice>Couldn&apos;t load the backups</ReloadNotice>}
 
       {backups.loading ? (
         <p className="text-neutral-700" role="status">
@@ -30,10 +26,14 @@ export function BackupsPage() {
         !backups.error && (
           <>
             {status.overdue && (
-              <PageNotice variant="warn">
-                Data backup is overdue.
-                {!isStaging() && ' Your system administrator has been notified.'}
-              </PageNotice>
+              <>
+                <PageNotice variant="warn">Data backup is overdue.</PageNotice>
+                {!isStaging() && (
+                  <p className="m-0 text-[14px] text-neutral-700">
+                    Your system administrator has been notified.
+                  </p>
+                )}
+              </>
             )}
             {/* Round 3: how long ago is the big figure, at the right; the date at the left. */}
             <section

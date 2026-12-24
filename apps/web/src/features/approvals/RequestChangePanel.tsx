@@ -94,14 +94,7 @@ export function RequestChangePanel({
       <Card asChild size="panel" className="gap-[10px] py-[16px]">
         <section aria-label="Your request">
           <p className="text-[15px] font-semibold">Your request is waiting for the Owner.</p>
-          {outdated && (
-            <Alert variant="warn">
-              <span>
-                <b>Outdated:</b> the product changed since you asked. Withdraw this request and make
-                a new one if the change is still needed.
-              </span>
-            </Alert>
-          )}
+          {outdated && <Alert variant="warn">Product changed since. Withdraw and ask again.</Alert>}
           <RequestChanges
             request={pending}
             product={product}
@@ -142,9 +135,7 @@ export function RequestChangePanel({
               setNotice(null);
             }}
           >
-            {showSent
-              ? 'Request sent. The Owner will decide; you can follow it in My requests.'
-              : notice}
+            {showSent ? 'Request sent. The Owner will decide.' : notice}
           </DoneNotice>
         )}
         <div className="flex">
@@ -207,7 +198,7 @@ export function RequestChangePanel({
             return;
           }
           if (Object.keys(changes).length === 0 && photo !== 'replace') {
-            setError('Change at least one thing, or close the form.');
+            setError('Change at least one thing first.');
             return;
           }
           if (!reason.trim()) {

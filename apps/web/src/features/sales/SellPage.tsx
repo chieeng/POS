@@ -54,7 +54,7 @@ import { lineTotalCents } from './totals';
 import { ClockPanel } from '@/features/attendance/AttendancePage';
 import { timeText, useClockState } from '@/features/attendance/clock';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { DoneNotice, PageTitle, PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 // Products drawn at a time; the rest come with "Load more" (SRS 7.2).
 const PAGE = 60;
@@ -206,10 +206,10 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         (line) => (line.dealId ?? line.discountId) && !now.perLine.has(line.productId),
       )
     ) {
-      notes.push('A deal or discount on this sale is no longer on.');
+      notes.push('A deal or discount has ended.');
     }
     if (back.leftOut.length > 0) {
-      notes.push(`Left out, no longer sold: ${back.leftOut.join(', ')}.`);
+      notes.push(`No longer sold: ${back.leftOut.join(', ')}`);
     }
     cart.resume(user.uid, back.lines);
     setResumeNotes(notes);
@@ -296,8 +296,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             variant="info"
             action={<AlertAction onClick={() => setCutOff(false)}>OK</AlertAction>}
           >
-            The app closed during your last sale. It is saved; check it in My sales before you ring
-            it up again.
+            Last sale is saved. Don’t repeat it.
           </PageNotice>
         )}
         <DrawerBanner />
@@ -324,9 +323,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             Loading products…
           </p>
         ) : products.error && products.data.length === 0 ? (
-          <PageNotice variant="danger">
-            <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-          </PageNotice>
+          <ReloadNotice>Couldn&apos;t load the products</ReloadNotice>
         ) : results.length === 0 ? (
           <p role="status" className="py-[20px] text-neutral-700">
             {search.trim() ? `No product matches “${search.trim()}”.` : 'No products to sell yet.'}
@@ -846,9 +843,13 @@ function CartContents({
 function ResumeNotes({ notes }: { notes: string[] }) {
   if (notes.length === 0) return null;
   return (
-    <Alert variant="warn">
-      <span>{notes.join(' ')}</span>
-    </Alert>
+    <>
+      {notes.map((note) => (
+        <Alert key={note} variant="warn">
+          {note}
+        </Alert>
+      ))}
+    </>
   );
 }
 
@@ -1046,7 +1047,7 @@ const STRIP_LINK =
 function ClockWaiting({ at }: { at: Date }) {
   return (
     <PageNotice variant="info">
-      <span className="inline-flex flex-wrap items-center gap-[8px]">
+      <span className="inline-flex items-center gap-[8px]">
         <b>Time in {timeText(at)}</b>
         <StatusBadge tone="pending">Waiting to send</StatusBadge>
         <InfoTip label="About the time in">
@@ -1079,11 +1080,7 @@ function DrawerBanner() {
   const session = drawer.data.session;
   if (session?.status === 'open') return null;
   if (session) {
-    return (
-      <PageNotice variant="info">
-        <b>Today’s drawer is closed.</b> New sales go to the next drawer.
-      </PageNotice>
-    );
+    return <PageNotice variant="info">Drawer closed. Sales go to the next one.</PageNotice>;
   }
   const stale = drawer.data.stale;
   if (stale && canCount) {

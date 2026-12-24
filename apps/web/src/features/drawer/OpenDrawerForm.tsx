@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
@@ -49,7 +49,7 @@ export function OpenDrawerForm({
   const submit = async () => {
     setError(null);
     if (shown && !reason.trim()) {
-      setError('Say why the count differs from the last count.');
+      setError('Say why the count differs.');
       return;
     }
     setBusy(true);
@@ -76,21 +76,35 @@ export function OpenDrawerForm({
       {drawer.staleOpen &&
         (drawer.stale && canCount ? (
           // The owner's decision of Nov 13, 2026: count it first, before today's opens.
-          <Alert variant="warn">
-            <b>{shortDay(drawer.stale.businessDate)}’s drawer was never closed.</b> Count and close
-            it first, before any of today’s cash goes in. If you open today’s drawer now instead, it
-            is closed as “not counted”.
-            <Button asChild variant="secondary" size="md" className="mt-[8px]">
-              <Link to="/drawer/count">
-                Count and close {shortDay(drawer.stale.businessDate)}’s drawer
-              </Link>
-            </Button>
-          </Alert>
+          <>
+            <Alert
+              variant="warn"
+              action={
+                <AlertAction asChild>
+                  <Link
+                    to="/drawer/count"
+                    aria-label={`Count and close ${shortDay(drawer.stale.businessDate)}’s drawer`}
+                  >
+                    Count it
+                  </Link>
+                </AlertAction>
+              }
+            >
+              {shortDay(drawer.stale.businessDate)}’s drawer was never closed
+            </Alert>
+            <p className="m-0 text-[14px] text-neutral-700">
+              Count it before any of today’s cash goes in. Opening today’s drawer now closes it as
+              “not counted”.
+            </p>
+          </>
         ) : (
-          <Alert variant="info">
-            <b>An earlier drawer was never counted.</b> Ask the Owner or Special Sales to count it
-            first. Opening today’s closes it as “not counted”.
-          </Alert>
+          <>
+            <Alert variant="warn">An earlier drawer was never counted</Alert>
+            <p className="m-0 text-[14px] text-neutral-700">
+              Ask the Owner or Special Sales to count it first. Opening today’s closes it as “not
+              counted”.
+            </p>
+          </>
         ))}
 
       {/* Round 3 (pop-up set 2): one raised card; the count, its total and Open drawer. */}
@@ -116,15 +130,15 @@ export function OpenDrawerForm({
         {shown && (
           <>
             <Alert variant="warn">
-              <b>
-                {formatPeso(Math.abs(shown.difference))} {shown.difference < 0 ? 'less' : 'more'}{' '}
-                than {lastCountText(shown.lastCount, drawer.today)}.
-              </b>{' '}
-              Count again, or say why.
+              {formatPeso(Math.abs(shown.difference))} {shown.difference < 0 ? 'less' : 'more'} than
+              the last count
+            </Alert>
+            <p className="m-0 text-[14px] text-neutral-700">
+              Last count: {lastCountText(shown.lastCount, drawer.today)}. Count again, or say why.
               <InfoTip label="About the difference" className="ml-[6px]">
                 The Owner will see this on the drawer report.
               </InfoTip>
-            </Alert>
+            </p>
             <div className="flex flex-col gap-[6px]">
               <Label htmlFor="opening-reason" className="text-[13px]">
                 Reason · required when it differs

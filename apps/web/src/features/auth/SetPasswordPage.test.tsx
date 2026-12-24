@@ -76,9 +76,7 @@ test('a password known from a data breach is refused before it is sent (SEC-05)'
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText('New password'), 'password123');
   await user.click(screen.getByRole('button', { name: 'Save password' }));
-  expect(
-    await screen.findByText('This password has appeared in a data breach.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('This password was leaked.')).toBeInTheDocument();
   expect(screen.getByText('Choose another.')).toBeInTheDocument();
   expect(checkPwnedPassword).toHaveBeenCalledWith('password123');
   expect(setNewPassword).not.toHaveBeenCalled();
@@ -137,7 +135,7 @@ test('an expired or used link says so', () => {
   useSession.setState({ status: 'signedOut', user: null, passwordSetup: false });
   renderPage();
   expect(screen.getByRole('heading', { name: 'This link no longer works' })).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('Ask the Owner to make a new one.');
+  expect(screen.getByRole('alert')).toHaveTextContent('Ask the Owner for a new one.');
 });
 
 test('"Sign out" leaves without changing the password', async () => {

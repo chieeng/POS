@@ -28,7 +28,7 @@ import {
 } from './data';
 import { BillChip, DenominationList } from './DenominationList';
 import { shortDay, timeLabel } from './format';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * Cash Drawer.dc.html 8c/8d (SHIFT-03): the Owner or Special Sales counts the drawer by
@@ -68,8 +68,8 @@ export function CountDrawerPage() {
         message !== 'drawer_not_open'
           ? describeDrawerError(caught)
           : stale
-            ? `Today’s drawer was opened meanwhile, so ${shortDay(stale.businessDate)}’s was closed as not counted.`
-            : 'No drawer is open any more: someone may have closed it already.',
+            ? `${shortDay(stale.businessDate)}’s drawer closed as not counted.`
+            : 'The drawer is already closed.',
       );
       setConfirming(false);
       drawer.reload();
@@ -88,9 +88,7 @@ export function CountDrawerPage() {
       />
 
       {drawer.error ? (
-        <PageNotice variant="danger">
-          <b>The drawer needs internet.</b> Connect and try again.
-        </PageNotice>
+        <ReloadNotice>The drawer needs internet</ReloadNotice>
       ) : drawer.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -119,11 +117,13 @@ export function CountDrawerPage() {
               </p>
             ) : (
               stale && (
-                <Alert variant="info">
-                  {target.day} drawer was never closed (opened by {stale.openedByName} with{' '}
-                  {formatPeso(stale.openingCash)}). Count it before today’s drawer opens. Sales made
-                  today before this count wait for today’s drawer, so keep their cash apart.
-                </Alert>
+                <>
+                  <Alert variant="warn">{target.day} drawer was never closed</Alert>
+                  <p className="m-0 text-[14px] text-neutral-700">
+                    Opened by {stale.openedByName} with {formatPeso(stale.openingCash)}. Count it
+                    before today’s opens, and keep the cash of today’s sales apart.
+                  </p>
+                </>
               )
             )}
             <div className="flex items-baseline justify-between md:border-t md:border-divider md:pt-[8px]">
@@ -218,9 +218,7 @@ function Revealed({ result }: { result: CloseResult }) {
     <div className="flex max-w-[480px] flex-col gap-[12px] text-[15px]">
       {doneShown && (
         <DoneNotice onGone={() => setDoneShown(false)}>
-          {late
-            ? 'The earlier drawer is closed. Open today’s drawer next.'
-            : 'The drawer is closed.'}
+          {late ? 'Earlier drawer closed. Open today’s next.' : 'The drawer is closed.'}
         </DoneNotice>
       )}
       {/* Round 3: the result is the main thing; the difference is the colour that matters. */}
@@ -254,10 +252,7 @@ function Revealed({ result }: { result: CloseResult }) {
         </dl>
       </section>
       {late && waitingCash > 0 && (
-        <Alert variant="info">
-          {formatPeso(waitingCash)} in cash sales were made today before this count. If that cash is
-          in the drawer, it explains an overage.
-        </Alert>
+        <Alert variant="info">{formatPeso(waitingCash)} of today’s cash may be in it</Alert>
       )}
       {/* The next step is clear (Round 3): open today's drawer after a late count, else sell. */}
       <Button asChild size="lg" className="mt-[4px]">

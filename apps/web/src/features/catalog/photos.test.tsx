@@ -152,7 +152,7 @@ describe('Photo on the product page (PROD-07)', () => {
 
   test('errors read as sentences', () => {
     expect(describePhotoError(new Error('photo_unreadable'))).toBe(
-      'This photo couldn’t be read. Try a JPEG or PNG photo.',
+      'Can’t read this photo. Try JPEG or PNG.',
     );
     expect(describePhotoError({ code: '42501' })).toMatch(/Request a change/);
   });

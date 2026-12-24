@@ -31,7 +31,7 @@ import {
   type StoreDetailsValues,
   type StoreLocationValues,
 } from './schemas';
-import { PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -118,9 +118,7 @@ export function StoreSettingsPage() {
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Store" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the store settings.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the store settings</ReloadNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -535,12 +533,7 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         </InfoTip>
       </h2>
       {!isSet && (
-        <PageNotice variant="warn">
-          {/* One line; how to set it is right below (QA row 11). */}
-          <span>
-            <b>Not set yet.</b> Clock-in skips the location check.
-          </span>
-        </PageNotice>
+        <PageNotice variant="warn">Location not set: clock-in doesn’t check it</PageNotice>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
 

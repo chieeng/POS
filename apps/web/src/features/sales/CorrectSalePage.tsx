@@ -70,11 +70,11 @@ export function CorrectSalePage() {
           Loading…
         </p>
       ) : sale === 'failed' ? (
-        <PageNotice variant="danger">This sale needs internet. Connect and try again.</PageNotice>
+        <PageNotice variant="danger">This sale needs internet.</PageNotice>
       ) : sale.correctable !== 'ok' || sale.pendingCorrection ? (
         <PageNotice variant="warn">
           {sale.pendingCorrection
-            ? 'A correction of this sale is already waiting for the Owner.'
+            ? 'A correction already waits for the Owner.'
             : describeCorrectionError({ message: sale.correctable })}
         </PageNotice>
       ) : (
@@ -374,9 +374,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
         />
         {search.trim() !== '' && found.length === 0 && (
           <p className="m-0 text-[13px] text-neutral-700">
-            {alreadyOn
-              ? `${alreadyOn.name} is already on the sale. Change its quantity above.`
-              : 'No products match.'}
+            {alreadyOn ? `${alreadyOn.name} is already on the sale.` : 'No products match.'}
           </p>
         )}
         {found.length > 0 && (
@@ -514,14 +512,14 @@ function Editor({ sale }: { sale: SaleDetail }) {
                   const id = await correctSale(sale.id, checked.change, reason, refundReference);
                   void navigate(`/sales/${id}`, {
                     replace: true,
-                    state: { done: 'Sale corrected. This is the corrected sale.' },
+                    state: { done: 'Sale corrected.' },
                   });
                 } else {
                   await requestCorrection(sale.id, checked.change, reason);
                   void navigate(`/sales/${sale.id}`, {
                     replace: true,
                     state: {
-                      done: 'Request sent. The Owner will decide; you can follow it in My requests.',
+                      done: 'Request sent. The Owner will decide.',
                     },
                   });
                 }

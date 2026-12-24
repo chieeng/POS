@@ -247,7 +247,7 @@ describe('My sales (staff)', () => {
   it('says history needs internet when it can’t load', async () => {
     server.historyError = true;
     renderAt('/sales');
-    expect(await screen.findByText('Sales history needs internet.')).toBeInTheDocument();
+    expect(await screen.findByText('Sales history needs internet')).toBeInTheDocument();
   });
 });
 
@@ -334,6 +334,6 @@ describe('one sale', () => {
   it('a sale not in your history', async () => {
     server.detailError = 'not_found';
     renderAt('/sales/s9');
-    expect(await screen.findByText(/This sale isn’t in your history/)).toBeInTheDocument();
+    expect(await screen.findByText(/Not in your sales/)).toBeInTheDocument();
   });
 });

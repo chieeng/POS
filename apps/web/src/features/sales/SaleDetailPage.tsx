@@ -113,9 +113,7 @@ export function SaleDetailPage() {
         </p>
       ) : state.kind === 'error' ? (
         <PageNotice variant="danger">
-          {state.notFound
-            ? 'This sale isn’t in your history. Staff see their own sales of the last 30 days.'
-            : 'This sale needs internet. Connect and try again.'}
+          {state.notFound ? 'Not in your sales of the last 30 days.' : 'This sale needs internet.'}
         </PageNotice>
       ) : (
         <>
@@ -269,28 +267,36 @@ function FixSection({
 
   if (sale.status === 'voided') {
     return sale.void ? (
-      <Alert variant="info">
-        <span>
-          <b>
-            Voided {when(sale.void.at)} by {sale.void.by}.
-          </b>{' '}
+      <>
+        <Alert variant="info">
+          Voided {when(sale.void.at)} by {sale.void.by}
+        </Alert>
+        <p className="m-0 text-[14px] text-neutral-700">
           Reason: {sale.void.reason}
           {sale.void.refundReference && ` · GCash/Maya refund ref ${sale.void.refundReference}`}
-        </span>
-      </Alert>
+        </p>
+      </>
     ) : null;
   }
   if (sale.correctedTo) {
     return (
-      <Alert variant="info">
-        <span>
-          <b>
-            Corrected {when(sale.correctedTo.at)} by {sale.correctedTo.by}.
-          </b>{' '}
-          Reason: {sale.correctedTo.reason}.{' '}
-          <Link to={`/sales/${sale.correctedTo.id}`}>See the corrected sale</Link>
-        </span>
-      </Alert>
+      <>
+        <Alert
+          variant="info"
+          action={
+            <AlertAction asChild>
+              <Link to={`/sales/${sale.correctedTo.id}`} aria-label="See the corrected sale">
+                Open
+              </Link>
+            </AlertAction>
+          }
+        >
+          Corrected by {sale.correctedTo.by}
+        </Alert>
+        <p className="m-0 text-[14px] text-neutral-700">
+          {when(sale.correctedTo.at)} · Reason: {sale.correctedTo.reason}
+        </p>
+      </>
     );
   }
   if (sale.status !== 'completed') return null;
@@ -318,12 +324,21 @@ function FixSection({
   return (
     <>
       {sale.correctionOf && (
-        <Alert variant="info">
-          <span>
-            This is the corrected sale. Reason: {sale.correctionOf.reason}.{' '}
-            <Link to={`/sales/${sale.correctionOf.id}`}>See the original</Link>
-          </span>
-        </Alert>
+        <>
+          <Alert
+            variant="info"
+            action={
+              <AlertAction asChild>
+                <Link to={`/sales/${sale.correctionOf.id}`} aria-label="See the original">
+                  Original
+                </Link>
+              </AlertAction>
+            }
+          >
+            This is the corrected sale
+          </Alert>
+          <p className="m-0 text-[14px] text-neutral-700">Reason: {sale.correctionOf.reason}</p>
+        </>
       )}
       <ReturnsMade sale={sale} />
       {/* One short line each, in the notice area at the top; the link is the action (QA row 33). */}
@@ -343,9 +358,7 @@ function FixSection({
           {sale.pendingCorrection.mine ? (
             <b>Correction asked.</b>
           ) : (
-            <span>
-              <b>{sale.salesperson} asked to correct this sale:</b> {sale.pendingCorrection.reason}.
-            </span>
+            <b>Correction asked by {sale.salesperson.split(' ')[0]}</b>
           )}
         </PageNotice>
       )}
@@ -365,9 +378,7 @@ function FixSection({
           {sale.pendingVoid.mine ? (
             <b>Void asked.</b>
           ) : (
-            <span>
-              <b>{sale.salesperson} asked to void this sale:</b> {sale.pendingVoid.reason}.
-            </span>
+            <b>Void asked by {sale.salesperson.split(' ')[0]}</b>
           )}
         </PageNotice>
       )}
@@ -394,9 +405,7 @@ function FixSection({
               .
             </span>
           ) : (
-            <span>
-              <b>{sale.salesperson} asked for a return:</b> {sale.pendingReturn.reason}.
-            </span>
+            <b>Return asked by {sale.salesperson.split(' ')[0]}</b>
           )}
         </PageNotice>
       )}
@@ -632,7 +641,7 @@ function ReturnSheet({
     try {
       if (isOwner) {
         await returnSale(sale.id, picks, method, reason, defective, ewallet ? reference : null);
-        onDone('Return done. The items are recorded and the refund noted.');
+        onDone('Return done.');
       } else {
         await requestSaleReturn(sale.id, picks, method, reason, defective);
         // The waiting line under the sale says it, with the amount (the Tester, Nov 29).
@@ -862,7 +871,7 @@ function VoidSheet({
     try {
       if (isOwner) {
         await voidSale(sale.id, reason, ewallet > 0 ? reference : null);
-        onDone('Sale voided. Its items are back in stock.');
+        onDone('Sale voided. Items are back in stock.');
       } else {
         await requestSaleVoid(sale.id, reason);
         // The waiting line under the sale says it (one message, the Tester, Nov 29).

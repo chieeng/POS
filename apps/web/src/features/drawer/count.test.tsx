@@ -150,9 +150,7 @@ describe('counting by denomination, blind (SHIFT-03)', () => {
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close drawer' }),
     );
-    expect(
-      await screen.findByText('No drawer is open any more: someone may have closed it already.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('The drawer is already closed.')).toBeInTheDocument();
   });
 
   it('has nothing to count when no drawer is open', async () => {
@@ -176,7 +174,7 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
 
   it('Special Sales may count it before today’s opens', async () => {
     renderAt(<DrawerPage />);
-    expect(await screen.findByText('Oct 31’s drawer was never closed.')).toBeInTheDocument();
+    expect(await screen.findByText('Oct 31’s drawer was never closed')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Count and close Oct 31’s drawer' })).toHaveAttribute(
       'href',
       '/drawer/count',
@@ -203,11 +201,9 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
     await user.click(dialog.getByRole('button', { name: 'Close drawer' }));
     expect(called('close_drawer')[0]?.args).toMatchObject({ p_session_id: 'd0' });
     expect(
-      await screen.findByText('The earlier drawer is closed. Open today’s drawer next.'),
+      await screen.findByText('Earlier drawer closed. Open today’s next.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/₱45.00 in cash sales were made today before this count/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/₱45.00 of today’s cash may be in it/)).toBeInTheDocument();
   });
 
   it('explains when today’s drawer was opened meanwhile', async () => {
@@ -217,10 +213,6 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close drawer' }),
     );
-    expect(
-      await screen.findByText(
-        'Today’s drawer was opened meanwhile, so Oct 31’s was closed as not counted.',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Oct 31’s drawer closed as not counted.')).toBeInTheDocument();
   });
 });

@@ -12,7 +12,7 @@ import {
 } from './data';
 import { useRequestContext } from './context';
 import { RequestCard } from './RequestCard';
-import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * My requests (APPR-05): what this user asked for, its status and the Owner's note, live.
@@ -61,9 +61,7 @@ export function MyRequestsPage() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {requests.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load your requests.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load your requests</ReloadNotice>
       ) : requests.loading || context.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -85,15 +83,11 @@ export function MyRequestsPage() {
                 sub={formatWhen(request.createdAt)}
                 notice={
                   outdated && (
-                    <Alert variant="warn">
-                      <span>
-                        <b>Outdated:</b>{' '}
-                        {request.type === 'stock_in_correction'
-                          ? 'this stock-in was corrected since you asked.'
-                          : 'the product changed since you asked.'}{' '}
-                        Withdraw this request and make a new one if the change is still needed.
-                      </span>
-                    </Alert>
+                    <p className="m-0 text-[13.5px] font-semibold text-warn-fg">
+                      {request.type === 'stock_in_correction'
+                        ? 'The stock-in changed since. Withdraw it.'
+                        : 'The product changed since. Withdraw it.'}
+                    </p>
                   )
                 }
                 footer={

@@ -264,9 +264,7 @@ describe('Adjust stock (INV-04)', () => {
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
     await user.type(screen.getByLabelText('Reason'), 'Missing');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
-    expect(
-      await screen.findByText('That reason doesn’t fit the direction. Choose it again.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('The reason doesn’t fit. Choose again.')).toBeInTheDocument();
   });
 
   test('needs a whole quantity and a reason', async () => {
@@ -444,7 +442,7 @@ describe('Correct a stock-in (INV-04)', () => {
       },
     ];
     renderReceipt('r1');
-    expect(screen.getByText(/Corrected on .* by Rosario\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Corrected /)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the correction' })).toHaveAttribute(
       'href',
       '/stock-in/r2',
@@ -487,7 +485,7 @@ describe('Correct a stock-in (INV-04)', () => {
 
   test('errors read as sentences', () => {
     expect(describeStockError({ message: 'receipt_corrected' }, () => '')).toBe(
-      'This stock-in was already corrected. Correct the newer version instead.',
+      'Already corrected. Open the newer one.',
     );
   });
 

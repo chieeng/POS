@@ -20,7 +20,7 @@ vi.mock('./data', async (importOriginal) => ({
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-10-17T12:00:00+08:00');
-const OVERDUE = 'Data backup is overdue. Your system administrator has been notified.';
+const OVERDUE = 'Data backup is overdue.';
 
 function backup(kind: BackupRecord['kind'], daysAgo: number, from = new Date()): BackupRecord {
   return { id: `${kind}-${daysAgo}`, kind, createdAt: new Date(from.getTime() - daysAgo * DAY) };
@@ -122,6 +122,8 @@ describe('Settings > Backups (read-only)', () => {
     state.backups.data = [backup('manual', 9)];
     render(<BackupsPage />);
     expect(screen.getByText(OVERDUE)).toBeInTheDocument();
+    // SRS SYS-04: said on the real store's app.
+    expect(screen.getByText('Your system administrator has been notified.')).toBeInTheDocument();
   });
 
   test('says when there is no backup yet', () => {

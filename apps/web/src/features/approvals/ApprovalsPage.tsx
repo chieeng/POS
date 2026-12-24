@@ -31,7 +31,7 @@ import {
 } from './data';
 import { useRequestContext } from './context';
 import { RequestCard } from './RequestCard';
-import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 type Decision = { request: ApprovalRequest; approve: boolean } | null;
 
@@ -98,7 +98,7 @@ export function ApprovalsPage() {
       );
       cleanUpRequestPhoto(decision.request, decision.approve ? 'approved' : 'rejected');
       setNotice(
-        `${decision.approve ? 'Approved' : 'Rejected'}: ${context.title(decision.request).label}.`,
+        `${decision.approve ? 'Approved' : 'Rejected'}: ${context.title(decision.request).label.split(' · ')[0]}.`,
       );
       setDecision(null);
     } catch (caught) {
@@ -146,13 +146,9 @@ export function ApprovalsPage() {
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {requests.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the requests.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the requests</ReloadNotice>
       ) : loading && !online ? (
-        <PageNotice variant="offline">
-          Approvals need the internet. They show here once you are connected.
-        </PageNotice>
+        <PageNotice variant="offline">Approvals need the internet</PageNotice>
       ) : loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -178,16 +174,11 @@ export function ApprovalsPage() {
                     sub=""
                     notice={
                       outdated && (
-                        <Alert variant="warn">
-                          <span>
-                            <b>Outdated:</b>{' '}
-                            {request.type === 'stock_in_correction'
-                              ? 'this stock-in was corrected since this request.'
-                              : 'the product changed since this request.'}{' '}
-                            It can only be rejected; {nameOf(request.requestedBy)} can make a new
-                            one.
-                          </span>
-                        </Alert>
+                        <p className="m-0 text-[13.5px] font-semibold text-warn-fg">
+                          {request.type === 'stock_in_correction'
+                            ? 'The stock-in changed since. Reject it.'
+                            : 'The product changed since. Reject it.'}
+                        </p>
                       )
                     }
                     footer={

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -217,7 +217,7 @@ describe('My attendance (ATT-01)', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
     expect(
-      await screen.findByText('You’re 340 m from the store. Move closer and try again.'),
+      await screen.findByText('You’re 340 m from the store. Move closer.'),
     ).toBeInTheDocument();
     // The red line stays, and the button says what to do next (Round 3, set 4).
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
@@ -228,11 +228,7 @@ describe('My attendance (ATT-01)', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
     expect(calls('clock_in')[0]?.args).toMatchObject({ p: { lat: null, lng: null } });
-    expect(
-      await screen.findByText(
-        'Time in recorded. Your location couldn’t be read, so the Owner will check it.',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time in recorded. Location not checked.')).toBeInTheDocument();
   });
 
   it('offline: the time in waits on this phone', async () => {
@@ -242,9 +238,7 @@ describe('My attendance (ATT-01)', () => {
     expect(calls('clock_in')).toEqual([]);
     expect(server.queued[0]).toMatchObject({ kind: 'clock_in', uid: 'u2' });
     expect((server.queued[0]?.payload as Json).deviceAt).toEqual(expect.any(String));
-    expect(
-      await screen.findByText('Time in saved on this phone. It’s sent when you’re back online.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time in saved. Sent when you’re online.')).toBeInTheDocument();
   });
 
   it('offline: waits up to 30 s for the location, one tap only (the owner, Nov 29)', async () => {
@@ -275,9 +269,7 @@ describe('My attendance (ATT-01)', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.options).toMatchObject({ timeout: 30_000, maximumAge: 60_000 });
     asked[0]?.ok();
-    expect(
-      await screen.findByText('Time in saved on this phone. It’s sent when you’re back online.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time in saved. Sent when you’re online.')).toBeInTheDocument();
     expect(server.queued).toHaveLength(1);
     expect(server.queued[0]?.payload).toMatchObject({ lat: 14.5862, accuracy: 20 });
   });
@@ -385,18 +377,14 @@ describe('the owner’s decisions of Nov 23 (D, E, H)', () => {
       },
     ];
     renderPage();
-    expect(
-      await screen.findByText(/Your time out of .*6:04.*, saved on this phone, wasn’t counted./),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/more than 24 hours after the tap, so it wasn’t counted/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Time out .*6:04.* wasn’t counted/)).toBeInTheDocument();
+    // Why sits behind the notice's (i).
+    fireEvent.click(screen.getByRole('button', { name: 'Why it wasn’t counted' }));
+    expect(screen.getByText(/more than 24 hours after the tap/)).toBeInTheDocument();
   });
 
   it('says a fix time hasn’t happened yet (E)', () => {
-    expect(describeFixError({ message: 'future_time' })).toBe(
-      'That time hasn’t happened yet. Give the real time in and time out.',
-    );
+    expect(describeFixError({ message: 'future_time' })).toBe('That time hasn’t happened yet.');
     expect(refusalText('something new')).toBe('something new');
   });
 });
@@ -423,14 +411,12 @@ describe('a time out saved offline, then sent (the Nov 27 test)', () => {
     const view = render(<ClockPanel state={base} compact />);
     await user.click(screen.getByRole('button', { name: 'Clock out' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clock out' }));
-    expect(
-      await screen.findByText('Time out saved on this phone. It’s sent when you’re back online.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time out saved. Sent when you’re online.')).toBeInTheDocument();
     // Waiting on the phone: still "saved".
     view.rerender(
       <ClockPanel state={{ ...base, waitingOut: new Date(), clockedOut: true }} compact />,
     );
-    expect(screen.getByText(/saved on this phone/)).toBeInTheDocument();
+    expect(screen.getByText(/Time out saved/)).toBeInTheDocument();
     // Sent: the server's record has the time out, nothing waits.
     view.rerender(
       <ClockPanel
@@ -586,9 +572,7 @@ describe('fixing a day (ATT-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls('fix_attendance')[0]?.args).toMatchObject({ p_in: null, p_out: '18:00' });
     // Says who and which day (the Nov 27 test: a fix was once saved to the wrong person).
-    expect(
-      await screen.findByText(/^Saved for Test Two, .+. Late, early and overtime/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Saved for Test Two, .+. /)).toBeInTheDocument();
   });
 
   it('a poor location reading says how far and how precise', async () => {

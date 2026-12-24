@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { PageChromeContext } from './page-chrome-context';
-import { Alert, type AlertProps } from './ui/alert';
+import { Alert, AlertAction, NoticeLine, type AlertProps } from './ui/alert';
 
 interface PageTitleProps {
   children: ReactNode;
@@ -70,12 +70,22 @@ export function PageTitle({ children, detail, backTo, backLabel }: PageTitleProp
 /**
  * A notice about the whole page (offline, couldn't load, low stock, drawer not open). Inside
  * the shell it joins the one notice area under the top bar, so every page shows its notices in
- * the same place and style (the owner, Dec 6, 2026). Form errors stay by their form.
+ * the same place and style (the owner, Dec 6, 2026).
  */
 export function PageNotice(props: AlertProps) {
-  const { notices: slot } = useContext(PageChromeContext);
-  const notice = <Alert {...props} />;
-  return slot ? createPortal(notice, slot) : notice;
+  return <Alert {...props} />;
+}
+
+/** "Couldn't load the products", with Reload at its right end. */
+export function ReloadNotice({ children }: { children: ReactNode }) {
+  return (
+    <PageNotice
+      variant="danger"
+      action={<AlertAction onClick={() => window.location.reload()}>Reload</AlertAction>}
+    >
+      {children}
+    </PageNotice>
+  );
 }
 
 /** How long the green "done" line stays, unless it is closed or the page is left first. */
@@ -110,7 +120,7 @@ export function DoneNotice({
     return () => window.clearTimeout(timer);
   }, [children, ms]);
   const notice = (
-    <Alert
+    <NoticeLine
       variant="done"
       className={slot ? 'shadow-[0_6px_18px_rgb(0_0_0/0.14)] ring-1 ring-accent-2-200' : undefined}
       action={
@@ -118,14 +128,14 @@ export function DoneNotice({
           type="button"
           aria-label="Close"
           onClick={() => gone.current()}
-          className="grid size-[44px] place-items-center rounded-[8px] text-current hover:bg-text/7"
+          className="-mr-[10px] grid size-[44px] place-items-center rounded-[8px] text-current hover:bg-text/7"
         >
           <X size={17} strokeWidth={ICON_STROKE} aria-hidden />
         </button>
       }
     >
       {children}
-    </Alert>
+    </NoticeLine>
   );
   return slot ? createPortal(notice, slot) : notice;
 }

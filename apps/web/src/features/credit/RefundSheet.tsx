@@ -31,7 +31,7 @@ const tidy = (reference: string) => reference.replace(/\s/g, '').toUpperCase();
 
 const describeError = (error: unknown) =>
   (error as { message?: unknown } | null)?.message === 'drawer_not_open'
-    ? 'Cash comes out of today’s drawer. Open today’s drawer first, or give it back by GCash or Maya.'
+    ? 'Open the drawer, or use GCash or Maya.'
     : describeCreditError(error);
 
 /**

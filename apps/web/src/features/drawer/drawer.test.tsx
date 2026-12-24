@@ -104,7 +104,7 @@ describe('opening the drawer (SHIFT-01)', () => {
   it('says the drawer needs internet when it can’t load, without calling it closed', async () => {
     server.offline = true;
     renderPage();
-    expect(await screen.findByText('The drawer needs internet.')).toBeInTheDocument();
+    expect(await screen.findByText('The drawer needs internet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cash drawer');
     expect(screen.queryByText(/Open today/)).toBeNull();
   });
@@ -161,11 +161,12 @@ describe('opening the drawer (SHIFT-01)', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱500' }), '1');
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱100' }), '3');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '₱200.00 less than yesterday’s closing count (₱2,000.00, Maricel, 8:14 PM). Count again, or say why.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('₱200.00 less than the last count');
+    expect(
+      screen.getByText(/yesterday’s closing count \(₱2,000.00, Maricel, 8:14 PM\)\. Count again/),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
-    expect(screen.getByText('Say why the count differs from the last count.')).toBeInTheDocument();
+    expect(screen.getByText('Say why the count differs.')).toBeInTheDocument();
     expect(called('open_drawer')).toHaveLength(1);
 
     await user.type(screen.getByLabelText(/Reason/), 'Ice delivery before opening');
@@ -211,7 +212,7 @@ describe('opening the drawer (SHIFT-01)', () => {
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(
       await screen.findByText(
-        '₱140.00 less than the count taken before the drawer was reopened (₱1,140.00, Test Special 5, Oct 31 7:33 PM).',
+        /the count taken before the drawer was reopened \(₱1,140.00, Test Special 5, Oct 31 7:33 PM\)/,
       ),
     ).toBeInTheDocument();
   });
@@ -229,7 +230,7 @@ describe('opening the drawer (SHIFT-01)', () => {
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(
       await screen.findByText(
-        '₱648.00 less than Oct 31’s count (₱1,648.00, counted later, today 7:05 AM, by Test Special 5).',
+        /Oct 31’s count \(₱1,648.00, counted later, today 7:05 AM, by Test Special 5\)/,
       ),
     ).toBeInTheDocument();
   });

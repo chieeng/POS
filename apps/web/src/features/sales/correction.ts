@@ -365,7 +365,7 @@ export async function correctSale(
 /** Why this sale can't be corrected now; a reason without words here isn't shown at all. */
 export const CORRECTION_BLOCKED: Record<string, string> = {
   correction_window_passed: 'It is past the store’s return window.',
-  drawer_waiting: 'This sale is waiting for today’s drawer. Open the drawer first.',
+  drawer_waiting: 'Open today’s drawer first.',
 };
 
 export function describeCorrectionError(error: unknown): string {
@@ -375,41 +375,41 @@ export function describeCorrectionError(error: unknown): string {
   }
   switch (message) {
     case 'feature_off':
-      return 'Sale corrections are off. The Owner turns them on in Settings > Features.';
+      return 'Corrections are off. Ask the Owner.';
     case 'customer_required':
       return 'Choose whose utang this is.';
     case 'customer_not_found':
-      return 'This customer no longer exists. Choose another.';
+      return 'Customer is gone. Choose another.';
     case 'customer_inactive':
-      return 'This customer is switched off for new utang. Choose another.';
+      return 'Customer is off for utang. Pick another.';
     case 'correction_same':
-      return 'Nothing is different from the sale. Change something first.';
+      return 'Nothing changed yet.';
     case 'sale_not_completed':
     case 'sale_corrected':
-      return 'This sale was already voided or corrected.';
+      return 'Already voided or corrected.';
     case 'sale_has_returns':
-      return 'Part of this sale was returned, so it can’t be corrected. Return the rest instead.';
+      return 'Partly returned. Return the rest instead.';
     case 'refund_too_large':
-      return 'That is more than was paid this way. Give it back the other way the customer paid.';
+      return 'Too much for this way. Use the other way.';
     case 'duplicate_reference':
-      return 'That reference is already on another sale. Check it and type it again.';
+      return 'Reference already used. Check it again.';
     case 'discount_changed':
     case 'deal_changed':
-      return 'A discount or deal changed just now. Pick it again.';
+      return 'A discount changed. Pick it again.';
     case 'total_changed':
-      return 'A price changed just now. Check the new total again.';
+      return 'A price changed. Check the new total.';
     case 'product_inactive':
     case 'not_found':
-      return 'One of these products is no longer sold. Reload the page.';
+      return 'A product is no longer sold. Reload.';
     case 'drawer_not_open':
-      return 'Cash moves in today’s drawer. Open today’s drawer first.';
+      return 'Open today’s drawer first.';
     case 'refund_reference_required':
-      return 'Type the reference of the GCash or Maya refund you sent.';
+      return 'Type the refund’s GCash/Maya reference.';
     case 'request_pending':
-      return 'You already asked to correct this sale. Withdraw that request in My requests first.';
+      return 'Withdraw your waiting request first.';
     case 'invalid_input':
-      return 'Check the quantities, the reason and the reference (4 to 40 letters or digits).';
+      return 'Check quantities, reason and reference.';
   }
   if (code === '42501') return 'This account cannot do that.';
-  return 'It wasn’t sent. Check the connection and try again.';
+  return 'It wasn’t sent. Try again.';
 }

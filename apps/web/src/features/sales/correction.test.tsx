@@ -468,21 +468,21 @@ describe('Correct this sale (POS-11)', () => {
       p_refund_reference: 'BACK1234',
     });
     expect(calls('request_sale_correction')).toHaveLength(0);
-    expect(await screen.findByText('Sale corrected. This is the corrected sale.')).toBeVisible();
+    expect(await screen.findByText('Sale corrected.')).toBeVisible();
   });
 
   it('shows why the server refused, and keeps the work', async () => {
     server.errors = { preview_sale_correction: 'correction_same' };
     const user = show();
     await user.click(await screen.findByRole('button', { name: 'Check it' }));
-    expect(await screen.findByText(/Nothing is different from the sale/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing changed yet/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'More chips' })).toBeInTheDocument();
   });
 
   it('with the switch off there is no form, even by address', async () => {
     server.detail = detail({ correctable: 'feature_off' });
     show();
-    expect(await screen.findByText(/Sale corrections are off/)).toBeInTheDocument();
+    expect(await screen.findByText(/Corrections are off/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check it' })).toBeNull();
   });
 });

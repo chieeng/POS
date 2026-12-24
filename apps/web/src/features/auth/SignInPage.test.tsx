@@ -78,11 +78,11 @@ describe('SignInPage', () => {
   });
 
   test.each([
-    ['invalid_credentials', 'Email or password is wrong.'],
-    ['user_banned', 'This account is turned off.'],
+    ['invalid_credentials', 'Wrong email or password.'],
+    ['user_banned', 'Account turned off.'],
     ['over_request_rate_limit', 'Too many tries.'],
-    ['captcha_unavailable', 'No internet connection.'],
-    ['captcha_failed', "The security check didn't finish."],
+    ['captcha_unavailable', 'No internet.'],
+    ['captcha_failed', 'Security check failed.'],
   ])('shows the error for %s', async (code, message) => {
     signInMock.mockRejectedValue({ code });
     renderPage();
@@ -127,13 +127,13 @@ describe('SignInPage', () => {
 
     await user.type(screen.getByLabelText('6-digit code'), '456');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
-    expect(await screen.findByText('That code is wrong.')).toBeInTheDocument();
+    expect(await screen.findByText('Wrong code.')).toBeInTheDocument();
   });
 
   test('explains why an account without access was signed out', () => {
     useSession.setState({ notice: 'no-access' });
     renderPage();
-    expect(screen.getByRole('alert')).toHaveTextContent('no access');
+    expect(screen.getByRole('alert')).toHaveTextContent('No access to POS.');
   });
 });
 

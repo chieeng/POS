@@ -142,10 +142,10 @@ describe('outdated (decision 3)', () => {
 
   test('errors read as sentences', () => {
     expect(describeApprovalError({ message: 'request_outdated' })).toBe(
-      'This changed since the request was made, so it can only be rejected.',
+      'It changed since. You can only reject it.',
     );
     expect(describeApprovalError({ message: 'request_pending' })).toMatch(
-      /already have a pending request/,
+      /Withdraw your waiting request/,
     );
   });
 });
@@ -194,7 +194,7 @@ describe('Approvals (Owner)', () => {
   test('an outdated request shows now and then, and can only be rejected', () => {
     state.products = [{ ...CHIPS, sellPrice: 49 }];
     renderPage(<ApprovalsPage />);
-    expect(screen.getByText(/the product changed since this request/)).toBeInTheDocument();
+    expect(screen.getByText(/The product changed since\. Reject it/)).toBeInTheDocument();
     const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱49.00')).toBeInTheDocument();
@@ -250,7 +250,7 @@ describe('My requests (APPR-05)', () => {
     state.products = [{ ...CHIPS, sellPrice: 49 }];
     renderPage(<MyRequestsPage />);
     expect(screen.getByText('Outdated')).toBeInTheDocument();
-    expect(screen.getByText(/make a new one if the change is still needed/)).toBeInTheDocument();
+    expect(screen.getByText(/changed since\. Withdraw it/)).toBeInTheDocument();
   });
 });
 
@@ -319,9 +319,7 @@ describe('Request a change (PROD-04)', () => {
     await user.click(screen.getByRole('button', { name: 'Request a change' }));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'x');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(
-      await screen.findByText('Change at least one thing, or close the form.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Change at least one thing first.')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Reason for the Owner'));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.click(screen.getByRole('button', { name: 'Send request' }));

@@ -10,7 +10,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { describeLastSeen, latestSeen, sortUsers, useDevices, useUsers } from './data';
-import { PageNotice } from '@/components/page-chrome';
+import { ReloadNotice } from '@/components/page-chrome';
 
 const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
   owner: 'accent',
@@ -63,11 +63,7 @@ export function UsersPage() {
         </Button>
       </PageHeader>
 
-      {users.error && (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load users.</b> Check your connection and reload.
-        </PageNotice>
-      )}
+      {users.error && <ReloadNotice>Couldn&apos;t load users</ReloadNotice>}
 
       {users.loading ? (
         <p className="text-neutral-700" role="status">

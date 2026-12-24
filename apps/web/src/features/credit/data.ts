@@ -377,34 +377,34 @@ export function describeCreditError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'feature_off':
-      return 'Utang is off. The Owner turns it on in Settings > Features.';
+      return 'Utang is off. Ask the Owner.';
     case 'name_taken':
-      return 'There is already a customer with this name. Add a last name or a nickname.';
+      return 'Name is taken. Add a last name.';
     case 'whole_pesos':
-      return 'Cash is in whole pesos. Enter an amount without centavos.';
+      return 'Cash is in whole pesos, no centavos.';
     case 'payment_too_large':
       return 'That is more than the customer owes.';
     case 'drawer_not_open':
-      return 'Cash goes into today’s drawer. Open today’s drawer first.';
+      return 'Open today’s drawer first.';
     case 'duplicate_reference':
-      return 'This reference was already used. Check the number on the customer’s phone.';
+      return 'Reference already used. Check it again.';
     case 'request_pending':
-      return 'You already asked for this customer. Wait for the Owner’s answer.';
+      return 'Already asked. Wait for the Owner.';
     case 'nothing_owed':
       return 'The store owes this customer nothing now.';
     case 'balance_changed':
     case 'refund_too_large':
-      return 'What the store owes changed meanwhile. Close this and look again.';
+      return 'The amount changed. Close and look again.';
     case 'within_limit':
-      return 'This is within the limit now. Complete the sale.';
+      return 'Within the limit now. Complete the sale.';
     case 'customer_inactive':
       return 'This customer is switched off for new utang.';
     case 'customer_not_found':
     case 'not_found':
-      return 'This customer no longer exists. Open Customers again.';
+      return 'This customer no longer exists.';
     case 'invalid_input':
-      return 'Check what you typed: the name, the phone number, the amount and the reference.';
+      return 'Some details are not valid. Check them.';
   }
   if (code === '42501') return 'This account cannot do that.';
-  return 'It didn’t go through. Check the connection and try again.';
+  return 'It didn’t go through. Try again.';
 }

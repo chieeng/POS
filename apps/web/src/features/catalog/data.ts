@@ -292,8 +292,7 @@ export const updateProduct = (id: string, changes: Partial<ProductFields> & { ac
  * The server's `stock_fractional`: a product holding part of a unit can't move to a unit that
  * is counted whole (PROD-01).
  */
-export const STOCK_FRACTIONAL =
-  'This product has part of a unit in stock or in its reorder level, so it has to stay in kg or L. Adjust the stock and the reorder level to whole numbers first, then change the unit.';
+export const STOCK_FRACTIONAL = 'Make stock and reorder level whole first.';
 
 /** The server's error codes as a sentence. */
 export function describeCatalogError(
@@ -306,7 +305,7 @@ export function describeCatalogError(
     details?: unknown;
   };
   if (message === 'sku_taken') return 'Another product already uses this SKU.';
-  if (message === 'category_inactive') return 'This category is inactive. Choose an active one.';
+  if (message === 'category_inactive') return 'Inactive category. Choose another.';
   if (message === 'category_in_use') {
     const count = Number(details);
     return Number.isFinite(count) && count > 0
@@ -314,14 +313,14 @@ export function describeCatalogError(
       : 'Move or deactivate its products first.';
   }
   if (message === 'name_taken') {
-    return `A ${what} with this name already exists. If it is inactive, reactivate it instead.`;
+    return `A ${what} with this name already exists.`;
   }
   if (message === 'stock_fractional') return STOCK_FRACTIONAL;
-  if (message === 'invalid_input') return 'Some details are not valid. Check the form.';
-  if (message === 'not_found') return `This ${what} no longer exists. Reload the page.`;
+  if (message === 'invalid_input') return 'Some details are not valid. Check them.';
+  if (message === 'not_found') return `This ${what} is gone. Reload the page.`;
   if (code === '42501') return `Only the Owner can change a ${what}.`;
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

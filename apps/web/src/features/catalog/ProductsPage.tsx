@@ -16,7 +16,7 @@ import { useCategories, useProducts } from './data';
 import { exportProducts } from './export';
 import { matchesSearch, selectClass } from './helpers';
 import { ProductPhoto } from './ProductPhoto';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 // Rows drawn at a time; the search still covers every product (NFR-01: 10,000 products).
 export const PRODUCTS_PAGE = 100;
@@ -39,7 +39,7 @@ export function ProductsPage() {
     try {
       await exportProducts(products.data, categories.data);
     } catch {
-      setExportError('The export didn’t finish. Check your connection and try again.');
+      setExportError('The export didn’t finish. Try again.');
     } finally {
       setExporting(false);
     }
@@ -178,15 +178,10 @@ export function ProductsPage() {
       )}
 
       {products.savedAt && (
-        <PageNotice variant="offline">
-          Offline. Showing the product list saved on this device, last updated{' '}
-          {formatWhen(products.savedAt)}.
-        </PageNotice>
+        <PageNotice variant="offline">Offline. List of {formatWhen(products.savedAt)}</PageNotice>
       )}
       {products.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the products</ReloadNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
