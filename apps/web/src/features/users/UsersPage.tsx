@@ -114,7 +114,8 @@ export function UsersPage() {
                         </div>
                         <div className="mt-[4px] flex flex-wrap gap-[6px] md:hidden">
                           <RoleTag role={user.role} />
-                          <StatusTag active={user.active} />
+                          {/* Active is the normal case: only the other one is said. */}
+                          {!user.active && <StatusTag active={false} />}
                         </div>
                       </div>
                     </div>

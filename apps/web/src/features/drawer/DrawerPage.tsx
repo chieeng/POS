@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Calculator,
+  ChevronRight,
   ClipboardList,
   LockOpen,
 } from 'lucide-react';
@@ -13,7 +14,7 @@ import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
-import { dayLabel, timeLabel } from './format';
+import { shortDay, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
 import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 
@@ -32,27 +33,10 @@ export function DrawerPage() {
 
   return (
     <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <PageTitle>{drawer.data && !session ? 'Open today’s drawer' : 'Cash drawer'}</PageTitle>
-      <div className="flex flex-wrap items-center gap-[12px]">
-        <div className="flex-1">
-          {drawer.data && (
-            <p className="text-[14.5px] text-neutral-700">{dayLabel(drawer.data.today)}</p>
-          )}
-        </div>
-        {isOwner && (
-          <Button
-            asChild
-            variant="secondary"
-            size="md"
-            className="border-transparent bg-neutral-200"
-          >
-            <Link to="report">
-              <ClipboardList size={16} strokeWidth={ICON_STROKE} aria-hidden />
-              Drawer report
-            </Link>
-          </Button>
-        )}
-      </div>
+      {/* The day sits beside the name, like the Owner's "Today" (no row of its own). */}
+      <PageTitle detail={drawer.data ? shortDay(drawer.data.today) : undefined}>
+        {drawer.data && !session ? 'Open drawer' : 'Cash drawer'}
+      </PageTitle>
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
@@ -150,6 +134,22 @@ export function DrawerPage() {
             <Link to="/sell">Back to Sell</Link>
           </Button>
         </section>
+      )}
+
+      {isOwner && (
+        <Link
+          to="report"
+          className="flex min-h-[48px] items-center gap-[10px] border-t border-divider text-[15px] font-semibold text-text no-underline"
+        >
+          <ClipboardList size={18} strokeWidth={ICON_STROKE} aria-hidden />
+          Drawer report
+          <ChevronRight
+            size={18}
+            strokeWidth={ICON_STROKE}
+            className="ml-auto text-neutral-700"
+            aria-hidden
+          />
+        </Link>
       )}
 
       <CashMoveSheet

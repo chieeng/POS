@@ -641,8 +641,9 @@ describe('staff’s own days (ATT-15)', () => {
     ];
     render(<RecentDays uid="two" version="" person={null} />);
     const list = within(await screen.findByRole('region', { name: 'My days' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(7);
-    expect(list.getByText('Not in yet')).toBeInTheDocument();
+    // Today is on the card above, so the list starts at yesterday (Dec 24, 2026).
+    expect(list.getAllByRole('listitem')).toHaveLength(6);
+    expect(list.queryByText('Not in yet')).toBeNull();
     expect(list.getByText('No time out')).toBeInTheDocument();
     // Money is never folded into "+N".
     // The amount stays whole in a short tag; the minutes are in the row's words (Nov 29).
@@ -652,7 +653,20 @@ describe('staff’s own days (ATT-15)', () => {
     // Before the server has answered once, nothing is known: no day is called absent.
     expect(list.queryByText(/Absent/)).toBeNull();
     await userEvent.setup().click(list.getByRole('button', { name: 'Load more' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(30);
+    expect(list.getAllByRole('listitem')).toHaveLength(29);
+  });
+
+  it('today keeps its line when it says more than the card: a late deduction', async () => {
+    db.attendance = [
+      worked('two', TODAY, '08:16', null, {
+        late_minutes: 16,
+        rules: { lateRule: 'flat', lateFlat: 50 },
+      }),
+    ];
+    render(<RecentDays uid="two" version="" person={null} />);
+    const list = within(await screen.findByRole('region', { name: 'My days' }));
+    expect(list.getByText('Late −₱50.00 expected')).toBeInTheDocument();
+    expect(list.getAllByRole('listitem')).toHaveLength(7);
   });
 
   it('works each day out as the Owner’s board does (the Nov 24 step 11 test)', async () => {
@@ -676,17 +690,17 @@ describe('staff’s own days (ATT-15)', () => {
     );
     const list = within(await screen.findByRole('region', { name: 'My days' }));
     const items = list.getAllByRole('listitem').map((item) => item.textContent);
-    expect(items[0]).toContain('Not in yet'); // Mon Nov 23, today
-    expect(items[1]).toContain('Rest day'); // Sun Nov 22, the usual rest day
-    expect(items[2]).toContain('No time out'); // Sat Nov 21
-    expect(items[3]).toContain('Whole day'); // Fri Nov 20
+    // Today (Mon Nov 23) is on the card above, not repeated here.
+    expect(items[0]).toContain('Rest day'); // Sun Nov 22, the usual rest day
+    expect(items[1]).toContain('No time out'); // Sat Nov 21
+    expect(items[2]).toContain('Whole day'); // Fri Nov 20
     // Before the first clock-in (Fri Nov 20): no record, never absent (Q-ATT-1, Nov 25).
-    expect(items[4]).toContain('No record'); // Thu Nov 19
-    expect(items[5]).toContain('No record'); // Wed Nov 18
-    expect(items[4]).not.toContain('Absent');
-    expect(items[6]).toContain('Marked by the Owner'); // Tue Nov 17: the Owner's mark
-    expect(items[6]).toContain('Absent');
-    expect(items[6]).not.toContain('Did not come');
+    expect(items[3]).toContain('No record'); // Thu Nov 19
+    expect(items[4]).toContain('No record'); // Wed Nov 18
+    expect(items[3]).not.toContain('Absent');
+    expect(items[5]).toContain('Marked by the Owner'); // Tue Nov 17: the Owner's mark
+    expect(items[5]).toContain('Absent');
+    expect(items[5]).not.toContain('Did not come');
     const user = userEvent.setup();
     await user.click(list.getByRole('button', { name: '1 more for Tue, Nov 17' }));
     expect(list.getByText('Reason: “Did not come”')).toBeInTheDocument();

@@ -52,11 +52,11 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
               {slip.change > 0 ? 'Give change' : 'Change'}
             </span>
             <span className="text-[13px] text-neutral-700 tabular-nums">
-              {/* Each amount stays with its word; a break comes only at the dot (QA row 8). */}
+              {/* One amount a line, so nothing breaks in the middle (QA row 8). */}
               {cash && slip.tendered !== null ? (
                 <>
-                  <span className="whitespace-nowrap">Cash {formatPeso(slip.tendered)} ·</span>{' '}
-                  <span className="whitespace-nowrap">total {formatPeso(slip.total)}</span>
+                  <span className="block whitespace-nowrap">Total {formatPeso(slip.total)}</span>
+                  <span className="block whitespace-nowrap">Cash {formatPeso(slip.tendered)}</span>
                 </>
               ) : (
                 <span className="whitespace-nowrap">Total {formatPeso(slip.total)}</span>

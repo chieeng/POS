@@ -1,4 +1,4 @@
-import { Download, Search } from 'lucide-react';
+import { Download, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
@@ -57,36 +57,41 @@ function Customers() {
 
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[14px] pb-[24px]">
-      <div className="flex items-center gap-[10px]">
-        <div className="min-w-0 flex-1">
-          <PageTitle>Customers</PageTitle>
-        </div>
-        <Button size="md" needsInternet onClick={() => setAdding(true)}>
-          Add customer
-        </Button>
-      </div>
+      <PageTitle>Customers</PageTitle>
       {customers.error && (
         <PageNotice variant="danger">
           Customers need the internet. Connect and open this page again.
         </PageNotice>
       )}
-      <label className="relative block">
-        <Search
-          size={18}
-          strokeWidth={ICON_STROKE}
-          className="absolute top-1/2 left-[14px] -translate-y-1/2 text-neutral-700"
-          aria-hidden
-        />
-        <Input
-          type="search"
-          aria-label="Search name or phone"
-          placeholder="Search name or phone"
-          autoComplete="off"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="pl-[42px]"
-        />
-      </label>
+      <div className="flex items-center gap-[8px]">
+        <label className="relative block min-w-0 flex-1">
+          <Search
+            size={18}
+            strokeWidth={ICON_STROKE}
+            className="absolute top-1/2 left-[14px] -translate-y-1/2 text-neutral-700"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            aria-label="Search name or phone"
+            placeholder="Search name or phone"
+            autoComplete="off"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="pl-[42px]"
+          />
+        </label>
+        {/* The same round "+" as on Products, beside the search. */}
+        <Button
+          size="icon"
+          needsInternet
+          aria-label="Add customer"
+          className="size-[44px] flex-none rounded-full"
+          onClick={() => setAdding(true)}
+        >
+          <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
+        </Button>
+      </div>
       {customers.loading ? (
         <p role="status" className="text-neutral-700">
           Loading…
@@ -94,13 +99,15 @@ function Customers() {
       ) : (
         !customers.error && (
           <>
-            <p className="m-0 px-[4px] text-[13px] text-neutral-700">
-              {owing.length === 0
-                ? 'Nobody owes the store.'
-                : `${owing.length} ${owing.length === 1 ? 'owes' : 'owe'} the store · ${formatPeso(owed)} in total`}
-            </p>
+            {customers.data.length > 0 && (
+              <p className="m-0 text-[13px] text-neutral-700">
+                {owing.length === 0
+                  ? 'Nobody owes the store.'
+                  : `${owing.length} ${owing.length === 1 ? 'owes' : 'owe'} the store · ${formatPeso(owed)} in total`}
+              </p>
+            )}
             {shown.length === 0 ? (
-              <p className="px-[4px] text-neutral-700">
+              <p className="text-neutral-700">
                 {customers.data.length === 0 ? 'No customers yet.' : 'No customers match.'}
               </p>
             ) : (
@@ -139,9 +146,14 @@ function CustomerRow({ customer }: { customer: Customer }) {
           <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">
             {customer.name}
           </span>
-          <LimitBar customer={customer} className="w-[140px]" />
+          {/* Nothing owed: no empty bar, just the limit. */}
+          {balance > 0 && <LimitBar customer={customer} className="w-[140px]" />}
           <span className="text-[12.5px] text-neutral-700">
-            {active ? `of ${formatPeso(creditLimit)} limit` : 'Switched off for new utang'}
+            {!active
+              ? 'Switched off for new utang'
+              : balance > 0
+                ? `of ${formatPeso(creditLimit)} limit`
+                : `Limit ${formatPeso(creditLimit)}`}
           </span>
         </span>
         <span className="flex flex-col items-end gap-[3px]">

@@ -2,10 +2,25 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { LoadMore } from '@/components/ui/load-more';
 import { manilaDay, type ClockState } from './clock';
 import { DayLine, FIX_LINK } from './DayLine';
-import { addDays, dayName, daysBetween, stateOf, useDays } from './report';
+import { addDays, dayName, daysBetween, lateCost, stateOf, useDays, type DayRow } from './report';
 
 const WEEK = 7;
 const MONTH = 30;
+
+/**
+ * Whether today's line says something the card above it doesn't: a late deduction in pesos, or
+ * the Owner's mark, change or reason. Otherwise today shows once, on the card (Dec 24, 2026).
+ */
+function addsToCard(row: DayRow | null): boolean {
+  if (!row) return false;
+  const cost = lateCost(row, { open: true });
+  return (
+    row.kind !== 'worked' ||
+    (cost.kind === 'flat' && cost.amount > 0) ||
+    row.note !== null ||
+    row.flags.includes('edited')
+  );
+}
 
 /**
  * ATT-15: a staff member's own days, the last 7 first and up to 30, so they see a fix the
@@ -71,6 +86,8 @@ export function RecentDays({
             today,
             person ? person.firstIn : today,
           );
+          if (day === today && state !== 'rest' && !addsToCard(row) && asking?.day !== today)
+            return null;
           return (
             <Fragment key={day}>
               <DayLine

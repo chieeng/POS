@@ -43,7 +43,7 @@ export function StockInListPage() {
           </Link>
         </Button>
       </div>
-      <p className="px-[4px] text-[13.5px] text-neutral-700">
+      <p className="text-[13.5px] text-neutral-700">
         {isOwner
           ? 'Every delivery and the opening stock, newest first.'
           : 'The stock-ins you recorded, newest first.'}
@@ -58,7 +58,7 @@ export function StockInListPage() {
           Loading…
         </p>
       ) : receipts.data.length === 0 ? (
-        <p className="px-[4px] text-neutral-700">
+        <p className="text-neutral-700">
           No stock-ins yet. Start with the opening stock: what is on the shelves today.
         </p>
       ) : (

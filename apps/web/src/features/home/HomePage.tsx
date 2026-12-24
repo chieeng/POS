@@ -21,9 +21,8 @@ const today = () =>
 
 /**
  * The Owner's home (Round 3, the dashboard board): "Today", then ONE raised card with what needs
- * the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then low stock and
- * today's top items as flat lists. The full dashboard and reports are build step 13. Staff
- * start on Sell instead.
+ * the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then today's sales
+ * and top items, low stock and utang as flat lists. Staff start on Sell instead.
  */
 export function HomePage() {
   const user = useSession((s) => s.user);
@@ -61,9 +60,9 @@ export function HomePage() {
         </div>
       </section>
 
+      <TopItemsCard />
       <LowStockCard />
       <OwedCard />
-      <TopItemsCard />
     </main>
   );
 }

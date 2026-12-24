@@ -116,6 +116,9 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
       'Chips5 pack₱210.00',
       'Rice1.25 kg₱123.75',
     ]);
+    // Today's sales and how many, the same figures as the Reports page.
+    const sales = screen.getByRole('region', { name: 'Sales today' });
+    expect(sales).toHaveTextContent(/Sales today · \d+₱334\.00/);
   });
 });
 

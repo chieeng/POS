@@ -121,8 +121,8 @@ export function ProductsPage() {
             disabled={exporting || products.loading || products.data.length === 0}
             onClick={() => void runExport()}
           >
+            {/* The icon alone (its name is read out): "CSV" squeezed the search box. */}
             <Download size={17} strokeWidth={ICON_STROKE} aria-hidden />
-            CSV
           </Button>
         )}
       </div>

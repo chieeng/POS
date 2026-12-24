@@ -13,11 +13,12 @@ interface LoadMoreProps {
 
 /**
  * The end of a paged list. Lists load in pages (the API returns at most 300 rows), so
- * every list ends with this instead of silently stopping.
+ * a list with more to show ends with this instead of silently stopping. Once every row is on
+ * the screen it says nothing ("Showing 6 of 6" told nobody anything, Dec 24, 2026).
  */
 export function LoadMore({ shown, total, loading = false, onLoadMore, className }: LoadMoreProps) {
   const more = total === undefined || shown < total;
-  if (total !== undefined && total === 0) return null;
+  if (!more) return null;
   return (
     <div className={cn('flex flex-col items-center gap-2 py-3', className)}>
       {total !== undefined && (
@@ -25,17 +26,15 @@ export function LoadMore({ shown, total, loading = false, onLoadMore, className 
           Showing {shown.toLocaleString('en-PH')} of {total.toLocaleString('en-PH')}
         </p>
       )}
-      {more && (
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={loading}
-          onClick={onLoadMore}
-          className="w-full md:w-auto"
-        >
-          {loading ? 'Loading…' : 'Load more'}
-        </Button>
-      )}
+      <Button
+        variant="secondary"
+        size="md"
+        disabled={loading}
+        onClick={onLoadMore}
+        className="w-full md:w-auto"
+      >
+        {loading ? 'Loading…' : 'Load more'}
+      </Button>
     </div>
   );
 }

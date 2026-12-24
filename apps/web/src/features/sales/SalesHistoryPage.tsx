@@ -200,9 +200,7 @@ export function SalesHistoryPage() {
           Loading…
         </p>
       ) : empty ? (
-        <EmptyState icon={ReceiptText} title="No sales" compact>
-          {isOwner ? 'No sales on this day.' : 'No sales of yours in this range.'}
-        </EmptyState>
+        <EmptyState icon={ReceiptText} title="No sales" compact />
       ) : (
         groups.map(([day, sales]) => {
           const totals = dayTotals.get(day);

@@ -111,7 +111,7 @@ describe('opening the drawer (SHIFT-01)', () => {
 
   it('starts empty and opens with the count by denomination when there is no earlier count', async () => {
     const user = renderPage();
-    expect(await screen.findByText('Sunday, Nov 1, 2026')).toBeInTheDocument();
+    expect(await screen.findByText('Nov 1')).toBeInTheDocument();
     expect(screen.getByLabelText('Opening cash')).toHaveTextContent('₱0.00');
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱1,000' }), '2');
     expect(screen.getByLabelText('Opening cash')).toHaveTextContent('₱2,000.00');

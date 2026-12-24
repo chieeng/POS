@@ -142,7 +142,7 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
   return (
     <>
       {/* The sale's details as aligned rows (the owner, Dec 6, 2026). */}
-      <InfoList className="px-[4px]">
+      <InfoList>
         <InfoRow label="Receipt">
           <span className="break-all">{sale.receiptNo}</span>
         </InfoRow>

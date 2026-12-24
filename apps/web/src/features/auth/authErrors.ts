@@ -40,7 +40,7 @@ const MESSAGES: Record<AuthErrorKind, Omit<AuthErrorMessage, 'kind'>> = {
   // internet" while the connection was fine).
   'security-check': {
     title: "The security check didn't finish.",
-    detail: 'Tap Sign in to try again.',
+    detail: 'Try again.',
   },
   'wrong-code': {
     title: 'That code is wrong.',

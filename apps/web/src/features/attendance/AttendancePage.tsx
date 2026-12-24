@@ -279,7 +279,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px]">
             <div className="flex min-w-0 flex-col gap-[3px] whitespace-nowrap">
               <div className="flex items-center gap-[6px]">
-                <h2 className="m-0 truncate font-body text-[15px] leading-[1.25] font-bold">
+                <h2 className="m-0 min-w-0 whitespace-normal font-body text-[15px] leading-[1.25] font-bold">
                   {heading}
                 </h2>
                 {showTip && (
@@ -291,7 +291,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
               <span className="text-[14px] text-neutral-700">{shortDay(now)}</span>
               <span className="flex items-center gap-[4px] text-[13px] text-neutral-700">
                 <MapPin size={14} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
-                <span className="truncate">
+                <span className="min-w-0 whitespace-normal">
                   {!online
                     ? 'Offline · saved on this phone'
                     : state.storeLocationSet
