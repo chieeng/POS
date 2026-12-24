@@ -140,43 +140,43 @@ export function describePayrollError(error: unknown): string {
   const { message } = (error ?? {}) as { message?: unknown };
   switch (message) {
     case 'feature_off':
-      return 'Payroll is off. Turn it on in Settings > Features.';
+      return 'Payroll is off. See Settings > Features.';
     case 'not_found':
-      return 'That person or advance is no longer here. Reload the page.';
+      return 'It is no longer here. Reload the page.';
     case 'already_cancelled':
       return 'This advance was already cancelled.';
     case 'invalid_input':
       return 'Check the amounts, the dates and the note.';
     case 'draft_exists':
-      return 'There is already a draft pay run. Finish or delete it first.';
+      return 'Finish or delete the open draft first.';
     case 'overlaps_finalized':
-      return 'These days are already in a finalized pay run. Start after its last day.';
+      return 'Start after the last finished pay run.';
     case 'run_finalized':
-      return 'This pay run is finalized and can’t be changed here.';
+      return 'This pay run is final. Reopen it first.';
     case 'already_deducted':
-      return 'Part of this advance was already taken off a finalized payslip, so it can’t be cancelled.';
+      return 'Part is paid back already: can’t cancel.';
     case 'advance_line':
-      return 'A vale line comes from the cash advance. Cancel the advance on the Payroll page instead.';
+      return 'Cancel the advance on the Payroll page.';
     case 'period_not_over':
-      return 'The last day of this pay run is today or later. Finalize it from tomorrow.';
+      return 'Finalize it after its last day is over.';
     case 'open_days':
-      return 'Someone has a day with no time out in this pay run. Fix the day in Attendance, then finalize.';
+      return 'Fix the days with no time out first.';
     case 'pending_fixes':
-      return 'An attendance fix is still waiting in Approvals for a day in this pay run. Decide it first.';
+      return 'Answer the fixes in Approvals first.';
     case 'missing_rate':
-      return 'Someone who worked has no daily rate. Set it on the Payroll page, then recalculate.';
+      return 'Set the missing rate, then recalculate.';
     case 'not_finalized':
       return 'This pay run is not finalized.';
     case 'already_paid':
       return 'This payslip is already marked paid.';
     case 'nothing_to_pay':
-      return 'This payslip pays nothing (₱0.00 or less), so there is nothing to mark paid.';
+      return 'There is nothing to pay on this payslip.';
     case 'not_paid':
       return 'This payslip is not marked paid.';
     case 'has_paid':
-      return 'A payslip of this run is marked paid. Undo that mark first, then reopen.';
+      return 'Undo the paid marks first, then reopen.';
     default:
-      return 'Could not save. Check the connection and try again.';
+      return 'Couldn’t save. Check the connection.';
   }
 }
 

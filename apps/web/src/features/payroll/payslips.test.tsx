@@ -203,12 +203,12 @@ describe('marking paid on a finalized run (PAY-07)', () => {
     db.slips = [GONE, SLIP];
     const user = userEvent.setup();
     render(shell('/payroll/runs/r1'));
-    expect(await screen.findByText(/Paid: 0 of 1\./)).toBeInTheDocument();
+    expect(await screen.findByText('Locked · 0 of 1 paid')).toBeInTheDocument();
     const gone = screen.getByRole('listitem', { name: 'Gone One, net ₱0.00' });
     expect(within(gone).queryByRole('button', { name: 'Mark paid' })).not.toBeInTheDocument();
 
     const slip = screen.getByRole('listitem', { name: 'Test Two, net ₱1,350.00' });
-    expect(within(slip).getByText('Not paid yet')).toBeInTheDocument();
+    expect(within(slip).getByRole('button', { name: 'Mark paid' })).toBeInTheDocument();
     expect(within(slip).getByRole('link', { name: 'Open payslip' })).toHaveAttribute(
       'href',
       '/payslips/s1',
@@ -229,18 +229,16 @@ describe('marking paid on a finalized run (PAY-07)', () => {
       p_reference: 'GC-123',
       p_device_tag: expect.any(String),
     });
-    expect(
-      await screen.findByText('Test Two’s payslip is marked paid: ₱1,350.00.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Marked paid: Test Two, ₱1,350.00.')).toBeInTheDocument();
   });
 
   it('undoes a paid mark only with a reason', async () => {
     db.slips = [{ ...SLIP, paid_on: '2026-10-16', paid_method: 'cash', paid_reference: null }];
     const user = userEvent.setup();
     render(shell('/payroll/runs/r1'));
-    expect(await screen.findByText(/Paid: 1 of 1\./)).toBeInTheDocument();
+    expect(await screen.findByText('Locked · 1 of 1 paid')).toBeInTheDocument();
     const slip = screen.getByRole('listitem', { name: 'Test Two, net ₱1,350.00' });
-    expect(within(slip).getByText(`Paid ${in26('Oct 16')} · Cash`)).toBeInTheDocument();
+    expect(slip).toHaveTextContent(`Paid ${in26('Oct 16')} · Cash`);
     await user.click(within(slip).getByRole('button', { name: 'Undo paid' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Undo paid' }));
@@ -267,7 +265,9 @@ describe('the payslip (PAY-08)', () => {
     expect(within(doc).getByText('+₱100.00')).toBeInTheDocument();
     expect(within(doc).getByText('Vale · Rent')).toBeInTheDocument();
     expect(within(doc).getByText('₱1,350.00')).toBeInTheDocument();
-    expect(within(doc).getByText('Paid Oct 16, 2026 · GCash · GC-123')).toBeInTheDocument();
+    expect(doc).toHaveTextContent('Paid Oct 16, 2026 · GCash · GC-123');
+    // The reference is one piece, so it never breaks at its hyphen.
+    expect(within(doc).getByText('GC-123')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the pay run' })).toHaveAttribute(
       'href',
       '/payroll/runs/r1',
@@ -283,9 +283,7 @@ describe('the payslip (PAY-08)', () => {
     expect(print).toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Share as image' }));
     expect(
-      await screen.findByText(
-        'This phone could not make the image. Use Print or save as PDF instead.',
-      ),
+      await screen.findByText('Couldn’t make the image. Print it instead.'),
     ).toBeInTheDocument();
   });
 
@@ -310,7 +308,7 @@ describe('the payslip (PAY-08)', () => {
       '/payslips/s1',
     ]);
     expect(within(links[0]!).getByText(in26('Nov 1 – 15'))).toBeInTheDocument();
-    expect(within(links[0]!).getByText(`Paid ${in26('Nov 16')} · Cash`)).toBeInTheDocument();
+    expect(links[0]).toHaveTextContent(`Paid ${in26('Nov 16')} · Cash`);
     expect(within(links[1]!).getByText('Not paid yet')).toBeInTheDocument();
   });
 

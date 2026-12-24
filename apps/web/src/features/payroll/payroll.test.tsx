@@ -96,10 +96,14 @@ beforeEach(() => {
   });
 });
 
+/** A folded list's title, with its count kept on the same line in a span of its own. */
+const summary = (text: string) => (_: string, element: Element | null) =>
+  element?.tagName === 'SUMMARY' && element.textContent === text;
+
 describe('people who left (the Dec 19, 2026 review)', () => {
   it('lists former staff so their last days can be paid', async () => {
     render(withBranch(true));
-    expect(await screen.findByText('Former staff (1)')).toBeInTheDocument();
+    expect(await screen.findByText(summary('Former staff · 1'))).toBeInTheDocument();
     expect(screen.getByText('Former One')).toBeInTheDocument();
     expect(screen.getByLabelText("Set Former One's daily rate")).toBeInTheDocument();
   });
@@ -198,12 +202,13 @@ describe('cash advances (PAY-04)', () => {
   it('lists open advances and keeps cancelled ones apart, with the reason', async () => {
     render(withBranch(true));
     const section = await screen.findByRole('region', { name: 'Cash advances (vale)' });
-    expect(within(section).getByText('Test Two · ₱1,000.00')).toBeInTheDocument();
+    const lent = within(section).getByText('Test Two').closest('li')!;
+    expect(within(lent).getByText('₱1,000.00')).toBeInTheDocument();
     // "Dec 3", with the year only when it isn't this year.
     const y = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 4);
     const day = (d: string) => (y === '2026' ? d : `${d}, 2026`);
     expect(within(section).getByText(`${day('Dec 3')} · ₱500.00 each pay run`)).toBeInTheDocument();
-    expect(within(section).getByText('Cancelled (1)')).toBeInTheDocument();
+    expect(within(section).getByText(summary('Cancelled · 1'))).toBeInTheDocument();
     expect(
       within(section).getByText(`Test Special 5 · ₱250.75 · ${day('Dec 1')} · Reason: Duplicate`),
     ).toBeInTheDocument();
@@ -242,16 +247,18 @@ describe('cash advances (PAY-04)', () => {
     ];
     render(withBranch(true));
     const section = await screen.findByRole('region', { name: 'Cash advances (vale)' });
-    const rent = within(section).getByText('Test Two · ₱1,000.00').closest('li')!;
+    const rent = within(section).getByText('Test Two').closest('li')!;
+    expect(within(rent).getByText('₱1,000.00')).toBeInTheDocument();
     expect(within(rent).getByText('₱500.00 left')).toBeInTheDocument();
     expect(within(rent).queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
-    const fare = within(section).getByText('Test Special 5 · ₱300.00').closest('li')!;
+    const fare = within(section).getByText('₱300.00').closest('li')!;
+    expect(within(fare).getByText('Test Special 5')).toBeInTheDocument();
     expect(within(fare).queryByText(/left$/)).not.toBeInTheDocument();
     expect(
       within(fare).getByRole('button', { name: "Cancel Test Special 5's advance of ₱300.00" }),
     ).toBeInTheDocument();
-    expect(within(section).queryByText('Test Special 5 · ₱250.75')).not.toBeInTheDocument();
-    expect(within(section).getByText('Paid back (1)')).toBeInTheDocument();
+    expect(within(section).queryByText('₱250.75')).not.toBeInTheDocument();
+    expect(within(section).getByText(summary('Paid back · 1'))).toBeInTheDocument();
     expect(
       within(section).getByText(/^Test Special 5 · ₱250\.75 · .* · Medicine$/),
     ).toBeInTheDocument();
@@ -267,9 +274,7 @@ describe('cash advances (PAY-04)', () => {
     await user.type(screen.getByLabelText('Each pay run'), '2000');
     await user.type(screen.getByLabelText('Note'), 'School fees');
     await user.click(screen.getByRole('button', { name: 'Save advance' }));
-    expect(
-      screen.getByText('Enter how much comes off each pay run: more than ₱0, at most the advance.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Enter an amount up to the advance.')).toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalledWith('add_cash_advance', expect.anything());
 
     await user.clear(screen.getByLabelText('Each pay run'));
@@ -321,9 +326,7 @@ describe('cash advances (PAY-04)', () => {
     render(withBranch(true));
     await user.click(await screen.findByRole('button', { name: "Change Test Two's daily rate" }));
     await user.click(screen.getByRole('button', { name: 'Save rate' }));
-    expect(
-      await screen.findByText('Payroll is off. Turn it on in Settings > Features.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Payroll is off. See Settings > Features.')).toBeInTheDocument();
   });
 });
 

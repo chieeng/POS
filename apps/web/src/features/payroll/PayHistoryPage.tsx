@@ -1,22 +1,29 @@
+import type { ReactNode } from 'react';
+import { Download } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Segmented } from '@/components/ui/segmented';
 import { manilaDay } from '@/features/attendance/clock';
 import { download } from '@/features/catalog/export';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
+import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
-import { netText, paidText, periodText, plural } from './data';
+import { netText, periodText, plural } from './data';
+import { PaidWords } from './PaidWords';
 import { byPerson, historyCsv, payTotals, usePayHistory, type HistoryRun } from './history';
 
-const card = 'flex flex-col gap-[10px] rounded-[24px] bg-surface px-[18px] py-[16px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
+const card =
+  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const heading = 'font-heading text-[16px] leading-[1.3]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
 const rowLink =
-  'flex min-h-[64px] items-center gap-[10px] rounded-[20px] bg-surface px-[16px] py-[12px] text-text no-underline';
+  'flex min-h-[60px] items-center gap-[10px] py-[10px] text-text no-underline hover:bg-text/5';
 
 const VIEWS = [
   { value: 'period', label: 'By period' },
@@ -26,16 +33,14 @@ const VIEWS = [
 /** No pay run can be older than the app. */
 const FIRST_YEAR = 2026;
 
-/** "−₱50.00", but a plain "₱0.00" when there is nothing. */
-const signed = (sign: '+' | '−', amount: number) =>
-  amount === 0 ? formatPeso(0) : `${sign}${formatPeso(amount)}`;
+const signed = (sign: '+' | '−', amount: number) => `${sign}${formatPeso(amount)}`;
 
 /** PAY-09: finalized pay runs per period and per person, with totals and a CSV. Owner only. */
 export function PayHistoryPage() {
   const on = useFeature('payroll');
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle backTo="/payroll" backLabel="Back to Payroll">
           Pay history
         </PageTitle>
@@ -85,12 +90,12 @@ function PayHistory() {
     : `payroll-${year}.csv`;
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo={back} backLabel={person ? 'Back to everyone' : 'Back to Payroll'}>
         {person ? person.name : 'Pay history'}
       </PageTitle>
       <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="history-year" className="text-[13px]">
+        <Label htmlFor="history-year" className="sr-only">
           Year
         </Label>
         <select
@@ -118,51 +123,80 @@ function PayHistory() {
       {history.loading ? (
         <p className="text-neutral-700">Loading…</p>
       ) : history.error ? (
-        <PageNotice variant="danger">Could not load the pay history.</PageNotice>
+        <PageNotice variant="danger">Couldn&apos;t load the pay history.</PageNotice>
       ) : shown.length === 0 ? (
         <p className="text-neutral-700">No finalized pay runs in {year}.</p>
       ) : (
         <>
           <section className={card} aria-labelledby="history-totals">
-            <h2 id="history-totals" className={heading}>
-              Total {year}
-            </h2>
-            <p className="font-heading text-[28px]">{netText(totals.net)}</p>
+            <div>
+              <div className="flex min-h-[40px] items-center justify-between gap-[10px]">
+                <h2 id="history-totals" className={heading}>
+                  Net pay {year}
+                </h2>
+                <Button
+                  variant="secondary"
+                  className="min-h-[40px] flex-none"
+                  aria-label="Download CSV"
+                  onClick={() => download(fileName, historyCsv(shown))}
+                >
+                  <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
+                  CSV
+                </Button>
+              </div>
+              <p className="font-heading text-[34px] leading-[1.15] tabular-nums">
+                {netText(totals.net)}
+              </p>
+            </div>
             <dl className="grid grid-cols-[1fr_auto] gap-x-[10px] gap-y-[4px] text-[14px]">
               <dt>Days paid</dt>
               <dd className="text-right tabular-nums">{totals.days}</dd>
               <dt>Gross pay</dt>
               <dd className="text-right tabular-nums">{formatPeso(totals.gross)}</dd>
-              <dt>Late</dt>
-              <dd className="text-right tabular-nums">{signed('−', totals.late)}</dd>
-              <dt>Additions</dt>
-              <dd className="text-right tabular-nums">{signed('+', totals.additions)}</dd>
-              <dt>Deductions</dt>
-              <dd className="text-right tabular-nums">{signed('−', totals.deductions)}</dd>
-              <dt>Marked paid</dt>
-              <dd className="text-right tabular-nums">{formatPeso(totals.paid)}</dd>
-              <dt>Still to pay</dt>
-              <dd className="text-right tabular-nums">{formatPeso(totals.toPay)}</dd>
+              {totals.late > 0 && (
+                <>
+                  <dt>Late</dt>
+                  <dd className="text-right tabular-nums">{signed('−', totals.late)}</dd>
+                </>
+              )}
+              {totals.additions > 0 && (
+                <>
+                  <dt>Additions</dt>
+                  <dd className="text-right tabular-nums">{signed('+', totals.additions)}</dd>
+                </>
+              )}
+              {totals.deductions > 0 && (
+                <>
+                  <dt>Deductions</dt>
+                  <dd className="text-right tabular-nums">{signed('−', totals.deductions)}</dd>
+                </>
+              )}
+              {totals.paid > 0 && (
+                <>
+                  <dt>Paid</dt>
+                  <dd className="text-right tabular-nums">{formatPeso(totals.paid)}</dd>
+                </>
+              )}
+              {totals.toPay > 0 && (
+                <>
+                  <dt>Still to pay</dt>
+                  <dd className="text-right tabular-nums">{formatPeso(totals.toPay)}</dd>
+                </>
+              )}
             </dl>
-            <div>
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => download(fileName, historyCsv(shown))}
-              >
-                Download CSV
-              </Button>
-            </div>
           </section>
 
           {person ? (
-            <ul className="flex flex-col gap-[10px]" aria-label={`Payslips of ${person.name}`}>
+            <ul
+              className="flex flex-col divide-y divide-divider border-y border-divider"
+              aria-label={`Payslips of ${person.name}`}
+            >
               {person.slips.map(({ run, slip }) => (
                 <li key={slip.id}>
                   <Link to={`/payslips/${slip.id}`} className={rowLink}>
                     <RowText
                       title={periodText(run.periodStart, run.periodEnd)}
-                      detail={paidText(slip)}
+                      detail={<PaidWords slip={slip} />}
                     />
                     <Amount value={slip.net} />
                   </Link>
@@ -170,7 +204,10 @@ function PayHistory() {
               ))}
             </ul>
           ) : view === 'person' ? (
-            <ul className="flex flex-col gap-[10px]" aria-label="People">
+            <ul
+              className="flex flex-col divide-y divide-divider border-y border-divider"
+              aria-label="People"
+            >
               {people.map((p) => (
                 <li key={p.userId}>
                   <Link
@@ -184,7 +221,10 @@ function PayHistory() {
               ))}
             </ul>
           ) : (
-            <ul className="flex flex-col gap-[10px]" aria-label="Pay runs">
+            <ul
+              className="flex flex-col divide-y divide-divider border-y border-divider"
+              aria-label="Pay runs"
+            >
               {runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -216,10 +256,10 @@ function RunRow({ run }: { run: HistoryRun }) {
   );
 }
 
-function RowText({ title, detail }: { title: string; detail: string }) {
+function RowText({ title, detail }: { title: string; detail: ReactNode }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block break-words font-semibold">{title}</span>
+      <span className="block font-semibold break-words">{title}</span>
       <span className="block text-[13px] text-neutral-700">{detail}</span>
     </span>
   );
@@ -231,9 +271,7 @@ function Amount({ value }: { value: number }) {
       <span className={`font-heading text-[18px] ${value < 0 ? 'text-danger-fg' : ''}`}>
         {netText(value)}
       </span>
-      <span aria-hidden className="text-[20px]">
-        ›
-      </span>
+      <RowArrow className="text-neutral-700" />
     </>
   );
 }

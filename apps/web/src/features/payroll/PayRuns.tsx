@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { manilaDay } from '@/features/attendance/clock';
@@ -41,11 +43,17 @@ import {
   paidText,
   undoPayslipPaid,
 } from './data';
+import { PaidWords } from './PaidWords';
 
-const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
+/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
+const card =
+  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+const heading = 'font-heading text-[16px] leading-[1.3]';
+/** A row inside the raised card that opens a page. */
+const cardRow =
+  'flex min-h-[52px] items-center gap-[10px] border-t border-divider pt-[10px] text-[15px] text-text no-underline';
 const grey = 'text-[13.5px] text-neutral-700';
 
 /**
@@ -80,36 +88,25 @@ export function PayRunsCard() {
       ) : (
         <>
           {draft && (
-            <Link
-              to={`/payroll/runs/${draft.id}`}
-              className="flex min-h-[56px] items-center gap-[10px] rounded-[16px] bg-bg px-[14px] py-[10px] text-text no-underline"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">
-                  Draft · {periodText(draft.periodStart, draft.periodEnd)}
-                </span>
-                <span className="block text-[13px] text-neutral-700">
-                  Not finalized yet. Open it to check each payslip.
-                </span>
+            <Link to={`/payroll/runs/${draft.id}`} className={cardRow}>
+              <span className="min-w-0 flex-1 font-semibold">
+                Draft · {periodText(draft.periodStart, draft.periodEnd)}
               </span>
-              <span aria-hidden className="text-[20px]">
-                ›
-              </span>
+              <RowArrow className="text-neutral-700" />
             </Link>
           )}
-          <p className="text-[13px] text-neutral-700">
-            {last
-              ? `Last finalized run: ${periodText(last.periodStart, last.periodEnd)}.`
-              : 'No finalized pay run yet.'}
-          </p>
           {last && (
-            <Link
-              to="/payroll/history"
-              className="inline-flex min-h-11 items-center self-start rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
-            >
-              Pay history
+            <Link to="/payroll/history" className={cardRow}>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Pay history</span>
+                <span className="block text-[13px] text-neutral-700">
+                  Last: {periodText(last.periodStart, last.periodEnd)}
+                </span>
+              </span>
+              <RowArrow className="text-neutral-700" />
             </Link>
           )}
+          {!draft && !last && <p className={grey}>No pay runs yet.</p>}
         </>
       )}
       <Sheet open={open} onOpenChange={(next) => (next || !busy) && setOpen(next)}>
@@ -144,7 +141,7 @@ function NewRunForm({
   const submit = async () => {
     setError(null);
     if (!start || !end || start > end) {
-      setError('The first day must be on or before the last day.');
+      setError('The first day is after the last day.');
       return;
     }
     if (end > today) {
@@ -156,7 +153,7 @@ function NewRunForm({
       const id = await createPayRun(start, end);
       onBusy(false);
       navigate(`/payroll/runs/${id}`, {
-        state: { done: `Draft made for ${periodText(start, end)}. Check each payslip.` },
+        state: { done: 'Draft made. Check each payslip.' },
       });
     } catch (caught) {
       setError(describePayrollError(caught));
@@ -174,10 +171,7 @@ function NewRunForm({
       }}
     >
       <SheetTitle>New pay run</SheetTitle>
-      <p className={grey}>
-        A draft payslip for each staff member, from their closed attendance days, daily rate and
-        cash advances. Nothing is final until you finalize it.
-      </p>
+      <p className={grey}>Makes a draft payslip for each person. Nothing is final yet.</p>
       <div className="grid grid-cols-2 gap-[10px]">
         <div className="flex flex-col gap-[6px]">
           <Label htmlFor="run-start" className="text-[13px]">
@@ -335,24 +329,22 @@ function PayRunView({ runId }: { runId: string }) {
   const today = manilaDay(new Date());
   const warnings = [
     pendingFixes > 0 &&
-      `${plural(pendingFixes, 'attendance fix', 'attendance fixes')} waiting in Approvals for days in this run. Decide them first.`,
-    openDays > 0 &&
-      `${plural(openDays, 'day')} with no time out. Fix them in Attendance, then recalculate.`,
-    noRate.length > 0 &&
-      `No daily rate: ${noRate.map((slip) => slip.userName).join(', ')}. Set it, then recalculate.`,
+      `${plural(pendingFixes, 'attendance fix', 'attendance fixes')} waiting in Approvals`,
+    openDays > 0 && `${plural(openDays, 'day')} with no time out, in Attendance`,
+    noRate.length > 0 && `No daily rate: ${noRate.map((slip) => slip.userName).join(', ')}`,
     negative.length > 0 &&
-      `Net below zero: ${negative.map((slip) => `${slip.userName} ${netText(slip.net)}`).join(', ')}.`,
+      `Net below zero: ${negative.map((slip) => `${slip.userName} ${netText(slip.net)}`).join(', ')}`,
   ].filter((text): text is string => Boolean(text));
   const toPay = slips.data.filter((slip) => slip.net > 0);
   const paidCount = toPay.filter((slip) => slip.paidOn !== null).length;
-  const paidLine = toPay.length > 0 ? `Paid: ${paidCount} of ${toPay.length}.` : '';
+  const paidLine = toPay.length > 0 ? ` · ${paidCount} of ${toPay.length} paid` : '';
   const blocked = pendingFixes > 0 || openDays > 0 || noRate.length > 0 || run.periodEnd >= today;
 
   const recalculate = () =>
     act(async () => {
       await recalculatePayRun(run.id);
       setVersion((v) => v + 1);
-      return 'Worked out again from today’s attendance, rates and cash advances.';
+      return 'Worked out again.';
     });
 
   const remove = () =>
@@ -367,12 +359,10 @@ function PayRunView({ runId }: { runId: string }) {
       setSheet(null);
       setVersion((v) => v + 1);
       if (result === 'changed') {
-        setNotice(
-          'The numbers changed since this page was opened (a fixed day, a new rate or advance). Check them, then finalize again.',
-        );
+        setNotice('The numbers changed. Check, then finalize.');
         return;
       }
-      return `The ${period} pay run is final. Its days and payslips are locked.`;
+      return 'Final. Its days and payslips are locked.';
     });
 
   const reopen = (reason: string) =>
@@ -380,7 +370,7 @@ function PayRunView({ runId }: { runId: string }) {
       await reopenPayRun(run.id, reason);
       setSheet(null);
       setVersion((v) => v + 1);
-      return `The ${period} pay run is a draft again.`;
+      return 'The pay run is a draft again.';
     });
 
   const removeLine = (slip: Payslip, line: PayslipLine) =>
@@ -388,7 +378,7 @@ function PayRunView({ runId }: { runId: string }) {
       await removePayslipLine(line.id);
       setRemoving(null);
       setVersion((v) => v + 1);
-      return `${lineLabel(line)} taken off ${slip.userName}’s payslip.`;
+      return `Taken off ${slip.userName}’s pay.`;
     });
 
   return (
@@ -398,13 +388,35 @@ function PayRunView({ runId }: { runId: string }) {
       </PageTitle>
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <section className={card} aria-label="Totals">
-        <h2 className="text-[17px] font-semibold">{period}</h2>
+        <h2 className="font-body text-[15px] font-semibold">{period}</h2>
         <p className="text-[14px] text-neutral-700">
           {plural(slips.data.length, 'person', 'people')} · net total
+          {draft && (
+            <>
+              {' '}
+              <InfoTip label="When to recalculate">
+                After a fixed attendance day, a new rate or a new advance.
+              </InfoTip>
+            </>
+          )}
         </p>
-        <p className="font-heading text-[28px]">{netText(total)}</p>
+        <p className="font-heading text-[34px] leading-[1.15] tabular-nums">{netText(total)}</p>
+        {(!draft || run.reopenedAt) && (
+          <p className="text-[13px] text-neutral-700">
+            {draft ? (
+              <>
+                Reopened: keeps its old daily rates{' '}
+                <InfoTip label="About the daily rates">
+                  To use today’s rates, delete it and start the run again.
+                </InfoTip>
+              </>
+            ) : (
+              `Locked${paidLine}`
+            )}
+          </p>
+        )}
         {draft ? (
-          <div className="flex flex-wrap gap-[8px]">
+          <div className="grid grid-cols-2 gap-x-[8px]">
             <Button
               size="md"
               disabled={busy || slips.data.length === 0}
@@ -422,7 +434,13 @@ function PayRunView({ runId }: { runId: string }) {
             >
               {busy && !sheet ? 'Working it out…' : 'Recalculate'}
             </Button>
-            <Button variant="danger" size="md" disabled={busy} onClick={() => openSheet('delete')}>
+            <Button
+              variant="quiet"
+              size="touch"
+              className="mt-[4px] justify-self-start px-0 text-danger-fg"
+              disabled={busy}
+              onClick={() => openSheet('delete')}
+            >
               Delete draft
             </Button>
           </div>
@@ -438,19 +456,15 @@ function PayRunView({ runId }: { runId: string }) {
             </Button>
           </div>
         )}
-        <p className="text-[13px] text-neutral-700">
-          {draft
-            ? run.reopenedAt
-              ? 'Reopened: it keeps the daily rates it was finished with. To use today’s rates, delete it and start the run again.'
-              : 'Recalculate after a fixed attendance day, a new rate or a new advance.'
-            : `Final: its attendance days and payslips are locked. Reopen it to change anything.${paidLine ? ` ${paidLine}` : ''}`}
-        </p>
         {notice && <Alert variant="warn">{notice}</Alert>}
         {error && !sheet && !removing && <Alert variant="danger">{error}</Alert>}
       </section>
 
       {draft && warnings.length > 0 && (
-        <section className={card} aria-labelledby="warnings-heading">
+        <section
+          className="flex flex-col gap-[8px] rounded-[16px] bg-warn-bg p-[16px]"
+          aria-labelledby="warnings-heading"
+        >
           <h2 id="warnings-heading" className={heading}>
             Before you finalize
           </h2>
@@ -467,7 +481,10 @@ function PayRunView({ runId }: { runId: string }) {
       ) : slips.data.length === 0 ? (
         <p className="text-neutral-700">No staff in this pay run.</p>
       ) : (
-        <ul className="flex flex-col gap-[10px]" aria-label="Payslips">
+        <ul
+          className="flex flex-col divide-y divide-divider border-y border-divider"
+          aria-label="Payslips"
+        >
           {slips.data.map((slip) => (
             <PayslipCard
               key={slip.id}
@@ -496,10 +513,7 @@ function PayRunView({ runId }: { runId: string }) {
           {sheet === 'delete' && (
             <div className="flex flex-col gap-[14px]">
               <SheetTitle>Delete this draft?</SheetTitle>
-              <p className={grey}>
-                Its payslips go. Attendance, rates and cash advances stay as they are, and you can
-                start the run again.
-              </p>
+              <p className={grey}>Attendance, rates and cash advances stay as they are.</p>
               {error && <Alert variant="danger">{error}</Alert>}
               <Button
                 variant="danger"
@@ -526,25 +540,20 @@ function PayRunView({ runId }: { runId: string }) {
             <div className="flex flex-col gap-[14px]">
               <SheetTitle>Finalize this pay run?</SheetTitle>
               <p className={grey}>
-                The days from {period} and these payslips are locked. Cash advances taken off count
-                as paid back. Only you can reopen it, with a reason.
+                {period} is locked, and vale taken off counts as paid back. You can reopen it.
               </p>
               <p className="text-[15px] font-semibold">
                 {plural(slips.data.length, 'person', 'people')} · net total {netText(total)}
               </p>
               {run.periodEnd >= today && (
-                <Alert variant="warn">
-                  The last day of this run is today. Finalize it from tomorrow.
-                </Alert>
+                <Alert variant="warn">Finalize it after its last day is over.</Alert>
               )}
               {warnings.length > 0 && (
-                <Alert variant="warn">
-                  <ul className="flex flex-col gap-[4px]">
-                    {warnings.map((text) => (
-                      <li key={text}>{text}</li>
-                    ))}
-                  </ul>
-                </Alert>
+                <ul className="flex flex-col gap-[4px] text-[14px] text-warn-fg">
+                  {warnings.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
               )}
               {error && <Alert variant="danger">{error}</Alert>}
               <Button
@@ -686,15 +695,16 @@ function PayslipCard({
   const additions = own.filter((line) => line.kind === 'addition');
   const deductions = own.filter((line) => line.kind === 'deduction');
   const ownLine = (line: PayslipLine) => (
-    <li key={line.id} className="flex items-center gap-[8px]">
-      <span className="min-w-0 flex-1">
-        {lineLabel(line)}: {line.kind === 'addition' ? '+' : '−'}
-        {formatPeso(line.amount)}
-      </span>
+    <SlipLine
+      key={line.id}
+      label={lineLabel(line)}
+      amount={`${line.kind === 'addition' ? '+' : '−'}${formatPeso(line.amount)}`}
+    >
       {draft && (
         <Button
           variant="ghost"
           size="touch"
+          className="-my-[8px] flex-none px-0"
           disabled={busy}
           needsInternet
           aria-label={`Remove ${lineLabel(line)} from ${slip.userName}`}
@@ -703,53 +713,48 @@ function PayslipCard({
           Remove
         </Button>
       )}
-    </li>
+    </SlipLine>
   );
   return (
-    <li className={card} aria-label={`${slip.userName}, net ${netText(slip.net)}`}>
+    <li
+      className="flex flex-col gap-[8px] py-[14px]"
+      aria-label={`${slip.userName}, net ${netText(slip.net)}`}
+    >
       <div className="flex items-baseline gap-[10px]">
-        <p className="min-w-0 flex-1 truncate font-semibold">{slip.userName}</p>
+        <p className="min-w-0 flex-1 font-semibold break-words">{slip.userName}</p>
         <p className={`font-heading text-[20px] ${slip.net < 0 ? 'text-danger-fg' : ''}`}>
           {netText(slip.net)}
         </p>
       </div>
-      <p className="text-[14px]">
-        {slip.dailyRate === null
-          ? `${daysText(slip)} · no daily rate yet`
-          : `${daysText(slip)} × ${formatPeso(slip.dailyRate)} = ${formatPeso(slip.gross)}`}
-      </p>
-      {(slip.lateDeduction > 0 || slip.lines.length > 0) && (
-        <ul className="flex flex-col gap-[2px] text-[14px]">
-          {additions.map(ownLine)}
-          {slip.lateDeduction > 0 && (
-            <li>
-              Late ({plural(slip.lateDays, 'day')}): −{formatPeso(slip.lateDeduction)}
-            </li>
-          )}
-          {advances.map((line) => (
-            <li key={line.id}>
-              {lineLabel(line)}: −{formatPeso(line.amount)}
-            </li>
-          ))}
-          {deductions.map(ownLine)}
-        </ul>
-      )}
-      {slip.dailyRate === null && slip.dayCredit > 0 && (
-        <p className="text-[13px] text-warn-fg">
-          Set a daily rate on the Payroll page, then recalculate.
-        </p>
-      )}
+      <ul className="flex flex-col gap-[4px] text-[14px]">
+        <SlipLine
+          label={
+            slip.dailyRate === null
+              ? `${daysText(slip)} · no daily rate yet`
+              : `${daysText(slip)} × ${formatPeso(slip.dailyRate)}`
+          }
+          amount={slip.dailyRate === null ? null : formatPeso(slip.gross)}
+        />
+        {additions.map(ownLine)}
+        {slip.lateDeduction > 0 && (
+          <SlipLine
+            label={`Late (${plural(slip.lateDays, 'day')})`}
+            amount={`−${formatPeso(slip.lateDeduction)}`}
+          />
+        )}
+        {advances.map((line) => (
+          <SlipLine key={line.id} label={lineLabel(line)} amount={`−${formatPeso(line.amount)}`} />
+        ))}
+        {deductions.map(ownLine)}
+      </ul>
       {slip.openDays > 0 && (
         <p className="text-[13px] text-warn-fg">
-          {plural(slip.openDays, 'day')} with no time out: not paid until fixed.
+          {plural(slip.openDays, 'day')} with no time out: not paid yet
         </p>
-      )}
-      {slip.net < 0 && (
-        <p className="text-[13px] text-danger-fg">Net below zero: check the deductions.</p>
       )}
       {slip.overtimeMinutes > 0 && (
         <p className="text-[13px] text-neutral-700">
-          Overtime {slip.overtimeMinutes} min (recorded, not paid).
+          Overtime {slip.overtimeMinutes} min, not paid
         </p>
       )}
       {draft ? (
@@ -760,17 +765,21 @@ function PayslipCard({
         </div>
       ) : (
         <>
-          <p className="text-[13px] text-neutral-700">{paidText(slip)}</p>
+          {slip.paidOn !== null && (
+            <p className="text-[13px] text-neutral-700">
+              <PaidWords slip={slip} />
+            </p>
+          )}
           <div className="flex flex-wrap gap-[8px]">
             <Link
               to={`/payslips/${slip.id}`}
-              className="inline-flex min-h-11 items-center rounded-[10px] border border-divider px-4 text-[14px] text-text no-underline hover:bg-text/7"
+              className="inline-flex min-h-11 items-center rounded-[12px] border border-divider px-4 font-semibold text-[14px] text-text no-underline hover:bg-text/7"
             >
               Open payslip
             </Link>
             {slip.paidOn === null ? (
               slip.net > 0 && (
-                <Button size="md" disabled={busy} onClick={() => onPaid(false)}>
+                <Button variant="secondary" size="md" disabled={busy} onClick={() => onPaid(false)}>
                   Mark paid
                 </Button>
               )
@@ -782,6 +791,25 @@ function PayslipCard({
           </div>
         </>
       )}
+    </li>
+  );
+}
+
+/** One line of the pay: what it is, and its amount on the right edge. */
+function SlipLine({
+  label,
+  amount,
+  children,
+}: {
+  label: string;
+  amount: string | null;
+  children?: ReactNode;
+}) {
+  return (
+    <li className="flex items-baseline gap-[10px]">
+      <span className="min-w-0 flex-1 break-words">{label}</span>
+      {children}
+      {amount && <span className="flex-none tabular-nums">{amount}</span>}
     </li>
   );
 }
@@ -854,9 +882,7 @@ function LineForm({
       }}
     >
       <SheetTitle>{slip.userName}: add or deduct</SheetTitle>
-      <p className={grey}>
-        Cash advances (vale) come off by themselves; record them on the Payroll page.
-      </p>
+      <p className={grey}>Vale comes off by itself; record it on the Payroll page.</p>
       <Segmented
         label="Add or deduct"
         options={KINDS}
@@ -954,8 +980,7 @@ function ReopenForm({
     >
       <SheetTitle>Reopen this pay run?</SheetTitle>
       <p className={grey}>
-        It becomes a draft again: its days can be fixed and its payslips changed. Cash advances it
-        took off count as not paid back until it is finalized again.
+        It becomes a draft again. Vale it took off counts as not paid back until you finalize it.
       </p>
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="reopen-reason" className="text-[13px]">
@@ -1028,7 +1053,7 @@ function PaidForm({
       return;
     }
     if (!undo && (!paidOn || paidOn > today || paidOn < periodStart)) {
-      setError('Choose the day it was paid: today or earlier, not before the pay run starts.');
+      setError('Choose a day from the run’s start to today.');
       return;
     }
     if (!undo && method === 'gcash' && !reference.trim()) {
@@ -1039,10 +1064,10 @@ function PaidForm({
     try {
       if (undo) {
         await undoPayslipPaid(slip.id, reason.trim());
-        onSaved(`${slip.userName}’s payslip is no longer marked paid.`);
+        onSaved(`Paid mark removed: ${slip.userName}.`);
       } else {
         await markPayslipPaid({ payslipId: slip.id, paidOn, method, reference });
-        onSaved(`${slip.userName}’s payslip is marked paid: ${netText(slip.net)}.`);
+        onSaved(`Marked paid: ${slip.userName}, ${netText(slip.net)}.`);
       }
     } catch (caught) {
       setError(describePayrollError(caught));
@@ -1064,8 +1089,8 @@ function PaidForm({
       </SheetTitle>
       <p className={grey}>
         {undo
-          ? `${paidText(slip)}. The mark goes; the pay run stays final.`
-          : 'This records the payment only. Cash paid out is not taken from the cash drawer.'}
+          ? `${paidText(slip)}. The pay run stays final.`
+          : 'Only records the payment. No cash comes off the drawer.'}
       </p>
       <p className="text-[15px] font-semibold">Net pay {netText(slip.net)}</p>
       {undo ? (

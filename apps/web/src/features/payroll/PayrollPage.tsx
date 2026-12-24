@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { OpenMore } from '@/components/ui/open-more';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { manilaDay } from '@/features/attendance/clock';
@@ -27,8 +28,8 @@ import {
 } from './data';
 import { PayRunsCard } from './PayRuns';
 
-const card = 'flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px]';
-const heading = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
+const flat = 'flex flex-col gap-[8px]';
+const heading = 'font-heading text-[16px] leading-[1.3]';
 const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
 
@@ -50,7 +51,7 @@ export function PayrollPage() {
   const on = useFeature('payroll');
   if (!on) {
     return (
-      <main className="flex flex-col gap-[12px] p-[16px]">
+      <main className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
         <PageTitle>Payroll</PageTitle>
         <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
       </main>
@@ -121,20 +122,17 @@ function PayrollOn() {
   const failed = users.error || rates.error || advances.error;
 
   return (
-    <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <main className="flex w-full max-w-[560px] flex-col gap-[22px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Payroll</PageTitle>
-      {failed && (
-        <PageNotice variant="danger">Could not load payroll. Check the connection.</PageNotice>
-      )}
+      {failed && <PageNotice variant="danger">Couldn&apos;t load payroll. Try again.</PageNotice>}
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
 
       <PayRunsCard />
 
-      <section className={card} aria-labelledby="rates-heading">
+      <section className={flat} aria-labelledby="rates-heading">
         <h2 id="rates-heading" className={heading}>
           Daily rates
         </h2>
-        <p className="text-[13px] text-neutral-700">Only you see these.</p>
         {users.loading || rates.loading ? (
           <p className="text-neutral-700">Loading…</p>
         ) : staff.length === 0 ? (
@@ -143,16 +141,13 @@ function PayrollOn() {
           <RateList people={staff} rateOf={rateOf} onEdit={editRate} />
         )}
         {former.length > 0 && !users.loading && !rates.loading && (
-          <details>
-            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
-              Former staff ({former.length})
-            </summary>
+          <OpenMore title={`Former staff · ${former.length}`}>
             <RateList people={former} rateOf={rateOf} onEdit={editRate} />
-          </details>
+          </OpenMore>
         )}
       </section>
 
-      <section className={card} aria-labelledby="advances-heading">
+      <section className={flat} aria-labelledby="advances-heading">
         <div className="flex items-center gap-[10px]">
           <h2 id="advances-heading" className={`${heading} flex-1`}>
             Cash advances (vale)
@@ -160,68 +155,66 @@ function PayrollOn() {
           <Button
             variant="secondary"
             size="md"
+            aria-label="Add advance"
             disabled={staff.length === 0}
             onClick={() => {
               setDone(null);
               setEditing({ kind: 'advance' });
             }}
           >
-            Add advance
+            Add
           </Button>
         </div>
-        <p className="text-[13px] text-neutral-700">
-          Each advance comes off the next pay runs: all at once, or a set amount each run.
-        </p>
         {advances.loading ? (
           <p className="text-neutral-700">Loading…</p>
         ) : open.length === 0 ? (
           <p className="text-neutral-700">No open advances.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-divider">
+          <ul className="flex flex-col divide-y divide-divider border-y border-divider">
             {open.map((advance) => {
               const name = names.get(advance.userId) ?? 'Former staff';
               return (
-                <li key={advance.id} className="flex items-start gap-[10px] py-[10px]">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">
-                      {name} · {formatPeso(advance.amount)}
-                    </p>
-                    <p className="text-[13px] text-neutral-700">
-                      {dayText(advance.givenOn)} ·{' '}
-                      {advance.perRun === null
-                        ? 'all in the next pay run'
-                        : `${formatPeso(advance.perRun)} each pay run`}
-                    </p>
-                    <p className="text-[13px] break-words text-neutral-700">{advance.note}</p>
-                    {advance.taken > 0 && (
-                      <p className="text-[13px] font-semibold">{formatPeso(advance.left)} left</p>
+                <li key={advance.id} className="py-[10px]">
+                  <div className="flex items-baseline gap-[10px] font-semibold">
+                    <p className="min-w-0 flex-1 break-words">{name}</p>
+                    <p className="flex-none tabular-nums">{formatPeso(advance.amount)}</p>
+                  </div>
+                  <div className="flex items-start gap-[10px]">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] text-neutral-700">
+                        {dayText(advance.givenOn)} ·{' '}
+                        {advance.perRun === null
+                          ? 'all in the next pay run'
+                          : `${formatPeso(advance.perRun)} each pay run`}
+                      </p>
+                      <p className="text-[13px] break-words text-neutral-700">{advance.note}</p>
+                      {advance.taken > 0 && (
+                        <p className="text-[13px] font-semibold">{formatPeso(advance.left)} left</p>
+                      )}
+                    </div>
+                    {/* Once a finalized payslip took some off, it can't be cancelled (the server refuses too). */}
+                    {advance.taken === 0 && (
+                      <Button
+                        variant="quiet"
+                        size="touch"
+                        className="px-0 text-danger-fg"
+                        aria-label={`Cancel ${name}'s advance of ${formatPeso(advance.amount)}`}
+                        onClick={() => {
+                          setDone(null);
+                          setEditing({ kind: 'cancel', advance, name });
+                        }}
+                      >
+                        Cancel
+                      </Button>
                     )}
                   </div>
-                  {/* Once a finalized payslip took some off, it can't be cancelled (the server refuses too). */}
-                  {advance.taken === 0 && (
-                    <Button
-                      variant="quiet"
-                      size="touch"
-                      className="text-danger-fg"
-                      aria-label={`Cancel ${name}'s advance of ${formatPeso(advance.amount)}`}
-                      onClick={() => {
-                        setDone(null);
-                        setEditing({ kind: 'cancel', advance, name });
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  )}
                 </li>
               );
             })}
           </ul>
         )}
         {paidBack.length > 0 && (
-          <details>
-            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
-              Paid back ({paidBack.length})
-            </summary>
+          <OpenMore title={`Paid back · ${paidBack.length}`}>
             <ul className="flex flex-col gap-[8px]">
               {paidBack.map((advance) => (
                 <li key={advance.id} className="text-[13px] text-neutral-700">
@@ -230,13 +223,10 @@ function PayrollOn() {
                 </li>
               ))}
             </ul>
-          </details>
+          </OpenMore>
         )}
         {cancelled.length > 0 && (
-          <details>
-            <summary className="min-h-[44px] cursor-pointer py-[10px] text-[14px] text-neutral-700">
-              Cancelled ({cancelled.length})
-            </summary>
+          <OpenMore title={`Cancelled · ${cancelled.length}`}>
             <ul className="flex flex-col gap-[8px]">
               {cancelled.map((advance) => (
                 <li key={advance.id} className="text-[13px] text-neutral-700">
@@ -245,7 +235,7 @@ function PayrollOn() {
                 </li>
               ))}
             </ul>
-          </details>
+          </OpenMore>
         )}
       </section>
 
@@ -288,18 +278,20 @@ function RateList({
   onEdit: (user: UserRecord, current: number | null) => void;
 }) {
   return (
-    <ul className="flex flex-col divide-y divide-divider">
+    <ul className="flex flex-col divide-y divide-divider border-y border-divider">
       {people.map((user) => {
         const rate = rateOf.get(user.uid) ?? null;
         return (
           <li key={user.uid} className="flex min-h-[56px] items-center gap-[10px] py-[6px]">
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{user.displayName}</p>
-              <p className="text-[13px] text-neutral-700">{ROLE_LABELS[user.role]}</p>
+              <p className="font-semibold break-words">{user.displayName}</p>
+              <p className="text-[13px] text-neutral-700">
+                {ROLE_LABELS[user.role]} ·{' '}
+                <span className={rate === null ? 'font-bold text-warn-fg' : 'font-bold text-text'}>
+                  {rate === null ? 'No rate yet' : `${formatPeso(rate)} a day`}
+                </span>
+              </p>
             </div>
-            <p className={rate === null ? 'text-[14px] text-warn-fg' : 'font-heading text-[17px]'}>
-              {rate === null ? 'No rate yet' : `${formatPeso(rate)} a day`}
-            </p>
             <Button
               variant="secondary"
               size="md"
@@ -387,7 +379,7 @@ function RateForm({
           onChange={(event) => setAmount(event.target.value)}
         />
         <p className="text-[13px] text-neutral-700">
-          A half day is half of this. Pay runs already finished keep the rate they used.
+          A half day is half of this. Finished pay runs keep their rate.
         </p>
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
@@ -443,11 +435,11 @@ function AdvanceForm({
       return;
     }
     if (deduct === 'split' && (each === null || each <= 0 || each > value)) {
-      setError('Enter how much comes off each pay run: more than ₱0, at most the advance.');
+      setError('Enter an amount up to the advance.');
       return;
     }
     if (!givenOn || givenOn > today) {
-      setError('Choose the day it was given: today or earlier.');
+      setError('Choose today or an earlier day.');
       return;
     }
     if (!note.trim()) {
@@ -601,8 +593,7 @@ function CancelForm({
         Cancel {name}'s advance of {formatPeso(advance.amount)}?
       </SheetTitle>
       <p className="text-[14px] text-neutral-700">
-        Given {dayText(advance.givenOn)}: {advance.note}. It stays in the list as cancelled, and the
-        audit log keeps the reason.
+        Given {dayText(advance.givenOn)}: {advance.note}
       </p>
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="cancel-reason" className="text-[13px]">

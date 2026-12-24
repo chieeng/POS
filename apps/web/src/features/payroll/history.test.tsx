@@ -139,7 +139,7 @@ describe('pay history (PAY-09)', () => {
   it('shows each period with the year’s totals', async () => {
     show();
     // 800.10 + 800.10 - 200.20 = 1,400.00; paid 800.10; still to pay 800.10 (never the minus).
-    const totals = await screen.findByRole('region', { name: 'Total 2026' });
+    const totals = await screen.findByRole('region', { name: 'Net pay 2026' });
     expect(within(totals).getByText('₱1,400.00')).toBeInTheDocument();
     expect(within(totals).getByText('₱2,500.00')).toBeInTheDocument();
     expect(within(totals).getByText('−₱100.00')).toBeInTheDocument();
@@ -173,7 +173,8 @@ describe('pay history (PAY-09)', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/payslips/s3', '/payslips/s1']);
-    expect(within(slips).getByText(`Paid ${in26('Nov 16')} · GCash · GC-1`)).toBeInTheDocument();
+    expect(slips).toHaveTextContent(`Paid ${in26('Nov 16')} · GCash · GC-1`);
+    expect(within(slips).getByText('GC-1')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Download CSV' }));
     const [name, text] = db.download.mock.calls[0] as [string, string];
