@@ -113,6 +113,16 @@ select is(pg_temp.report(private.manila_today(), private.manila_today()) -> 'tot
   '{"count": 2, "sales": 244.00, "discounts": 15.00, "refunds": 85.00, "net": 159.00}'::jsonb,
   'today: 2 sales, ₱244; both refunds were made today, ₱159 net');
 
+-- ---- A renamed product ------------------------------------------------------------------------------
+update public.products set name = 'Zesty chips' where id = '00000000-0000-4000-8000-0000000000a1';
+select pg_temp.sale(5, 'sales', 0, 'a1', 1, 45, 30, 0, 0, 'cash');
+select is(
+  (select jsonb_agg(i - 'productId') from jsonb_array_elements(pg_temp.report(private.manila_today() - 1, private.manila_today()) -> 'items') i),
+  '[{"name": "Zesty chips", "unit": "pack", "qty": 6, "amount": 255.00, "cost": 180.00}, {"name": "Rice", "unit": "kg", "qty": 1.25, "amount": 123.75, "cost": 87.50}]'::jsonb,
+  'a renamed product is one row under its name now, its sales before and after the new name together');
+select is((select string_agg(name, ', ' order by name) from public.sale_items where product_id = '00000000-0000-4000-8000-0000000000a1' and sale_id in (pg_temp.sid(1), pg_temp.sid(5))),
+  'Chips, Zesty chips', 'the slips keep the name they were sold under');
+
 -- ---- Stock value (REP-05) ---------------------------------------------------------------------------
 select tests.as('owner');
 select is(public.owner_stock_value(),
