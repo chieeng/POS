@@ -270,7 +270,7 @@ export function RequestDetails({
             {signedQty(qty)} {product?.unit}
           </b>
         </InfoRow>
-        <InfoRow label="Stock">now {product ? formatQty(product.stockQty) : '—'} in stock</InfoRow>
+        <InfoRow label="In stock">{product ? formatQty(product.stockQty) : '—'} now</InfoRow>
       </>
     );
   }
