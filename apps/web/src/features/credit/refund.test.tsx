@@ -179,6 +179,13 @@ describe('giving utang money back', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('says what the store owes, not room above the limit', async () => {
+    signIn('sales');
+    page();
+    expect(await screen.findByText('The store owes them')).toBeInTheDocument();
+    expect(screen.queryByText(/limit/)).toBeNull();
+  });
+
   it('while a request waits, nobody asks again', async () => {
     pending = { amount: 150.5, method: 'gcash', mine: false };
     signIn('sales');

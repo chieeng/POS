@@ -12,8 +12,7 @@ import {
   AGING_LABELS,
   describeCreditError,
   fetchCustomer,
-  overBy,
-  roomLeft,
+  limitWords,
   type Customer,
   type LedgerEntry,
   type RefundPending,
@@ -100,7 +99,11 @@ function Detail({ id }: { id: string }) {
     );
 
   const contact = [customer?.phone, customer?.address].filter(Boolean).join(' · ');
-  const over = customer ? overBy(customer, 0) : 0;
+  const limit = customer
+    ? customer.active
+      ? limitWords(customer)
+      : 'Switched off for new utang'
+    : null;
   return (
     <main className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle backTo="/customers" backLabel="Back to customers">
@@ -138,14 +141,8 @@ function Detail({ id }: { id: string }) {
             <span className="font-heading text-[36px] leading-none tabular-nums">
               {formatPeso(Math.abs(customer.balance))}
             </span>
-            <LimitBar customer={customer} />
-            <span className="text-[13px] text-neutral-700">
-              {!customer.active
-                ? 'Switched off for new utang'
-                : over > 0
-                  ? `${formatPeso(over)} over the ${formatPeso(customer.creditLimit)} limit`
-                  : `${formatPeso(roomLeft(customer))} left of the ${formatPeso(customer.creditLimit)} limit`}
-            </span>
+            {customer.balance >= 0 && <LimitBar customer={customer} />}
+            {limit && <span className="text-[13px] text-neutral-700">{limit}</span>}
             {customer.balance > 0 && (
               <dl
                 aria-label="How old it is"

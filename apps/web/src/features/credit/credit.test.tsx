@@ -23,7 +23,15 @@ import { useSession } from '@/stores/session';
 import { rpcAnswer, sessionOf } from '@/test/rpc';
 import { CustomerPage } from './CustomerPage';
 import { CustomersPage } from './CustomersPage';
-import { agingCsv, fullPayment, overBy, roomLeft, toCustomer, utangAllowed } from './data';
+import {
+  agingCsv,
+  fullPayment,
+  limitWords,
+  overBy,
+  roomLeft,
+  toCustomer,
+  utangAllowed,
+} from './data';
 import { OwedCard } from './OwedCard';
 
 const db = vi.hoisted(() => ({ rpc: vi.fn(), keep: vi.fn() }));
@@ -229,6 +237,12 @@ describe('the sums', () => {
     expect(fullPayment(45.49, 'gcash')).toBe(45.49);
   });
 
+  it('says nothing of the limit while the store owes them', () => {
+    expect(limitWords({ balance: -200, creditLimit: 500 })).toBeNull();
+    expect(limitWords({ balance: 0, creditLimit: 500 })).toBe('₱500.00 left of the ₱500.00 limit');
+    expect(limitWords({ balance: 620, creditLimit: 500 })).toBe('₱120.00 over the ₱500.00 limit');
+  });
+
   it('who may go over: the Owner, or staff with an approval big enough', () => {
     const approved = { ...toCustomer(BEN), approved: 90 };
     expect(utangAllowed(toCustomer(BEN), 20, false)).toBe(true);
@@ -415,6 +429,17 @@ describe('paying by utang', () => {
       });
     },
   );
+
+  it('a customer the store owes: only that, no room above the limit', async () => {
+    people = [{ ...NENA, creditLimit: 500, balance: -200 }];
+    signIn('sales');
+    sheet(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
+    await screen.findByRole('option', { name: 'Aling Nena Cruz' });
+    await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'nena');
+    expect(screen.getByText('The store owes ₱200.00')).toBeInTheDocument();
+    expect(screen.queryByText(/left of the/)).toBeNull();
+  });
 
   it('over the limit: staff ask the Owner, the Owner may go on', async () => {
     signIn('sales');

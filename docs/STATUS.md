@@ -66,7 +66,7 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | ---- | ------------------------------------------------------ | ------------------------------------------------------- |
 | #205 | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                   |
 | #206 | A waiting cash return shows the cash really given back | On the owner's OK, before the release                   |
-| #202 | Payroll part 5: pay history and CSV (switch OFF)       | On the owner's OK, when green and tested                |
+| #255 | Utang wording: what the store owes                     | When green and tested                                   |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
 | #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
 | #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
@@ -112,10 +112,9 @@ Owner home was left out (it needs new data): after the release
 (#210), physical count (#214), sale corrections (#219), utang (#220), payroll part 1 (#194) and
 utang money given back (#243, Ritchie's decisions of Dec 23, SRS CRED-03), payroll part 2, the
 pay run (#195), part 3, finalize and reopen (#197), and part 4, mark paid and payslips (#199), are
-merged. Payroll part 5, pay history and CSV, with the fixes from the payroll review of Dec 19 (#202,
-migration `20261219000900`), is ready; Hand-off merges it with Ritchie's OK. Two small utang wording fixes from the #243 test
-wait for a later PR (the "left of the limit" line while the store owes, and the void sheet's
-"Off what … owes" amount).
+merged, and so is payroll part 5, pay history and CSV, with the fixes from the payroll review of
+Dec 19 (#202, migration `20261219000900`). #255 fixes the utang wording from the #243 test: no "left
+of the limit" while the store owes, and voids and returns say when the store ends up owing.
 
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 
