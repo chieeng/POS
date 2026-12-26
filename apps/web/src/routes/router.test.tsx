@@ -114,7 +114,8 @@ beforeEach(() => {
 
 test('a signed-out visitor is sent to sign-in', async () => {
   const router = renderAt('/owner');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
+  // The Owner's pages load first, on their own.
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), 20_000);
 });
 
 test.each([

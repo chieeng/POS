@@ -41,6 +41,7 @@ vi.mock('@/features/approvals/data', async (importOriginal) => ({
 }));
 vi.mock('./data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data')>()),
+  useStockReceipts: () => ({ data: state.receipts, loading: false, error: false }),
   useStockReceipt: () => ({ data: state.receipts, loading: false, error: false }),
   useStockHistory: () => ({ data: state.history, loading: false, error: false }),
   recordStockIn: vi.fn(),

@@ -9,7 +9,8 @@
  *
  * Kept on purpose: the outbox (sign-out is refused while anything is unsent, and nothing
  * unsent is ever cleared), the receipt counter (clearing it would repeat receipt numbers that
- * day, POS-08), the device tag (SYS-02), and the references already used on this device (they
+ * day, POS-08), the device tag (SYS-02), how often each product is sold here (product ids and counts
+ * only, no names or amounts), and the references already used on this device (they
  * stop a GCash or Maya reference being used twice on the next sale, POS-13).
  */
 
@@ -24,6 +25,9 @@ export const CLOCK_KEY_PREFIX = 'pos.clock.';
 
 /** The sales on hold on this phone (POS-05); written by sales/held.ts. */
 export const HELD_SALES_KEY = 'pos.heldSales';
+
+/** How often each product is sold on this phone; written by sales/often.ts. */
+export const OFTEN_SOLD_KEY = 'pos.oftenSold';
 
 /** The physical count being typed (INV-07); written by stock/count.ts. */
 export const STOCK_COUNT_KEY = 'pos.stockCount';

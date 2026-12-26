@@ -442,6 +442,14 @@ Testing: phone size first, then one quick laptop check per change. The store's p
 - **Staff ask, the Owner does:** the staff buttons read "Ask to change" and "Ask to adjust stock".
 - **The 6-digit code** at sign-in is checked by itself after the sixth digit.
 
+**Fewer taps (the owner's request, Dec 26, 2026).**
+
+- **Sell's bar** has the cart at the left and Pay at the right, so a sale can be paid without opening the cart. When a deal can be used, or a line is more than the stock on record, the button opens the cart instead ("See deal", "Check stock").
+- **After a sale with no change to give**, sent at once, Sell comes back by itself with one line ("No change · ₱45.00 saved") and Slip in it. With change to give, or a sale still on the phone, the whole "Sale complete" page stays until New sale.
+- **Often sold** is a chip beside the categories: up to 12 products sold most on that phone. It shows once the store has 20 active products and 4 of them were sold there. Only product ids and counts are kept, on the phone.
+- **Stock-in** goes to the quantity of the product just added, and offers its last cost from the stock-ins the person may see. Nothing is filled in by itself.
+- **The Owner's pages and the stock pages** download apart from selling. The service worker keeps them on the phone, so they also open offline.
+
 **Standard values.** Where the screens disagree, the app uses these:
 
 | Item | Standard |

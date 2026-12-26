@@ -21,8 +21,16 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyInputMode, qtyWithUnit } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
-import { describeStockError, recordStockIn } from './data';
-import { COST, lineProblem, lineQty, MAX_LINES, OPENING_STOCK, type Line } from './lines';
+import { describeStockError, recordStockIn, useStockReceipts } from './data';
+import {
+  COST,
+  lastUnitCost,
+  lineProblem,
+  lineQty,
+  MAX_LINES,
+  OPENING_STOCK,
+  type Line,
+} from './lines';
 
 /**
  * New stock-in (INV-02, INV-03), the Owner and Special Sales: a delivery from a supplier, or
@@ -34,6 +42,9 @@ export function NewStockInPage() {
   const products = useProducts();
   const suppliers = useSuppliers();
   const categories = useCategories();
+  const receipts = useStockReceipts();
+  // The line just added: its quantity is what is typed next.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const [supplierId, setSupplierId] = useState('');
   const [reference, setReference] = useState('');
@@ -94,6 +105,7 @@ export function NewStockInPage() {
       },
     ]);
     setSearch('');
+    setJustAdded(product.id);
   };
 
   const update = (index: number, change: Partial<Line>) => {
@@ -106,6 +118,8 @@ export function NewStockInPage() {
     const cost = Number(line.cost);
     return qty !== null && Number.isFinite(cost) ? sum + qty * cost : sum;
   }, 0);
+
+  const lastCost = (productId: string) => lastUnitCost(receipts.data, productId);
 
   const save = async () => {
     setError(null);
@@ -261,6 +275,8 @@ export function NewStockInPage() {
                 <Input
                   aria-label={`Quantity of ${line.name}`}
                   placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : undefined}
+                  autoFocus={line.productId === justAdded}
+                  enterKeyHint="next"
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
@@ -277,6 +293,16 @@ export function NewStockInPage() {
                   className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
+              {line.cost === '' && lastCost(line.productId) !== null && (
+                <button
+                  type="button"
+                  aria-label={`Use the last cost of ${line.name}, ${formatPeso(lastCost(line.productId) ?? 0)}`}
+                  onClick={() => update(index, { cost: String(lastCost(line.productId)) })}
+                  className="col-start-2 min-h-[44px] rounded-[10px] bg-neutral-200 px-[10px] text-[14px] font-semibold"
+                >
+                  Last cost {formatPeso(lastCost(line.productId) ?? 0)}
+                </button>
+              )}
               <span className="col-span-2 text-right text-[14px] font-semibold empty:max-md:hidden md:col-span-1">
                 {lineQty(line) !== null && COST.test(line.cost)
                   ? formatPeso((lineQty(line) ?? 0) * Number(line.cost))
