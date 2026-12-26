@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -1015,18 +1017,12 @@ function ReopenForm({
       <p className={grey}>
         It becomes a draft again. Vale it took off counts as not paid back until you finalize it.
       </p>
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="reopen-reason" className="text-[13px]">
-          Reason
-        </Label>
-        <Input
-          id="reopen-reason"
-          size="touch"
-          value={reason}
-          maxLength={200}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </div>
+      <ReasonField
+        id="reopen-reason"
+        options={USUAL.reopenPayRun}
+        value={reason}
+        onChange={setReason}
+      />
       {missing && <Alert variant="danger">Give a reason.</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
       <SheetActions>
@@ -1130,18 +1126,12 @@ function PaidForm({
       <p className="text-[15px] font-semibold">Net pay {netText(slip.net)}</p>
       {undo ? (
         <>
-          <div className="flex flex-col gap-[6px]">
-            <Label htmlFor="unpaid-reason" className="text-[13px]">
-              Reason
-            </Label>
-            <Input
-              id="unpaid-reason"
-              size="touch"
-              value={reason}
-              maxLength={200}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </div>
+          <ReasonField
+            id="unpaid-reason"
+            options={USUAL.undoPaid}
+            value={reason}
+            onChange={setReason}
+          />
         </>
       ) : (
         <>

@@ -1,6 +1,6 @@
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -119,6 +119,18 @@ export function NewStockInPage() {
     return qty !== null && Number.isFinite(cost) ? sum + qty * cost : sum;
   }, 0);
 
+  // "Stock-in" on a low product opens the page with that product on it.
+  const [params] = useSearchParams();
+  const wanted = params.get('product');
+  const [seeded, setSeeded] = useState(false);
+  const first = seeded
+    ? undefined
+    : products.data.find((each) => each.id === wanted && each.active);
+  if (first) {
+    setSeeded(true);
+    addLine(first);
+  }
+
   const lastCost = (productId: string) => lastUnitCost(receipts.data, productId);
 
   const save = async () => {
@@ -177,6 +189,7 @@ export function NewStockInPage() {
             />
             <Input
               type="search"
+              id="stock-search"
               aria-label="Find a product by name or SKU"
               placeholder="Add a product"
               value={search}
@@ -277,6 +290,10 @@ export function NewStockInPage() {
                   placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : undefined}
                   autoFocus={line.productId === justAdded}
                   enterKeyHint="next"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter')
+                      document.getElementById(`cost-${line.productId}`)?.focus();
+                  }}
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
@@ -286,7 +303,12 @@ export function NewStockInPage() {
               <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
                 Unit cost ₱
                 <Input
+                  id={`cost-${line.productId}`}
                   aria-label={`Unit cost of ${line.name}`}
+                  enterKeyHint="next"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') document.getElementById('stock-search')?.focus();
+                  }}
                   inputMode="decimal"
                   value={line.cost}
                   onChange={(event) => update(index, { cost: event.target.value })}

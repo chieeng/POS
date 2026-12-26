@@ -1,7 +1,7 @@
 import { ChevronDown, Download } from 'lucide-react';
 import { minutesText } from '@/lib/duration';
 import { Fragment, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
@@ -50,7 +50,7 @@ import {
   type PersonDay,
   type Totals,
 } from './report';
-import { ReloadNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 /** Two views (Round 3): Today and Days. Fixing a day opens from a row's "Fix ›" or "Fix a day". */
 const TABS = [
@@ -78,6 +78,11 @@ const LOOK_BACK = 30;
 export function OwnerAttendance() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get('tab'));
+  const navigate = useNavigate();
+  const location = useLocation();
+  // "Fix" or "Mark" on a row: once saved, back to that row with the result at the top.
+  const fromRow = (location.state as { fromRow?: boolean } | null)?.fromRow === true;
+  const [done, setDone] = useState<string | null>(null);
   const go = (key: string) => {
     const next = new URLSearchParams(params);
     next.set('tab', key);
@@ -85,6 +90,7 @@ export function OwnerAttendance() {
   };
   return (
     <div className="flex min-w-0 flex-col gap-[16px]">
+      {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <div className="flex flex-wrap items-center gap-[10px]">
         <FilterChips label="Attendance views" className="-mx-[16px] px-[16px] xl:mx-0 xl:px-0">
           {TABS.map((each) => (
@@ -110,6 +116,15 @@ export function OwnerAttendance() {
             key={`${params.get('person')}|${params.get('day')}`}
             initialPerson={params.get('person') ?? ''}
             initialDay={params.get('day') ?? ''}
+            initialAction={params.get('mark') === '1' ? 'absent' : 'times'}
+            onSaved={
+              fromRow
+                ? (message) => {
+                    setDone(message);
+                    void navigate(-1);
+                  }
+                : undefined
+            }
           />
         </div>
       ) : (
@@ -300,7 +315,8 @@ function MarkLink({
 }) {
   return (
     <Link
-      to={fixOf(day.person.id, today)}
+      to={`${fixOf(day.person.id, today)}&mark=1`}
+      state={{ fromRow: true }}
       aria-label={`Mark ${day.person.name} absent or rest day`}
       className="inline-flex min-h-[44px] items-center text-[14px] font-bold text-text"
     >
@@ -412,6 +428,7 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
         <Button asChild variant="secondary" size="md" className="flex-none">
           <Link
             to={fixOf(row.userId, row.workDate)}
+            state={{ fromRow: true }}
             aria-label={`Fix ${row.userName}, ${dayName(row.workDate)}`}
           >
             Fix
@@ -987,6 +1004,7 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
                     state === 'no_out' || (state === 'absent' && !row) ? (
                       <Link
                         to={fixOf(who.id, day)}
+                        state={{ fromRow: true }}
                         aria-label={`Fix ${who.name}, ${dayName(day)}`}
                         className={FIX_LINK}
                       >

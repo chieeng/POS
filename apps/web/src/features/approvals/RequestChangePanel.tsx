@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { DoneNotice } from '@/components/page-chrome';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,7 +7,6 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckboxField } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import type { Category, Product } from '@/features/catalog/data';
@@ -251,19 +252,15 @@ export function RequestChangePanel({
             )}
           </div>
         )}
-        <div>
-          <Label htmlFor="request-reason">Reason for the Owner</Label>
-          <Input
-            id="request-reason"
-            value={reason}
-            maxLength={REASON_MAX}
-            autoComplete="off"
-            placeholder="For example: the supplier raised the price"
-            onChange={(event) => setReason(event.target.value)}
-            size="touch"
-            className="bg-bg"
-          />
-        </div>
+        <ReasonField
+          id="request-reason"
+          label="Reason for the Owner"
+          options={USUAL.productChange}
+          value={reason}
+          onChange={setReason}
+          maxLength={REASON_MAX}
+          inputClassName="min-h-[48px] bg-bg"
+        />
       </ProductForm>
     </div>
   );

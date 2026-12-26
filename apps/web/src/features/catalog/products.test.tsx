@@ -285,6 +285,14 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/products/p9'));
   });
 
+  test('Add another keeps the category and the unit of the one just added', async () => {
+    const { user } = renderAt('/products/p2', { added: true });
+    await user.click(await screen.findByRole('link', { name: 'Add another' }));
+    expect(await screen.findByLabelText('Category')).toHaveValue('c2');
+    expect(screen.getByLabelText('Unit')).toHaveValue('pc');
+    expect(screen.getByLabelText('Product name')).toHaveValue('');
+  });
+
   test('inactive categories cannot be chosen', () => {
     renderAt('/products/new');
     const options = screen.getAllByRole('option').map((option) => option.textContent);

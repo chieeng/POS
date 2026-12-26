@@ -568,7 +568,7 @@ describe('fixing a day (ATT-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls('fix_attendance')[0]?.args).toMatchObject({ p_in: null, p_out: '18:00' });
     // Says who and which day (the Nov 27 test: a fix was once saved to the wrong person).
-    expect(await screen.findByText(/^Saved for Test Two, .+. /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Test Two, \w+ \d+: saved\.$/)).toBeInTheDocument();
   });
 
   it('a poor location reading says how far and how precise', async () => {

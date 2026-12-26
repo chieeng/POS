@@ -45,7 +45,7 @@ export function RecentDays({
   /** From the clock's answer; null until the server answered once (then no day is absent). */
   person: ClockState['person'];
   /** Opens the fix request for a day (a day with no time in or no time out, or any day). */
-  onAskFix?: (day: string, anyDay?: boolean) => void;
+  onAskFix?: (day: string, anyDay?: boolean, missing?: 'in' | 'out') => void;
   /** The day whose fix form is open: under that row, or under the list for "another day". */
   asking?: { day: string; anyDay: boolean } | null;
   /** Days ("YYYY-MM-DD") with a fix request still waiting for the Owner. */
@@ -113,7 +113,7 @@ export function RecentDays({
                   ) : onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
                     <button
                       type="button"
-                      onClick={() => onAskFix(day)}
+                      onClick={() => onAskFix(day, false, state === 'no_out' ? 'out' : 'in')}
                       aria-label={`Ask to fix ${dayName(day)}`}
                       className={FIX_LINK}
                     >

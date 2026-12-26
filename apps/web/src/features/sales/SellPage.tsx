@@ -261,17 +261,12 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
   };
   // No photo in the whole list: no column of empty boxes, the names start at the edge.
   const anyPhoto = results.some((product) => product.photoKey);
-  // The bar pays at once, unless the cart holds something staff should see first: a deal the
-  // customer can have, or more than the stock on record.
-  const lookFirst =
-    pricing.offers.length > 0
-      ? 'See deal'
-      : lines.some((line) => {
-            const product = byId.get(line.productId);
-            return product && lineWarning(product, line.qty)?.kind === 'neg';
-          })
-        ? 'Check stock'
-        : null;
+  // The bar pays at once, unless a line is more than the stock on record: staff see that in the
+  // cart first. A deal waits in the cart and is not pushed here (the owner, Dec 26, 2026).
+  const lookFirst = lines.some((line) => {
+    const product = byId.get(line.productId);
+    return product && lineWarning(product, line.qty)?.kind === 'neg';
+  });
   const startPayment = () => {
     setCartOpen(false);
     setPaying(true);
@@ -478,7 +473,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
               className="min-h-[44px] flex-none border-transparent bg-bg px-[14px] text-[15px] text-text hover:bg-neutral-200"
               onClick={() => setCartOpen(true)}
             >
-              {lookFirst}
+              Check stock
             </Button>
           ) : (
             <Button

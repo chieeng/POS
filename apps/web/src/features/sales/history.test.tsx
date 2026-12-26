@@ -270,6 +270,23 @@ describe('Sales history (the Owner)', () => {
     await user.selectOptions(screen.getByLabelText('Salesperson'), 'u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_salesperson: 'u5' });
   });
+
+  it('Back from a sale returns to the day and the person that were picked', async () => {
+    signInAs('owner');
+    const before = daysBefore(today, 1);
+    const page = {
+      sales: [sale(1, before, 50)],
+      days: [{ day: before, count: 1, total: 50 }],
+      hasMore: false,
+    };
+    server.history = [page, page];
+    server.detailError = 'not_found';
+    const user = renderAt(`/sales?day=${before}&by=u5`);
+    await user.click(await screen.findByRole('link', { name: /Test Two/ }));
+    await user.click(await screen.findByRole('link', { name: 'Back to sales history' }));
+    expect(await screen.findByLabelText('Salesperson')).toHaveValue('u5');
+    expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: before, p_salesperson: 'u5' });
+  });
 });
 
 describe('one sale', () => {

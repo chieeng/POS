@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -66,6 +68,7 @@ export function ApprovalsPage() {
 
   const [decision, setDecision] = useState<Decision>(null);
   const [note, setNote] = useState('');
+  const [noting, setNoting] = useState(false);
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +82,7 @@ export function ApprovalsPage() {
 
   const open = (request: ApprovalRequest, approve: boolean) => {
     setNote('');
+    setNoting(false);
     setReference('');
     setError(null);
     setNotice(null);
@@ -283,19 +287,32 @@ export function ApprovalsPage() {
                           ? `${approvedThing(decision.request.type)} as requested.`
                           : `${keptThing(decision.request.type)} as it is.`}
             </DialogDescription>
-            <div>
-              <Label htmlFor="owner-note" className="text-[13px]">
-                Note to {nameOf(decision.request.requestedBy)} (optional)
-              </Label>
-              <Input
+            {!decision.approve ? (
+              <ReasonField
                 id="owner-note"
+                label={`Note to ${nameOf(decision.request.requestedBy)} (optional)`}
+                options={USUAL.rejected}
                 value={note}
-                maxLength={200}
-                autoComplete="off"
-                onChange={(event) => setNote(event.target.value)}
-                className="min-h-[48px] bg-bg text-[15px]"
+                onChange={setNote}
               />
-            </div>
+            ) : (
+              noting && (
+                <div>
+                  <Label htmlFor="owner-note" className="text-[13px]">
+                    Note to {nameOf(decision.request.requestedBy)} (optional)
+                  </Label>
+                  <Input
+                    id="owner-note"
+                    value={note}
+                    maxLength={200}
+                    autoComplete="off"
+                    autoFocus
+                    onChange={(event) => setNote(event.target.value)}
+                    className="min-h-[48px] bg-bg text-[15px]"
+                  />
+                </div>
+              )
+            )}
             {needsReference && (
               <div>
                 <Label htmlFor="refund-reference" className="text-[13px]">
@@ -310,6 +327,16 @@ export function ApprovalsPage() {
                   className="min-h-[48px] bg-bg text-[15px]"
                 />
               </div>
+            )}
+            {decision.approve && !noting && (
+              <Button
+                variant="quiet"
+                size="touch"
+                className="-my-[6px] self-start px-0"
+                onClick={() => setNoting(true)}
+              >
+                Add a note
+              </Button>
             )}
             {error && <Alert variant="danger">{error}</Alert>}
             <DialogActions>

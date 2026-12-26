@@ -233,11 +233,16 @@ function MovementRow({
             <span className="whitespace-nowrap"> · cost {formatPeso(movement.unitCost)}</span>
           )}
         </span>
-        {movement.reason && (
-          <span className="text-[13px] text-neutral-700 [overflow-wrap:anywhere]">
-            {movement.reason}
-          </span>
-        )}
+        {/* A plain "Damage" is already said above. */}
+        {movement.reason &&
+          !(
+            movement.adjustmentType &&
+            movement.reason === ADJUSTMENT_LABELS[movement.adjustmentType]
+          ) && (
+            <span className="text-[13px] text-neutral-700 [overflow-wrap:anywhere]">
+              {movement.reason}
+            </span>
+          )}
       </span>
       <span className="flex flex-col items-end gap-[2px] text-right">
         {damaged ? (

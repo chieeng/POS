@@ -557,7 +557,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     expect(rows[0]).not.toHaveTextContent('Location not read');
     expect(
       within(rows[1]!).getByRole('link', { name: 'Mark Test Two absent or rest day' }),
-    ).toHaveAttribute('href', `/attendance?tab=fix&person=two&day=${TODAY}`);
+    ).toHaveAttribute('href', `/attendance?tab=fix&person=two&day=${TODAY}&mark=1`);
     const counts = screen.getByRole('region', { name: 'Today’s counts' });
     expect(counts).toHaveTextContent(/1\s*of 2 in/);
     expect(counts).toHaveTextContent('1 late');
@@ -585,6 +585,19 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     await user.click(await screen.findByRole('link', { name: 'Fix Test Two, Sat, Nov 21' }));
     await vi.waitFor(() => expect(screen.getByLabelText('Person')).toHaveValue('two'));
     expect(screen.getByLabelText('Day')).toHaveValue('2026-11-21');
+  });
+
+  it('Mark opens on Absent, with its usual reasons one tap away', async () => {
+    const user = showOwner();
+    await user.click(
+      (await screen.findAllByRole('link', { name: 'Mark Test Two absent or rest day' }))[0]!,
+    );
+    expect(await screen.findByRole('radio', { name: 'Absent' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Sick' }));
+    expect(screen.getByLabelText('Reason')).toHaveValue('Sick');
+    // Tapped again, it is taken back.
+    await user.click(screen.getByRole('button', { name: 'Sick' }));
+    expect(screen.getByLabelText('Reason')).toHaveValue('');
   });
 
   it('a board row opens that person’s history', async () => {

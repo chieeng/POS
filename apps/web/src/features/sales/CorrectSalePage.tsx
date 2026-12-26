@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
 import { Trash2 } from 'lucide-react';
 import { Whole } from '@/components/ui/whole';
@@ -583,18 +585,13 @@ function SendForm({
           cash.
         </p>
       )}
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="correct-reason" className="text-[13px]">
-          What was wrong
-        </Label>
-        <Input
-          id="correct-reason"
-          value={reason}
-          maxLength={200}
-          autoComplete="off"
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </div>
+      <ReasonField
+        id="correct-reason"
+        label="What was wrong"
+        options={USUAL.correction}
+        value={reason}
+        onChange={setReason}
+      />
       {isOwner && plan.ewalletBack > 0 && (
         <div className="flex flex-col gap-[6px]">
           <Label htmlFor="correct-refund" className="text-[13px]">

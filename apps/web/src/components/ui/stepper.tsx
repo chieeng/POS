@@ -80,6 +80,7 @@ export function Stepper({
         <input
           role="spinbutton"
           inputMode="numeric"
+          enterKeyHint="next"
           aria-label={label}
           aria-valuenow={value}
           aria-valuemin={min}

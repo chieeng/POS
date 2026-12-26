@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
 import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
@@ -307,19 +309,14 @@ export function CorrectionPanel({
             <p className="text-[12.5px] text-neutral-700">Type 0 to take a product off.</p>
           </>
         )}
-        <div>
-          <Label htmlFor="correct-reason">Reason{isOwner ? ' (optional)' : ''}</Label>
-          <Input
-            id="correct-reason"
-            value={reason}
-            maxLength={200}
-            autoComplete="off"
-            placeholder="For example: typed the wrong cost"
-            onChange={(event) => setReason(event.target.value)}
-            size="touch"
-            className="bg-bg"
-          />
-        </div>
+        <ReasonField
+          id="correct-reason"
+          label={`Reason${isOwner ? ' (optional)' : ''}`}
+          options={USUAL.stockInCorrection}
+          value={reason}
+          onChange={setReason}
+          inputClassName="min-h-[48px] bg-bg"
+        />
         {error && <Alert variant="danger">{error}</Alert>}
         <SheetActions>
           <Button

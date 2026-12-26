@@ -1,11 +1,11 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
 import { CircleCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ReferenceField } from '@/features/sales/PaymentSheet';
@@ -144,21 +144,15 @@ export function RefundSheet({
               />
             )}
             {!isOwner && (
-              <div className="flex flex-col gap-[6px]">
-                <Label htmlFor="refund-reason" className="text-[13px]">
-                  Reason
-                </Label>
-                <Input
-                  id="refund-reason"
-                  value={reason}
-                  maxLength={200}
-                  autoComplete="off"
-                  onChange={(event) => {
-                    setReason(event.target.value);
-                    setError(null);
-                  }}
-                />
-              </div>
+              <ReasonField
+                id="refund-reason"
+                options={USUAL.utangRefund}
+                value={reason}
+                onChange={(next) => {
+                  setReason(next);
+                  setError(null);
+                }}
+              />
             )}
             {error && <Alert variant="danger">{error}</Alert>}
             <SheetActions>

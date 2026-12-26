@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { ChoiceChips } from '@/components/ui/choice-chips';
+import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,7 +7,6 @@ import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { formatPeso } from '@/lib/money';
-import { cn } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import {
   describeDrawerError,
@@ -73,7 +73,6 @@ function CashMoveForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [expected, setExpected] = useState<number | null>(null);
-  const reasonLabel = useId();
 
   useEffect(() => {
     if (!isOwner) return;
@@ -146,38 +145,16 @@ function CashMoveForm({
           size="md"
           value={amount}
           placeholder="0.00"
+          autoFocus
           onChange={(event) => setAmount(event.target.value)}
         />
       </div>
-      <div className="flex flex-col gap-[8px]">
-        <span id={reasonLabel} className="text-[13px] font-semibold">
-          Reason
-        </span>
-        <div role="radiogroup" aria-labelledby={reasonLabel} className="flex flex-wrap gap-[8px]">
-          {REASONS[type].map((option) => (
-            <label
-              key={option}
-              className={cn(
-                'flex h-11 cursor-pointer items-center rounded-[10px] px-[16px] text-[14.5px]',
-                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
-                reason === option
-                  ? 'bg-text font-semibold text-bg'
-                  : 'bg-neutral-200 hover:bg-neutral-300',
-              )}
-            >
-              <input
-                type="radio"
-                name={reasonLabel}
-                value={option}
-                checked={reason === option}
-                onChange={() => setReason(option)}
-                className="sr-only"
-              />
-              {REASON_LABELS[option]}
-            </label>
-          ))}
-        </div>
-      </div>
+      <ChoiceChips
+        label="Reason"
+        options={REASONS[type].map((value) => ({ value, label: REASON_LABELS[value] }))}
+        value={reason}
+        onChange={setReason}
+      />
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="drawer-note" className="text-[13px]">
           {reason === 'other' ? 'Note · required for Other' : 'Note (optional)'}

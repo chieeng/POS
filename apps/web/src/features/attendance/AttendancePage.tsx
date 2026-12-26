@@ -68,7 +68,12 @@ export function AttendancePage() {
   const isOwner = user?.role === 'owner';
   const state = useClockState(user?.uid, isOwner);
   // "Fix ›" on a day, or "Fix another day ›", opens the request form for that day.
-  const [ask, setAsk] = useState<{ day: string; n: number; anyDay: boolean } | null>(null);
+  const [ask, setAsk] = useState<{
+    day: string;
+    n: number;
+    anyDay: boolean;
+    missing: 'in' | 'out';
+  } | null>(null);
   // The days they already asked to fix and the Owner hasn't answered (their own requests only:
   // Row Level Security). The menu keeps the same live feed open, so this adds no Realtime load.
   const requests = useApprovalRequests(1);
@@ -103,8 +108,8 @@ export function AttendancePage() {
               person={state.person}
               onAskFix={
                 state.canClock
-                  ? (day, anyDay = false) =>
-                      setAsk((before) => ({ day, anyDay, n: (before?.n ?? 0) + 1 }))
+                  ? (day, anyDay = false, missing = 'in') =>
+                      setAsk((before) => ({ day, anyDay, missing, n: (before?.n ?? 0) + 1 }))
                   : undefined
               }
               asking={ask}
@@ -115,6 +120,7 @@ export function AttendancePage() {
                   <FixRequestForm
                     key={ask.n}
                     initialDay={ask.day}
+                    missing={ask.missing}
                     initiallyOpen
                     trigger={false}
                     onCancel={() => setAsk(null)}

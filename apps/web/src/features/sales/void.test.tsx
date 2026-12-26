@@ -156,7 +156,9 @@ describe('voiding a sale (POS-10)', () => {
     expect(sheet.getByText('Say why the sale should be voided.')).toBeInTheDocument();
     expect(calls('request_sale_void')).toEqual([]);
 
-    await user.type(sheet.getByLabelText('Reason'), 'Wrong item');
+    // One tap; the box shows what will be saved.
+    await user.click(sheet.getByRole('button', { name: 'Wrong item' }));
+    expect(sheet.getByLabelText('Reason')).toHaveValue('Wrong item');
     await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
     expect(calls('request_sale_void')[0]?.args).toMatchObject({
       p_sale_id: 's1',

@@ -653,6 +653,15 @@ describe('package deals (POS-03)', () => {
     active: true,
   };
 
+  // The owner, Dec 26, 2026: a deal is not offered right away; it waits in the cart.
+  test('a deal that fits never takes the place of Pay in the bar', () => {
+    state.deals = [DEAL];
+    act(() => useCart.getState().add('u1', CHIPS, 3));
+    renderSell();
+    expect(payButton('Pay ₱135.00')).toBeInTheDocument();
+    expect(screen.queryByText('See deal')).toBeNull();
+  });
+
   test('the cart offers a deal at a full set; staff apply it; it goes to the server and slip', async () => {
     state.deals = [DEAL];
     act(() => useCart.getState().add('u1', CHIPS, 1));

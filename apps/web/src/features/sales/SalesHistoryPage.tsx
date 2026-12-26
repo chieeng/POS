@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
@@ -73,9 +73,23 @@ export function SalesHistoryPage() {
   const user = useSession((s) => s.user);
   const isOwner = user?.role === 'owner';
   const today = manilaDay(new Date());
-  const [range, setRange] = useState<RangeKey>('today');
-  const [ownerDay, setOwnerDay] = useState(today);
-  const [salesperson, setSalesperson] = useState<string | null>(null);
+  // In the address (?days=, or ?day=&by= for the Owner), so Back from a sale keeps them.
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const pick = (name: string, value: string | null) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  const range = RANGES.find((each) => each.key === params.get('days'))?.key ?? 'today';
+  const askedDay = params.get('day') ?? '';
+  const ownerDay = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay <= today ? askedDay : today;
+  const salesperson = params.get('by');
 
   const { from, to } = isOwner ? { from: ownerDay, to: ownerDay } : rangeFor(range, today);
   const history = useSalesHistory(from, to, isOwner ? salesperson : null);
@@ -117,9 +131,9 @@ export function SalesHistoryPage() {
         <OwnerFilters
           day={ownerDay}
           today={today}
-          onDay={setOwnerDay}
+          onDay={(day) => pick('day', day === today ? null : day)}
           salesperson={salesperson}
-          onSalesperson={setSalesperson}
+          onSalesperson={(uid) => pick('by', uid)}
         />
       )}
 
@@ -137,7 +151,9 @@ export function SalesHistoryPage() {
             <select
               aria-label="Days"
               value={range}
-              onChange={(event) => setRange(event.target.value as RangeKey)}
+              onChange={(event) =>
+                pick('days', event.target.value === 'today' ? null : event.target.value)
+              }
               className={`${PICKER} justify-self-start`}
             >
               {RANGES.map((each) => (
@@ -215,7 +231,11 @@ export function SalesHistoryPage() {
               <ul className="flex flex-col">
                 {sales.map((sale) => (
                   <li key={sale.id}>
-                    <Link to={`/sales/${sale.id}`} className={`${ROW} text-text hover:bg-text/4`}>
+                    <Link
+                      to={`/sales/${sale.id}`}
+                      state={{ listSearch: location.search }}
+                      className={`${ROW} text-text hover:bg-text/4`}
+                    >
                       <SaleText
                         title={`${time(sale.madeAt)} · ${itemsText(sale.items)}`}
                         who={isOwner ? sale.salesperson : null}

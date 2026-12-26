@@ -1,7 +1,8 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { selectClass } from '@/features/catalog/helpers';
 import { formatPeso } from '@/lib/money';
@@ -161,19 +162,14 @@ export function UtangPart({
           <p className="m-0 text-[14px] font-semibold">
             {formatPeso(over)} over the limit. Only the Owner can allow it.
           </p>
-          <div className="flex flex-col gap-[6px]">
-            <Label htmlFor="over-reason" className="text-[13px]">
-              Why should they allow it?
-            </Label>
-            <Input
-              id="over-reason"
-              value={reason}
-              maxLength={200}
-              autoComplete="off"
-              className="bg-surface"
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </div>
+          <ReasonField
+            id="over-reason"
+            label="Why should they allow it?"
+            options={USUAL.overLimit}
+            value={reason}
+            onChange={setReason}
+            inputClassName="bg-surface"
+          />
           <Button size="md" needsInternet disabled={busy} onClick={() => void ask()}>
             {busy ? 'Sending…' : `Ask the Owner for ${formatPeso(amount)}`}
           </Button>

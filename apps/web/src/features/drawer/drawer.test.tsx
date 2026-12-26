@@ -134,6 +134,17 @@ describe('opening the drawer (SHIFT-01)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Today’s drawer is open.');
   });
 
+  it('Enter goes to the next bill, and never opens a drawer half counted', async () => {
+    const user = renderPage();
+    await user.type(
+      await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }),
+      '2{Enter}',
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Number of ₱500' })).toHaveFocus();
+    await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱1' }), '3{Enter}');
+    expect(called('open_drawer')).toHaveLength(0);
+  });
+
   it('is blind: nothing about the last count shows before the count, the Owner included', async () => {
     signInAs('owner');
     server.lastCount = {
