@@ -11,7 +11,19 @@ import { supabase } from '@/lib/supabase';
 export type NeedsALook =
   | { kind: 'roleChange'; at: string; name: string; before: string; after: string; by: string }
   | { kind: 'newDevice'; at: string; name: string; deviceTag: string }
-  | { kind: 'manyRequests'; at: string; name: string; day: string; count: number };
+  | { kind: 'manyRequests'; at: string; name: string; day: string; count: number }
+  | {
+      kind: 'salePrice';
+      at: string;
+      name: string;
+      userId: string;
+      day: string;
+      count: number;
+      /** The sale, when there is only one that day. */
+      saleId: string | null;
+      /** How far the prices were below the store's, in pesos. */
+      less: number;
+    };
 
 type Json = Record<string, unknown>;
 
@@ -30,6 +42,18 @@ export function toNeedsALook(row: Json): NeedsALook {
   }
   if (row.kind === 'newDevice') {
     return { kind: 'newDevice', at, name, deviceTag: String(row.deviceTag ?? '') };
+  }
+  if (row.kind === 'salePrice') {
+    return {
+      kind: 'salePrice',
+      at,
+      name,
+      userId: String(row.userId ?? ''),
+      day: String(row.day ?? ''),
+      count: Number(row.count),
+      saleId: typeof row.saleId === 'string' ? row.saleId : null,
+      less: Number(row.less ?? 0),
+    };
   }
   return { kind: 'manyRequests', at, name, day: String(row.day ?? ''), count: Number(row.count) };
 }
@@ -75,5 +99,7 @@ export function needsALookText(item: NeedsALook): string {
       return `${item.name} signed in on a new device (${item.deviceTag}).`;
     case 'manyRequests':
       return `${item.name} asked for ${item.count} voids or returns on ${dayText(item.day)}.`;
+    case 'salePrice':
+      return `${item.name}: ${item.count} offline ${item.count === 1 ? 'sale' : 'sales'}, changed price`;
   }
 }

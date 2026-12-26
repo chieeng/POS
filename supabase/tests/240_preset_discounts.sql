@@ -217,22 +217,28 @@ select is(
   'none of them was saved'
 );
 
--- The device took ₱5 off but the preset now says ₱4.50: kept, flagged.
+-- The device took ₱5 off but the preset now says ₱4.50: refused online (the owner, Dec 26,
+-- 2026); made offline, kept and flagged.
 select is(
   pg_temp.sale(14, 'a1', 1, 45, pg_temp.disc('Suki 10%'), 5, 40, 40),
+  'discount_changed',
+  'online, a discount that does not match the preset is refused'
+);
+select is(
+  pg_temp.sale(14, 'a1', 1, 45, pg_temp.disc('Suki 10%'), 5, 40, 40, '{"offline": true}'),
   'ok',
-  'a discount that does not match the preset is kept'
+  'offline, a discount that does not match the preset is kept'
 );
 select is(pg_temp.row(14), '45.00 | 5.00 | 0.00 | 40.00 | - | discount_changed | 5.00 | Suki 10% | 40.00', 'and flagged discount_changed');
 
 -- Candy costs ₱5: "₱5 off" is not offered on it (it would be free).
 select is(
-  pg_temp.sale(15, 'a3', 2, 5, pg_temp.disc('₱5 off chips'), 10, 0, 0),
+  pg_temp.sale(15, 'a3', 2, 5, pg_temp.disc('₱5 off chips'), 10, 0, 0, '{"offline": true}'),
   'invalid_input',
   'a discount equal to the whole line is not a sale'
 );
 select is(
-  pg_temp.sale(16, 'a3', 2, 5, pg_temp.disc('₱5 off chips'), 4, 6, 6),
+  pg_temp.sale(16, 'a3', 2, 5, pg_temp.disc('₱5 off chips'), 4, 6, 6, '{"offline": true}'),
   'ok',
   'an offline-changed amount on a product the preset no longer suits is kept'
 );
@@ -255,7 +261,7 @@ select is(pg_temp.row(17), '45.00 | 4.50 | 0.50 | 41.00 | - | discount_changed |
 
 -- A product on the "products" preset only: rice is not on "₱5 off chips".
 select is(
-  pg_temp.sale(18, 'a2', 1, 99, pg_temp.disc('₱5 off chips'), 5, 94, 94),
+  pg_temp.sale(18, 'a2', 1, 99, pg_temp.disc('₱5 off chips'), 5, 94, 94, '{"offline": true}'),
   'ok',
   'a preset used on a product it does not cover is kept'
 );
@@ -289,7 +295,7 @@ select is(
 -- ---- The drawer report counts them -----------------------------------------------------------
 select is(tests.run('sales', $$select public.open_drawer('{"1": 1000}', null, 'A1B2')$$), 'ok 1', 'a drawer opens');
 select is(
-  pg_temp.sale(20, 'a1', 3, 45, pg_temp.disc('Grains ₱10/kg'), 30, 105, 105),
+  pg_temp.sale(20, 'a1', 3, 45, pg_temp.disc('Grains ₱10/kg'), 30, 105, 105, '{"offline": true}'),
   'ok',
   'one more sale, with a flagged discount, joins it'
 );

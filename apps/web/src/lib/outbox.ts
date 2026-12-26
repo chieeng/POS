@@ -99,6 +99,10 @@ const FINAL = new Set([
   'cash_short',
   'receipt_taken',
   'duplicate_reference',
+  // Only with internet (POS-14): from the outbox a sale goes as offline and is never refused so.
+  'price_changed',
+  'discount_changed',
+  'deal_changed',
   // Clock-ins and clock-outs
   'tap_too_old',
   'already_clocked_in',

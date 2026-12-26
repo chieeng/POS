@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom';
 import { RowArrow } from '@/components/ui/row-arrow';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { NEEDS_ROW } from '@/features/home/needsRow';
+import { formatPeso } from '@/lib/money';
 import { needsALookText, useNeedsALook, whenText, type NeedsALook } from './data';
+
+/** POS-14: the sale itself, or that person's sales of the day. */
+const salesLink = (item: Extract<NeedsALook, { kind: 'salePrice' }>) =>
+  item.saleId ? `/sales/${item.saleId}` : `/sales?day=${item.day}&by=${item.userId}`;
 
 /** New devices of one person are one line, newest first. */
 function grouped(items: NeedsALook[]): { item: NeedsALook; times: number }[] {
@@ -20,8 +25,8 @@ function grouped(items: NeedsALook[]): { item: NeedsALook; times: number }[] {
 
 /**
  * SEC-14 (the owner's decision of Nov 29, 2026): on the Owner's home, what needs a look from
- * the last 7 days: a role change, an Owner's new device, or 3 or more void or return requests
- * by one person in a day. One row, "N security alerts ›", opens the list (the owner, Dec 6,
+ * the last 7 days: a role change, an Owner's new device, 3 or more void or return requests by
+ * one person in a day, or offline sales at another price than the store's (POS-14). One row, "N security alerts ›", opens the list (the owner, Dec 6,
  * 2026). Shows nothing when there is nothing, while loading, or offline.
  */
 export function NeedsALookCard() {
@@ -56,19 +61,37 @@ export function NeedsALookCard() {
                   key={`${item.kind}-${item.name}-${item.at}`}
                   className="flex flex-col gap-[2px] border-b border-divider py-[10px] text-[14.5px]"
                 >
-                  <span>
-                    {times > 1 ? (
-                      <>
-                        <b>{item.name}</b> signed in on {times} new devices
-                      </>
-                    ) : (
-                      needsALookText(item)
-                    )}
-                  </span>
-                  <span className="text-[12.5px] text-neutral-700">
-                    {times > 1 && 'Last: '}
-                    {whenText(item.at)}
-                  </span>
+                  {item.kind === 'salePrice' ? (
+                    <Link
+                      to={salesLink(item)}
+                      className="flex min-h-[44px] items-center gap-[10px] text-text no-underline"
+                    >
+                      <span className="flex flex-1 flex-col gap-[2px]">
+                        <span>{needsALookText(item)}</span>
+                        <span className="text-[12.5px] text-neutral-700">
+                          {item.less > 0 && `${formatPeso(item.less)} less · `}
+                          {whenText(item.at)}
+                        </span>
+                      </span>
+                      <RowArrow />
+                    </Link>
+                  ) : (
+                    <>
+                      <span>
+                        {times > 1 ? (
+                          <>
+                            <b>{item.name}</b> signed in on {times} new devices
+                          </>
+                        ) : (
+                          needsALookText(item)
+                        )}
+                      </span>
+                      <span className="text-[12.5px] text-neutral-700">
+                        {times > 1 && 'Last: '}
+                        {whenText(item.at)}
+                      </span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

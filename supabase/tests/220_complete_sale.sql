@@ -155,13 +155,13 @@ select is(
 select is(pg_temp.row(2), '123.75 | 0.25 | 124.00 | 76.00 | - |  | waiting', 'is charged ₱124.00: rounding +₱0.25, change ₱76.00');
 select is(pg_temp.stock('a2'), 8.75::numeric, 'and 8.75 kg of rice are left');
 select is(
-  pg_temp.sale('sales', 3, jsonb_build_array(pg_temp.l('a2', 0.5, 247)), pg_temp.cash(124), 124),
+  pg_temp.sale('sales', 3, jsonb_build_array(pg_temp.l('a2', 0.5, 247)), pg_temp.cash(124), 124, '{"offline": true}'),
   'ok',
-  '₱123.50 in cash'
+  '₱123.50 in cash (offline, with a made-up price)'
 );
 select is(pg_temp.row(3), '123.50 | 0.50 | 124.00 | 0.00 | - | price_changed | waiting', 'exactly ₱0.50 rounds up to ₱124.00 (the made-up price is flagged)');
 select is(
-  pg_temp.sale('sales', 4, jsonb_build_array(pg_temp.l('a2', 0.49, 252)), pg_temp.cash(123), 123),
+  pg_temp.sale('sales', 4, jsonb_build_array(pg_temp.l('a2', 0.49, 252)), pg_temp.cash(123), 123, '{"offline": true}'),
   'ok',
   '₱123.48 in cash'
 );
@@ -198,6 +198,19 @@ select is(
   'a device with rounding off charges the exact ₱123.75'
 );
 select is(pg_temp.row(7), '123.75 | 0.00 | 123.75 | 0.00 | - | settings_changed | waiting', 'kept exact, flagged because the store rounds now');
+
+-- ---- Refused online: a price that is not the store's (the owner, Dec 26, 2026) -----------------
+select is(
+  pg_temp.sale('sales', 8, jsonb_build_array(pg_temp.l('a1', 1, p_price)), pg_temp.cash(50), p_price),
+  'price_changed',
+  'online, ₱' || p_price || ' for the ₱45.00 chips is refused'
+)
+from unnest(array[1, 44.99, 45.01]) as p_price;
+select is(
+  (select count(*) from public.sales where id = pg_temp.sid(8)),
+  0::bigint,
+  'and not saved'
+);
 
 -- ---- Refused: what the device sent does not add up -------------------------------------------
 select is(
@@ -298,7 +311,7 @@ select is(
   'is not believed: the sale takes the server''s time, flagged'
 );
 select is(
-  pg_temp.sale('sales', 13, jsonb_build_array(pg_temp.l('a1', 1, 112)), pg_temp.cash(112), 112, '{"vat_rate": 12}'),
+  pg_temp.sale('sales', 13, jsonb_build_array(pg_temp.l('a1', 1, 112)), pg_temp.cash(112), 112, '{"vat_rate": 12, "offline": true}'),
   'ok',
   'a sale made with VAT on at 12%'
 );

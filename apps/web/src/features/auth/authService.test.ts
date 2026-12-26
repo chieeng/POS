@@ -10,7 +10,9 @@ const mock = vi.hoisted(() => ({
   authCallback: null as AuthCallback | null,
   statusCallback: null as StatusCallback | null,
   changeHandler: null as ((payload: { new: Record<string, unknown> }) => void) | null,
-  profile: {} as Record<string, unknown>,
+  profile: {} as Record<string, unknown> | null,
+  /** What session_unused answers. */
+  unused: false,
   getUserError: null as { status: number; message: string } | null,
   getUserCalls: 0,
   profileReads: 0,
@@ -59,7 +61,9 @@ vi.mock('@/lib/supabase', () => {
           return Promise.resolve();
         },
       },
-      rpc: vi.fn(() => Promise.resolve({ error: null })),
+      rpc: vi.fn((fn: string) =>
+        Promise.resolve({ data: fn === 'session_unused' ? mock.unused : null, error: null }),
+      ),
       auth: {
         onAuthStateChange: (callback: AuthCallback) => {
           mock.authCallback = callback;
@@ -164,6 +168,20 @@ describe('live sign-out (SEC-04, SEC-13)', () => {
     });
     expect(useSession.getState().status).toBe('signedOut');
     expect(useSession.getState().notice).toBe('no-access');
+  });
+
+  test.each([
+    [true, 'unused'],
+    [false, 'no-access'],
+  ])('no profile row, unused %s: signed out, saying why (SEC-13)', async (unused, notice) => {
+    mock.profile = null;
+    mock.unused = unused;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ACCESS_CHECK_MS);
+    });
+    expect(useSession.getState().status).toBe('signedOut');
+    expect(useSession.getState().notice).toBe(notice);
+    mock.unused = false;
   });
 
   test('a session ended by "sign out everywhere" is signed out by the check', async () => {
