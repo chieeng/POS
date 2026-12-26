@@ -12,7 +12,6 @@ import {
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
-import { InfoList, InfoRow } from '@/components/ui/info-list';
 import { Button } from '@/components/ui/button';
 import { OpenMore } from '@/components/ui/open-more';
 import { SplitBar } from '@/components/ui/split-bar';
@@ -212,16 +211,18 @@ function Report({
           }
         />
         {record.status !== 'open' && (
-          <InfoList className="border-t border-divider pt-[12px]">
-            <InfoRow label="Expected">
-              <b>{expected === null ? pending : formatPeso(expected)}</b>
-            </InfoRow>
+          <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[6px] border-t border-divider pt-[12px] text-[14.5px] tabular-nums">
             {record.countedCash !== null && (
-              <InfoRow label="Counted">
-                <b>{formatPeso(record.countedCash)}</b>
-              </InfoRow>
+              <>
+                <dt className="text-neutral-700">Counted</dt>
+                <dd className="m-0 text-right font-semibold">{formatPeso(record.countedCash)}</dd>
+              </>
             )}
-          </InfoList>
+            <dt className="text-neutral-700">Expected</dt>
+            <dd className="m-0 text-right font-semibold">
+              {expected === null ? pending : formatPeso(expected)}
+            </dd>
+          </dl>
         )}
       </section>
 
@@ -289,7 +290,7 @@ function Report({
           needsInternet
           variant="secondary"
           size="md"
-          className="self-start"
+          className="min-h-[52px] w-full"
           onClick={onReopen}
         >
           <RotateCcw size={16} strokeWidth={ICON_STROKE} aria-hidden />
@@ -758,8 +759,7 @@ function ReopenDialog({
       <DialogContent>
         <DialogTitle>Reopen the drawer for {shortDay(day)}?</DialogTitle>
         <DialogDescription>
-          Its count is set aside (it stays on this report and in the audit log), and it has to be
-          counted and closed again.
+          You will count and close it again. The old count stays in the audit log.
         </DialogDescription>
         <div className="flex flex-col gap-[6px]">
           <Label htmlFor="reopen-reason" className="text-[13px]">

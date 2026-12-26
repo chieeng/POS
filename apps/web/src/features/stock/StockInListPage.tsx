@@ -1,3 +1,4 @@
+import { CatalogTabs } from '@/features/catalog/CatalogTabs';
 import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -31,14 +32,16 @@ export function StockInListPage() {
 
   return (
     <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <PageTitle backTo="/products" backLabel="Back to products">
-        Stock-in
-      </PageTitle>
-      <div className="flex flex-wrap items-center gap-[12px]">
+      <PageTitle>Products</PageTitle>
+      <CatalogTabs />
+      <div className="flex items-center gap-[10px]">
+        <span className="flex-1 text-[14px] text-neutral-700">
+          {receipts.data.length} {receipts.data.length === 1 ? 'stock-in' : 'stock-ins'}
+        </span>
         <Button needsInternet asChild className="min-h-[46px] px-[18px]">
-          <Link to="new">
-            <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-            New stock-in
+          <Link to="new" aria-label="New stock-in">
+            <Plus size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            Add
           </Link>
         </Button>
       </div>
@@ -61,16 +64,18 @@ export function StockInListPage() {
               >
                 <span className="min-w-0 flex-1 leading-[1.3]">
                   <span className="block text-[15px] font-semibold [overflow-wrap:anywhere]">
-                    {receipt.reference ?? 'No reference'}
-                    {receipt.supplierId &&
-                      ` · ${supplierName.get(receipt.supplierId) ?? 'Supplier'}`}
+                    {receipt.supplierId
+                      ? (supplierName.get(receipt.supplierId) ?? 'Supplier')
+                      : (receipt.reference ?? 'No supplier')}
                   </span>
                   <span className="block text-[12.5px] text-neutral-700">
-                    {formatWhen(receipt.createdAt)} · {receipt.receivedByName}
+                    {formatWhen(receipt.createdAt)}
+                    {receipt.supplierId && receipt.reference && ` · ${receipt.reference}`} ·{' '}
+                    {receipt.receivedByName}
                     {receipt.correctedByName &&
                       receipt.correctedByName !== receipt.receivedByName &&
                       ` · corrected by ${receipt.correctedByName}`}{' '}
-                    · {receipt.lines.length} {receipt.lines.length === 1 ? 'line' : 'lines'}
+                    · {receipt.lines.length} {receipt.lines.length === 1 ? 'item' : 'items'}
                   </span>
                 </span>
                 {receipt.isDeletion && <Tag variant="muted">Deleted</Tag>}

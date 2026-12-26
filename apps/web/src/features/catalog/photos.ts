@@ -157,7 +157,7 @@ export function describePhotoError(error: unknown): string {
   if (message === 'photo_too_large') return 'Photo too large. Use one under 20 MB.';
   if (message === 'photo_unreadable') return 'Can’t read this photo. Try JPEG or PNG.';
   if (message === 'photo_missing') return 'The photo didn’t upload. Try again.';
-  if (code === '42501') return 'Only the Owner can. Request a change.';
+  if (code === '42501') return 'Only the Owner can. Ask to change it.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
     return 'No internet. Connect and try again.';
   }

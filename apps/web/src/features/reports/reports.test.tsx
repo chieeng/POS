@@ -8,7 +8,7 @@ import { download } from '@/features/catalog/export';
 import { itemsCsv, periodsCsv, summaryCsv } from './csv';
 import { groupDays, rangeDays, toReport, weekStart } from './data';
 import { ReportsPage } from './ReportsPage';
-import { TopItemsCard } from './TopItemsCard';
+import { SalesTodayCard, TopItemsCard } from './TopItemsCard';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc } }));
@@ -280,15 +280,23 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
   });
 
   it('lists today’s top items on the Owner home when the switch is on', async () => {
-    render(withBranch({ reports: true }, <TopItemsCard />));
+    render(
+      withBranch(
+        { reports: true },
+        <>
+          <SalesTodayCard />
+          <TopItemsCard />
+        </>,
+      ),
+    );
     const card = within(await screen.findByRole('region', { name: 'Top items today' }));
     expect(card.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Chips5 pack₱210.00',
       'Rice1.25 kg₱123.75',
     ]);
     // Today's sales and how many, the same figures as the Reports page.
-    const sales = screen.getByRole('region', { name: 'Sales today' });
-    expect(sales).toHaveTextContent(/Sales today · \d+₱334\.00/);
+    const sales = await screen.findByRole('link', { name: 'Sales today ₱334.00, open reports' });
+    expect(sales).toHaveTextContent(/Sales today · \d+ sales?₱334\.00/);
   });
 });
 

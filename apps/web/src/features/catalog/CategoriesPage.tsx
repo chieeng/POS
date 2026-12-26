@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tag } from '@/components/ui/tag';
+import { EditRow, ListHead } from './ListParts';
 import { useSession } from '@/stores/session';
 import {
   createCategory,
@@ -40,6 +40,7 @@ export function CategoriesPage() {
 
   const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -61,6 +62,7 @@ export function CategoriesPage() {
     try {
       await createCategory(trimmed);
       setName('');
+      setAddOpen(false);
       setNotice(`Added “${trimmed}”.`);
     } catch (caught) {
       setAddError(describeCatalogError(caught, 'category'));
@@ -104,36 +106,17 @@ export function CategoriesPage() {
 
   return (
     <div className="flex flex-col gap-[14px]">
-      <form
-        onSubmit={(event) => void add(event)}
-        noValidate
-        className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[16px] py-[16px] md:px-[22px]"
-      >
-        <Label htmlFor="new-category" className="text-[13px]">
-          New category
-        </Label>
-        <div className="flex flex-wrap gap-[10px]">
-          <Input
-            id="new-category"
-            value={name}
-            maxLength={NAME_MAX}
-            autoComplete="off"
-            placeholder="For example Snacks"
-            onChange={(event) => setName(event.target.value)}
-            className="min-h-[48px] min-w-0 flex-1 bg-bg text-[15px]"
-            aria-invalid={!!addError || undefined}
-            aria-describedby={addError ? 'new-category-error' : undefined}
-          />
-          <Button needsInternet type="submit" className="min-h-[46px] px-[20px]" disabled={adding}>
-            {adding ? 'Adding…' : 'Add category'}
-          </Button>
-        </div>
-        {addError && (
-          <p id="new-category-error" className="text-[13px] text-danger-fg">
-            {addError}
-          </p>
-        )}
-      </form>
+      <ListHead
+        count={rows.filter((row) => row.active).length}
+        one="category"
+        many="categories"
+        onAdd={() => {
+          setAddError(null);
+          setNotice(null);
+          setName('');
+          setAddOpen(true);
+        }}
+      />
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {!isOwner && (
@@ -153,46 +136,54 @@ export function CategoriesPage() {
       ) : (
         <ul className="border-t border-divider">
           {rows.map((category) => (
-            <li
+            <EditRow
               key={category.id}
-              className="flex min-h-[56px] flex-wrap items-center gap-[10px] border-b border-divider py-[8px]"
-            >
-              <span
-                className={
-                  category.active
-                    ? 'min-w-0 flex-1 text-[15px]'
-                    : 'min-w-0 flex-1 text-[15px] opacity-55'
-                }
-              >
-                {category.name}
-              </span>
-              {!category.active && <Tag variant="muted">Inactive</Tag>}
-              {isOwner && (
-                <span className="flex gap-[6px]">
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[40px] px-[14px] text-[13.5px]"
-                    onClick={() => open({ kind: 'rename', category })}
-                    aria-label={`Rename ${category.name}`}
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[40px] px-[14px] text-[13.5px]"
-                    onClick={() => open({ kind: 'active', category })}
-                    aria-label={`${category.active ? 'Deactivate' : 'Reactivate'} ${category.name}`}
-                  >
-                    {category.active ? 'Deactivate' : 'Reactivate'}
-                  </Button>
-                </span>
-              )}
-            </li>
+              label={`Edit ${category.name}`}
+              name={category.name}
+              active={category.active}
+              onEdit={isOwner ? () => open({ kind: 'rename', category }) : undefined}
+            />
           ))}
         </ul>
       )}
+
+      <Dialog open={addOpen} onOpenChange={(next) => !next && !adding && setAddOpen(false)}>
+        <DialogContent aria-describedby={undefined}>
+          <form
+            onSubmit={(event) => void add(event)}
+            noValidate
+            className="flex flex-col gap-[14px]"
+          >
+            <DialogTitle>New category</DialogTitle>
+            <div>
+              <Label htmlFor="new-category" className="text-[13px]">
+                Name
+              </Label>
+              <Input
+                id="new-category"
+                value={name}
+                maxLength={NAME_MAX}
+                autoComplete="off"
+                placeholder="For example Snacks"
+                onChange={(event) => setName(event.target.value)}
+                className="min-h-[48px] bg-surface text-[15px]"
+                aria-invalid={!!addError || undefined}
+              />
+            </div>
+            {addError && <Alert variant="danger">{addError}</Alert>}
+            <DialogActions>
+              <DialogClose asChild>
+                <Button type="button" variant="secondary" disabled={adding}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button needsInternet type="submit" disabled={adding}>
+                {adding ? 'Adding…' : 'Add category'}
+              </Button>
+            </DialogActions>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={pending !== null} onOpenChange={(next) => !next && !busy && setPending(null)}>
         {pending && (
@@ -206,8 +197,8 @@ export function CategoriesPage() {
                 noValidate
                 className="flex flex-col gap-[14px]"
               >
-                <DialogTitle>Rename category</DialogTitle>
-                <DialogDescription>Its products keep it, under the new name.</DialogDescription>
+                <DialogTitle>Edit category</DialogTitle>
+                <DialogDescription className="sr-only">Its products keep it.</DialogDescription>
                 <div>
                   <Label htmlFor="rename-category" className="text-[13px]">
                     Name
@@ -239,9 +230,21 @@ export function CategoriesPage() {
                     className="min-h-[46px] px-[22px]"
                     disabled={busy}
                   >
-                    {busy ? 'Saving…' : 'Rename'}
+                    {busy ? 'Saving…' : 'Save'}
                   </Button>
                 </DialogActions>
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="touch"
+                  className={pending.category.active ? 'text-danger-fg' : undefined}
+                  disabled={busy}
+                  onClick={() => open({ kind: 'active', category: pending.category })}
+                >
+                  {pending.category.active
+                    ? 'Deactivate this category'
+                    : 'Reactivate this category'}
+                </Button>
               </form>
             ) : (
               <>
@@ -250,7 +253,7 @@ export function CategoriesPage() {
                 </DialogTitle>
                 <DialogDescription>
                   {pending.category.active
-                    ? 'Products that use it keep it. New products can’t.'
+                    ? 'Move its products to another category first.'
                     : 'It can be chosen for products again.'}
                 </DialogDescription>
                 {dialogError && <Alert variant="danger">{dialogError}</Alert>}

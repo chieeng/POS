@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
@@ -201,19 +202,21 @@ function NewRunForm({
         </div>
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Working it out…' : 'Create draft'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Working it out…' : 'Create draft'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }
@@ -419,7 +422,7 @@ function PayRunView({ runId }: { runId: string }) {
           <div className="grid grid-cols-2 gap-x-[8px]">
             <Button
               size="md"
-              disabled={busy || slips.data.length === 0}
+              disabled={busy || slips.data.length === 0 || blocked}
               needsInternet
               onClick={() => openSheet('finalize')}
             >
@@ -468,10 +471,32 @@ function PayRunView({ runId }: { runId: string }) {
           <h2 id="warnings-heading" className={heading}>
             Before you finalize
           </h2>
-          <ul className="flex flex-col gap-[6px] text-[14px] text-warn-fg">
-            {warnings.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
+          <ul className="-mb-[8px] flex flex-col divide-y divide-divider text-[14px] text-warn-fg">
+            {warnings.map((text) => {
+              const to = text.includes('Approvals')
+                ? '/approvals'
+                : text.includes('Attendance')
+                  ? '/attendance'
+                  : text.startsWith('No daily rate')
+                    ? '/payroll'
+                    : null;
+              return (
+                <li key={text}>
+                  {to ? (
+                    <Link
+                      to={to}
+                      className="flex min-h-[48px] items-center gap-[10px] text-warn-fg no-underline"
+                    >
+                      <span className="flex-1">{text}</span>
+                      <b>Fix</b>
+                      <RowArrow />
+                    </Link>
+                  ) : (
+                    <span className="flex min-h-[48px] items-center">{text}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -515,25 +540,27 @@ function PayRunView({ runId }: { runId: string }) {
               <SheetTitle>Delete this draft?</SheetTitle>
               <p className={grey}>Attendance, rates and cash advances stay as they are.</p>
               {error && <Alert variant="danger">{error}</Alert>}
-              <Button
-                variant="danger"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                needsInternet
-                onClick={() => void remove()}
-              >
-                {busy ? 'Deleting…' : 'Delete draft'}
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                onClick={() => setSheet(null)}
-              >
-                Keep it
-              </Button>
+              <SheetActions>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => setSheet(null)}
+                >
+                  Keep it
+                </Button>
+                <Button
+                  variant="danger"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  needsInternet
+                  onClick={() => void remove()}
+                >
+                  {busy ? 'Deleting…' : 'Delete draft'}
+                </Button>
+              </SheetActions>
             </div>
           )}
           {sheet === 'finalize' && (
@@ -556,28 +583,30 @@ function PayRunView({ runId }: { runId: string }) {
                 </ul>
               )}
               {error && <Alert variant="danger">{error}</Alert>}
-              <Button
-                size="lg"
-                className="w-full"
-                disabled={busy || blocked}
-                needsInternet
-                onClick={() => void finalize()}
-              >
-                {busy
-                  ? 'Finalizing…'
-                  : negative.length > 0
-                    ? 'Finalize, net below zero'
-                    : 'Finalize'}
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                onClick={() => setSheet(null)}
-              >
-                Cancel
-              </Button>
+              <SheetActions>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => setSheet(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={busy || blocked}
+                  needsInternet
+                  onClick={() => void finalize()}
+                >
+                  {busy
+                    ? 'Finalizing…'
+                    : negative.length > 0
+                      ? 'Finalize, net below zero'
+                      : 'Finalize'}
+                </Button>
+              </SheetActions>
             </div>
           )}
           {sheet === 'reopen' && (
@@ -601,25 +630,27 @@ function PayRunView({ runId }: { runId: string }) {
                 {formatPeso(removing.line.amount)} on {removing.slip.userName}’s payslip.
               </p>
               {error && <Alert variant="danger">{error}</Alert>}
-              <Button
-                variant="danger"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                needsInternet
-                onClick={() => void removeLine(removing.slip, removing.line)}
-              >
-                {busy ? 'Taking it off…' : 'Take it off'}
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                onClick={() => setRemoving(null)}
-              >
-                Keep it
-              </Button>
+              <SheetActions>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => setRemoving(null)}
+                >
+                  Keep it
+                </Button>
+                <Button
+                  variant="danger"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  needsInternet
+                  onClick={() => void removeLine(removing.slip, removing.line)}
+                >
+                  {busy ? 'Taking it off…' : 'Take it off'}
+                </Button>
+              </SheetActions>
             </div>
           )}
         </SheetContent>
@@ -934,19 +965,21 @@ function LineForm({
         />
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Saving…' : kind === 'addition' ? 'Add to pay' : 'Deduct from pay'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Saving…' : kind === 'addition' ? 'Add to pay' : 'Deduct from pay'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }
@@ -996,19 +1029,21 @@ function ReopenForm({
       </div>
       {missing && <Alert variant="danger">Give a reason.</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Reopening…' : 'Reopen'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Reopening…' : 'Reopen'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }
@@ -1148,19 +1183,21 @@ function PaidForm({
         </>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Saving…' : undo ? 'Undo paid' : 'Mark paid'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Saving…' : undo ? 'Undo paid' : 'Mark paid'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

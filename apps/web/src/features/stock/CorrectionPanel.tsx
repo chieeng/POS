@@ -1,10 +1,10 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -214,11 +214,7 @@ export function CorrectionPanel({
           Saved as a new, linked stock-in. Stock and cost follow it.
           {!isOwner && ' Nothing changes until the Owner approves.'}
         </p>
-        <CheckboxField
-          label="Delete this stock-in (every quantity on it comes back out of stock)"
-          checked={deleting}
-          onCheckedChange={(checked) => setDeleting(checked === true)}
-        />
+        {deleting && <Alert variant="warn">Every quantity on it comes back out of stock</Alert>}
         {!deleting && (
           <>
             <div className="grid gap-[12px] sm:grid-cols-2">
@@ -308,7 +304,7 @@ export function CorrectionPanel({
                 );
               })}
             </ol>
-            <p className="text-[12.5px] text-neutral-700">0 takes a product off.</p>
+            <p className="text-[12.5px] text-neutral-700">Type 0 to take a product off.</p>
           </>
         )}
         <div>
@@ -325,16 +321,7 @@ export function CorrectionPanel({
           />
         </div>
         {error && <Alert variant="danger">{error}</Alert>}
-        <div className="flex flex-wrap gap-[10px]">
-          <Button needsInternet type="submit" size="md" disabled={busy}>
-            {busy
-              ? 'Saving…'
-              : isOwner
-                ? deleting
-                  ? 'Delete stock-in'
-                  : 'Save correction'
-                : 'Send request'}
-          </Button>
+        <SheetActions>
           <Button
             type="button"
             variant="secondary"
@@ -344,7 +331,26 @@ export function CorrectionPanel({
           >
             Cancel
           </Button>
-        </div>
+          <Button needsInternet type="submit" size="md" disabled={busy}>
+            {busy
+              ? 'Saving…'
+              : isOwner
+                ? deleting
+                  ? 'Delete stock-in'
+                  : 'Save correction'
+                : 'Send request'}
+          </Button>
+        </SheetActions>
+        <Button
+          type="button"
+          variant="quiet"
+          size="touch"
+          className={deleting ? undefined : 'text-danger-fg'}
+          disabled={busy}
+          onClick={() => setDeleting(!deleting)}
+        >
+          {deleting ? 'Keep it, correct it instead' : 'Delete this stock-in instead'}
+        </Button>
       </form>
     </Card>
   );

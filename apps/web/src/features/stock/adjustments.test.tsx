@@ -188,8 +188,8 @@ describe('Adjust stock (INV-04)', () => {
   test('Special Sales gets the same sheet, titled for a request', async () => {
     signInAs('special_sales');
     const user = panel(false);
-    await user.click(screen.getByRole('button', { name: 'Request an adjustment' }));
-    expect(screen.getByRole('dialog', { name: 'Request an adjustment' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
+    expect(screen.getByRole('dialog', { name: 'Ask to adjust stock' })).toBeInTheDocument();
     expect(screen.getByText(/Nothing changes until the Owner approves/)).toBeInTheDocument();
   });
 
@@ -205,7 +205,7 @@ describe('Adjust stock (INV-04)', () => {
         </MemoryRouter>,
       );
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      await user.click(screen.getByRole('button', { name: 'Request an adjustment' }));
+      await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
       await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
       await user.selectOptions(screen.getByLabelText('Why'), 'found');
       await user.type(screen.getByLabelText('Quantity (pack)'), '1');
@@ -326,7 +326,7 @@ describe('Adjust stock (INV-04)', () => {
   test('Special Sales sends a request instead', async () => {
     signInAs('special_sales');
     const user = panel(false);
-    await user.click(screen.getByRole('button', { name: 'Request an adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
     await user.selectOptions(screen.getByLabelText('Why'), 'expiry');
     await user.type(screen.getByLabelText('Quantity (pack)'), '2');
     await user.type(screen.getByLabelText('Reason'), 'Expired 20 Oct');
@@ -392,7 +392,7 @@ describe('Correct a stock-in (INV-04)', () => {
   test('the Owner deletes a stock-in', async () => {
     const { user } = renderReceipt();
     await user.click(screen.getByRole('button', { name: 'Correct this stock-in' }));
-    await user.click(screen.getByLabelText(/Delete this stock-in/));
+    await user.click(screen.getByRole('button', { name: 'Delete this stock-in instead' }));
     await user.click(screen.getByRole('button', { name: 'Delete stock-in' }));
     expect(correctStockIn).toHaveBeenCalledWith('r1', expect.objectContaining({ delete: true }));
   });

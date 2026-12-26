@@ -1,20 +1,20 @@
-import { UserPlus, UserX } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { UserX } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Avatar } from '@/components/Avatar';
 import { RowArrow } from '@/components/ui/row-arrow';
-import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Tag } from '@/components/ui/tag';
 import { ROLE_LABELS, type Role } from '@/features/auth/roles';
+import { ListHead } from '@/features/catalog/ListParts';
 import { PageHeader } from '@/features/settings/PageHeader';
-import { cn, ICON_STROKE } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { describeLastSeen, latestSeen, sortUsers, useDevices, useUsers } from './data';
 import { ReloadNotice } from '@/components/page-chrome';
 
 const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
   owner: 'accent',
-  special_sales: 'accent-2',
+  special_sales: 'neutral',
   sales: 'neutral',
 };
 
@@ -40,28 +40,27 @@ export function UsersPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const users = useUsers(branchId);
   const devices = useDevices(branchId);
+  const navigate = useNavigate();
   const sorted = sortUsers(users.data);
   const activeCount = sorted.filter((user) => user.active).length;
 
   return (
     <div className="flex flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
-      <PageHeader
-        title={users.loading ? 'Users' : `Users · ${sorted.length}`}
-        backTo="/settings"
-        backLabel="Back to settings"
-      >
+      <PageHeader title="Users" backTo="/settings" backLabel="Back to settings">
         {!users.loading && (
           <span className="hidden h-[42px] items-center rounded-full border border-divider px-[14px] text-[14px] sm:flex">
             Active · {activeCount}
           </span>
         )}
-        <Button needsInternet asChild className="min-h-[44px]">
-          <Link to="new">
-            <UserPlus size={16} strokeWidth={ICON_STROKE} aria-hidden />
-            Add user
-          </Link>
-        </Button>
       </PageHeader>
+      {!users.loading && (
+        <ListHead
+          count={sorted.length}
+          one="user"
+          many="users"
+          onAdd={() => void navigate('new')}
+        />
+      )}
 
       {users.error && <ReloadNotice>Couldn&apos;t load users</ReloadNotice>}
 

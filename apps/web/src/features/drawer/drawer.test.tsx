@@ -162,14 +162,15 @@ describe('opening the drawer (SHIFT-01)', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱100' }), '3');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('₱200.00 less than the last count');
+    await user.click(await screen.findByRole('button', { name: 'About the difference' }));
     expect(
-      screen.getByText(/yesterday’s closing count \(₱2,000.00, Maricel, 8:14 PM\)\. Count again/),
+      screen.getByText(/yesterday’s closing count \(₱2,000.00, Maricel, 8:14 PM\)\./),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(screen.getByText('Say why the count differs.')).toBeInTheDocument();
     expect(called('open_drawer')).toHaveLength(1);
 
-    await user.type(screen.getByLabelText(/Reason/), 'Ice delivery before opening');
+    await user.type(screen.getByLabelText('Why is it different?'), 'Ice delivery before opening');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(called('open_drawer')[1]?.args).toMatchObject({
       p_counts: { '1000': 1, '500': 1, '100': 3 },
@@ -210,6 +211,7 @@ describe('opening the drawer (SHIFT-01)', () => {
     const user = renderPage();
     await user.type(await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }), '1');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
+    await user.click(await screen.findByRole('button', { name: 'About the difference' }));
     expect(
       await screen.findByText(
         /the count taken before the drawer was reopened \(₱1,140.00, Test Special 5, Oct 31 7:33 PM\)/,
@@ -228,6 +230,7 @@ describe('opening the drawer (SHIFT-01)', () => {
     const user = renderPage();
     await user.type(await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }), '1');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
+    await user.click(await screen.findByRole('button', { name: 'About the difference' }));
     expect(
       await screen.findByText(
         /Oct 31’s count \(₱1,648.00, counted later, today 7:05 AM, by Test Special 5\)/,

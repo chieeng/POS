@@ -142,7 +142,8 @@ the colors, ramps, type, spacing, radii and shadows as CSS variables, which are 
 Tailwind theme (`bg-accent-200`, `text-neutral-700`, `font-heading`, `shadow-lg`). Dark mode
 follows the device; set `data-theme="light"` or `"dark"` on `<html>` to force one. In this
 project `accent` is the terracotta brand color, not shadcn's hover tint, so check that class
-when adding shadcn components. Fonts (Caprasimo, Figtree) load from Google Fonts.
+when adding shadcn components. The font, Figtree, is
+bundled with the app, with one extra file for its ₱ sign (`src/assets/fonts`).
 
 ## First-time setup of a real project (manual)
 

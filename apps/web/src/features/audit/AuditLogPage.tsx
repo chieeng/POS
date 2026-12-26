@@ -42,6 +42,23 @@ function byDay(entries: AuditRecord[]) {
   return days;
 }
 
+/** Sign-ins of one person in a row are one line. */
+function foldSignIns<T extends { action: string; actorId: string | null }>(entries: T[]) {
+  const out: { entry: T; times: number }[] = [];
+  for (const entry of entries) {
+    const last = out.at(-1);
+    if (
+      last &&
+      entry.action === 'auth.signIn' &&
+      last.entry.action === entry.action &&
+      last.entry.actorId === entry.actorId
+    ) {
+      last.times += 1;
+    } else out.push({ entry, times: 1 });
+  }
+  return out;
+}
+
 /**
  * Settings > Audit log (design 15f, SYS-03). Read-only; the rules allow the Owner only. Rows are
  * one line of columns only from xl up: below that, beside the side menus, the columns would
@@ -125,7 +142,7 @@ export function AuditLogPage() {
           <section key={day} aria-label={day}>
             <h2 className="border-b border-divider pb-[6px] text-[14px]">{day}</h2>
             <ul className="m-0 flex list-none flex-col p-0">
-              {entries.map((entry) => {
+              {foldSignIns(entries).map(({ entry, times }) => {
                 const line = describeAudit(entry, nameOf(entry.targetId));
                 const Icon = line.icon;
                 const device = entry.deviceTag && (
@@ -149,8 +166,9 @@ export function AuditLogPage() {
                       />
                     </span>
                     <span className="min-w-0">
-                      <b>{nameOf(entry.actorId)}</b> <Whole>{line.what}</Whole>{' '}
-                      {!line.change && device}
+                      <b>{nameOf(entry.actorId)}</b>{' '}
+                      <Whole>{times > 1 ? `signed in ${times} times` : line.what}</Whole>{' '}
+                      {!line.change && times === 1 && device}
                     </span>
                     <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
                       {formatTime(entry.createdAt)}

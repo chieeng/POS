@@ -1,6 +1,7 @@
 import { ChevronDown, CloudCheck, CloudOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { watchOutboxItem } from '@/lib/outbox';
+import { Whole } from '@/components/ui/whole';
 import { Button } from '@/components/ui/button';
 import { PROVIDER_LABELS } from '@/features/store/data';
 import { formatPeso } from '@/lib/money';
@@ -46,7 +47,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
       <div className="flex flex-col gap-[14px]">
         <PageTitle>Sale complete</PageTitle>
         {/* Round 3: one card, the label at the left and the change, the big figure, at the right. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] -order-2 rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]">
           <div className="flex min-w-0 flex-col gap-[2px]">
             <span className="text-[15px] font-semibold">
               {slip.change > 0 ? 'Give change' : 'Change'}
@@ -116,10 +117,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
             aria-hidden
           />
         </button>
-        <Button
-          className="order-last min-h-[56px] w-full text-[18px] md:order-none"
-          onClick={onNewSale}
-        >
+        <Button className="-order-1 min-h-[56px] w-full text-[18px]" onClick={onNewSale}>
           New sale
         </Button>
       </div>
@@ -153,7 +151,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           {slip.lines.map((line, index) => (
             <li key={index} className="flex items-baseline gap-[12px] text-[13.5px]">
               <span className="min-w-0 flex-1">
-                {line.name}
+                <Whole>{line.name}</Whole>
                 <br />
                 <span className="text-[12px] text-neutral-700">
                   {formatQty(line.qty)}

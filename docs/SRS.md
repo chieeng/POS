@@ -392,7 +392,7 @@ A React PWA talks to Supabase through `supabase-js`. Reads go through RLS; anyth
 
 The UI reference is the design canvas **POS redesign proposal** (a private claude.ai artifact in the developer's account; the link is not published here because the repository is public). The owner approved its look on Nov 13, 2026; it replaces the first look, the **Organic** design system of the Claude Design project **POS checkout and navigation design**, which stays only as the record of what each screen holds. UI stack: React + Tailwind v4 + shadcn/ui-style Radix components, themed with the tokens in `apps/web/src/styles/index.css` (lucide-react, strokeWidth 2.75). The app ports the canvas's tokens and rebuilds its components; it never loads the canvas's files.
 
-**The look, "price card and peso note".** A cool shelf-grey page, black ink and white panels; one lime "price card" colour, used only for actions that move money (Pay, Complete sale, Open drawer, Close drawer: the `money` button); peso-bill colours (₱1000 blue, ₱500 yellow, ₱200 green, ₱100 mauve, ₱50 red, ₱20 orange) only where cash is counted or handed over; selected tabs and menu items are ink, and good states (Online, saved, approved) use a status green, which is not lime; one typeface, Archivo (bundled), wide and heavy for headings and amounts; corners of 6 to 12 px instead of pills; light for the shop floor, dark for evenings.
+**The look, "price card and peso note".** A cool shelf-grey page, black ink and white panels; one lime "price card" colour, used only for actions that move money (Pay, Complete sale, Open drawer, Close drawer: the `money` button); peso-bill colours (₱1000 blue, ₱500 yellow, ₱200 green, ₱100 mauve, ₱50 red, ₱20 orange) only where cash is counted or handed over; selected tabs and menu items are ink, and good states (Online, saved, approved) use a status green, which is not lime; one typeface, Figtree (bundled; the owner's pick of Dec 26, 2026, in place of Archivo), bold for headings and amounts, with the app's own matching ₱ because Figtree has none; corners of 6 to 12 px instead of pills; light for the shop floor, dark for evenings.
 
 **Rule.** This SRS and the build order decide *what* the app does; the design decides *how it looks*. Where a design shows different behavior, the app follows the SRS and styles it with the design.
 
@@ -402,7 +402,7 @@ The UI reference is the design canvas **POS redesign proposal** (a private claud
 - Settings (store, attendance, accounts, discounts, deals, users and devices);
 - the drawer report and the attendance Summary;
 - CSV downloads: the file lands in the phone's Downloads, from the installed app too;
-- the 2-step sign-in: setting it up on the same phone as the authenticator app ("Copy key" or "Open authenticator app on this device", no QR scan needed), and typing the 6-digit code at each sign-in.
+- the 2-step sign-in: setting it up on the same phone as the authenticator app ("Open the app" or copying the key; the QR code is behind "App on another phone?"), and typing the 6-digit code at each sign-in.
 
 Testing: phone size first, then one quick laptop check per change. The store's phones run Android with Brave.
 
@@ -432,6 +432,16 @@ Testing: phone size first, then one quick laptop check per change. The store's p
 
 **Polish round (the owner's style list, Dec 19, 2026).** Names, page titles and amounts are shown whole: a long one wraps or steps down in size and is never cut with "…". No page scrolls sideways at 375 px; a table becomes a list of rows. Dates read "Dec 14" and times "6:00 PM". A line that is zero is left out of a report. Extra detail opens from a flat row (`ui/open-more.tsx`), and shares are one thin bar in ink and greys with the exact amount of each under it (`ui/split-bar.tsx`). Lime and status colours are never used in a chart. **Everything lines up (the owner, Dec 24, 2026):** on a phone, the page's content starts and ends 16 px from the screen's sides, and a card's content 16 px inside the card; text, fields, buttons, amounts and the drawn part of the arrows all sit on those lines, and nothing is offset. Every page starts 4 px under the top bar, so nothing jumps when moving between tabs.
 
+**All screens reviewed (the owner approved the new look of 62 screens on Dec 26, 2026).** These rules came out of it and hold everywhere:
+
+- **Pop-up buttons** stay at the bottom, side by side: Cancel on the left, the main action on the right and wider. A sheet that scrolls keeps them in view.
+- **A form** says what is needed in the field's label, starts with the few fields most people fill in, and asks for the rest under one "more" row.
+- **A list page** has its count and its one Add button on the same line above the list; adding and editing open a pop-up, and turning an item off is inside its Edit pop-up.
+- **Products, Stock-in, Categories and Suppliers** share one row of tabs.
+- **Receipt numbers in lists** show only the last two parts ("No. FX44-3"). The sale itself and its slip show the whole number (POS-08).
+- **Staff ask, the Owner does:** the staff buttons read "Ask to change" and "Ask to adjust stock".
+- **The 6-digit code** at sign-in is checked by itself after the sixth digit.
+
 **Standard values.** Where the screens disagree, the app uses these:
 
 | Item | Standard |
@@ -444,7 +454,7 @@ Testing: phone size first, then one quick laptop check per change. The store's p
 | Status badges | 12 px bold, 3 × 10 px padding, 6 px radius, icon and words together; pending is pending-bg / pending-fg |
 | Tags (role, Draft) | 11 px bold, 6 px radius |
 | Cards | 12 px radius for list cards, panels and tables |
-| Amounts | Archivo wide and heavy (`font-heading`), tabular figures |
+| Amounts | Figtree bold (`font-heading`), tabular figures |
 | Empty and error states | 110 px icon circle on a full page, 96 px inside a panel |
 | Loading placeholders | Static bars: neutral-300 and neutral-200 on cards, surface and neutral-200 on the page |
 | Dark mode | The canvas's dark palette (in `index.css`), following the device setting |

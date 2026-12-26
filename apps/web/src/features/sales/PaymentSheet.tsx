@@ -271,6 +271,11 @@ export function PaymentSheet({
     }
   };
 
+  const remaining = Math.max(
+    totals.cashDue - (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
+    0,
+  );
+  const emptyRow = rows.find((row) => row.amount === '');
   const rowsCovered = method === 'split' && totals.problem === null && rows.length > 0;
 
   return (
@@ -326,7 +331,7 @@ export function PaymentSheet({
               className={cn(
                 'flex h-[46px] items-center justify-center gap-[6px] rounded-[9px] text-[14.5px]',
                 method === value
-                  ? 'bg-surface font-semibold text-text shadow-[var(--shadow-sm)]'
+                  ? 'bg-accent font-bold text-bg'
                   : 'text-neutral-700 hover:text-text',
               )}
             >
@@ -408,10 +413,6 @@ export function PaymentSheet({
 
         {(method === 'gcash' || method === 'maya') && (
           <>
-            <div className="flex justify-between rounded-[12px] bg-neutral-200 px-[18px] py-[14px] text-[15px]">
-              <span>{PROVIDER_LABELS[method]} amount</span>
-              <b>{formatPeso(exact)}</b>
-            </div>
             <AccountPicker
               provider={method}
               accounts={accountsFor(method)}
@@ -429,13 +430,6 @@ export function PaymentSheet({
               }}
             />
           </>
-        )}
-
-        {method === 'credit' && (
-          <div className="flex justify-between rounded-[12px] bg-neutral-200 px-[18px] py-[14px] text-[15px]">
-            <span>On utang</span>
-            <b>{formatPeso(exact)}</b>
-          </div>
         )}
 
         {method === 'split' && (
@@ -570,24 +564,28 @@ export function PaymentSheet({
                 </>
               ) : (
                 <>
-                  <span>Remaining</span>
-                  <span>
-                    {formatPeso(
-                      Math.max(
-                        totals.cashDue -
-                          (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
-                        0,
-                      ),
-                    )}
-                  </span>
+                  <span>Remaining {formatPeso(remaining)}</span>
+                  {emptyRow && remaining > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRows((current) =>
+                          current.map((r) =>
+                            r.key === emptyRow.key ? { ...r, amount: remaining.toFixed(2) } : r,
+                          ),
+                        );
+                        setProblem(null);
+                      }}
+                      className="-my-[6px] min-h-[44px] rounded-[10px] bg-accent px-[14px] text-[14px] text-bg"
+                    >
+                      Put on {METHODS.find((m) => m.value === emptyRow.method)?.label}
+                    </button>
+                  )}
                 </>
               )}
             </div>
             {totals.rounding !== 0 && (
-              <p className="text-[13px] text-neutral-700">
-                The cash part is rounded to the peso: rounding {totals.rounding > 0 ? '+' : '−'}
-                {formatPeso(Math.abs(totals.rounding))}.
-              </p>
+              <p className="text-[13px] text-neutral-700">Cash is rounded to the peso.</p>
             )}
           </div>
         )}

@@ -11,6 +11,17 @@
  */
 @import 'tailwindcss';
 
+/* Figtree has no ₱, and a borrowed one is thin and uneven, so the app brings its own, drawn from
+   Figtree's P (assets/fonts). Only ₱ is taken from it.
+   ?no-inline keeps it a file: the app's security rules block a font written inside the CSS. */
+@font-face {
+  font-family: 'POS Peso';
+  src: url('../assets/fonts/peso.woff2?no-inline') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+20B1;
+}
+
 @theme static {
   /*
    * Phone only (the owner, Nov 29, 2026; SRS 7.2): every screen uses its phone layout, also on a
@@ -87,11 +98,11 @@
   --color-pending-bg: #dfe2db;
   --color-pending-fg: #2b302a;
 
-  /* One family: Archivo. Headings and amounts use it wide and heavy. */
-  --font-heading: 'Archivo Variable', system-ui, sans-serif;
-  --font-heading--font-variation-settings: 'wdth' 125, 'wght' 800;
-  --font-body: 'Archivo Variable', system-ui, sans-serif;
-  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  /* One family: Figtree (the owner's pick, Dec 26, 2026). Headings and amounts use it bold. */
+  --font-heading: 'POS Peso', 'Figtree Variable', system-ui, sans-serif;
+  --font-heading--font-variation-settings: 'wght' 750;
+  --font-body: 'POS Peso', 'Figtree Variable', system-ui, sans-serif;
+  --font-sans: 'POS Peso', 'Figtree Variable', system-ui, sans-serif;
 
   /* Density 1.10x: p-1 = 4.4px, p-2 = 8.8px, p-4 = 17.6px, matching --space-1..8. */
   --spacing: 4.4px;
@@ -316,11 +327,9 @@ select:not([multiple]) {
   h5,
   h6 {
     font-family: var(--font-heading);
-    font-variation-settings:
-      'wdth' 125,
-      'wght' 800;
+    font-variation-settings: 'wght' 750;
     line-height: 1.15;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
   }
   h1 {
     font-size: 30px;

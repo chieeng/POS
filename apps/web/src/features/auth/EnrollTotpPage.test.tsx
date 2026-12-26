@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { finishTotpEnrollment, signOutUser, startTotpEnrollment } from './authService';
@@ -25,10 +25,11 @@ beforeEach(() => {
 
 test('shows a QR code and the setup key for the authenticator app (SEC-05)', async () => {
   render(<EnrollTotpPage />);
+  fireEvent.click(await screen.findByText('App on another phone? Scan a code'));
   const qr = await screen.findByRole('img', { name: /QR code/ });
   expect(qr).toHaveAttribute('src', enrollment.qrCode);
   expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /Open authenticator app/ })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Open the app' })).toHaveAttribute(
     'href',
     enrollment.otpauthUrl,
   );

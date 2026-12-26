@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
@@ -177,20 +178,24 @@ function PayrollOn() {
                 <li key={advance.id} className="py-[10px]">
                   <div className="flex items-baseline gap-[10px] font-semibold">
                     <p className="min-w-0 flex-1 break-words">{name}</p>
-                    <p className="flex-none tabular-nums">{formatPeso(advance.amount)}</p>
+                    <p className="flex-none tabular-nums">
+                      {advance.taken > 0 && (
+                        <span className="text-[13px] font-normal text-neutral-700">left </span>
+                      )}
+                      {formatPeso(advance.left)}
+                    </p>
                   </div>
                   <div className="flex items-start gap-[10px]">
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] text-neutral-700">
-                        {dayText(advance.givenOn)} ·{' '}
+                        {advance.taken > 0 && `of ${formatPeso(advance.amount)} · `}
                         {advance.perRun === null
                           ? 'all in the next pay run'
                           : `${formatPeso(advance.perRun)} each pay run`}
                       </p>
-                      <p className="text-[13px] break-words text-neutral-700">{advance.note}</p>
-                      {advance.taken > 0 && (
-                        <p className="text-[13px] font-semibold">{formatPeso(advance.left)} left</p>
-                      )}
+                      <p className="text-[13px] break-words text-neutral-700">
+                        {dayText(advance.givenOn)} · {advance.note}
+                      </p>
                     </div>
                     {/* Once a finalized payslip took some off, it can't be cancelled (the server refuses too). */}
                     {advance.taken === 0 && (
@@ -383,19 +388,21 @@ function RateForm({
         </p>
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Saving…' : 'Save rate'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Saving…' : 'Save rate'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }
@@ -541,19 +548,21 @@ function AdvanceForm({
         />
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Saving…' : 'Save advance'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Saving…' : 'Save advance'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }
@@ -608,19 +617,21 @@ function CancelForm({
         />
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Cancelling…' : 'Cancel advance'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Keep it
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Keep it
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Cancelling…' : 'Cancel advance'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

@@ -154,7 +154,7 @@ export function RequestChangePanel({
               setOpen(true);
             }}
           >
-            Request a change
+            Ask to change
           </Button>
         </div>
       </div>
@@ -163,7 +163,7 @@ export function RequestChangePanel({
 
   return (
     <div className="flex flex-col gap-[10px]">
-      <h2 className="text-[18px]">Request a change</h2>
+      <h2 className="text-[18px]">Ask to change</h2>
       <p className="text-[13.5px] text-neutral-700">Nothing changes until the Owner approves.</p>
       {error && <Alert variant="danger">{error}</Alert>}
       <ProductForm

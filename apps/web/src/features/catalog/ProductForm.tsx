@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { SheetActions } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { isSoldByMeasure, qtyInputMode } from '@/lib/quantity';
@@ -58,6 +60,8 @@ interface ProductFormProps {
   onEdit?: () => void;
   /** Extra fields shown before the buttons, for example a request's reason. */
   children?: ReactNode;
+  /** Inside a pop-up: no card in a card. */
+  bare?: boolean;
 }
 
 /** Add product and the Owner's edit (PROD-01). Only active categories can be chosen. */
@@ -71,6 +75,7 @@ export function ProductForm({
   onCancel,
   onEdit,
   children,
+  bare = false,
 }: ProductFormProps) {
   const {
     register,
@@ -86,7 +91,11 @@ export function ProductForm({
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 
   return (
-    <Card asChild size="panel" className="gap-[14px] py-[18px]">
+    <Card
+      asChild
+      size="panel"
+      className={cn('gap-[14px] py-[18px]', bare && 'bg-transparent p-0 shadow-none')}
+    >
       <form
         onSubmit={(event) => {
           onEdit?.();
@@ -95,28 +104,18 @@ export function ProductForm({
         onChange={onEdit}
         noValidate
       >
-        <Field
-          id="product-name"
-          label="Product name"
-          hint="As staff search for it, e.g. “Chips Classic 60 g”."
-          error={errors.name?.message}
-        >
+        <Field id="product-name" label="Product name" error={errors.name?.message}>
           <Input
             id="product-name"
             autoComplete="off"
             size="touch"
             className="bg-bg"
             aria-invalid={!!errors.name || undefined}
-            aria-describedby={describedBy('product-name', errors.name, true)}
+            aria-describedby={describedBy('product-name', errors.name, false)}
             {...register('name')}
           />
         </Field>
-        <Field
-          id="product-sku"
-          label="SKU"
-          hint="Up to 20 letters, digits or dashes; unique."
-          error={errors.sku?.message}
-        >
+        <Field id="product-sku" label="SKU" error={errors.sku?.message}>
           <Input
             id="product-sku"
             autoComplete="off"
@@ -124,53 +123,44 @@ export function ProductForm({
             spellCheck={false}
             maxLength={20}
             size="touch"
-            className="max-w-[260px] bg-bg font-semibold uppercase"
+            className="bg-bg font-semibold uppercase"
             aria-invalid={!!errors.sku || undefined}
-            aria-describedby={describedBy('product-sku', errors.sku, true)}
+            aria-describedby={describedBy('product-sku', errors.sku, false)}
             {...register('sku')}
           />
         </Field>
-        <Field
-          id="product-category"
-          label="Category"
-          hint={choices.length === 0 ? 'Add a category first, under Categories.' : undefined}
-          error={errors.categoryId?.message}
-        >
-          <select
-            id="product-category"
-            className={selectClass}
-            aria-invalid={!!errors.categoryId || undefined}
-            aria-describedby={describedBy(
-              'product-category',
-              errors.categoryId,
-              choices.length === 0,
-            )}
-            {...register('categoryId')}
-          >
-            <option value="">Choose a category</option>
-            {choices.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-                {category.active ? '' : ' (inactive)'}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="grid gap-[14px] sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-[12px]">
           <Field
-            id="product-unit"
-            label="Unit"
-            hint={
-              byMeasure
-                ? `Price per ${unit}; up to 3 decimals (e.g. 1.25).`
-                : 'Price per unit; whole numbers.'
-            }
-            error={errors.unit?.message}
+            id="product-category"
+            label="Category"
+            hint={choices.length === 0 ? 'Add a category first, under Categories.' : undefined}
+            error={errors.categoryId?.message}
           >
+            <select
+              id="product-category"
+              className={selectClass}
+              aria-invalid={!!errors.categoryId || undefined}
+              aria-describedby={describedBy(
+                'product-category',
+                errors.categoryId,
+                choices.length === 0,
+              )}
+              {...register('categoryId')}
+            >
+              <option value="">Choose</option>
+              {choices.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                  {category.active ? '' : ' (inactive)'}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="product-unit" label="Unit" error={errors.unit?.message}>
             <select
               id="product-unit"
               className={selectClass}
-              aria-describedby={describedBy('product-unit', errors.unit, true)}
+              aria-describedby={describedBy('product-unit', errors.unit, false)}
               {...register('unit')}
             >
               <optgroup label="Counted in whole units">
@@ -189,7 +179,13 @@ export function ProductForm({
               </optgroup>
             </select>
           </Field>
-          <Field id="product-price" label="Selling price (₱)" error={errors.sellPrice?.message}>
+        </div>
+        <div className="grid grid-cols-2 gap-[12px]">
+          <Field
+            id="product-price"
+            label={byMeasure ? `Price per ${unit} (₱)` : 'Price (₱)'}
+            error={errors.sellPrice?.message}
+          >
             <Input
               id="product-price"
               inputMode="decimal"
@@ -201,29 +197,26 @@ export function ProductForm({
               {...register('sellPrice')}
             />
           </Field>
-        </div>
-        <Field
-          id="product-reorder"
-          label={`Reorder level (${unit})`}
-          hint="Low stock at this. 0 = off."
-          error={errors.reorderLevel?.message}
-        >
-          <Input
+          <Field
             id="product-reorder"
-            inputMode={qtyInputMode(unit)}
-            autoComplete="off"
-            size="touch"
-            className="max-w-[160px] bg-bg"
-            aria-invalid={!!errors.reorderLevel || undefined}
-            aria-describedby={describedBy('product-reorder', errors.reorderLevel, true)}
-            {...register('reorderLevel')}
-          />
-        </Field>
+            label={`Low stock at (${unit})`}
+            hint="0 = off"
+            error={errors.reorderLevel?.message}
+          >
+            <Input
+              id="product-reorder"
+              inputMode={qtyInputMode(unit)}
+              autoComplete="off"
+              size="touch"
+              className="bg-bg"
+              aria-invalid={!!errors.reorderLevel || undefined}
+              aria-describedby={describedBy('product-reorder', errors.reorderLevel, true)}
+              {...register('reorderLevel')}
+            />
+          </Field>
+        </div>
         {children}
-        <div className="flex flex-wrap gap-[10px]">
-          <Button needsInternet type="submit" size="md" disabled={isSubmitting}>
-            {isSubmitting ? submittingLabel : submitLabel}
-          </Button>
+        <SheetActions>
           {onCancel && (
             <Button
               type="button"
@@ -235,7 +228,10 @@ export function ProductForm({
               Cancel
             </Button>
           )}
-        </div>
+          <Button needsInternet type="submit" size="md" disabled={isSubmitting}>
+            {isSubmitting ? submittingLabel : submitLabel}
+          </Button>
+        </SheetActions>
       </form>
     </Card>
   );

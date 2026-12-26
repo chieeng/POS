@@ -99,6 +99,7 @@ function Detail({ id }: { id: string }) {
     );
 
   const contact = [customer?.phone, customer?.address].filter(Boolean).join(' · ');
+  const buckets = customer ? AGING_LABELS.filter(({ key }) => customer.aging[key] > 0) : [];
   const limit = customer
     ? customer.active
       ? limitWords(customer)
@@ -142,13 +143,16 @@ function Detail({ id }: { id: string }) {
               {formatPeso(Math.abs(customer.balance))}
             </span>
             {customer.balance >= 0 && <LimitBar customer={customer} />}
+            {customer.balance > 0 && buckets.length === 1 && (
+              <span className="text-[13px] text-neutral-700">All of it {buckets[0]?.label}</span>
+            )}
             {limit && <span className="text-[13px] text-neutral-700">{limit}</span>}
-            {customer.balance > 0 && (
+            {customer.balance > 0 && buckets.length > 1 && (
               <dl
                 aria-label="How old it is"
-                className="m-0 mt-[4px] grid grid-cols-2 gap-[6px] text-center text-[12px] min-[360px]:grid-cols-4"
+                className="m-0 mt-[4px] grid auto-cols-fr grid-flow-col gap-[6px] text-center text-[12.5px]"
               >
-                {AGING_LABELS.map(({ key, short }) => (
+                {buckets.map(({ key, short }) => (
                   <div
                     key={key}
                     className={cn(
@@ -159,7 +163,7 @@ function Detail({ id }: { id: string }) {
                     )}
                   >
                     <dt>{short}</dt>
-                    <dd className="m-0 text-[12px] font-bold tabular-nums">
+                    <dd className="m-0 text-[14px] font-bold tabular-nums">
                       {formatPeso(customer.aging[key])}
                     </dd>
                   </div>
@@ -266,19 +270,21 @@ function Entry({ entry }: { entry: LedgerEntry }) {
   return (
     <li className="flex items-start gap-[10px] border-b border-divider py-[10px] text-[14px] tabular-nums last:border-b-0">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-semibold">{label}</span>
-        {entry.receiptNo && (
-          <span className="text-[12.5px] break-all">
-            {entry.saleId ? (
-              <Link to={`/sales/${entry.saleId}`}>{entry.receiptNo}</Link>
-            ) : (
-              entry.receiptNo
-            )}
-          </span>
+        {entry.saleId ? (
+          <Link
+            to={`/sales/${entry.saleId}`}
+            aria-label={`${label}, ${entry.receiptNo ?? ''}`}
+            className="self-start font-semibold text-text underline decoration-1 underline-offset-[3px]"
+          >
+            {label}
+          </Link>
+        ) : (
+          <span className="font-semibold">{label}</span>
         )}
         <span className="text-[12.5px] [overflow-wrap:anywhere] text-neutral-700">
           {[
             dayText(entry.at),
+            entry.receiptNo && `No. ${entry.receiptNo.split('-').slice(-2).join('-')}`,
             entry.reference && `ref ${entry.reference}`,
             entry.accountLabel,
             entry.type === 'refund' ? `approved by ${entry.by}` : entry.by,

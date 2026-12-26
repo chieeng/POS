@@ -197,7 +197,7 @@ function AgingReport({ customers }: { customers: Customer[] }) {
         </Button>
       </div>
       <dl className="m-0 flex flex-col text-[14.5px] tabular-nums">
-        {AGING_LABELS.map(({ key, label }) => {
+        {AGING_LABELS.filter(({ key }) => total[key] > 0).map(({ key, label }) => {
           const who = customers.filter((customer) => customer.aging[key] > 0).length;
           return (
             <div

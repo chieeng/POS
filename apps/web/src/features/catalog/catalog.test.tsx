@@ -99,16 +99,20 @@ describe('Products > Categories (PROD-03)', () => {
   test.each(['owner', 'special_sales'] as const)('%s adds a category, trimmed', async (role) => {
     signInAs(role);
     const user = renderPage(<CategoriesPage />);
-    await user.type(screen.getByLabelText('New category'), '  Frozen  ');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
+    const add = within(screen.getByRole('dialog'));
+    await user.type(add.getByLabelText('Name'), '  Frozen  ');
+    await user.click(add.getByRole('button', { name: 'Add category' }));
     expect(createCategory).toHaveBeenCalledWith('Frozen');
     expect(await screen.findByText('Added “Frozen”.')).toBeInTheDocument();
   });
 
   test('an empty name is refused before anything is sent', async () => {
     const user = renderPage(<CategoriesPage />);
-    await user.type(screen.getByLabelText('New category'), '   ');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
+    const add = within(screen.getByRole('dialog'));
+    await user.type(add.getByLabelText('Name'), '   ');
+    await user.click(add.getByRole('button', { name: 'Add category' }));
     expect(screen.getByText('Enter a name.')).toBeInTheDocument();
     expect(createCategory).not.toHaveBeenCalled();
   });
@@ -116,8 +120,10 @@ describe('Products > Categories (PROD-03)', () => {
   test('a name already used says so', async () => {
     vi.mocked(createCategory).mockRejectedValue({ code: '23505', message: 'name_taken' });
     const user = renderPage(<CategoriesPage />);
-    await user.type(screen.getByLabelText('New category'), 'drinks');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
+    const add = within(screen.getByRole('dialog'));
+    await user.type(add.getByLabelText('Name'), 'drinks');
+    await user.click(add.getByRole('button', { name: 'Add category' }));
     expect(
       await screen.findByText('A category with this name already exists.'),
     ).toBeInTheDocument();
@@ -135,23 +141,25 @@ describe('Products > Categories (PROD-03)', () => {
 
   test('the Owner renames a category', async () => {
     const user = renderPage(<CategoriesPage />);
-    await user.click(screen.getByRole('button', { name: 'Rename Drinks' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Drinks' }));
     const field = screen.getByLabelText('Name');
     await user.clear(field);
     await user.type(field, ' Beverages ');
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(updateCategory).toHaveBeenCalledWith('c1', { name: 'Beverages' });
     expect(await screen.findByText('Renamed to “Beverages”.')).toBeInTheDocument();
   });
 
   test('the Owner deactivates and reactivates after confirming', async () => {
     const user = renderPage(<CategoriesPage />);
-    await user.click(screen.getByRole('button', { name: 'Deactivate Drinks' }));
-    expect(screen.getByText(/New products can’t/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit Drinks' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate this category' }));
+    expect(screen.getByText('Move its products to another category first.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(updateCategory).toHaveBeenCalledWith('c1', { active: false });
 
-    await user.click(screen.getByRole('button', { name: 'Reactivate Old stock' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Old stock' }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate this category' }));
     await user.click(screen.getByRole('button', { name: 'Reactivate' }));
     expect(updateCategory).toHaveBeenCalledWith('c3', { active: true });
   });
@@ -167,10 +175,11 @@ describe('Products > Suppliers (PROD-03)', () => {
   test.each(['owner', 'special_sales'] as const)('%s adds a supplier', async (role) => {
     signInAs(role);
     const user = renderPage(<SuppliersPage />);
-    await user.click(screen.getByRole('button', { name: 'New supplier' }));
+    await user.click(screen.getByRole('button', { name: 'Add supplier' }));
+    const add = within(screen.getByRole('dialog'));
     await user.type(screen.getByLabelText('Supplier name'), 'XYZ Foods');
     await user.type(screen.getByLabelText(/Phone/), '0918 000 0000');
-    await user.click(screen.getByRole('button', { name: 'Add supplier' }));
+    await user.click(add.getByRole('button', { name: 'Add supplier' }));
     expect(createSupplier).toHaveBeenCalledWith({
       name: 'XYZ Foods',
       contact_person: '',
@@ -182,8 +191,9 @@ describe('Products > Suppliers (PROD-03)', () => {
 
   test('a supplier needs a name', async () => {
     const user = renderPage(<SuppliersPage />);
-    await user.click(screen.getByRole('button', { name: 'New supplier' }));
     await user.click(screen.getByRole('button', { name: 'Add supplier' }));
+    const add = within(screen.getByRole('dialog'));
+    await user.click(add.getByRole('button', { name: 'Add supplier' }));
     expect(screen.getByText('Enter the supplier name.')).toBeInTheDocument();
     expect(createSupplier).not.toHaveBeenCalled();
   });
@@ -212,7 +222,7 @@ describe('Products > Suppliers (PROD-03)', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Edit ABC Trading' }));
-    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate this supplier' }));
     expect(updateSupplier).toHaveBeenCalledWith('s1', { active: false });
   });
 });

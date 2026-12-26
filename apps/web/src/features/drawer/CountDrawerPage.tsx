@@ -103,13 +103,15 @@ export function CountDrawerPage() {
           </p>
         </>
       ) : (
-        <div className="grid gap-[18px] md:grid-cols-[1fr_300px] xl:grid-cols-[1fr_340px]">
-          <DenominationList counts={counts} onChange={setCounts} />
-
-          <div className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] md:self-start md:p-[20px]">
-            <h2 className="hidden text-[20px] md:block first-letter:uppercase">
-              {target.day} drawer
+        <div>
+          <div className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]">
+            <h2 className="flex items-center gap-[6px] font-body text-[16px] font-semibold">
+              Count {target.day} cash
+              <InfoTip label="About the blind count">
+                Expected cash and any difference show after you close the drawer.
+              </InfoTip>
             </h2>
+            <DenominationList counts={counts} onChange={setCounts} />
             {target.opened ? (
               <p className="hidden text-[14px] text-neutral-700 md:block">
                 Opened at {timeLabel(target.opened.openedAt)} by {target.opened.openedByName}, with{' '}
@@ -118,11 +120,7 @@ export function CountDrawerPage() {
             ) : (
               stale && (
                 <>
-                  <Alert variant="warn">{target.day} drawer not counted</Alert>
-                  <p className="m-0 text-[14px] text-neutral-700">
-                    Opened by {stale.openedByName} with {formatPeso(stale.openingCash)}. Keep
-                    today’s cash apart.
-                  </p>
+                  <p className="m-0 text-[14px] text-neutral-700">Keep today’s cash apart.</p>
                 </>
               )
             )}
@@ -130,12 +128,6 @@ export function CountDrawerPage() {
               <span className="text-[16px] font-semibold">Counted</span>
               <span className="font-heading text-[28px] tabular-nums">{formatPeso(counted)}</span>
             </div>
-            <p className="flex items-center gap-[6px] text-[13px] text-neutral-700">
-              Blind count
-              <InfoTip label="About the blind count">
-                Expected cash and any difference show after you close the drawer.
-              </InfoTip>
-            </p>
             <div className="flex flex-col gap-[6px]">
               <Label htmlFor="closing-note" className="text-[13px]">
                 Note for the Owner (optional)
@@ -166,9 +158,13 @@ export function CountDrawerPage() {
 
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
         <DialogContent>
-          <DialogTitle>
-            Close {target?.day} drawer with {formatPeso(counted)} counted?
-          </DialogTitle>
+          <DialogTitle>Close {target?.day} drawer?</DialogTitle>
+          <div className="flex items-baseline justify-between">
+            <span className="text-[16px] font-semibold">Counted</span>
+            <span className="font-heading text-[30px] leading-none tabular-nums">
+              {formatPeso(counted)}
+            </span>
+          </div>
           {/* Pop-up set 2: the count by bill under the amount. */}
           <ul aria-label="Counted bills and coins" className="flex flex-col">
             {DENOMINATIONS.filter((bill) => counts[bill] > 0).map((bill) => (
@@ -183,13 +179,13 @@ export function CountDrawerPage() {
           </ul>
           <DialogDescription>
             {target?.opened
-              ? 'The count can’t be changed after closing. Later sales go to tomorrow’s drawer.'
-              : 'The count can’t be changed after closing. Then open today’s drawer as usual.'}
+              ? 'You can’t change it after. Later sales go to tomorrow.'
+              : 'You can’t change it after. Next: open today’s drawer.'}
           </DialogDescription>
           <DialogActions>
             <DialogClose asChild>
               <Button variant="secondary" className="min-h-[46px] px-[18px]" disabled={busy}>
-                Keep counting
+                Go back
               </Button>
             </DialogClose>
             <Button

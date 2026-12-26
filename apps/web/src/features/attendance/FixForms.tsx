@@ -1,7 +1,9 @@
+import { OpenMore } from '@/components/ui/open-more';
 import { DoneNotice } from '@/components/page-chrome';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DialogActions } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -189,13 +191,9 @@ export function FixRequestForm({
         />
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <div className="flex flex-wrap gap-[10px]">
-        <Button needsInternet size="md" disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Sending…' : 'Send to the Owner'}
-        </Button>
+      <DialogActions>
         <Button
           variant="secondary"
-          size="md"
           disabled={busy}
           onClick={() => {
             setOpen(false);
@@ -204,7 +202,10 @@ export function FixRequestForm({
         >
           Cancel
         </Button>
-      </div>
+        <Button needsInternet disabled={busy} onClick={() => void submit()}>
+          {busy ? 'Sending…' : 'Send to the Owner'}
+        </Button>
+      </DialogActions>
     </section>
   );
 }
@@ -212,8 +213,8 @@ export function FixRequestForm({
 const ACTIONS = [
   { value: 'times', label: 'Times' },
   { value: 'absent', label: 'Absent' },
-  { value: 'rest', label: 'Rest day' },
-  { value: 'clear', label: 'Clear mark' },
+  { value: 'rest', label: 'Rest' },
+  { value: 'clear', label: 'Clear' },
 ] as const;
 type Action = (typeof ACTIONS)[number]['value'];
 
@@ -340,7 +341,7 @@ export function OwnerFixPanel({
         <h2 id="owner-fix-heading" className="font-body text-[16px] font-bold">
           Fix a day
         </h2>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-[10px] sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-[10px]">
           <div className={fieldClass}>
             <Label htmlFor="owner-fix-person" className="text-[13px]">
               Person
@@ -417,24 +418,12 @@ export function OwnerFixPanel({
         </div>
         {error && <Alert variant="danger">{error}</Alert>}
         {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-        <Button
-          needsInternet
-          size="md"
-          className="self-start"
-          disabled={busy || !chosen}
-          onClick={() => void submit()}
-        >
+        <Button needsInternet size="lg" disabled={busy || !chosen} onClick={() => void submit()}>
           {busy ? 'Saving…' : 'Save'}
         </Button>
       </section>
 
-      <section aria-labelledby="rest-heading" className={panelClass}>
-        <h2 id="rest-heading" className="font-body text-[16px] font-bold">
-          Usual rest day
-        </h2>
-        <p className="m-0 text-[13.5px] text-neutral-700">
-          Shows “Rest day” on that day each week.
-        </p>
+      <OpenMore title="Usual rest days" className="border-t">
         {members.map((member) => (
           <div key={member.id} className="flex items-center justify-between gap-[10px] text-[15px]">
             <label htmlFor={`rest-${member.id}`} className="min-w-0 [overflow-wrap:anywhere]">
@@ -455,7 +444,7 @@ export function OwnerFixPanel({
             </select>
           </div>
         ))}
-      </section>
+      </OpenMore>
     </div>
   );
 }

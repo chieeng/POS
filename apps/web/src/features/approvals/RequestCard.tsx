@@ -51,7 +51,9 @@ export function RequestCard({
   // "Jun Reyes, Dec 24" is only "Dec 24" on Jun's own request: the card already says who asked.
   const asker = `${(top ?? sub).split(' · ')[0]}, `;
   const about = rest.join(' · ');
-  const subLine = [about.startsWith(asker) ? about.slice(asker.length) : about, sub]
+  // My requests has no `top`: every one is mine, so my own name is left out.
+  const own = !top && request.type === 'attendance_fix' ? about.replace(/^[^,]+, /, '') : about;
+  const subLine = [own.startsWith(asker) ? own.slice(asker.length) : own, sub]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -62,7 +64,6 @@ export function RequestCard({
           : 'flex flex-col gap-[3px] border-b border-divider py-[12px] last:border-b-0'
       }
     >
-      {top && <span className="text-[12.5px] text-neutral-700">{top}</span>}
       <div className="flex items-start gap-[10px]">
         <Link
           to={title.to}
@@ -75,10 +76,19 @@ export function RequestCard({
           {head}
         </Link>
         {/* The Owner's waiting list says "3 waiting" once, at the top; each card repeats nothing. */}
+        {top && (
+          <span className="flex-none pt-[3px] text-[12.5px] text-neutral-700">
+            {top.split(' · ').at(-1)}
+          </span>
+        )}
         {!(top && !outdated) && <StatusTag status={request.status} outdated={outdated} />}
       </div>
       {waiting ? (
-        subLine && <SubLine>{subLine}</SubLine>
+        (top || subLine) && (
+          <SubLine>
+            {[top && `By ${top.split(' · ')[0]}`, subLine].filter(Boolean).join(' · ')}
+          </SubLine>
+        )
       ) : (
         <div className="flex items-center gap-[10px]">
           <span className="min-w-0 flex-1">

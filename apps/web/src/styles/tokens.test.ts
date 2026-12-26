@@ -63,4 +63,11 @@ describe('design tokens', () => {
     expect(css).toMatch(/--color-scrim: rgb\(0 0 0 \/ 0\.55\);/);
     expect(css.match(/--color-overlay-edge: rgba\(/g)).toHaveLength(2);
   });
+
+  it('the ₱ font stays a file: public/_headers allows fonts from the app only, not inline ones', () => {
+    const css = readFileSync(join(SRC, 'styles', 'index.css'), 'utf8');
+    expect(css).toContain("url('../assets/fonts/peso.woff2?no-inline')");
+    expect(css).toMatch(/--font-body: 'POS Peso', 'Figtree Variable'/);
+    expect(css).toMatch(/--font-heading: 'POS Peso', 'Figtree Variable'/);
+  });
 });

@@ -152,53 +152,9 @@ export function NewStockInPage() {
         alwaysBack
       />
 
-      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[16px] py-[16px] sm:grid-cols-2 md:px-[22px]">
-        <div>
-          <Label htmlFor="stock-supplier" className="text-[13px]">
-            Supplier (optional)
-          </Label>
-          <select
-            id="stock-supplier"
-            className={selectClass}
-            value={supplierId}
-            onChange={(event) => setSupplierId(event.target.value)}
-          >
-            <option value="">No supplier</option>
-            {activeSuppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label htmlFor="stock-reference" className="text-[13px]">
-            DR / invoice number (optional)
-          </Label>
-          <Input
-            id="stock-reference"
-            value={reference}
-            maxLength={60}
-            autoComplete="off"
-            onChange={(event) => setReference(event.target.value)}
-            className="min-h-[48px] bg-bg text-[15px]"
-          />
-          <button
-            type="button"
-            className="mt-[6px] text-left text-[13px] text-accent-700 underline"
-            onClick={() => {
-              setReference(OPENING_STOCK);
-              setSupplierId('');
-            }}
-          >
-            This is the opening stock
-          </button>
-        </div>
-      </section>
-
       <section className="flex flex-col gap-[10px]">
-        <div className="flex flex-wrap items-center gap-[10px]">
-          <div className="relative min-w-[220px] flex-1">
+        <div className="flex items-center gap-[8px]">
+          <div className="relative min-w-0 flex-1">
             <Search
               size={17}
               strokeWidth={ICON_STROKE}
@@ -208,7 +164,7 @@ export function NewStockInPage() {
             <Input
               type="search"
               aria-label="Find a product by name or SKU"
-              placeholder="Find a product by name or SKU"
+              placeholder="Add a product"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
@@ -217,14 +173,15 @@ export function NewStockInPage() {
           <Button
             needsInternet
             variant="secondary"
-            className="min-h-[46px] px-[16px]"
+            aria-label="New product"
+            className="min-h-[48px] flex-none border-transparent bg-neutral-200 px-[14px]"
             onClick={() => {
               setProductError(null);
               setAddingProduct(true);
             }}
           >
             <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-            New product
+            New
           </Button>
         </div>
         {search.trim() && (
@@ -331,23 +288,69 @@ export function NewStockInPage() {
         </ol>
       )}
 
+      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[16px] py-[16px] ">
+        <div>
+          <Label htmlFor="stock-supplier" className="text-[13px]">
+            Supplier (optional)
+          </Label>
+          <select
+            id="stock-supplier"
+            className={selectClass}
+            value={supplierId}
+            onChange={(event) => setSupplierId(event.target.value)}
+          >
+            <option value="">No supplier</option>
+            {activeSuppliers.map((supplier) => (
+              <option key={supplier.id} value={supplier.id}>
+                {supplier.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label htmlFor="stock-reference" className="text-[13px]">
+            DR / invoice number (optional)
+          </Label>
+          <Input
+            id="stock-reference"
+            value={reference}
+            maxLength={60}
+            autoComplete="off"
+            onChange={(event) => setReference(event.target.value)}
+            className="min-h-[48px] bg-bg text-[15px]"
+          />
+          <button
+            type="button"
+            className="mt-[6px] text-left text-[13px] text-accent-700 underline"
+            onClick={() => {
+              setReference(OPENING_STOCK);
+              setSupplierId('');
+            }}
+          >
+            This is the opening stock
+          </button>
+        </div>
+      </section>
+
       {error && <Alert variant="danger">{error}</Alert>}
-      <div className="flex flex-wrap items-center gap-[14px]">
-        <Button
-          needsInternet
-          className="min-h-[48px] px-[24px]"
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          {saving ? 'Saving…' : 'Save stock-in'}
-        </Button>
-        {lines.length > 0 && (
+      {lines.length > 0 && (
+        <div className="flex items-baseline justify-between">
           <span className="text-[15px]">
-            {lines.length} {lines.length === 1 ? 'line' : 'lines'} · total{' '}
-            <b>{formatPeso(total)}</b>
+            Total · {lines.length} {lines.length === 1 ? 'item' : 'items'}
           </span>
-        )}
-      </div>
+          <span className="font-heading text-[28px] leading-none tabular-nums">
+            {formatPeso(total)}
+          </span>
+        </div>
+      )}
+      <Button
+        needsInternet
+        size="lg"
+        disabled={saving || lines.length === 0}
+        onClick={() => void save()}
+      >
+        {saving ? 'Saving…' : 'Save stock-in'}
+      </Button>
 
       <Dialog open={addingProduct} onOpenChange={(open) => !open && setAddingProduct(false)}>
         <DialogContent className="w-[min(560px,calc(100vw-32px))]">
@@ -364,6 +367,7 @@ export function NewStockInPage() {
               reorderLevel: '0',
             }}
             categories={categories.data}
+            bare
             submitLabel="Add product"
             submittingLabel="Adding…"
             onEdit={() => setProductError(null)}

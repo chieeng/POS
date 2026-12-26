@@ -145,16 +145,11 @@ export function AddUserPage() {
             You get a one-time link for them to set a password.
           </p>
 
-          <div className="flex justify-end gap-[10px]">
-            <Button asChild variant="secondary" className="min-h-[48px] px-[20px]">
+          <div className="grid grid-cols-[2fr_3fr] gap-[10px]">
+            <Button asChild variant="secondary" className="min-h-[52px]">
               <Link to="/settings/users">Cancel</Link>
             </Button>
-            <Button
-              needsInternet
-              type="submit"
-              className="min-h-[48px] px-[28px]"
-              disabled={isSubmitting}
-            >
+            <Button needsInternet type="submit" className="min-h-[52px]" disabled={isSubmitting}>
               {isSubmitting ? 'Adding…' : 'Add user'}
             </Button>
           </div>

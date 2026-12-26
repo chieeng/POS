@@ -17,6 +17,10 @@ The new parts are built in and **switched OFF**; the Owner turns each one on in 
 - **Payroll:** daily rates, vale, pay runs worked out from attendance, finalizing, marking as paid
   (a record only) and payslips. Staff see only their own finished payslips.
 
+**A clearer look, not behind a switch:** a new, easier text style (Figtree), and 62 screens made shorter:
+fewer words, one row of tabs for products and stock, and pop-ups with their buttons always in view.
+The Owner's 6-digit code is checked by itself after the last digit.
+
 Small fixes, not behind a switch: offline, the menu keeps the store's name; Approvals says when it
 needs the internet; a day with a fix request waiting says "Fix asked"; and the audit log says a
 drawer "was closed without a count".

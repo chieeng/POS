@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -123,19 +124,21 @@ export function CustomerSheet({
             />
           )}
           {error && <Alert variant="danger">{error}</Alert>}
-          <Button type="submit" needsInternet size="lg" className="w-full" disabled={busy}>
-            {busy ? 'Saving…' : customer ? 'Save' : 'Save customer'}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
+          <SheetActions>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={busy}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" needsInternet size="lg" className="w-full" disabled={busy}>
+              {busy ? 'Saving…' : customer ? 'Save' : 'Save customer'}
+            </Button>
+          </SheetActions>
         </form>
       </SheetContent>
     </Sheet>

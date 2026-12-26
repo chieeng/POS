@@ -8,12 +8,20 @@ import {
   Tags,
   Trash2,
   TriangleAlert,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogActions,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
@@ -236,6 +244,8 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         }
       : null,
   };
+  // No photo in the whole list: no column of empty boxes, the names start at the edge.
+  const anyPhoto = results.some((product) => product.photoKey);
   const startPayment = () => {
     setCartOpen(false);
     setPaying(true);
@@ -337,6 +347,8 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
               {results.slice(0, shown).map((product) => (
                 <ProductItem
                   key={product.id}
+                  photos={anyPhoto}
+                  onLess={() => cart.setQty(product.id, qtyInCart(product.id) - 1)}
                   product={product}
                   inCart={qtyInCart(product.id)}
                   onTap={() => tap(product)}
@@ -441,54 +453,98 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
 function ProductItem({
   product,
   inCart,
+  photos,
   onTap,
+  onLess,
 }: {
   product: Product;
   inCart: number;
+  photos: boolean;
   onTap: () => void;
+  onLess: () => void;
 }) {
   const state = stockState(product.stockQty, product.reorderLevel);
   const weighed = isSoldByMeasure(product.unit);
   return (
-    <li className="border-b border-text/8 md:border-b-0">
+    <li className="flex items-center gap-[10px] border-b border-text/8">
       <button
         type="button"
         onClick={onTap}
         aria-label={`${product.name}, ${formatPeso(product.sellPrice)}${weighed ? ` per ${product.unit}` : ''}`}
-        className="relative flex min-h-[64px] w-full items-center gap-[12px] py-[8px] text-left hover:bg-text/5 md:min-h-[120px] md:flex-col md:items-stretch md:gap-[6px] md:rounded-[12px] md:bg-surface md:p-[12px] md:hover:bg-surface/70"
+        className="flex min-h-[64px] min-w-0 flex-1 items-center gap-[12px] py-[8px] text-left"
       >
-        {/* The count sits on the picture, so every price stays in one column and nothing moves
-            when an item is tapped (the owner, Dec 24, 2026: nothing offset). */}
-        <span className="relative flex-none">
+        {photos && (
           <ProductPhoto
             productId={product.id}
             photoKey={product.photoKey}
             size={200}
-            className="size-[40px] rounded-[10px] md:size-[36px]"
+            className="size-[40px] flex-none rounded-[10px]"
           />
-          {inCart > 0 && (
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+          <span className="text-[15px] leading-[1.3] font-semibold break-words">
+            <Whole>{product.name}</Whole>
+          </span>
+          <span className="flex flex-wrap items-baseline gap-x-[10px]">
+            <span className="font-heading text-[16px] whitespace-nowrap">
+              {formatPeso(product.sellPrice)}
+              {weighed && (
+                <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>
+              )}
+            </span>
+            <span className="text-[13px] text-neutral-700">
+              <StockNote product={product} state={state} />
+            </span>
+          </span>
+        </span>
+        {/* Same width as the − 2 + below, so nothing moves when an item is added. */}
+        {inCart === 0 && (
+          <span
+            aria-hidden
+            className="grid h-[44px] w-[104px] flex-none place-items-center rounded-[12px] bg-surface"
+          >
+            <Plus size={18} strokeWidth={ICON_STROKE} />
+          </span>
+        )}
+      </button>
+      {inCart > 0 &&
+        (weighed ? (
+          <button
+            type="button"
+            onClick={onTap}
+            aria-label={`Change the amount of ${product.name}`}
+            className="h-[44px] w-[104px] flex-none rounded-[12px] bg-accent text-[15px] font-bold text-bg"
+          >
+            <span aria-label={`${formatQty(inCart)} in the cart`}>
+              {qtyWithUnit(inCart, product.unit)}
+            </span>
+          </button>
+        ) : (
+          <span className="flex h-[44px] w-[104px] flex-none items-center justify-between rounded-[12px] bg-accent text-bg">
+            <button
+              type="button"
+              onClick={onLess}
+              aria-label={`One less ${product.name}`}
+              className="grid h-[44px] w-[38px] place-items-center"
+            >
+              <Minus size={17} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
             <span
               aria-label={`${formatQty(inCart)} in the cart`}
-              className="absolute -top-[6px] -right-[8px] grid h-[24px] min-w-[24px] place-items-center rounded-full bg-accent px-[6px] text-[13px] font-bold text-bg"
+              className="text-[15px] font-bold tabular-nums"
             >
               {formatQty(inCart)}
             </span>
-          )}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-          <span className="text-[15px] leading-[1.3] font-semibold break-words md:text-[14px] md:leading-[1.25]">
-            <Whole>{product.name}</Whole>
+            <button
+              type="button"
+              onClick={onTap}
+              aria-label={`One more ${product.name}`}
+              className="grid h-[44px] w-[38px] place-items-center"
+            >
+              <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
           </span>
-          <span className="flex items-center gap-[3px] text-[12.5px] text-neutral-700">
-            <span className="md:hidden">{product.sku} ·</span>
-            <StockNote product={product} state={state} />
-          </span>
-        </span>
-        <span className="font-heading text-[16px] whitespace-nowrap">
-          {formatPeso(product.sellPrice)}
-          {weighed && <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>}
-        </span>
-      </button>
+        ))}
     </li>
   );
 }
@@ -784,11 +840,9 @@ function CartContents({
         </div>
         {summary.cashRoundingCents !== 0 && (
           <div className="flex justify-between text-[13px] text-neutral-700">
-            <span>Rounding if paid in cash</span>
+            <span>If paid in cash</span>
             <span className="tabular-nums">
-              {summary.cashRoundingCents > 0 ? '+' : '−'}
-              {formatPeso(Math.abs(summary.cashRoundingCents) / 100)} (cash{' '}
-              {formatPeso((summary.totalCents + summary.cashRoundingCents) / 100)})
+              {formatPeso((summary.totalCents + summary.cashRoundingCents) / 100)}
             </span>
           </div>
         )}
@@ -862,7 +916,7 @@ function DiscountPicker({
   onClose: () => void;
 }) {
   const current = lineDiscount(rules, line, product)?.id ?? null;
-  const option = (id: string | null, title: string, detail: string, off: string | null) => (
+  const option = (id: string | null, title: string, detail: string | null, off: string | null) => (
     <button
       key={id ?? 'none'}
       type="button"
@@ -883,7 +937,7 @@ function DiscountPicker({
       />
       <span className="min-w-0 flex-1">
         <b className="block text-[15.5px]">{title}</b>
-        <span className="block text-[13px] text-neutral-700">{detail}</span>
+        {detail && <span className="block text-[13px] text-neutral-700">{detail}</span>}
       </span>
       {off && (
         <span className="font-heading text-[17px] whitespace-nowrap text-accent-2-700">{off}</span>
@@ -893,6 +947,12 @@ function DiscountPicker({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
+        <DialogClose
+          aria-label="Close"
+          className="absolute top-[12px] right-[12px] grid size-[44px] place-items-center rounded-[12px] text-neutral-700 hover:bg-text/7"
+        >
+          <X size={19} strokeWidth={ICON_STROKE} aria-hidden />
+        </DialogClose>
         <DialogTitle className="flex items-center gap-[8px]">
           Discount
           <InfoTip label="About discounts">
@@ -905,7 +965,7 @@ function DiscountPicker({
           {formatPeso(lineTotalCents(line.qty, product.sellPrice) / 100)} before discount
         </DialogDescription>
         <div role="radiogroup" aria-label="Discounts" className="flex flex-col gap-[4px]">
-          {option(null, 'No discount', 'The regular price', null)}
+          {option(null, 'No discount', null, null)}
           {rules.map((rule) =>
             option(
               rule.id,
@@ -1006,17 +1066,12 @@ function WeighDialog({
               )
             )}
           </div>
-          <Button type="submit" className="min-h-[56px] w-full text-[17px]">
-            {current > 0 ? 'Update cart' : 'Add to cart'}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="mx-auto min-h-[44px] px-[12px] underline underline-offset-[3px]"
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
+          <DialogActions>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit">{current > 0 ? 'Update cart' : 'Add to cart'}</Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
