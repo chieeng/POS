@@ -32,6 +32,13 @@ The Owner's 6-digit code is checked by itself after the last digit.
 - **Stock-in** opens from a low product with that product on it, and offers its last cost.
 - The Owner marks someone absent in fewer taps, and Sales history keeps the day after a look at a sale.
 
+**Safer, not behind a switch:**
+
+- **Prices:** with internet, a sale at an old price or discount is stopped and the new total shows.
+  Sales made offline are kept, and the Owner sees them on the Dashboard.
+- **Phones not used for 7 days** are signed out. Sales waiting on them are sent after signing in.
+- **A daily limit per person** on new records, far above normal work.
+
 Small fixes, not behind a switch: offline, the menu keeps the store's name; Approvals says when it
 needs the internet; a day with a fix request waiting says "Fix asked"; and the audit log says a
 drawer "was closed without a count".
