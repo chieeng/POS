@@ -464,7 +464,7 @@ function ProductItem({
             productId={product.id}
             photoKey={product.photoKey}
             size={200}
-            className="size-[40px] rounded-full md:size-[36px]"
+            className="size-[40px] rounded-[10px] md:size-[36px]"
           />
           {inCart > 0 && (
             <span
@@ -495,21 +495,11 @@ function ProductItem({
 
 function StockNote({ product, state }: { product: Product; state: StockState }) {
   if (state === 'out') {
-    return (
-      <span className="inline-flex items-center gap-[3px] font-bold text-danger-fg">
-        <CircleAlert size={12} strokeWidth={ICON_STROKE} aria-hidden />
-        Out of stock
-      </span>
-    );
+    return <span className="font-bold text-danger-fg">Out of stock</span>;
   }
   const text = `${qtyWithUnit(product.stockQty, product.unit)} left`;
   if (state === 'low') {
-    return (
-      <span className="inline-flex items-center gap-[3px] font-bold text-warn-fg">
-        <TriangleAlert size={12} strokeWidth={ICON_STROKE} aria-hidden />
-        {text}
-      </span>
-    );
+    return <span className="font-bold text-warn-fg">{text} · low</span>;
   }
   return <span>{text}</span>;
 }
