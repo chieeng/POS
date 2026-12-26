@@ -27,7 +27,8 @@ function claimOf(token: string, name: string): unknown {
 /**
  * SEC-08: every action passes through here before doing anything. Checks, in order:
  * a token that Supabase Auth accepts (signature, expiry, and a session that still exists, so
- * a token issued before "sign out everywhere" is refused: SEC-13), then the account's live
+ * a token issued before "sign out everywhere" is refused: SEC-13) and whose session was used in
+ * the last 7 days (SEC-13), then the account's live
  * profile (Owner role and active flag, read now, not from the token: SEC-04), then the
  * Owner's second step (SEC-05).
  */
@@ -38,6 +39,18 @@ export async function requireOwner(request: Request, admin: SupabaseClient): Pro
   const { data, error } = await admin.auth.getUser(token);
   const user = data?.user;
   if (error || !user) {
+    throw new HttpError('unauthenticated', 'This session was signed out. Sign in again.');
+  }
+
+  const { data: inUse, error: useError } = await admin.rpc('admin_session_in_use', {
+    p_user_id: user.id,
+    p_session_id: claimOf(token, 'session_id'),
+  });
+  if (useError) {
+    console.error('admin-users: session lookup failed', useError.message);
+    throw new HttpError('internal', 'Something went wrong. Try again.');
+  }
+  if (inUse !== true) {
     throw new HttpError('unauthenticated', 'This session was signed out. Sign in again.');
   }
 

@@ -36,7 +36,7 @@ import {
   type Slip,
   type SoldLine,
 } from './checkout';
-import { describeSaleError } from './data';
+import { describeSaleError, reloadIfChanged } from './data';
 import { quickCash, saleTotals, type SalePaymentInput } from './totals';
 
 type Method = 'cash' | PaymentProvider | 'credit' | 'split';
@@ -261,6 +261,7 @@ export function PaymentSheet({
       } else {
         if (usesCredit) void customers.reload();
         const cause = error instanceof CheckoutError ? error.detail : error;
+        reloadIfChanged(cause);
         const { message } = (cause ?? {}) as { message?: unknown };
         const text = describeSaleError(cause);
         if (message === 'duplicate_reference' && method !== 'split') setReferenceProblem(text);

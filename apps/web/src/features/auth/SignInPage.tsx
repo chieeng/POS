@@ -24,6 +24,11 @@ const NOTICES: Record<Exclude<SignInNotice, null>, { variant: 'danger' | 'warn';
     variant: 'danger',
     text: 'No access to POS. Ask the Owner.',
   },
+  // SEC-13: the server ended it after 7 days without use.
+  unused: {
+    variant: 'warn',
+    text: 'Not used for 7 days. Sign in again.',
+  },
   'two-step-ready': {
     variant: 'warn',
     text: 'Two-step is on. Sign in again.',

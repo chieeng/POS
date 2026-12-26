@@ -15,6 +15,7 @@ import {
   watchOutboxSales,
   type OutboxItem,
 } from '@/lib/outbox';
+import { reloadTable } from '@/lib/realtime';
 import { useSession } from '@/stores/session';
 import { useCart } from './cart';
 import {
@@ -56,6 +57,10 @@ vi.mock('@/features/attendance/clock', async (importOriginal) => ({
   }),
 }));
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
+vi.mock('@/lib/realtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/realtime')>()),
+  reloadTable: vi.fn(),
+}));
 vi.mock('@/lib/device', () => ({ getDeviceTag: () => 'A1B2' }));
 vi.mock('@/lib/outbox', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/outbox')>()),
@@ -445,6 +450,30 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     ).toBeInTheDocument();
     expect(useCart.getState().lines).toHaveLength(1);
     expect(addToOutbox).not.toHaveBeenCalled();
+  });
+});
+
+describe('a price the store changed (POS-14)', () => {
+  test.each([
+    ['price_changed', 'Price changed. Check the new total.'],
+    ['discount_changed', 'Discount changed. Check the new total.'],
+    ['deal_changed', 'Deal changed. Check the new total.'],
+  ])('online, %s: said so, prices load again, nothing is sold or kept', async (message, words) => {
+    vi.mocked(completeSale).mockRejectedValue({ code: 'P0001', message, status: 400 });
+    vi.mocked(reloadTable).mockClear();
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('radio', { name: 'GCash' }));
+    await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012345678');
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(await within(sheet).findByText(words)).toBeInTheDocument();
+    expect(vi.mocked(reloadTable).mock.calls.map(([table]) => table)).toEqual([
+      'products',
+      'discounts',
+      'deals',
+    ]);
+    expect(useCart.getState().lines).toHaveLength(1);
+    expect(await onPhone()).toEqual([]);
   });
 });
 

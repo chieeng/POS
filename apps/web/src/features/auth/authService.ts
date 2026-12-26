@@ -345,6 +345,19 @@ function stopWatchingProfile() {
   window.removeEventListener('online', onOnline);
 }
 
+/**
+ * The server shows no profile row: this phone was not used for 7 days (SEC-13), or there is no
+ * account here. Asked only then; without an answer it is "no access", as before.
+ */
+async function whyNoProfile(): Promise<SignInNotice> {
+  try {
+    const { data } = await supabase.rpc('session_unused');
+    return data === true ? 'unused' : 'no-access';
+  } catch {
+    return 'no-access';
+  }
+}
+
 /** Applies the latest copy of the user's own profile row to this device. */
 function applyProfile(uid: string, row: Record<string, unknown>) {
   const current = useSession.getState().user;
@@ -383,7 +396,12 @@ export async function recheckAccess(): Promise<void> {
     .eq('id', uid)
     .maybeSingle();
   if (watchedUid !== uid) return;
-  if (!error) applyProfile(uid, row ?? {});
+  if (!error && !row) {
+    const reason = await whyNoProfile();
+    if (watchedUid === uid) void signOutUser(reason);
+    return;
+  }
+  if (row) applyProfile(uid, row);
   if (watchedUid !== uid || useSession.getState().status !== 'signedIn') return;
 
   const checked = await supabase.auth.getUser();
@@ -471,7 +489,8 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
     const resolved = await resolveSession(session);
     if (run !== latest) return;
     if (!resolved) {
-      await signOutUser('no-access');
+      const reason = await whyNoProfile();
+      if (run === latest) await signOutUser(reason);
       return;
     }
     if (resolved.owesSecondStep && !useSession.getState().passwordSetup) {

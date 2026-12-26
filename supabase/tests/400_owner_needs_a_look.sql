@@ -53,6 +53,36 @@ select is(
   end,
   'newest first: 3 requests by Sales today, the Owner''s new device Z9Z9, a role change; not the old change, the known device, Sales'' device or Special''s 2 requests'
 );
+select tests.as_admin();
+-- POS-14: sales kept with another price, discount or deal than the store's: one item per person
+-- and day. Not listed: a sale with other flags, one older than 7 days, and a corrected one.
+insert into public.categories (id, branch_id, name)
+values ('00000000-0000-4000-8000-0000000000c1', 'tmain', 'Snacks');
+insert into public.products (id, branch_id, sku, name, category_id, unit, sell_price)
+values ('00000000-0000-4000-8000-0000000000f1', 'tmain', 'CK-1', 'Chips', '00000000-0000-4000-8000-0000000000c1', 'pc', 45);
+insert into public.sales (id, branch_id, receipt_no, salesperson_id, salesperson_name, device_tag, subtotal, total, status, flags, made_offline, created_at, synced_at)
+select md5('look-' || n)::uuid, 'tmain', 'S1-20261226-S1S1-' || n, tests.uid(who), initcap(who), 'S1S1', 40, 40, status, flags, true, at, at
+from (values
+  (1, 'sales', 'completed', array['price_changed'], now() - interval '1 minute'),
+  (2, 'sales', 'completed', array['deal_changed', 'late'], now() - interval '1 minute'),
+  (3, 'special', 'completed', array['discount_changed'], now()),
+  (4, 'special', 'completed', array['stock_negative'], now()),
+  (5, 'special', 'completed', array['price_changed'], now() - interval '8 days'),
+  (6, 'special', 'corrected', array['price_changed'], now())
+) as t (n, who, status, flags, at);
+insert into public.sale_items (sale_id, line_no, product_id, name, sku, unit, qty, unit_price, list_price, line_total)
+values (md5('look-1')::uuid, 1, '00000000-0000-4000-8000-0000000000f1', 'Chips', 'CK-1', 'pc', 2, 40, 45, 80);
+select tests.as('owner');
+select is(
+  (select jsonb_agg(item - 'at' - 'day' order by ord)
+   from jsonb_array_elements(public.owner_needs_a_look()) with ordinality as e(item, ord)
+   where item ->> 'kind' = 'salePrice'),
+  jsonb_build_array(
+    jsonb_build_object('kind', 'salePrice', 'name', 'Special', 'userId', tests.uid('special'), 'count', 1, 'saleId', md5('look-3')::uuid, 'less', 0),
+    jsonb_build_object('kind', 'salePrice', 'name', 'Sales', 'userId', tests.uid('sales'), 'count', 2, 'saleId', null, 'less', 10.00)),
+  'the sales with another price: one by Special, two by Sales, ₱10.00 below the store''s prices'
+);
+
 select tests.as('other_owner');
 select is(public.owner_needs_a_look(), '[]'::jsonb, 'another branch''s Owner sees none of it');
 select tests.as_admin();
