@@ -287,6 +287,13 @@ describe('Sales history (the Owner)', () => {
     expect(await screen.findByLabelText('Salesperson')).toHaveValue('u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: before, p_salesperson: 'u5' });
   });
+
+  it('a day that doesn’t exist in the address opens today', async () => {
+    signInAs('owner');
+    renderAt('/sales?day=2026-02-31');
+    await screen.findByLabelText('Salesperson');
+    expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: today });
+  });
 });
 
 describe('one sale', () => {

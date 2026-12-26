@@ -4,7 +4,7 @@ What each production release changes for the store, in plain words. The release 
 (`dev` to `main`) copies its section. How to release is in [GO-LIVE.md](GO-LIVE.md),
 "Release".
 
-## After v1.4.0 (not released; the owner picks the release)
+## v1.5.0: easier screens, and new parts to switch on (date set by the owner)
 
 The new parts are built in and **switched OFF**; the Owner turns each one on in Settings > Features.
 
@@ -20,6 +20,17 @@ The new parts are built in and **switched OFF**; the Owner turns each one on in 
 **A clearer look, not behind a switch:** a new, easier text style (Figtree), and 62 screens made shorter:
 fewer words, one row of tabs for products and stock, and pop-ups with their buttons always in view.
 The Owner's 6-digit code is checked by itself after the last digit.
+
+**Faster every day, not behind a switch:**
+
+- **Pay** is on Sell's bar, so a sale can be paid without opening the cart. A sale with no change
+  goes straight back to Sell. A deal that fits waits in the cart.
+- **Often sold** shows the products that phone sells most, once the store has 20 products.
+- **Reasons are one tap** for a void, a return, a day to fix, taking out stock and more; or type
+  your own. A return for "Defective" or "Expired" is stopped if everything would go back to stock.
+- **Counting:** Next on the keyboard goes to the next box.
+- **Stock-in** opens from a low product with that product on it, and offers its last cost.
+- The Owner marks someone absent in fewer taps, and Sales history keeps the day after a look at a sale.
 
 Small fixes, not behind a switch: offline, the menu keeps the store's name; Approvals says when it
 needs the internet; a day with a fix request waiting says "Fix asked"; and the audit log says a
