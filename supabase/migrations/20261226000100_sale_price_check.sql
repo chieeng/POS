@@ -513,7 +513,7 @@ begin
           where i.sale_id = s.id and i.list_price is not null
         ) l on true
         where s.branch_id = v_branch and s.synced_at >= v_since and s.status <> 'corrected'
-          and s.flags && array['price_changed', 'discount_changed', 'deal_changed']
+          and s.made_offline and s.flags && array['price_changed', 'discount_changed', 'deal_changed']
         group by s.salesperson_id, (s.created_at at time zone 'Asia/Manila')::date
       ) items
       order by items.at desc

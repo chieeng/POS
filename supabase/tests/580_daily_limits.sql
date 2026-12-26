@@ -3,6 +3,8 @@
 begin;
 select * from no_plan();
 select tests.fixture();
+-- Counted at commit; this test never commits, so count at once.
+set constraints all immediate;
 
 select is(
   (select count(*) from private.daily_counts),
@@ -62,6 +64,11 @@ select is(tests.run('sales', pg_temp.report(1)), 'ok 1', 'the 200th refused entr
 select is(tests.run('sales', pg_temp.report(2)), 'PT429', 'the 201st is not');
 select is(tests.run('sales', $$select public.record_sign_in('S1S1')$$), 'ok 1', 'other audit entries go on');
 
+select is(
+  (select bool_and(tgdeferrable and tginitdeferred) from pg_trigger where tgfoid = 'private.limit_per_day'::regproc),
+  true,
+  'normally counted at commit, so that two jobs of one person never block each other'
+);
 select is(tests.run(caller, 'select * from private.daily_counts'), '42501', caller || ' cannot read the counts')
 from unnest(tests.everyone()) as caller;
 select is(tests.run(caller, 'delete from private.daily_counts'), '42501', caller || ' cannot reset the counts')

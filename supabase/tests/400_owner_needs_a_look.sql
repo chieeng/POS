@@ -55,20 +55,22 @@ select is(
 );
 select tests.as_admin();
 -- POS-14: sales kept with another price, discount or deal than the store's: one item per person
--- and day. Not listed: a sale with other flags, one older than 7 days, and a corrected one.
+-- and day. Not listed: a sale with other flags, one older than 7 days, a corrected one, and one made online
+-- (from before such sales were refused).
 insert into public.categories (id, branch_id, name)
 values ('00000000-0000-4000-8000-0000000000c1', 'tmain', 'Snacks');
 insert into public.products (id, branch_id, sku, name, category_id, unit, sell_price)
 values ('00000000-0000-4000-8000-0000000000f1', 'tmain', 'CK-1', 'Chips', '00000000-0000-4000-8000-0000000000c1', 'pc', 45);
 insert into public.sales (id, branch_id, receipt_no, salesperson_id, salesperson_name, device_tag, subtotal, total, status, flags, made_offline, created_at, synced_at)
-select md5('look-' || n)::uuid, 'tmain', 'S1-20261226-S1S1-' || n, tests.uid(who), initcap(who), 'S1S1', 40, 40, status, flags, true, at, at
+select md5('look-' || n)::uuid, 'tmain', 'S1-20261226-S1S1-' || n, tests.uid(who), initcap(who), 'S1S1', 40, 40, status, flags, n <> 7, at, at
 from (values
   (1, 'sales', 'completed', array['price_changed'], now() - interval '1 minute'),
   (2, 'sales', 'completed', array['deal_changed', 'late'], now() - interval '1 minute'),
   (3, 'special', 'completed', array['discount_changed'], now()),
   (4, 'special', 'completed', array['stock_negative'], now()),
   (5, 'special', 'completed', array['price_changed'], now() - interval '8 days'),
-  (6, 'special', 'corrected', array['price_changed'], now())
+  (6, 'special', 'corrected', array['price_changed'], now()),
+  (7, 'special', 'completed', array['price_changed'], now())
 ) as t (n, who, status, flags, at);
 insert into public.sale_items (sale_id, line_no, product_id, name, sku, unit, qty, unit_price, list_price, line_total)
 values (md5('look-1')::uuid, 1, '00000000-0000-4000-8000-0000000000f1', 'Chips', 'CK-1', 'pc', 2, 40, 45, 80);
