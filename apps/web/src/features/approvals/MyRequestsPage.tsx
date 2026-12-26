@@ -61,7 +61,7 @@ export function MyRequestsPage() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {requests.error ? (
-        <ReloadNotice>Couldn&apos;t load your requests</ReloadNotice>
+        <ReloadNotice>My requests needs internet</ReloadNotice>
       ) : requests.loading || context.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
