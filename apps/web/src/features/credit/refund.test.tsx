@@ -128,7 +128,7 @@ describe('giving utang money back', () => {
     expect(dialog.getByText('Hand over ₱151.00 from today’s drawer.')).toBeInTheDocument();
     const give = dialog.getByRole('button', { name: 'Give money back' });
     const cancel = dialog.getByRole('button', { name: 'Cancel' });
-    expect(give.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel.compareDocumentPosition(give) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(give);
     expect(db.rpc).toHaveBeenCalledWith('give_credit_refund', {
       p_id: expect.any(String),

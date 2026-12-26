@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -357,15 +358,14 @@ function DealForm({
       )}
       {errors.products && <p className="text-[13px] text-danger-fg">{errors.products}</p>}
       {error && <Alert variant="danger">{error}</Alert>}
-      {/* The sheet look agreed with the Developer (Dec 22): main button full width, Cancel under. */}
-      <div className="flex flex-col gap-[8px]">
-        <Button needsInternet type="submit" size="lg" disabled={saving}>
-          {saving ? 'Saving…' : deal ? 'Save deal' : 'Add deal'}
-        </Button>
+      <SheetActions className="sticky bottom-[-22px] z-10 -mx-[16px] -mb-[22px] px-[16px] bg-bg pt-[10px] pb-[22px]">
         <Button type="button" variant="secondary" size="lg" disabled={saving} onClick={onCancel}>
           Cancel
         </Button>
-      </div>
+        <Button needsInternet type="submit" size="lg" disabled={saving}>
+          {saving ? 'Saving…' : deal ? 'Save deal' : 'Add deal'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

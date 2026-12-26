@@ -1,3 +1,4 @@
+import { OpenMore } from '@/components/ui/open-more';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
@@ -128,35 +129,37 @@ export function StockHistory({
       <h2 id="stock-history" className="sr-only">
         Stock history
       </h2>
-      <DateRange
-        idPrefix="history"
-        from={filter.from ?? ''}
-        to={filter.to ?? ''}
-        onChange={(range) => setFilter((current) => ({ ...current, ...range }))}
-      />
-      <div className="flex flex-col gap-[4px]">
-        <Label htmlFor="history-type" className="text-[12.5px]">
-          Type
-        </Label>
-        <select
-          id="history-type"
-          className={cn(selectClass, FIELD)}
-          value={filter.type}
-          onChange={(event) =>
-            setFilter((current) => ({
-              ...current,
-              type: event.target.value as MovementType | '',
-            }))
-          }
-        >
-          <option value="">All types</option>
-          {TYPES.map((type) => (
-            <option key={type} value={type}>
-              {MOVEMENT_LABELS[type]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <OpenMore title="Filter" className="-mt-[8px]">
+        <DateRange
+          idPrefix="history"
+          from={filter.from ?? ''}
+          to={filter.to ?? ''}
+          onChange={(range) => setFilter((current) => ({ ...current, ...range }))}
+        />
+        <div className="flex flex-col gap-[4px]">
+          <Label htmlFor="history-type" className="text-[12.5px]">
+            Type
+          </Label>
+          <select
+            id="history-type"
+            className={cn(selectClass, FIELD)}
+            value={filter.type}
+            onChange={(event) =>
+              setFilter((current) => ({
+                ...current,
+                type: event.target.value as MovementType | '',
+              }))
+            }
+          >
+            <option value="">All types</option>
+            {TYPES.map((type) => (
+              <option key={type} value={type}>
+                {MOVEMENT_LABELS[type]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </OpenMore>
 
       {history.error ? (
         <Alert variant="danger">Couldn&apos;t load the stock history.</Alert>
@@ -217,20 +220,19 @@ function MovementRow({
               {damaged ? 'Return on ' : ''}
               {/* A receipt that opens its sale looks tappable; one this user can't open stays plain. */}
               <span className={cn(opensSale && 'text-text underline underline-offset-[3px]')}>
-                {movement.receiptNo}
+                {opensSale
+                  ? `No. ${movement.receiptNo.split('-').slice(-2).join('-')}`
+                  : movement.receiptNo}
               </span>
             </span>
           )}
         </span>
         <span className="text-[13px] text-neutral-700">
           {formatWhen(movement.createdAt)} · {movement.userName}
+          {showCost && movement.unitCost !== null && (
+            <span className="whitespace-nowrap"> · cost {formatPeso(movement.unitCost)}</span>
+          )}
         </span>
-        {/* The cost on its own line, so "₱90.00 / pc" never breaks (the owner's look, Dec 3). */}
-        {showCost && movement.unitCost !== null && (
-          <span className="text-[13px] whitespace-nowrap text-neutral-700">
-            {formatPeso(movement.unitCost)} / {unit}
-          </span>
-        )}
         {movement.reason && (
           <span className="text-[13px] text-neutral-700 [overflow-wrap:anywhere]">
             {movement.reason}
@@ -252,7 +254,7 @@ function MovementRow({
         )}
         <span className="text-[12.5px] whitespace-nowrap text-neutral-700">
           {movement.stockAfter !== null
-            ? `→ ${formatQty(movement.stockAfter)} left`
+            ? `${formatQty(movement.stockAfter)} left`
             : 'stock unchanged'}
         </span>
       </span>

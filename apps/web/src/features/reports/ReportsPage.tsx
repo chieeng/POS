@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { OpenMore } from '@/components/ui/open-more';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SplitBar } from '@/components/ui/split-bar';
-import { KeepCount } from '@/components/ui/whole';
+import { KeepCount, Whole } from '@/components/ui/whole';
 import { manilaDay } from '@/features/attendance/clock';
 import { useProducts } from '@/features/catalog/data';
 import { download } from '@/features/catalog/export';
@@ -52,7 +52,11 @@ const heading = 'mb-[4px] font-heading text-[16px] leading-[1.3]';
 
 /** "Dec 2", or "Dec 2 to Dec 3". */
 const daysText = (from: string, to: string) =>
-  from === to ? shortDay(from) : `${shortDay(from)} to ${shortDay(to)}`;
+  from === to
+    ? shortDay(from)
+    : from.slice(0, 7) === to.slice(0, 7)
+      ? `${shortDay(from)} – ${Number(to.slice(8))}`
+      : `${shortDay(from)} – ${shortDay(to)}`;
 
 /** A day, "Week from Nov 30" or "December 2026". */
 const periodText = (key: string, grouping: Grouping) =>
@@ -392,7 +396,9 @@ function BestSellers({ items }: { items: Report['items'] }) {
               {index + 1}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold [overflow-wrap:anywhere]">{i.name}</span>
+              <span className="block font-semibold [overflow-wrap:anywhere]">
+                <Whole>{i.name}</Whole>
+              </span>
               <span className="block text-[12.5px] text-neutral-700">
                 {formatQty(i.qty)} {i.unit}
               </span>

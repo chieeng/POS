@@ -162,7 +162,7 @@ describe('daily rates (ATT-10)', () => {
     ).toBeInTheDocument();
   });
 
-  // Today's patterns (Dec 22, 2026): Cancel under the main button, and the result in the green
+  // Today's patterns (Dec 22, 2026): Cancel left of the main button, and the result in the green
   // line, which has its own Close.
   it('the rate sheet has Cancel, and the result is the green line', async () => {
     const user = userEvent.setup();
@@ -173,7 +173,7 @@ describe('daily rates (ATT-10)', () => {
     const sheet = within(screen.getByRole('dialog'));
     const save = sheet.getByRole('button', { name: 'Save rate' });
     const cancel = sheet.getByRole('button', { name: 'Cancel' });
-    expect(save.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(cancel);
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(screen.getByRole('button', { name: "Set Test Special 5's daily rate" }));
@@ -207,7 +207,7 @@ describe('cash advances (PAY-04)', () => {
     // "Dec 3", with the year only when it isn't this year.
     const y = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 4);
     const day = (d: string) => (y === '2026' ? d : `${d}, 2026`);
-    expect(within(section).getByText(`${day('Dec 3')} · ₱500.00 each pay run`)).toBeInTheDocument();
+    expect(within(section).getByText('₱500.00 each pay run')).toBeInTheDocument();
     expect(within(section).getByText(summary('Cancelled · 1'))).toBeInTheDocument();
     expect(
       within(section).getByText(`Test Special 5 · ₱250.75 · ${day('Dec 1')} · Reason: Duplicate`),
@@ -248,8 +248,9 @@ describe('cash advances (PAY-04)', () => {
     render(withBranch(true));
     const section = await screen.findByRole('region', { name: 'Cash advances (vale)' });
     const rent = within(section).getByText('Test Two').closest('li')!;
-    expect(within(rent).getByText('₱1,000.00')).toBeInTheDocument();
-    expect(within(rent).getByText('₱500.00 left')).toBeInTheDocument();
+    // What is left is the big amount; the first loan is only a note.
+    expect(rent).toHaveTextContent('left ₱500.00');
+    expect(rent).toHaveTextContent('₱1,000.00');
     expect(within(rent).queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
     const fare = within(section).getByText('₱300.00').closest('li')!;
     expect(within(fare).getByText('Test Special 5')).toBeInTheDocument();

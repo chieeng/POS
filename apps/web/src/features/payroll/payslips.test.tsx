@@ -216,7 +216,7 @@ describe('marking paid on a finalized run (PAY-07)', () => {
     await user.click(within(slip).getByRole('button', { name: 'Mark paid' }));
     const dialog = screen.getByRole('dialog');
     const buttons = within(dialog).getAllByRole('button', { name: /^(Mark paid|Cancel)$/ });
-    expect(buttons.map((b) => b.textContent)).toEqual(['Mark paid', 'Cancel']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Mark paid']);
     await user.click(within(dialog).getByRole('radio', { name: 'GCash' }));
     await user.click(within(dialog).getByRole('button', { name: 'Mark paid' }));
     expect(within(dialog).getByText('Type the GCash reference.')).toBeInTheDocument();

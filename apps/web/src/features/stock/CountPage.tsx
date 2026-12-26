@@ -1,3 +1,5 @@
+import { Whole } from '@/components/ui/whole';
+import { SheetActions } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
@@ -137,7 +139,7 @@ function Counting() {
             >
               <Label htmlFor={`count-${product.id}`} className="mb-0 min-w-0 flex-1 leading-[1.3]">
                 <span className="block text-[15px] font-semibold text-text [overflow-wrap:anywhere]">
-                  {product.name}
+                  <Whole>{product.name}</Whole>
                 </span>
                 <span className="block text-[13px] font-normal text-neutral-700">
                   {product.sku} · {product.unit}
@@ -251,19 +253,21 @@ function SendForm({
         />
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-        {busy ? 'Sending…' : 'Send to the Owner'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
+          {busy ? 'Sending…' : 'Send to the Owner'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

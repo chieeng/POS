@@ -71,7 +71,11 @@ export function TotpStep({ challenge, onBack }: TotpStepProps) {
               <CodeInput
                 ref={field.ref}
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(next) => {
+                  field.onChange(next);
+                  // The sixth digit sends the code; no button to tap.
+                  if (next.length === 6 && field.value.length < 6 && !isSubmitting) void onSubmit();
+                }}
                 onBlur={field.onBlur}
                 name={field.name}
                 autoFocus

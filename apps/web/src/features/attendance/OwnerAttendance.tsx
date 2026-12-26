@@ -876,27 +876,20 @@ const SUMMARY_COLUMNS = [
 
 /** Before vale and the Owner's additions and deductions: the payslip has those. */
 const payText = (pay: number | null) =>
-  pay === null ? 'No daily rate' : `Pay ${netText(pay)} before vale`;
+  pay === null ? 'No daily rate' : `${netText(pay)} before vale`;
 
 /**
  * The phone's line under a name: only what isn't zero, the number first, money last. Late
  * minutes of days not closed yet stay apart (P6).
  */
 function phoneLine(t: Totals): string {
-  const half = t.morningHalf + t.afternoonHalf;
   const parts = [
-    t.whole > 0 ? `${t.whole} whole` : null,
-    half > 0 ? `${half} half` : null,
     t.absent > 0 ? `${t.absent} absent` : null,
     t.noOut > 0 ? `${t.noOut} no time out` : null,
     t.toReview > 0 ? `${t.toReview} to review` : null,
-    t.lateCount > 0 ? `late ${countMinutes(t.lateCount, t.lateMinutes)}` : null,
-    t.openLateMinutes > 0 ? `late ${minutesText(t.openLateMinutes)}, not final` : null,
-    t.earlyCount > 0 ? `early out ${countMinutes(t.earlyCount, t.earlyMinutes)}` : null,
-    t.overtimeMinutes > 0 ? `overtime ${minutesText(t.overtimeMinutes)}` : null,
-    t.flatDeductions > 0 ? `deductions ${formatPeso(t.flatDeductions)}` : null,
+    t.lateCount > 0 ? `late ${t.lateCount}×` : null,
   ];
-  return parts.filter(Boolean).join(' · ') || 'No days yet';
+  return parts.filter(Boolean).join(' · ') || (t.credit > 0 ? 'All good' : 'No days yet');
 }
 
 function Num({
@@ -954,27 +947,57 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
       <TotalsCard totals={totals} />
       <section className="flex flex-col">
         <ul aria-label="Days" className="m-0 flex list-none flex-col p-0">
-          {newest.slice(0, shown).map(({ day, row, state }) => (
-            <DayLine
-              key={day}
-              day={day}
-              state={state}
-              row={row}
-              wide
-              fix={
-                state === 'no_out' || (state === 'absent' && !row) ? (
-                  <Link
-                    to={fixOf(who.id, day)}
-                    aria-label={`Fix ${who.name}, ${dayName(day)}`}
-                    className={FIX_LINK}
-                  >
-                    Fix
-                    <LinkArrow />
-                  </Link>
-                ) : undefined
+          {folded(newest)
+            .slice(0, shown)
+            .map((item) => {
+              if ('from' in item) {
+                return (
+                  <li key={item.from} className="border-b border-divider">
+                    <details className="group">
+                      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-[10px] text-[14px] text-neutral-700 [&::-webkit-details-marker]:hidden">
+                        <span className="flex-1">
+                          {shortName(item.from)} – {shortName(item.to)} · {item.days.length} days,
+                          no record
+                        </span>
+                        <ChevronDown
+                          size={18}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden
+                          className="-mr-[3.5px] group-open:rotate-180"
+                        />
+                      </summary>
+                      <ul className="m-0 list-none p-0">
+                        {item.days.map(({ day, row, state }) => (
+                          <DayLine key={day} day={day} state={state} row={row} wide />
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                );
               }
-            />
-          ))}
+              const { day, row, state } = item;
+              return (
+                <DayLine
+                  key={day}
+                  day={day}
+                  state={state}
+                  row={row}
+                  wide
+                  fix={
+                    state === 'no_out' || (state === 'absent' && !row) ? (
+                      <Link
+                        to={fixOf(who.id, day)}
+                        aria-label={`Fix ${who.name}, ${dayName(day)}`}
+                        className={FIX_LINK}
+                      >
+                        Fix
+                        <LinkArrow />
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              );
+            })}
         </ul>
         <LoadMore
           shown={Math.min(shown, newest.length)}
@@ -992,6 +1015,28 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
       />
     </>
   );
+}
+
+/** Two or more days in a row with nothing recorded are one line. */
+function folded(
+  days: PersonDay[],
+): (PersonDay | { from: string; to: string; days: PersonDay[] })[] {
+  const out: (PersonDay | { from: string; to: string; days: PersonDay[] })[] = [];
+  let run: PersonDay[] = [];
+  const close = () => {
+    if (run.length > 1) out.push({ from: run.at(-1)!.day, to: run[0]!.day, days: run });
+    else out.push(...run);
+    run = [];
+  };
+  for (const day of days) {
+    if (day.state === 'none') run.push(day);
+    else {
+      close();
+      out.push(day);
+    }
+  }
+  close();
+  return out;
 }
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');

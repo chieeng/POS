@@ -1,4 +1,6 @@
+import { ICON_STROKE } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
@@ -32,6 +34,7 @@ interface IdleLockProps {
  * Full screen on phones, a centered card from tablet width up.
  */
 export function IdleLock({ user, minutes }: IdleLockProps) {
+  const [shown, setShown] = useState(false);
   const [error, setError] = useState<AuthErrorMessage | null>(null);
   const { containerRef, getToken } = useTurnstile();
   const {
@@ -133,15 +136,30 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
           <Label htmlFor="unlock-password" className="text-[13px]">
             Password
           </Label>
-          <Input
-            id="unlock-password"
-            type="password"
-            autoComplete="current-password"
-            className="min-h-[52px] text-[16px]"
-            aria-invalid={!!errors.password || error?.kind === 'wrong-credentials' || undefined}
-            aria-describedby={errors.password ? 'unlock-error' : undefined}
-            {...register('password')}
-          />
+          <div className="relative">
+            <Input
+              id="unlock-password"
+              type={shown ? 'text' : 'password'}
+              autoComplete="current-password"
+              className="min-h-[52px] pr-[52px] text-[16px]"
+              aria-invalid={!!errors.password || error?.kind === 'wrong-credentials' || undefined}
+              aria-describedby={errors.password ? 'unlock-error' : undefined}
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShown((value) => !value)}
+              aria-label={shown ? 'Hide password' : 'Show password'}
+              aria-pressed={shown}
+              className="absolute top-[4px] right-[4px] grid size-[44px] place-items-center rounded-full text-neutral-700 hover:bg-text/7"
+            >
+              {shown ? (
+                <EyeOff size={19} strokeWidth={ICON_STROKE} aria-hidden />
+              ) : (
+                <Eye size={19} strokeWidth={ICON_STROKE} aria-hidden />
+              )}
+            </button>
+          </div>
           {errors.password && (
             <p id="unlock-error" className="mt-[5px] text-[13px] text-danger-fg">
               {errors.password.message}

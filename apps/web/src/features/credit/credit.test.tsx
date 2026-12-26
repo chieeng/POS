@@ -336,14 +336,14 @@ describe('customers', () => {
 
   // Today's patterns (Dec 22, 2026): the main button with Cancel under it, the result in the
   // green line, and dates as "Dec 18" (the year only when it isn't this year).
-  it('adds a customer with the main button first, then says so in the green line', async () => {
+  it('adds a customer with the main button last, then says so in the green line', async () => {
     signIn('sales');
     render(wrap(true, '/customers', null));
     await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }));
     const dialog = within(screen.getByRole('dialog'));
     const save = dialog.getByRole('button', { name: 'Save customer' });
     const cancel = dialog.getByRole('button', { name: 'Cancel' });
-    expect(save.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.type(dialog.getByLabelText('Name'), 'Mang Rudy');
     await userEvent.click(save);
     const line = (await screen.findByText('Customer added.')).closest('[role="status"]');

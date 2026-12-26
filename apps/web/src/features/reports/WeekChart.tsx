@@ -44,7 +44,7 @@ export function WeekChart({ to }: { to: string }) {
           )}
         </p>
       </div>
-      <div className="grid grid-cols-7 gap-[10px]">
+      <div className="grid grid-cols-7 gap-[8px]">
         {days.map((d) => {
           const on = d.day === chosen.day;
           return (
@@ -58,9 +58,19 @@ export function WeekChart({ to }: { to: string }) {
             >
               <span
                 aria-hidden
-                className="flex w-full items-end justify-center border-b border-divider"
-                style={{ height: PLOT }}
+                className="flex w-full flex-col items-center justify-end gap-[4px] border-b border-divider"
+                style={{ height: PLOT + 18 }}
               >
+                {d.sales > 0 && (
+                  <span
+                    className={cn(
+                      'text-[11.5px] leading-none tabular-nums',
+                      on ? 'font-bold' : 'text-neutral-700',
+                    )}
+                  >
+                    {Math.round(d.sales).toLocaleString('en-PH')}
+                  </span>
+                )}
                 <span
                   className={cn('w-full rounded-t-[4px]', on ? 'bg-text' : 'bg-neutral-500')}
                   style={{ height: Math.max(2, (d.sales / best) * (PLOT - 4)) }}

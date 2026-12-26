@@ -67,7 +67,8 @@ export function ProductDetailPage() {
 }
 
 /** One of the side-by-side actions; a cell with an open form takes the whole row. */
-const ACTION_CELL = 'min-w-[150px] flex-1 has-[form]:basis-full has-[textarea]:basis-full';
+const ACTION_CELL =
+  'min-w-[150px] flex-1 has-[form]:order-first has-[form]:basis-full has-[section]:order-last has-[section]:basis-full has-[textarea]:basis-full';
 
 function ProductDetail({ product }: { product: Product }) {
   const role = useSession((s) => s.user?.role);
@@ -122,7 +123,7 @@ function ProductDetail({ product }: { product: Product }) {
       ? []
       : ([['Average cost', `${formatPeso(averageCost)} / ${product.unit}`]] as [string, string][])),
     [
-      'Reorder level',
+      'Low stock at',
       product.reorderLevel === 0 ? 'Off' : qtyWithUnit(product.reorderLevel, product.unit),
     ],
   ];
@@ -222,7 +223,7 @@ function ProductDetail({ product }: { product: Product }) {
 
       {/* The two everyday actions side by side; an open form takes the whole row (Dec 3). */}
       {(isOwner || role === 'special_sales') && !editing && (
-        <div className="flex flex-wrap gap-[8px]">
+        <div className="group/actions flex flex-wrap gap-[8px]">
           {isOwner && (
             <div className={ACTION_CELL}>
               <Button
@@ -253,7 +254,7 @@ function ProductDetail({ product }: { product: Product }) {
               />
             </div>
           )}
-          <div className={ACTION_CELL}>
+          <div className={cn(ACTION_CELL, 'group-has-[form]/actions:hidden')}>
             <AdjustStockPanel product={product} isOwner={isOwner} />
           </div>
         </div>

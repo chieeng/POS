@@ -292,7 +292,7 @@ export const updateProduct = (id: string, changes: Partial<ProductFields> & { ac
  * The server's `stock_fractional`: a product holding part of a unit can't move to a unit that
  * is counted whole (PROD-01).
  */
-export const STOCK_FRACTIONAL = 'Make stock and reorder level whole first.';
+export const STOCK_FRACTIONAL = 'Make stock and “Low stock at” whole first.';
 
 /** The server's error codes as a sentence. */
 export function describeCatalogError(

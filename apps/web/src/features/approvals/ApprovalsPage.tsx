@@ -256,12 +256,12 @@ export function ApprovalsPage() {
               {giveBack
                 ? decision.approve
                   ? giveBack.method === 'cash'
-                    ? `Give ${giveBack.customer} ${formatPeso(fullPayment(giveBack.amount, 'cash'))} cash from today’s drawer now; approving records it as handed back.`
-                    : `Send ${giveBack.customer} ${formatPeso(giveBack.amount)} by ${giveBack.method === 'gcash' ? 'GCash' : 'Maya'} first, then enter its reference; approving records it as given back.`
+                    ? `Give ${giveBack.customer} ${formatPeso(fullPayment(giveBack.amount, 'cash'))} cash from today’s drawer now, then approve.`
+                    : `Send ${giveBack.customer} ${formatPeso(giveBack.amount)} by ${giveBack.method === 'gcash' ? 'GCash' : 'Maya'} first, then enter its reference.`
                   : 'Nothing is given back; the store still owes it.'
                 : over
                   ? decision.approve
-                    ? `${nameOf(decision.request.requestedBy)} can complete one utang sale of up to ${formatPeso(over.amount)} for ${over.customer} in the next 24 hours. The limit itself stays the same.`
+                    ? `${nameOf(decision.request.requestedBy)} can sell up to ${formatPeso(over.amount)} on utang to ${over.customer}, once, within 24 hours.`
                     : 'The sale can’t go on utang. The limit stays the same.'
                   : correction
                     ? decision.approve
@@ -273,20 +273,19 @@ export function ApprovalsPage() {
                       : 'The sale stays as it is.'
                     : ret
                       ? decision.approve
-                        ? `The items are taken back now: back to stock or set aside as damaged.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ret.method === 'credit' ? ` ${formatPeso(ret.refund)} comes off the utang; no cash moves.` : ''}`
+                        ? `The items are taken back now.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ret.method === 'credit' ? ` ${formatPeso(ret.refund)} comes off the utang; no cash moves.` : ''}`
                         : 'Nothing is returned.'
                       : isVoid
                         ? decision.approve
-                          ? `The sale is voided now and its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}${voidRefund(decision.request).credit > 0 ? ` ${formatPeso(voidRefund(decision.request).credit)} comes off what ${voidRefund(decision.request).customer} owes.` : ''}`
+                          ? `Its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}${voidRefund(decision.request).credit > 0 ? ` ${formatPeso(voidRefund(decision.request).credit)} comes off what ${voidRefund(decision.request).customer} owes.` : ''}`
                           : 'The sale stays as it is.'
                         : decision.approve
-                          ? `${approvedThing(decision.request.type)} exactly as requested, now.`
-                          : `${keptThing(decision.request.type)} as it is.`}{' '}
-              {nameOf(decision.request.requestedBy)} sees your decision and note.
+                          ? `${approvedThing(decision.request.type)} as requested.`
+                          : `${keptThing(decision.request.type)} as it is.`}
             </DialogDescription>
             <div>
               <Label htmlFor="owner-note" className="text-[13px]">
-                Note (optional)
+                Note to {nameOf(decision.request.requestedBy)} (optional)
               </Label>
               <Input
                 id="owner-note"

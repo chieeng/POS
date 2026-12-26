@@ -178,7 +178,7 @@ test.each(['sales', 'special_sales'] as const)('%s cannot open Settings', async 
 test('the Owner opens Settings > Users', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/settings/users');
-  expect(await screen.findByRole('link', { name: /Add user/ })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add user' })).toBeInTheDocument();
 });
 
 test('the Owner opens Settings > Backups (SYS-04)', async () => {
@@ -232,7 +232,7 @@ test.each(['owner', 'special_sales', 'sales'] as const)('%s opens Products', asy
 test.each(['owner', 'special_sales'] as const)('%s opens Products > Categories', async (role) => {
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   renderAt('/products/categories');
-  expect(await screen.findByLabelText('New category')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add category' })).toBeInTheDocument();
 });
 
 test.each(['/products/new', '/products/categories', '/products/suppliers'])(
@@ -277,7 +277,7 @@ test('the Owner cannot open My requests', async () => {
 test.each(['owner', 'special_sales'] as const)('%s opens Stock-in', async (role) => {
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   renderAt('/stock-in');
-  expect(await screen.findByRole('heading', { name: 'Stock-in' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'New stock-in' })).toBeInTheDocument();
 });
 
 test('Sales cannot open Stock-in', async () => {

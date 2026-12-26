@@ -1,6 +1,7 @@
-import { Download, Search, SlidersHorizontal } from 'lucide-react';
+import { Download, Search, SlidersHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Whole } from '@/components/ui/whole';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -107,22 +108,22 @@ export function ProductsPage() {
           variant="secondary"
           aria-expanded={filtersOpen}
           aria-controls="product-filters"
-          className="min-h-[46px] flex-none border-transparent bg-neutral-200 px-[14px]"
+          className="relative size-[48px] flex-none border-transparent bg-neutral-200 p-0"
           onClick={() => setFiltersOpen((open) => !open)}
         >
           <SlidersHorizontal size={17} strokeWidth={ICON_STROKE} aria-hidden />
-          Filter{activeFilters > 0 ? ` · ${activeFilters}` : ''}
+          <span className="sr-only">Filter</span>
+          {activeFilters > 0 && (
+            <span className="absolute -top-[5px] -right-[5px] grid size-[20px] place-items-center rounded-full bg-accent text-[12px] font-bold text-bg">
+              {activeFilters}
+            </span>
+          )}
         </Button>
-        {role === 'owner' && (
-          <Button
-            variant="secondary"
-            aria-label={exporting ? 'Exporting…' : 'Export CSV'}
-            className="min-h-[46px] flex-none border-transparent bg-neutral-200 px-[12px]"
-            disabled={exporting || products.loading || products.data.length === 0}
-            onClick={() => void runExport()}
-          >
-            {/* The icon alone (its name is read out): "CSV" squeezed the search box. */}
-            <Download size={17} strokeWidth={ICON_STROKE} aria-hidden />
+        {(role === 'owner' || role === 'special_sales') && (
+          <Button needsInternet asChild className="size-[48px] flex-none p-0">
+            <Link to="/products/new" aria-label="Add product">
+              <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
+            </Link>
           </Button>
         )}
       </div>
@@ -164,6 +165,17 @@ export function ProductsPage() {
             />
             Show inactive
           </label>
+          {role === 'owner' && (
+            <Button
+              variant="secondary"
+              size="md"
+              disabled={exporting || products.loading || products.data.length === 0}
+              onClick={() => void runExport()}
+            >
+              <Download size={17} strokeWidth={ICON_STROKE} aria-hidden />
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+          )}
         </div>
       )}
       {exportError && <Alert variant="danger">{exportError}</Alert>}
@@ -226,7 +238,7 @@ export function ProductsPage() {
                       )}
                     >
                       <span className="block text-[15px] font-semibold [overflow-wrap:anywhere]">
-                        {product.name}
+                        <Whole>{product.name}</Whole>
                       </span>
                       {/* The stock is the line that needs a look: red when out, amber when low. */}
                       <span

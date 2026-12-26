@@ -398,7 +398,7 @@ describe('split (POS-04)', () => {
     await user.selectOptions(within(sheet).getByLabelText('Method, line 2'), 'maya');
     await user.type(within(sheet).getByLabelText('Amount, line 2'), '50');
     await user.type(within(sheet).getByLabelText(/Maya reference no/), 'MY-7788');
-    expect(within(sheet).getByRole('status')).toHaveTextContent('Remaining₱74.00');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Remaining ₱74.00');
     await user.type(within(sheet).getByLabelText('Amount, line 1'), '100');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Fully covered');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Change ₱26.00');
@@ -472,7 +472,7 @@ describe('preset discounts (POS-03)', () => {
     ).toBeInTheDocument();
     // Only the presets that fit chips: not the rice one.
     expect(picker.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
-      'No discountThe regular price',
+      'No discount',
       'Suki 10%10% off−₱13.50',
     ]);
     await user.click(picker.getByRole('radio', { name: /Suki 10%/ }));
@@ -552,7 +552,6 @@ describe('preset discounts (POS-03)', () => {
     const sheet = within(screen.getByRole('dialog'));
     await user.click(sheet.getByRole('radio', { name: label }));
     expect(sheet.getByLabelText(`Total to pay ₱${due.toFixed(2)}`)).toBeInTheDocument();
-    expect(sheet.getByText(`${label} amount`).nextSibling).toHaveTextContent(`₱${due.toFixed(2)}`);
     await user.type(sheet.getByLabelText(/reference no/), '1012345678');
     await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
     await screen.findByRole('article', { name: /^Slip TT-/ });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -154,7 +154,7 @@ describe('Photo on the product page (PROD-07)', () => {
     expect(describePhotoError(new Error('photo_unreadable'))).toBe(
       'Can’t read this photo. Try JPEG or PNG.',
     );
-    expect(describePhotoError({ code: '42501' })).toMatch(/Request a change/);
+    expect(describePhotoError({ code: '42501' })).toMatch(/Ask to change it/);
   });
 });
 
@@ -172,7 +172,7 @@ describe('Requests with a photo', () => {
   test('Special Sales asks to replace the photo: it is uploaded, then requested', async () => {
     const { requestProductChange } = await import('@/features/approvals/data');
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByRole('radio', { name: 'Replace' }));
     await user.upload(screen.getByLabelText('New photo'), file());
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Better photo');
@@ -187,7 +187,7 @@ describe('Requests with a photo', () => {
 
   test('asking to replace without choosing a photo is explained', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByRole('radio', { name: 'Replace' }));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Better photo');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -198,7 +198,7 @@ describe('Requests with a photo', () => {
   test('asking to remove it sends no file', async () => {
     const { requestProductChange } = await import('@/features/approvals/data');
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByRole('radio', { name: 'Remove' }));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Wrong product');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -245,7 +245,7 @@ describe('Add product with a photo', () => {
     await user.type(screen.getByLabelText('SKU'), 'NEW-1');
     await user.type(screen.getByLabelText('Product name'), 'New snack');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '20');
+    await user.type(screen.getByLabelText('Price (₱)'), '20');
     await user.upload(screen.getByLabelText('Photo (optional)'), file());
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(await screen.findByText('Product page')).toBeInTheDocument();
@@ -319,10 +319,12 @@ describe('CSV export (PROD-06)', () => {
         </MemoryRouter>,
       );
     const { unmount } = view();
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
     unmount();
     signInAs('special_sales');
     view();
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
   });
 });

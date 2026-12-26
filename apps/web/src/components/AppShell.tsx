@@ -265,7 +265,7 @@ export function AppShell() {
         {/* The green "done" line (the owner, Dec 20, 2026): it floats at the top of the screen
             for a few seconds, over the page, so it is seen even after saving far down the page,
             and nothing on the page moves. */}
-        <div className="sticky top-0 z-30 h-0">
+        <div className="fixed inset-x-0 top-0 z-30 mx-auto h-0 max-w-[480px]">
           <div
             ref={setDoneSlot}
             aria-label="Done"

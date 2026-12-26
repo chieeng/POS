@@ -184,8 +184,7 @@ describe('New stock-in (INV-02)', () => {
 
   test('every line needs a whole quantity and a unit cost of at least ₱0.01', async () => {
     const { user } = renderNew();
-    await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
-    expect(screen.getByText('Add at least one product.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save stock-in' })).toBeDisabled();
     await addLine(user, 'chips', 'Chips Classic');
     await user.type(screen.getByLabelText('Quantity of Chips Classic'), '2.5');
     await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
@@ -422,9 +421,8 @@ describe('Stock history (INV-06)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('+30 pack')).toBeInTheDocument();
-    expect(screen.getByText('→ 40 left')).toBeInTheDocument();
-    // The cost on its own line, never split (the owner's look of Dec 3).
-    expect(screen.getByText('₱34.00 / pack')).toBeInTheDocument();
+    expect(screen.getByText('40 left')).toBeInTheDocument();
+    expect(screen.getByText(/cost ₱34\.00/)).toHaveClass('whitespace-nowrap');
     expect(screen.getByRole('link', { name: 'Open the stock-in' })).toHaveAttribute(
       'href',
       '/stock-in/r1',

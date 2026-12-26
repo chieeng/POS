@@ -49,7 +49,7 @@ export function MyRequestsPage() {
         detail={
           <InfoTip label="How to ask" align="end">
             {isSpecial
-              ? 'To ask for a change, open the product (“Request a change”, “Request an adjustment”), your stock-in (“Request a correction”) or your sale (“Void the sale”, “Return items”), or My attendance (“Fix ›”).'
+              ? 'To ask for a change, open the product (“Ask to change”, “Ask to adjust stock”), your stock-in (“Request a correction”) or your sale (“Void the sale”, “Return items”), or My attendance (“Fix ›”).'
               : 'To ask for a void or a return, open your sale in My sales (“Void the sale”, “Return items”). To fix a day, open My attendance (“Fix ›”).'}{' '}
             The Owner decides; you see the answer here.
           </InfoTip>

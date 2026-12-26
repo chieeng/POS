@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -173,7 +174,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
             setOpen(true);
           }}
         >
-          {isOwner ? 'Adjust stock' : 'Request an adjustment'}
+          {isOwner ? 'Adjust stock' : 'Ask to adjust stock'}
         </Button>
       </div>
       {/* The owner's request of Dec 20, 2026 (point 3): a bottom sheet over the page, which
@@ -191,7 +192,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
               noValidate
               className="flex flex-col gap-[14px]"
             >
-              <SheetTitle>{isOwner ? 'Adjust stock' : 'Request an adjustment'}</SheetTitle>
+              <SheetTitle>{isOwner ? 'Adjust stock' : 'Ask to adjust stock'}</SheetTitle>
               <p className="text-[13.5px] text-neutral-700">
                 Now {qtyWithUnit(product.stockQty, product.unit)} in stock.
                 {!isOwner && ' Nothing changes until the Owner approves.'}
@@ -254,19 +255,21 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
                 />
               </div>
               {error && <Alert variant="danger">{error}</Alert>}
-              <Button needsInternet type="submit" size="lg" className="w-full" disabled={busy}>
-                {busy ? 'Saving…' : isOwner ? 'Save adjustment' : 'Send request'}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                onClick={() => setOpen(false)}
-              >
-                Cancel
-              </Button>
+              <SheetActions>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => setOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button needsInternet type="submit" size="lg" className="w-full" disabled={busy}>
+                  {busy ? 'Saving…' : isOwner ? 'Save adjustment' : 'Send request'}
+                </Button>
+              </SheetActions>
             </form>
           )}
         </SheetContent>

@@ -53,12 +53,12 @@ beforeEach(() => {
 describe('Settings > Attendance (ATT-07)', () => {
   test('shows the defaults: 6:00, 13:00, 15 min, no deduction, half day, staff only', () => {
     renderPage();
-    expect(screen.getByLabelText('Latest time in (morning)')).toHaveValue('06:00');
+    expect(screen.getByLabelText('Morning start')).toHaveValue('06:00');
     expect(screen.getByLabelText('Afternoon start')).toHaveValue('13:00');
-    expect(screen.getByLabelText('Afternoon half day if in at or after')).toHaveValue('12:00');
-    expect(screen.getByLabelText('Morning half day if out before')).toHaveValue('15:00');
+    expect(screen.getByLabelText('Half day if in from')).toHaveValue('12:00');
+    expect(screen.getByLabelText('Half day if out before')).toHaveValue('15:00');
     expect(screen.getByLabelText('Earliest time out')).toHaveValue('18:00');
-    expect(screen.getByLabelText('Grace period (minutes)')).toHaveValue('15');
+    expect(screen.getByLabelText('Grace (minutes)')).toHaveValue('15');
     expect(screen.getByRole('radio', { name: 'None' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Half day' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'No, staff only' })).toBeChecked();
@@ -68,10 +68,10 @@ describe('Settings > Attendance (ATT-07)', () => {
 
   test('saves every rule, in the database units', async () => {
     const user = renderPage();
-    await user.clear(screen.getByLabelText('Latest time in (morning)'));
-    await user.type(screen.getByLabelText('Latest time in (morning)'), '07:30');
-    await user.clear(screen.getByLabelText('Grace period (minutes)'));
-    await user.type(screen.getByLabelText('Grace period (minutes)'), '10');
+    await user.clear(screen.getByLabelText('Morning start'));
+    await user.type(screen.getByLabelText('Morning start'), '07:30');
+    await user.clear(screen.getByLabelText('Grace (minutes)'));
+    await user.type(screen.getByLabelText('Grace (minutes)'), '10');
     await user.click(screen.getByRole('radio', { name: 'Minutes late' }));
     await user.clear(screen.getByLabelText('Paid hours per day'));
     await user.type(screen.getByLabelText('Paid hours per day'), '9');
@@ -133,8 +133,8 @@ describe('Settings > Attendance (ATT-07)', () => {
 
   test('keeps the day’s times in order (step 11)', async () => {
     const user = renderPage();
-    await user.clear(screen.getByLabelText('Morning half day if out before'));
-    await user.type(screen.getByLabelText('Morning half day if out before'), '12:30');
+    await user.clear(screen.getByLabelText('Half day if out before'));
+    await user.type(screen.getByLabelText('Half day if out before'), '12:30');
     await user.clear(screen.getByLabelText('Earliest time out'));
     await user.type(screen.getByLabelText('Earliest time out'), '11:00');
     await user.click(saveButton());
@@ -147,8 +147,8 @@ describe('Settings > Attendance (ATT-07)', () => {
 
   test('refuses a grace period over 120 minutes and too few paid hours', async () => {
     const user = renderPage();
-    await user.clear(screen.getByLabelText('Grace period (minutes)'));
-    await user.type(screen.getByLabelText('Grace period (minutes)'), '200');
+    await user.clear(screen.getByLabelText('Grace (minutes)'));
+    await user.type(screen.getByLabelText('Grace (minutes)'), '200');
     await user.click(screen.getByRole('radio', { name: 'Minutes late' }));
     await user.clear(screen.getByLabelText('Paid hours per day'));
     await user.type(screen.getByLabelText('Paid hours per day'), '0.5');

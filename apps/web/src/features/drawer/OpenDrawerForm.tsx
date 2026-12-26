@@ -132,14 +132,15 @@ export function OpenDrawerForm({
               the last count
             </Alert>
             <p className="m-0 text-[14px] text-neutral-700">
-              Last count: {lastCountText(shown.lastCount, drawer.today)}. Count again, or say why.
+              Last count {formatPeso(shown.lastCount.amount)}
               <InfoTip label="About the difference" className="ml-[6px]">
-                The Owner will see this on the drawer report.
+                Compared with {lastCountText(shown.lastCount, drawer.today)}. The Owner will see
+                this on the drawer report.
               </InfoTip>
             </p>
             <div className="flex flex-col gap-[6px]">
               <Label htmlFor="opening-reason" className="text-[13px]">
-                Reason · required when it differs
+                Why is it different?
               </Label>
               <textarea
                 id="opening-reason"

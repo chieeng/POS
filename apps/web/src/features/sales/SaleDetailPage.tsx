@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Whole } from '@/components/ui/whole';
 import { RowArrow } from '@/components/ui/row-arrow';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -194,7 +195,7 @@ function Detail({ sale, isOwner }: { sale: SaleDetail; isOwner: boolean }) {
           <div key={line.lineNo} className="flex flex-col py-[4px] text-[14px]">
             <div className="flex justify-between gap-[12px]">
               <span>
-                {line.name} × {formatQty(line.qty)}
+                <Whole>{line.name}</Whole> × {formatQty(line.qty)}
                 {isSoldByMeasure(line.unit) ? ` ${line.unit}` : ''}
               </span>
               <span>{formatPeso(line.lineTotal)}</span>
@@ -524,7 +525,7 @@ function ReturnsMade({ sale }: { sale: SaleDetail }) {
           </span>
           {ret.items.map((item, i) => (
             <span key={i} className="text-neutral-700">
-              {item.name} × {formatQty(item.qty)}
+              <Whole>{item.name}</Whole> × {formatQty(item.qty)}
               {isSoldByMeasure(item.unit) ? ` ${item.unit}` : ''} ·{' '}
               {item.condition === 'damaged' ? 'damaged' : 'back to stock'} ·{' '}
               {formatPeso(item.refund)}
@@ -693,7 +694,9 @@ function ReturnSheet({
               >
                 <div className="flex items-center gap-[12px]">
                   <Label htmlFor={id} className="mb-0 flex min-w-0 flex-1 flex-col text-[14.5px]">
-                    <span className="font-semibold">{line.name}</span>
+                    <span className="font-semibold">
+                      <Whole>{line.name}</Whole>
+                    </span>
                     <span className="text-[12.5px] font-normal text-neutral-700">
                       {formatQty(leftOf(line))}
                       {measured ? ` ${line.unit}` : ''} left ·{' '}

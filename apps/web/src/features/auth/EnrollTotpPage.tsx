@@ -1,3 +1,4 @@
+import { OpenMore } from '@/components/ui/open-more';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Copy, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -73,8 +74,8 @@ export function EnrollTotpPage() {
   return (
     <AuthLayout>
       <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col gap-[16px]">
-        <div className="mt-[24px] grid size-[84px] place-items-center rounded-full bg-accent-2-100 text-accent-2-800 md:mt-0">
-          <ShieldCheck size={38} strokeWidth={ICON_STROKE} aria-hidden />
+        <div className="mt-[4px] grid size-[56px] place-items-center rounded-full bg-accent-2-100 text-accent-2-800 md:mt-0">
+          <ShieldCheck size={26} strokeWidth={ICON_STROKE} aria-hidden />
         </div>
         <h1 className="text-[32px] leading-[1.1]">
           {/* A hyphenated word never breaks at its hyphen (QA row 1). */}
@@ -93,10 +94,24 @@ export function EnrollTotpPage() {
 
         {enrollment && (
           <>
-            <div className="flex flex-col gap-[8px] rounded-card bg-surface p-[16px] md:p-[20px]">
-              <div className="text-[13px] text-text/70">
-                1. Scan this code with your authenticator app, or add an account with the setup key
-              </div>
+            <h2 className="font-body text-[16px] font-semibold">
+              Add POS to your authenticator app
+            </h2>
+            <div className="grid grid-cols-2 gap-[10px]">
+              <Button size="md" className="min-h-[52px] px-[8px]" asChild>
+                <a href={enrollment.otpauthUrl}>Open the app</a>
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                className="min-h-[52px] px-[8px]"
+                onClick={copyKey}
+              >
+                <Copy size={16} strokeWidth={ICON_STROKE} aria-hidden />
+                {copied ? 'Copied' : 'Copy key'}
+              </Button>
+            </div>
+            <OpenMore title="App on another phone? Scan a code" className="-mt-[6px]">
               {/* Always dark on white, in both themes, so every camera can read it. */}
               <img
                 src={enrollment.qrCode}
@@ -108,18 +123,9 @@ export function EnrollTotpPage() {
               <div className="font-mono text-[16px] font-semibold break-all select-all">
                 {enrollment.secretKey}
               </div>
-              <div className="flex flex-wrap gap-x-[16px]">
-                <Button variant="quiet" size="touch" onClick={copyKey}>
-                  <Copy size={16} strokeWidth={ICON_STROKE} aria-hidden />
-                  {copied ? 'Copied' : 'Copy key'}
-                </Button>
-                <Button variant="quiet" size="touch" asChild>
-                  <a href={enrollment.otpauthUrl}>Open authenticator app on this device</a>
-                </Button>
-              </div>
-            </div>
+            </OpenMore>
 
-            <div className="text-[13px] text-text/70">2. Enter the 6-digit code it shows</div>
+            <h2 className="font-body text-[16px] font-semibold">Type the 6-digit code it shows</h2>
             <Controller
               control={control}
               name="code"
@@ -144,7 +150,6 @@ export function EnrollTotpPage() {
           </>
         )}
 
-        <div className="flex-1 md:hidden" />
         <Button needsInternet type="submit" size="lg" disabled={!enrollment || isSubmitting}>
           {isSubmitting ? 'Checking…' : 'Turn on'}
         </Button>

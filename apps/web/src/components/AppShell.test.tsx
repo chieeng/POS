@@ -225,7 +225,7 @@ describe('the green "done" line (the owner, Dec 20, 2026)', () => {
     const line = within(done).getByRole('status');
     expect(line).toHaveTextContent('Stock adjusted: +20 pack.');
     expect(line).toHaveClass('bg-accent-2-100');
-    expect(done.parentElement).toHaveClass('sticky', 'top-0');
+    expect(done.parentElement).toHaveClass('fixed', 'top-0');
     await user.click(within(done).getByRole('button', { name: 'Close' }));
     expect(screen.queryByText('Stock adjusted: +20 pack.')).toBeNull();
   });

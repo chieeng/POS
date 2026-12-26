@@ -3,7 +3,20 @@ import { Link } from 'react-router-dom';
 import { RowArrow } from '@/components/ui/row-arrow';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { NEEDS_ROW } from '@/features/home/needsRow';
-import { needsALookText, useNeedsALook, whenText } from './data';
+import { needsALookText, useNeedsALook, whenText, type NeedsALook } from './data';
+
+/** New devices of one person are one line, newest first. */
+function grouped(items: NeedsALook[]): { item: NeedsALook; times: number }[] {
+  const out: { item: NeedsALook; times: number }[] = [];
+  for (const item of items) {
+    const same =
+      item.kind === 'newDevice' &&
+      out.find((each) => each.item.kind === 'newDevice' && each.item.name === item.name);
+    if (same) same.times += 1;
+    else out.push({ item, times: 1 });
+  }
+  return out;
+}
 
 /**
  * SEC-14 (the owner's decision of Nov 29, 2026): on the Owner's home, what needs a look from
@@ -38,13 +51,24 @@ export function NeedsALookCard() {
               Needs a look · {count}
             </SheetTitle>
             <ul className="mt-[6px] flex flex-col">
-              {items.data.map((item, index) => (
+              {grouped(items.data).map(({ item, times }) => (
                 <li
-                  key={`${item.kind}-${item.at}-${index}`}
+                  key={`${item.kind}-${item.name}-${item.at}`}
                   className="flex flex-col gap-[2px] border-b border-divider py-[10px] text-[14.5px]"
                 >
-                  <span>{needsALookText(item)}</span>
-                  <span className="text-[12.5px] text-neutral-700">{whenText(item.at)}</span>
+                  <span>
+                    {times > 1 ? (
+                      <>
+                        <b>{item.name}</b> signed in on {times} new devices
+                      </>
+                    ) : (
+                      needsALookText(item)
+                    )}
+                  </span>
+                  <span className="text-[12.5px] text-neutral-700">
+                    {times > 1 && 'Last: '}
+                    {whenText(item.at)}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -178,7 +178,7 @@ describe('Approvals (Owner)', () => {
   test('approves with a note', async () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: /^Approve: / }));
-    await user.type(screen.getByLabelText('Note (optional)'), 'OK');
+    await user.type(screen.getByLabelText(/^Note to .* \(optional\)$/), 'OK');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(decideApproval).toHaveBeenCalledWith('r1', true, 'OK', null);
     expect(await screen.findByText('Approved: Chips Classic.')).toBeInTheDocument();
@@ -265,8 +265,8 @@ describe('Request a change (PROD-04)', () => {
 
   test('sends only what changed, with the reason', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
-    const price = screen.getByLabelText('Selling price (₱)');
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
+    const price = screen.getByLabelText('Price (₱)');
     await user.clear(price);
     await user.type(price, '48.50');
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Supplier raised the price');
@@ -287,7 +287,7 @@ describe('Request a change (PROD-04)', () => {
         <RequestChangePanel product={CHIPS} categories={state.categories} />
       </MemoryRouter>,
     );
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -302,12 +302,12 @@ describe('Request a change (PROD-04)', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText(/Request sent/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Request a change' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask to change' })).toBeInTheDocument();
   });
 
   test('asks to deactivate', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -316,7 +316,7 @@ describe('Request a change (PROD-04)', () => {
 
   test('needs a change and a reason', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'x');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText('Change at least one thing first.')).toBeInTheDocument();
@@ -331,7 +331,7 @@ describe('Request a change (PROD-04)', () => {
     state.requests = [request()];
     const user = panel();
     expect(screen.getByText('Your request is waiting for the Owner.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Request a change' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask to change' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(withdrawRequest).toHaveBeenCalledWith('r1');
   });
@@ -634,8 +634,8 @@ describe('attendance fix requests (ATT-11)', () => {
     expect(screen.getByText('none', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('6:05 PM')).toBeInTheDocument();
     expect(screen.queryByText(/Time in:/)).toBeNull();
-    // The asker is said once, on the line above the title.
-    expect(screen.getByText('Nov 21')).toBeInTheDocument();
+    // The asker is said once, on the line under the title, with the day.
+    expect(screen.getByText(/^By Maria Cruz/)).toHaveTextContent('Nov 21');
     expect(screen.queryByText('Maria Cruz, Nov 21')).toBeNull();
   });
 
@@ -656,7 +656,7 @@ describe('attendance fix requests (ATT-11)', () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: /^Approve: / }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/The day’s times change exactly as requested/)).toBeVisible();
+    expect(within(dialog).getByText(/The day’s times change/)).toBeVisible();
     expect(within(dialog).queryByText(/product/i)).toBeNull();
   });
 });

@@ -109,7 +109,9 @@ function page(on: boolean) {
   );
 }
 const tapProduct = (user: ReturnType<typeof userEvent.setup>, name: RegExp) =>
-  user.click(within(screen.getByRole('list', { name: 'Products' })).getByRole('button', { name }));
+  user.click(
+    within(screen.getByRole('list', { name: 'Products' })).getAllByRole('button', { name })[0]!,
+  );
 const cart = () => within(screen.getByRole('complementary', { name: 'Cart' }));
 /** The cart sheet, open after Resume. */
 const cartSheet = async () => within(await screen.findByRole('dialog', { name: /^Cart/ }));

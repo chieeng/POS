@@ -66,7 +66,13 @@ DialogDescription.displayName = 'DialogDescription';
 
 function DialogActions({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('mt-[6px] flex flex-wrap justify-end gap-[10px]', className)} {...props} />
+    <div
+      className={cn(
+        'mt-[6px] grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[10px] [&>*]:min-h-[52px] [&>*]:w-full [&>*]:px-[8px] [&>*]:text-[16px] [&>*:only-child]:col-span-2',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

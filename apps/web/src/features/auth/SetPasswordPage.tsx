@@ -121,7 +121,6 @@ export function SetPasswordPage() {
           <p className="text-[15px] leading-[1.5] text-neutral-800">
             This link works only once. Continue when you are ready to choose your password.
           </p>
-          <div className="flex-1 md:hidden" />
           <Button needsInternet size="lg" onClick={continueWithLink} disabled={link === 'using'}>
             {link === 'using' ? 'Checking the link…' : 'Continue'}
           </Button>
@@ -222,7 +221,6 @@ export function SetPasswordPage() {
           )}
         </div>
 
-        <div className="flex-1 md:hidden" />
         <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting ? 'Saving…' : 'Save password'}
         </Button>

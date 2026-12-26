@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetActions, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { parsePeso } from '@/features/drawer/data';
 import { PesoInput } from '@/features/drawer/PesoInput';
 import { AccountPicker, ReferenceField } from '@/features/sales/PaymentSheet';
@@ -178,25 +178,19 @@ export function PaySheet({
               {method === 'cash' ? 'Goes into today’s drawer.' : 'Not in the drawer.'}
             </p>
             {error && <Alert variant="danger">{error}</Alert>}
-            <Button
-              type="submit"
-              variant="money"
-              needsInternet
-              disabled={busy}
-              className="min-h-[58px] w-full text-[18px]"
-            >
-              {busy ? 'Saving…' : 'Record payment'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              className="w-full"
-              disabled={busy}
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
+            <SheetActions>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => onOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="money" needsInternet disabled={busy}>
+                {busy ? 'Saving…' : 'Record payment'}
+              </Button>
+            </SheetActions>
           </form>
         )}
       </SheetContent>

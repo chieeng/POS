@@ -7,7 +7,7 @@ import { ProductPhoto } from './ProductPhoto';
 
 /**
  * The product page's photo (PROD-07). The Owner adds, replaces and removes it. Special Sales
- * adds one to a product without a photo; replacing or removing it is a "Request a change".
+ * adds one to a product without a photo; replacing or removing it goes through "Ask to change".
  * Sales see it only. "Photo added." and the like go to the page's notice line (`onNotice`), so
  * the page clears it with its other notices.
  */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Whole } from '@/components/ui/whole';
 import { refusalText } from '@/features/attendance/clock';
 import { formatPeso } from '@/lib/money';
 import { retryRefused, watchRefused, type OutboxItem } from '@/lib/outbox';
@@ -63,7 +64,9 @@ export function RefusedSheet({
                   <span className="text-[15px] font-bold">{title(item)}</span>
                   <span className="text-[12.5px] break-words text-neutral-700">
                     {when(new Date(item.madeAt))}
-                    {typeof item.payload.receipt_no === 'string' && ` · ${item.payload.receipt_no}`}
+                    {typeof item.payload.receipt_no === 'string' && (
+                      <Whole>{` · ${item.payload.receipt_no}`}</Whole>
+                    )}
                   </span>
                   <span className="text-[13.5px] text-danger-fg">
                     {refusalText(item.error ?? 'Refused.')}

@@ -1,3 +1,4 @@
+import { OpenMore } from '@/components/ui/open-more';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Segmented } from '@/components/ui/segmented';
@@ -66,12 +67,14 @@ function PriceHistory({ productId }: { productId: string }) {
       <h2 id="price-history" className="sr-only">
         Price history
       </h2>
-      <DateRange
-        idPrefix="price"
-        from={filter.from ?? ''}
-        to={filter.to ?? ''}
-        onChange={setFilter}
-      />
+      <OpenMore title="Filter" className="-mt-[8px]">
+        <DateRange
+          idPrefix="price"
+          from={filter.from ?? ''}
+          to={filter.to ?? ''}
+          onChange={setFilter}
+        />
+      </OpenMore>
       {history.error ? (
         <Alert variant="danger">Couldn&apos;t load the price history.</Alert>
       ) : history.loading ? (

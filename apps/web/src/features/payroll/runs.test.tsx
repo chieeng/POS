@@ -202,13 +202,13 @@ describe('the Pay runs card (PAY-01)', () => {
     expect(screen.getByText('Draft made. Check each payslip.')).toBeInTheDocument();
   });
 
-  it('has Cancel under Create draft', async () => {
+  it('has Cancel beside Create draft', async () => {
     const user = userEvent.setup();
     render(shell(<PayRunsCard />));
     await user.click(await screen.findByRole('button', { name: 'New pay run' }));
     const sheet = screen.getByRole('dialog');
     const buttons = within(sheet).getAllByRole('button', { name: /Create draft|Cancel/ });
-    expect(buttons.map((b) => b.textContent)).toEqual(['Create draft', 'Cancel']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Create draft']);
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalled();
@@ -312,7 +312,6 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     db.runs = [...db.runs, run('r1', '2026-12-01', '2026-12-15', 'draft')];
     db.slips = [FORMER, SALES, SPECIAL];
     db.rpc.mockImplementation(answer({ payroll_pending_fixes: 2 }));
-    const user = userEvent.setup();
     render(shell(null, '/payroll/runs/r1'));
     const warnings = await screen.findByRole('region', { name: 'Before you finalize' });
     expect(
@@ -320,9 +319,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     ).toBeInTheDocument();
     expect(within(warnings).getByText('1 day with no time out, in Attendance')).toBeInTheDocument();
     expect(within(warnings).getByText('No daily rate: Former One')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Finalize' }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: 'Finalize' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Finalize' })).toBeDisabled();
     expect(db.rpc).not.toHaveBeenCalledWith('finalize_payroll_run', expect.anything());
   });
 
@@ -448,7 +445,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     await user.click(screen.getByRole('button', { name: 'Reopen' }));
     const dialog = screen.getByRole('dialog');
     const buttons = within(dialog).getAllByRole('button', { name: /^(Reopen|Cancel)$/ });
-    expect(buttons.map((b) => b.textContent)).toEqual(['Reopen', 'Cancel']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Reopen']);
     await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
     expect(within(dialog).getByText('Give a reason.')).toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalledWith('reopen_payroll_run', expect.anything());

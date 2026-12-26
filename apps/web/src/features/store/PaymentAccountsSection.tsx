@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -302,18 +303,20 @@ function AccountForm({
       {error && <Alert variant="danger">{error}</Alert>}
       {/* The sheet look agreed with the Developer (Dec 22): main button full width, Cancel under. */}
       <div className="flex flex-col gap-[8px]">
-        <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : account ? 'Save account' : 'Add account'}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          disabled={isSubmitting}
-          onClick={onCancel}
-        >
-          Cancel
-        </Button>
+        <SheetActions>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={isSubmitting}
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving…' : account ? 'Save account' : 'Add account'}
+          </Button>
+        </SheetActions>
       </div>
     </form>
   );

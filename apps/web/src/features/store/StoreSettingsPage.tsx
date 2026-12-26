@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ExternalLink, LocateFixed } from 'lucide-react';
+import { ChevronDown, ExternalLink, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
@@ -125,15 +125,56 @@ export function StoreSettingsPage() {
         </p>
       ) : (
         <>
-          <StoreDetailsForm branch={branch} />
-          <CheckoutForm branch={branch} />
-          <PaymentAccountsSection />
-          <DiscountsSection />
-          <DealsSection />
-          <StoreLocationForm branch={branch} />
+          <div className="flex flex-col border-t border-divider">
+            <Fold title="Store details" sub={branch.name}>
+              <StoreDetailsForm branch={branch} />
+            </Fold>
+            <Fold
+              title="VAT and cash rounding"
+              sub={`${branch.vatRegistered ? `VAT ${branch.vatRate}%` : 'No VAT'} · ${branch.roundCash ? 'cash rounded to the peso' : 'no rounding'}`}
+            >
+              <CheckoutForm branch={branch} />
+            </Fold>
+            <Fold title="GCash and Maya accounts" sub="Where customers pay">
+              <PaymentAccountsSection />
+            </Fold>
+            <Fold title="Discounts" sub="What staff can pick">
+              <DiscountsSection />
+            </Fold>
+            <Fold title="Package deals" sub="3 for ₱60, bundles">
+              <DealsSection />
+            </Fold>
+            <Fold
+              title="Store location"
+              sub={branch.storeLat === null ? 'Not set' : `Set · within ${branch.radiusM} m`}
+            >
+              <StoreLocationForm branch={branch} />
+            </Fold>
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+/** One setting group: a row that says what it is set to, and opens in place. */
+function Fold({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return (
+    <details className="group border-b border-divider">
+      <summary className="flex min-h-[64px] cursor-pointer list-none items-center gap-[10px] [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+          <span className="text-[15.5px] font-bold">{title}</span>
+          <span className="text-[13px] text-neutral-700">{sub}</span>
+        </span>
+        <ChevronDown
+          size={18}
+          strokeWidth={ICON_STROKE}
+          aria-hidden
+          className="-mr-[3.5px] flex-none text-neutral-700 group-open:rotate-180"
+        />
+      </summary>
+      <div className="pb-[16px]">{children}</div>
+    </details>
   );
 }
 
@@ -288,7 +329,7 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save details'}
@@ -416,7 +457,7 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save checkout settings'}
@@ -612,7 +653,7 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save location'}

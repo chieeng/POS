@@ -168,7 +168,7 @@ export function SalesHistoryPage() {
               <li key={sale.id} className={ROW}>
                 <SaleText
                   title={time(sale.madeAt)}
-                  sub={`${sale.receiptNo} · ${methodsText(sale.methods)}`}
+                  sub={`No. ${sale.receiptNo.split('-').slice(-2).join('-')} · ${methodsText(sale.methods)}`}
                 />
                 <Amount value={sale.total} />
                 <span className="col-start-1">
@@ -223,7 +223,7 @@ export function SalesHistoryPage() {
                           sale.status === 'voided' ? (
                             <span className="text-danger-fg">Voided · not counted</span>
                           ) : (
-                            `${sale.receiptNo} · ${methodsText(sale.methods)}`
+                            `No. ${sale.receiptNo.split('-').slice(-2).join('-')} · ${methodsText(sale.methods)}`
                           )
                         }
                       />

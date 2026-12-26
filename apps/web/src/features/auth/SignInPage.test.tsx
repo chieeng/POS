@@ -98,7 +98,7 @@ describe('SignInPage', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('asks the Owner for the authenticator code, then verifies it', async () => {
+  test('asks the Owner for the authenticator code and verifies it on the sixth digit', async () => {
     const challenge = { factorId: 'factor-1' };
     signInMock.mockResolvedValue({ kind: 'totpRequired', challenge });
     verifyTotpMock.mockResolvedValue();
@@ -107,8 +107,8 @@ describe('SignInPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Enter your code' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('6-digit code'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
-    expect(verifyTotpMock).toHaveBeenCalledWith(challenge, '123456');
+    // The sixth digit sends it, once: no button to tap.
+    expect(verifyTotpMock).toHaveBeenCalledExactlyOnceWith(challenge, '123456');
   });
 
   test('rejects a short code and reports a wrong one', async () => {
@@ -126,7 +126,6 @@ describe('SignInPage', () => {
     expect(verifyTotpMock).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText('6-digit code'), '456');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByText('Wrong code.')).toBeInTheDocument();
   });
 

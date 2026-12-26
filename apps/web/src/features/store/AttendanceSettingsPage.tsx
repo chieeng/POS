@@ -173,10 +173,10 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         <h2 id="shifts-heading" className={headingClass}>
           Shifts
         </h2>
-        <div className="grid gap-[14px] sm:grid-cols-2">
+        <div className="grid grid-cols-2 items-end gap-x-[12px] gap-y-[14px]">
           <Field
             id="att-morning"
-            label="Latest time in (morning)"
+            label="Morning start"
             hint="After this plus the grace period, a morning start is late."
             error={errors.morningClockIn?.message}
           >
@@ -208,14 +208,14 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           </Field>
           <TimeField
             id="att-afternoon-line"
-            label="Afternoon half day if in at or after"
+            label="Half day if in from"
             hint="Time in from this time on counts as an afternoon half day."
             error={errors.afternoonLine?.message}
             register={register('afternoonLine')}
           />
           <TimeField
             id="att-morning-out"
-            label="Morning half day if out before"
+            label="Half day if out before"
             hint="A morning start that clocks out before this is a morning half day."
             error={errors.morningOutLine?.message}
             register={register('morningOutLine')}
@@ -227,23 +227,23 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
             error={errors.earliestOut?.message}
             register={register('earliestOut')}
           />
-        </div>
-        <Field
-          id="att-grace"
-          label="Grace period (minutes)"
-          hint="A clock-in up to this long after the shift time is on time. After that it is late, and the minutes late count from the shift time."
-          error={errors.graceMinutes?.message}
-        >
-          <Input
+          <Field
             id="att-grace"
-            inputMode="numeric"
-            autoComplete="off"
-            className={`${inputClass} max-w-[140px]`}
-            aria-invalid={!!errors.graceMinutes || undefined}
-            aria-describedby={describedBy('att-grace', errors.graceMinutes)}
-            {...register('graceMinutes')}
-          />
-        </Field>
+            label="Grace (minutes)"
+            hint="A clock-in up to this long after the shift time is on time. After that it is late, and the minutes late count from the shift time."
+            error={errors.graceMinutes?.message}
+          >
+            <Input
+              id="att-grace"
+              inputMode="numeric"
+              autoComplete="off"
+              className={inputClass}
+              aria-invalid={!!errors.graceMinutes || undefined}
+              aria-describedby={describedBy('att-grace', errors.graceMinutes)}
+              {...register('graceMinutes')}
+            />
+          </Field>
+        </div>
       </section>
 
       <section className={sectionClass} aria-labelledby="late-heading">
@@ -256,6 +256,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           render={({ field }) => (
             <Segmented
               label="Late deduction"
+              fit
               options={LATE_DEDUCTION_OPTIONS}
               value={field.value}
               onChange={field.onChange}
@@ -361,7 +362,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save attendance rules'}

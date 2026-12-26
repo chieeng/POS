@@ -1,3 +1,4 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { Trash2 } from 'lucide-react';
 import { Whole } from '@/components/ui/whole';
 import { useEffect, useMemo, useState } from 'react';
@@ -609,19 +610,21 @@ function SendForm({
         </div>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
-      <Button type="submit" size="lg" className="w-full" needsInternet disabled={busy}>
-        {busy ? 'Sending…' : isOwner ? 'Correct the sale' : 'Send to the Owner'}
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        className="w-full"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        Cancel
-      </Button>
+      <SheetActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="lg" className="w-full" needsInternet disabled={busy}>
+          {busy ? 'Sending…' : isOwner ? 'Correct the sale' : 'Send to the Owner'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

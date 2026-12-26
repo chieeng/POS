@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tag } from '@/components/ui/tag';
+import { EditRow, ListHead } from './ListParts';
 import { useSession } from '@/stores/session';
 import {
   createSupplier,
@@ -147,52 +147,17 @@ export function SuppliersPage() {
 
   return (
     <div className="flex flex-col gap-[14px]">
-      {adding ? (
-        <form
-          onSubmit={(event) => void add(event)}
-          noValidate
-          aria-label="New supplier"
-          className="flex flex-col gap-[12px] rounded-[12px] bg-surface px-[16px] py-[16px] md:px-[22px]"
-        >
-          <h2 className="font-heading text-[16px]">New supplier</h2>
-          <SupplierFieldset idPrefix="new-supplier" values={draft} onChange={setDraft} />
-          {addError && <Alert variant="danger">{addError}</Alert>}
-          <div className="flex flex-wrap gap-[10px]">
-            <Button
-              needsInternet
-              type="submit"
-              className="min-h-[46px] px-[20px]"
-              disabled={saving}
-            >
-              {saving ? 'Adding…' : 'Add supplier'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-[46px] px-[18px]"
-              disabled={saving}
-              onClick={() => {
-                setAdding(false);
-                setAddError(null);
-                setDraft(EMPTY);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          needsInternet
-          className="min-h-[46px] self-start px-[20px]"
-          onClick={() => {
-            setNotice(null);
-            setAdding(true);
-          }}
-        >
-          New supplier
-        </Button>
-      )}
+      <ListHead
+        count={rows.filter((row) => row.active).length}
+        one="supplier"
+        many="suppliers"
+        onAdd={() => {
+          setNotice(null);
+          setAddError(null);
+          setDraft(EMPTY);
+          setAdding(true);
+        }}
+      />
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {!isOwner && (
@@ -212,34 +177,42 @@ export function SuppliersPage() {
       ) : (
         <ul className="border-t border-divider">
           {rows.map((supplier) => (
-            <li
+            <EditRow
               key={supplier.id}
-              className="flex min-h-[56px] flex-wrap items-center gap-[10px] border-b border-divider py-[8px]"
-            >
-              <span className={supplier.active ? 'min-w-0 flex-1' : 'min-w-0 flex-1 opacity-55'}>
-                <span className="block text-[15px]">{supplier.name}</span>
-                {(supplier.contactPerson || supplier.phone) && (
-                  <span className="block text-[12.5px] text-neutral-700">
-                    {[supplier.contactPerson, supplier.phone].filter(Boolean).join(' · ')}
-                  </span>
-                )}
-              </span>
-              {!supplier.active && <Tag variant="muted">Inactive</Tag>}
-              {isOwner && (
-                <Button
-                  needsInternet
-                  variant="secondary"
-                  className="min-h-[40px] px-[14px] text-[13.5px]"
-                  onClick={() => openEdit(supplier)}
-                  aria-label={`Edit ${supplier.name}`}
-                >
-                  Edit
-                </Button>
-              )}
-            </li>
+              label={`Edit ${supplier.name}`}
+              name={supplier.name}
+              sub={[supplier.contactPerson, supplier.phone].filter(Boolean).join(' · ')}
+              active={supplier.active}
+              onEdit={isOwner ? () => openEdit(supplier) : undefined}
+            />
           ))}
         </ul>
       )}
+
+      <Dialog open={adding} onOpenChange={(next) => !next && !saving && setAdding(false)}>
+        <DialogContent aria-describedby={undefined}>
+          <form
+            onSubmit={(event) => void add(event)}
+            noValidate
+            aria-label="New supplier"
+            className="flex flex-col gap-[12px]"
+          >
+            <DialogTitle>New supplier</DialogTitle>
+            <SupplierFieldset idPrefix="new-supplier" values={draft} onChange={setDraft} />
+            {addError && <Alert variant="danger">{addError}</Alert>}
+            <DialogActions>
+              <DialogClose asChild>
+                <Button type="button" variant="secondary" disabled={saving}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button needsInternet type="submit" disabled={saving}>
+                {saving ? 'Adding…' : 'Add supplier'}
+              </Button>
+            </DialogActions>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={editing !== null} onOpenChange={(next) => !next && !busy && setEditing(null)}>
         {editing && (
@@ -251,48 +224,32 @@ export function SuppliersPage() {
               </DialogDescription>
               <SupplierFieldset idPrefix="edit-supplier" values={edit} onChange={setEdit} />
               {editError && <Alert variant="danger">{editError}</Alert>}
-              <DialogActions className="justify-between">
-                <Button
-                  needsInternet
-                  type="button"
-                  variant="secondary"
-                  className="min-h-[46px] px-[16px]"
-                  disabled={busy}
-                  onClick={() =>
-                    void save(
-                      { active: !editing.active },
-                      `“${editing.name}” is ${editing.active ? 'deactivated' : 'active again'}.`,
-                    )
-                  }
-                >
-                  {editing.active ? 'Deactivate' : 'Reactivate'}
-                </Button>
-                <span className="flex gap-[10px]">
-                  <DialogClose asChild>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-[46px] px-[18px]"
-                      disabled={busy}
-                    >
-                      Cancel
-                    </Button>
-                  </DialogClose>
-                  <Button
-                    needsInternet
-                    type="submit"
-                    className="min-h-[46px] px-[22px]"
-                    disabled={busy}
-                  >
-                    {busy ? 'Saving…' : 'Save'}
+              <DialogActions>
+                <DialogClose asChild>
+                  <Button type="button" variant="secondary" disabled={busy}>
+                    Cancel
                   </Button>
-                </span>
+                </DialogClose>
+                <Button needsInternet type="submit" disabled={busy}>
+                  {busy ? 'Saving…' : 'Save'}
+                </Button>
               </DialogActions>
-              {editing.active && (
-                <p className="text-[12.5px] text-neutral-700">
-                  Past stock-ins keep it. New ones can’t use it.
-                </p>
-              )}
+              <Button
+                needsInternet
+                type="button"
+                variant="quiet"
+                size="touch"
+                className={editing.active ? 'text-danger-fg' : undefined}
+                disabled={busy}
+                onClick={() =>
+                  void save(
+                    { active: !editing.active },
+                    `“${editing.name}” is ${editing.active ? 'deactivated' : 'active again'}.`,
+                  )
+                }
+              >
+                {editing.active ? 'Deactivate this supplier' : 'Reactivate this supplier'}
+              </Button>
             </form>
           </DialogContent>
         )}
