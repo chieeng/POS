@@ -85,12 +85,12 @@ export function OpenDrawerForm({
                     to="/drawer/count"
                     aria-label={`Count and close ${shortDay(drawer.stale.businessDate)}’s drawer`}
                   >
-                    Count it
+                    Count
                   </Link>
                 </AlertAction>
               }
             >
-              {shortDay(drawer.stale.businessDate)}’s drawer was never closed
+              {shortDay(drawer.stale.businessDate)}’s drawer not counted
             </Alert>
             <p className="m-0 text-[14px] text-neutral-700">
               Count it first, or it closes as “not counted”.
@@ -98,7 +98,7 @@ export function OpenDrawerForm({
           </>
         ) : (
           <>
-            <Alert variant="warn">An earlier drawer was never counted</Alert>
+            <Alert variant="warn">An earlier drawer is not counted</Alert>
             <p className="m-0 text-[14px] text-neutral-700">
               Ask the Owner or Special Sales to count it first, or it closes as “not counted”.
             </p>

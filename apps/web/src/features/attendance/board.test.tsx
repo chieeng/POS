@@ -561,9 +561,8 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     const counts = screen.getByRole('region', { name: 'Today’s counts' });
     expect(counts).toHaveTextContent(/1\s*of 2 in/);
     expect(counts).toHaveTextContent('1 late');
-    expect(counts).toHaveTextContent('1 flagged');
-    expect(counts).toHaveTextContent('1 no time out');
-    expect(counts).toHaveTextContent('Not in yet 1');
+    // Said once, by "Needs you" and the list below.
+    expect(counts).not.toHaveTextContent(/flagged|no time out|Not in yet/);
     // What needs the Owner: the open day (Fix) and today's flag with its reason (View).
     const needs = screen.getByRole('region', { name: 'Needs you' });
     expect(
@@ -577,9 +576,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
 
     db.attendance.push(worked('two', TODAY, '09:59', null));
     act(() => db.watched[0]!.change({ eventType: 'INSERT', new: {}, old: {} } as never));
-    // A zero says nothing (QA row 35).
-    await vi.waitFor(() => expect(counts).not.toHaveTextContent('Not in yet'));
-    expect(counts).toHaveTextContent(/2\s*of 2 in/);
+    await vi.waitFor(() => expect(counts).toHaveTextContent(/2\s*of 2 in/));
   });
 
   it('Fix opens that person’s day', async () => {

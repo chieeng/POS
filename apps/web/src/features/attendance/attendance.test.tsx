@@ -441,7 +441,7 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
     const asks = await screen.findAllByRole('button', { name: /^Ask to fix / });
     // One red tag says it once (Round 3, set 5); "Fix ›" is the small link at the right.
     expect(screen.getAllByText('Absent · no time in').length).toBeGreaterThan(0);
-    expect(asks[0]).toHaveTextContent('Fix ›');
+    expect(asks[0]).toHaveTextContent('Fix');
     // The first is the newest day before today: yesterday.
     await user.click(asks[0]!);
     expect(
@@ -466,7 +466,7 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
       since: '2026-01-01',
     });
     renderPage();
-    const link = await screen.findByRole('button', { name: 'Fix another day ›' });
+    const link = await screen.findByRole('button', { name: 'Fix another day' });
     const more = screen.getByRole('button', { name: 'Load more' });
     expect(link.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -492,7 +492,7 @@ describe('fixing a day (ATT-11)', () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
     // One way to fix (Round 3): "Fix another day ›" under the list.
-    await user.click(await screen.findByRole('button', { name: 'Fix another day ›' }));
+    await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
     await user.click(screen.getByRole('button', { name: 'Send to the Owner' }));
     expect(screen.getByText('Give the time in, the time out, or both.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Time out'), '18:05');
@@ -511,7 +511,7 @@ describe('fixing a day (ATT-11)', () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
     // One way to fix (Round 3): "Fix another day ›" under the list.
-    await user.click(await screen.findByRole('button', { name: 'Fix another day ›' }));
+    await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
     server.error = { message: 'invalid_input' };
     await user.type(screen.getByLabelText('Time out'), '18:05');
     await user.type(screen.getByLabelText('Reason'), 'Forgot to clock in');

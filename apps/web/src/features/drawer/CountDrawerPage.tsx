@@ -118,7 +118,7 @@ export function CountDrawerPage() {
             ) : (
               stale && (
                 <>
-                  <Alert variant="warn">{target.day} drawer was never closed</Alert>
+                  <Alert variant="warn">{target.day} drawer not counted</Alert>
                   <p className="m-0 text-[14px] text-neutral-700">
                     Opened by {stale.openedByName} with {formatPeso(stale.openingCash)}. Keep
                     today’s cash apart.
