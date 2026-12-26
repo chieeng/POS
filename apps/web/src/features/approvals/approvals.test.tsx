@@ -622,19 +622,21 @@ describe('attendance fix requests (ATT-11)', () => {
         targetId: 'k1',
         productId: '',
         before: { day: { kind: 'worked', in: '2026-11-21T07:50:00+08:00', out: null } },
-        after: { workDate: '2026-11-21', in: null, out: '18:05', label: 'Test Two, Nov 21' },
+        after: { workDate: '2026-11-21', in: null, out: '18:05', label: 'Maria Cruz, Nov 21' },
         reason: 'Forgot to clock out',
         requestedBy: 's1',
       }),
     ];
     renderPage(<ApprovalsPage />);
-    expect(screen.getByRole('link', { name: 'Attendance fix · Test Two, Nov 21' })).toHaveAttribute(
-      'href',
-      '/attendance',
-    );
+    expect(
+      screen.getByRole('link', { name: 'Attendance fix · Maria Cruz, Nov 21' }),
+    ).toHaveAttribute('href', '/attendance');
     expect(screen.getByText('none', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('6:05 PM')).toBeInTheDocument();
     expect(screen.queryByText(/Time in:/)).toBeNull();
+    // The asker is said once, on the line above the title.
+    expect(screen.getByText('Nov 21')).toBeInTheDocument();
+    expect(screen.queryByText('Maria Cruz, Nov 21')).toBeNull();
   });
 
   test('the approve dialog names the day, not a product (POLISH, Nov 23)', async () => {

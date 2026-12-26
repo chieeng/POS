@@ -48,7 +48,12 @@ export function RequestCard({
   const title = context.title(request);
   // "Return · TT-…" shows as "Return", with the receipt on the small line under it.
   const [head, ...rest] = title.label.split(' · ');
-  const subLine = [rest.join(' · '), sub].filter(Boolean).join(' · ');
+  // "Jun Reyes, Dec 24" is only "Dec 24" on Jun's own request: the card already says who asked.
+  const asker = `${(top ?? sub).split(' · ')[0]}, `;
+  const about = rest.join(' · ');
+  const subLine = [about.startsWith(asker) ? about.slice(asker.length) : about, sub]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li
       className={

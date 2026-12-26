@@ -196,7 +196,7 @@ describe('My sales (staff)', () => {
   it('the one picker asks for yesterday, the week or 30 days (Round 3, set 6)', async () => {
     renderAt('/sales');
     const user = userEvent.setup();
-    await screen.findByText('No sales');
+    await screen.findByText('0 sales');
     await user.selectOptions(screen.getByLabelText('Days'), 'Yesterday');
     await user.selectOptions(screen.getByLabelText('Days'), 'All 30 days');
     expect(historyCalls().map((call) => [call.args.p_from, call.args.p_to])).toEqual([

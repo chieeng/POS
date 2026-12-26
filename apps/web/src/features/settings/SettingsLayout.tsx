@@ -54,12 +54,12 @@ export function SettingsLayout() {
 
         {/* Phone: grouped rows */}
         <div className="flex flex-col gap-[12px] px-[16px] md:hidden">
-          <div className="flex flex-col rounded-[16px] bg-surface px-[4px] py-[2px] shadow-[var(--shadow-md)]">
+          <div className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[2px] shadow-[var(--shadow-md)]">
             {SECTIONS.map(({ to, label, sub, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider px-[12px] text-text no-underline last:border-b-0"
+                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider text-text no-underline last:border-b-0"
               >
                 <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
                 <div className="flex-1 leading-[1.3]">
