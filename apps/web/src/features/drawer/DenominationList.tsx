@@ -1,3 +1,4 @@
+import { enterNext } from '@/lib/enterNext';
 import { Stepper } from '@/components/ui/stepper';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,7 @@ export function DenominationList({
   return (
     <ul
       aria-label="Bills and coins"
+      onKeyDown={enterNext}
       // Two columns only when each row has room for its line total (the opening count's card
       // hid "₱1,000.00" under the next column: the Tester, Nov 29, 2026).
       className="grid content-start md:grid-cols-[repeat(auto-fill,minmax(330px,1fr))] md:gap-x-[24px]"

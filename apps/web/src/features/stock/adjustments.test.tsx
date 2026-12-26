@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -125,9 +125,9 @@ describe('Adjust stock (INV-04)', () => {
   test('the Owner writes off damaged stock directly', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'damage');
+    await user.click(screen.getByRole('radio', { name: 'Damage' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '2');
-    await user.type(screen.getByLabelText('Reason'), 'Crushed in delivery');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Crushed in delivery');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(adjustStock).toHaveBeenCalledWith('p1', 'damage', -2, 'Crushed in delivery');
     expect(await screen.findByText('Stock adjusted: −2 pack.')).toBeInTheDocument();
@@ -138,13 +138,15 @@ describe('Adjust stock (INV-04)', () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     const why = () =>
-      Array.from((screen.getByLabelText('Why') as HTMLSelectElement).options).map((o) => o.text);
-    expect(why()).toEqual(['Choose…', 'Damage', 'Loss', 'Expiry', 'Store use', 'Other']);
+      within(screen.getByRole('radiogroup', { name: 'Why' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent);
+    expect(why()).toEqual(['Damage', 'Loss', 'Expiry', 'Store use', 'Other']);
     await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
-    expect(why()).toEqual(['Choose…', 'Found', 'Other']);
-    await user.selectOptions(screen.getByLabelText('Why'), 'found');
+    expect(why()).toEqual(['Found', 'Other']);
+    await user.click(screen.getByRole('radio', { name: 'Found' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '3');
-    await user.type(screen.getByLabelText('Reason'), 'Behind the shelf');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Behind the shelf');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(adjustStock).toHaveBeenCalledWith('p1', 'found', 3, 'Behind the shelf');
   });
@@ -152,12 +154,13 @@ describe('Adjust stock (INV-04)', () => {
   test('changing the direction clears a reason that no longer fits, and keeps Other', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'store_use');
+    await user.click(screen.getByRole('radio', { name: 'Store use' }));
     await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
-    expect(screen.getByLabelText('Why')).toHaveValue('');
-    await user.selectOptions(screen.getByLabelText('Why'), 'other');
+    expect(screen.queryByRole('radio', { name: 'Store use' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Found' })).not.toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Other' }));
     await user.click(screen.getByRole('radio', { name: 'Take out of stock' }));
-    expect(screen.getByLabelText('Why')).toHaveValue('other');
+    expect(screen.getByRole('radio', { name: 'Other' })).toBeChecked();
   });
 
   // The owner's request of Dec 20, 2026 (point 3): the form opens as a bottom sheet over the
@@ -166,7 +169,7 @@ describe('Adjust stock (INV-04)', () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     const sheet = screen.getByRole('dialog', { name: 'Adjust stock' });
-    expect(sheet).toContainElement(screen.getByLabelText('Why'));
+    expect(sheet).toContainElement(screen.getByRole('radiogroup', { name: 'Why' }));
     // The page's own button stays where it was, behind the sheet.
     expect(screen.getByRole('button', { name: 'Adjust stock', hidden: true })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -177,9 +180,9 @@ describe('Adjust stock (INV-04)', () => {
   test('a saved adjustment closes the sheet', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'damage');
+    await user.click(screen.getByRole('radio', { name: 'Damage' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
-    await user.type(screen.getByLabelText('Reason'), 'Crushed');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Crushed');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Stock adjusted: −1 pack.')).toBeInTheDocument();
@@ -207,9 +210,9 @@ describe('Adjust stock (INV-04)', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
       await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
-      await user.selectOptions(screen.getByLabelText('Why'), 'found');
+      await user.click(screen.getByRole('radio', { name: 'Found' }));
       await user.type(screen.getByLabelText('Quantity (pack)'), '1');
-      await user.type(screen.getByLabelText('Reason'), 'Behind the shelf');
+      await user.type(screen.getByLabelText('Note (optional)'), 'Behind the shelf');
       await user.click(screen.getByRole('button', { name: 'Send request' }));
       expect(await screen.findByText(/Request sent/)).toBeInTheDocument();
       // The live list brings the new request in.
@@ -248,9 +251,10 @@ describe('Adjust stock (INV-04)', () => {
   test('no reason is chosen in advance', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    expect(screen.getByLabelText('Why')).toHaveValue('');
+    for (const name of ['Damage', 'Loss', 'Expiry', 'Store use', 'Other'])
+      expect(screen.getByRole('radio', { name })).not.toBeChecked();
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
-    await user.type(screen.getByLabelText('Reason'), 'Snack for the meeting');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Snack for the meeting');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(screen.getByText('Choose why.')).toBeInTheDocument();
     expect(adjustStock).not.toHaveBeenCalled();
@@ -260,24 +264,31 @@ describe('Adjust stock (INV-04)', () => {
     vi.mocked(adjustStock).mockRejectedValue({ message: 'wrong_direction' });
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'loss');
+    await user.click(screen.getByRole('radio', { name: 'Loss' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
-    await user.type(screen.getByLabelText('Reason'), 'Missing');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Missing');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(await screen.findByText('The reason doesn’t fit. Choose again.')).toBeInTheDocument();
   });
 
-  test('needs a whole quantity and a reason', async () => {
+  test('needs a whole quantity; Other needs words, the rest say why by themselves', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'loss');
+    await user.click(screen.getByRole('radio', { name: 'Loss' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1.5');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(screen.getByText('Enter a whole quantity of at least 1.')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Quantity (pack)'));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
-    expect(screen.getByText('Give a reason.')).toBeInTheDocument();
+    expect(adjustStock).toHaveBeenCalledWith('p1', 'loss', -1, 'Loss');
+
+    vi.mocked(adjustStock).mockClear();
+    await user.click(await screen.findByRole('button', { name: 'Adjust stock' }));
+    await user.click(screen.getByRole('radio', { name: 'Other' }));
+    await user.type(screen.getByLabelText('Quantity (pack)'), '1');
+    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    expect(screen.getByText('Say what happened.')).toBeInTheDocument();
     expect(adjustStock).not.toHaveBeenCalled();
   });
 
@@ -291,11 +302,11 @@ describe('Adjust stock (INV-04)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     expect(screen.getByText('Now 5 kg in stock.')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Why'), 'damage');
+    await user.click(screen.getByRole('radio', { name: 'Damage' }));
     const qty = screen.getByLabelText('Quantity (kg)');
     expect(qty).toHaveAttribute('inputmode', 'decimal');
     await user.type(qty, '0.0005');
-    await user.type(screen.getByLabelText('Reason'), 'Spilled');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Spilled');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(
       screen.getByText('Enter a quantity in kg, up to 3 decimals, for example 1.25.'),
@@ -314,9 +325,9 @@ describe('Adjust stock (INV-04)', () => {
     });
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'loss');
+    await user.click(screen.getByRole('radio', { name: 'Loss' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '11');
-    await user.type(screen.getByLabelText('Reason'), 'Missing');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Missing');
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
     expect(
       await screen.findByText('Chips Classic: only 10 in stock; this would leave -1.'),
@@ -327,9 +338,9 @@ describe('Adjust stock (INV-04)', () => {
     signInAs('special_sales');
     const user = panel(false);
     await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
-    await user.selectOptions(screen.getByLabelText('Why'), 'expiry');
+    await user.click(screen.getByRole('radio', { name: 'Expiry' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '2');
-    await user.type(screen.getByLabelText('Reason'), 'Expired 20 Oct');
+    await user.type(screen.getByLabelText('Note (optional)'), 'Expired 20 Oct');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestStockAdjustment).toHaveBeenCalledWith('p1', 'expiry', -2, 'Expired 20 Oct');
     expect(adjustStock).not.toHaveBeenCalled();

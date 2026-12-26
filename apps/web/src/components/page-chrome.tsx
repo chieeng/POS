@@ -102,9 +102,12 @@ const DONE_MS = 6000;
 export function DoneNotice({
   children,
   onGone,
+  action,
   ms = DONE_MS,
 }: {
   children: ReactNode;
+  /** One thing to open from the line, before Close (the slip of a sale). */
+  action?: ReactNode;
   /** Clears the page's message, so the line goes away. */
   onGone: () => void;
   ms?: number;
@@ -124,14 +127,17 @@ export function DoneNotice({
       variant="done"
       className={slot ? 'shadow-[0_6px_18px_rgb(0_0_0/0.14)] ring-1 ring-accent-2-200' : undefined}
       action={
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={() => gone.current()}
-          className="-mr-[10px] grid size-[44px] place-items-center rounded-[8px] text-current hover:bg-text/7"
-        >
-          <X size={17} strokeWidth={ICON_STROKE} aria-hidden />
-        </button>
+        <>
+          {action}
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => gone.current()}
+            className="-mr-[10px] grid size-[44px] place-items-center rounded-[8px] text-current hover:bg-text/7"
+          >
+            <X size={17} strokeWidth={ICON_STROKE} aria-hidden />
+          </button>
+        </>
       }
     >
       {children}

@@ -1,3 +1,5 @@
+import { cannotResell, REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Whole } from '@/components/ui/whole';
@@ -77,6 +79,8 @@ export function SaleDetailPage() {
   // A result brought from another page (Correct this sale), shown once in the green line.
   const location = useLocation();
   const brought = (location.state as { done?: string } | null)?.done ?? null;
+  // Back goes to the list as it was left: its day and its salesperson.
+  const listSearch = (location.state as { listSearch?: string } | null)?.listSearch;
   const [shownFor, setShownFor] = useState<string | null>(null);
   if (brought && shownFor !== location.key) {
     setShownFor(location.key);
@@ -102,7 +106,7 @@ export function SaleDetailPage() {
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
       {/* "Sale" with its date and time small beside it, so the date always fits (Dec 6). */}
       <PageTitle
-        backTo="/sales"
+        backTo={`/sales${listSearch?.startsWith('?') ? listSearch : ''}`}
         backLabel={isOwner ? 'Back to sales history' : 'Back to my sales'}
         detail={state.kind === 'ready' ? when(state.sale.madeAt) : undefined}
       >
@@ -641,6 +645,12 @@ function ReturnSheet({
       setError('Say why the items are coming back.');
       return;
     }
+    // "Defective" with every item back to stock would sell it again. One marked Damaged is
+    // enough: a good item may come back with it.
+    if (cannotResell(reason) && picks.every((pick) => pick.condition === 'stock')) {
+      setError('Mark it Damaged, or change the reason.');
+      return;
+    }
     if (isOwner && ewallet && !reference.trim()) {
       setError(`Type the reference of the ${METHOD_LABELS[method]} refund you sent.`);
       return;
@@ -792,18 +802,12 @@ function ReturnSheet({
             onCheckedChange={(checked) => setDefective(checked === true)}
           />
         )}
-        <div className="flex flex-col gap-[6px]">
-          <Label htmlFor="return-reason" className="text-[13px]">
-            Reason
-          </Label>
-          <Input
-            id="return-reason"
-            value={reason}
-            maxLength={200}
-            autoComplete="off"
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </div>
+        <ReasonField
+          id="return-reason"
+          options={USUAL.return}
+          value={reason}
+          onChange={setReason}
+        />
         {isOwner && ewallet && (
           <div className="flex flex-col gap-[6px]">
             <Label htmlFor="return-reference" className="text-[13px]">
@@ -949,18 +953,7 @@ function VoidSheet({
             Back to stock: {formatQty(items)} {items === 1 ? 'item' : 'items'}
           </span>
         </div>
-        <div className="flex flex-col gap-[6px]">
-          <Label htmlFor="void-reason" className="text-[13px]">
-            Reason
-          </Label>
-          <Input
-            id="void-reason"
-            value={reason}
-            maxLength={200}
-            autoComplete="off"
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </div>
+        <ReasonField id="void-reason" options={USUAL.void} value={reason} onChange={setReason} />
         {isOwner && ewallet > 0 && (
           <div className="flex flex-col gap-[6px]">
             <Label htmlFor="void-reference" className="text-[13px]">

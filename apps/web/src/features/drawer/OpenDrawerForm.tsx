@@ -1,9 +1,10 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
-import { Label } from '@/components/ui/label';
 import { formatPeso } from '@/lib/money';
 import { useSession } from '@/stores/session';
 import {
@@ -138,19 +139,13 @@ export function OpenDrawerForm({
                 this on the drawer report.
               </InfoTip>
             </p>
-            <div className="flex flex-col gap-[6px]">
-              <Label htmlFor="opening-reason" className="text-[13px]">
-                Why is it different?
-              </Label>
-              <textarea
-                id="opening-reason"
-                value={reason}
-                maxLength={200}
-                rows={3}
-                onChange={(event) => setReason(event.target.value)}
-                className="min-h-[80px] rounded-[12px] border-2 border-transparent bg-neutral-200 px-[14px] py-[12px] text-[14.5px] leading-[1.45] outline-none focus-visible:border-accent"
-              />
-            </div>
+            <ReasonField
+              id="opening-reason"
+              label="Why is it different?"
+              options={USUAL.openingDifference}
+              value={reason}
+              onChange={setReason}
+            />
           </>
         )}
 

@@ -1,8 +1,8 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import type { AuditRecord } from '@/features/users/data';
 import { getDeviceTag } from '@/lib/device';
@@ -68,20 +68,12 @@ function ResolveForm({ entry, onClose }: { entry: AuditRecord; onClose: () => vo
       <SheetDescription>
         Only if you entered it by hand or don’t need it. It can’t be tried again.
       </SheetDescription>
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="resolve-reason" className="text-[13px]">
-          Reason
-        </Label>
-        <Input
-          id="resolve-reason"
-          value={reason}
-          maxLength={200}
-          autoComplete="off"
-          placeholder="For example: Entered by hand"
-          onChange={(event) => setReason(event.target.value)}
-          className="min-h-[50px] text-[15px]"
-        />
-      </div>
+      <ReasonField
+        id="resolve-reason"
+        options={USUAL.resolveUnsent}
+        value={reason}
+        onChange={setReason}
+      />
       {problem && <Alert variant="danger">{problem}</Alert>}
       <Button type="submit" disabled={busy} className="min-h-[50px] w-full">
         {busy ? 'Saving…' : 'Mark as resolved'}

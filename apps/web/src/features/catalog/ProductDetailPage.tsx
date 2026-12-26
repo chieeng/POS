@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RowArrow } from '@/components/ui/row-arrow';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { OfflineHintContext } from '@/components/ui/offline-hint';
 import {
@@ -95,6 +95,8 @@ function ProductDetail({ product }: { product: Product }) {
         : 'Product added.'
       : null,
   );
+  // Just added: the next one is one tap away, in the same category and unit.
+  const [justAdded] = useState(notice !== null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -137,7 +139,25 @@ function ProductDetail({ product }: { product: Product }) {
       {!online && (role === 'owner' || role === 'special_sales') && (
         <PageNotice variant="offline">Offline · changes need internet</PageNotice>
       )}
-      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+      {notice && (
+        <DoneNotice
+          onGone={() => setNotice(null)}
+          action={
+            justAdded && notice === 'Product added.' ? (
+              <AlertAction asChild>
+                <Link
+                  to="/products/new"
+                  state={{ like: { categoryId: product.categoryId, unit: product.unit } }}
+                >
+                  Add another
+                </Link>
+              </AlertAction>
+            ) : undefined
+          }
+        >
+          {notice}
+        </DoneNotice>
+      )}
       {error && <Alert variant="danger">{error}</Alert>}
 
       {editing ? (
@@ -205,7 +225,17 @@ function ProductDetail({ product }: { product: Product }) {
             </span>
           </div>
           {(lowStock || outOfStock) && (
-            <PageNotice variant={outOfStock ? 'danger' : 'warn'}>
+            <PageNotice
+              variant={outOfStock ? 'danger' : 'warn'}
+              action={
+                (isOwner || role === 'special_sales') &&
+                product.active && (
+                  <AlertAction asChild>
+                    <Link to={`/stock-in/new?product=${product.id}`}>Stock-in</Link>
+                  </AlertAction>
+                )
+              }
+            >
               {outOfStock ? 'Out of stock' : 'Low stock'}
               {product.reorderLevel > 0 &&
                 ` · reorder at ${qtyWithUnit(product.reorderLevel, product.unit)}`}

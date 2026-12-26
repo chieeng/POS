@@ -41,6 +41,7 @@ vi.mock('@/features/approvals/data', async (importOriginal) => ({
 }));
 vi.mock('./data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data')>()),
+  useStockReceipts: () => ({ data: state.receipts, loading: false, error: false }),
   useStockReceipt: () => ({ data: state.receipts, loading: false, error: false }),
   useStockHistory: () => ({ data: state.history, loading: false, error: false }),
   recordStockIn: vi.fn(),
@@ -111,13 +112,13 @@ beforeEach(() => {
   signInAs('special_sales');
 });
 
-function renderNew() {
+function renderNew(search = '') {
   const router = createMemoryRouter(
     [
       { path: '/stock-in/new', element: <NewStockInPage /> },
       { path: '/stock-in/:receiptId', element: <p>saved page</p> },
     ],
-    { initialEntries: ['/stock-in/new'] },
+    { initialEntries: [`/stock-in/new${search}`] },
   );
   render(<RouterProvider router={router} />);
   return { router, user: userEvent.setup() };
@@ -148,6 +149,20 @@ describe('New stock-in (INV-02)', () => {
       { product_id: 'p2', qty: 24, unit_cost: 8.5 },
     ]);
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/stock-in/r9'));
+  });
+
+  test('opened from a low product, it is on the page; Enter goes on to the cost', async () => {
+    const { user } = renderNew('?product=p1');
+    expect(screen.getAllByRole('listitem', { name: /^Line / })).toHaveLength(1);
+    const qty = screen.getByLabelText('Quantity of Chips Classic');
+    expect(qty).toHaveFocus();
+    await user.type(qty, '12{Enter}');
+    expect(screen.getByLabelText('Unit cost of Chips Classic')).toHaveFocus();
+    await user.keyboard('34{Enter}');
+    expect(screen.getByLabelText('Find a product by name or SKU')).toHaveFocus();
+    // Taken off, it stays off.
+    await user.click(screen.getByRole('button', { name: 'Remove Chips Classic' }));
+    expect(screen.queryByRole('listitem', { name: /^Line / })).toBeNull();
   });
 
   test('the opening-stock shortcut fills the reference and clears the supplier', async () => {

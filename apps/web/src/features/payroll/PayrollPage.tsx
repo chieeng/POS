@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -604,18 +606,12 @@ function CancelForm({
       <p className="text-[14px] text-neutral-700">
         Given {dayText(advance.givenOn)}: {advance.note}
       </p>
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="cancel-reason" className="text-[13px]">
-          Reason
-        </Label>
-        <Input
-          id="cancel-reason"
-          size="touch"
-          value={reason}
-          maxLength={200}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </div>
+      <ReasonField
+        id="cancel-reason"
+        options={USUAL.cancelAdvance}
+        value={reason}
+        onChange={setReason}
+      />
       {error && <Alert variant="danger">{error}</Alert>}
       <SheetActions>
         <Button

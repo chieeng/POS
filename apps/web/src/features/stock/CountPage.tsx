@@ -1,3 +1,4 @@
+import { enterNext } from '@/lib/enterNext';
 import { Whole } from '@/components/ui/whole';
 import { SheetActions } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
@@ -131,7 +132,11 @@ function Counting() {
       {matching.length === 0 ? (
         <p className="text-neutral-700">No products match.</p>
       ) : (
-        <ul aria-label="Products to count" className="m-0 flex list-none flex-col p-0">
+        <ul
+          aria-label="Products to count"
+          onKeyDown={enterNext}
+          className="m-0 flex list-none flex-col p-0"
+        >
           {shown.map((product) => (
             <li
               key={product.id}
@@ -148,6 +153,7 @@ function Counting() {
               <Input
                 id={`count-${product.id}`}
                 inputMode="numeric"
+                enterKeyHint="next"
                 autoComplete="off"
                 aria-label={`Counted ${product.name}`}
                 className="w-[96px] flex-none text-center font-heading text-[18px]"

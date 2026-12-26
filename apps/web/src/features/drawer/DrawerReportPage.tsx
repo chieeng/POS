@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import {
   CircleAlert,
   CircleCheck,
@@ -23,7 +25,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { download } from '@/features/catalog/export';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
@@ -761,19 +762,12 @@ function ReopenDialog({
         <DialogDescription>
           You will count and close it again. The old count stays in the audit log.
         </DialogDescription>
-        <div className="flex flex-col gap-[6px]">
-          <Label htmlFor="reopen-reason" className="text-[13px]">
-            Reason
-          </Label>
-          <textarea
-            id="reopen-reason"
-            value={reason}
-            maxLength={200}
-            rows={2}
-            onChange={(event) => setReason(event.target.value)}
-            className="min-h-[64px] rounded-[12px] border-2 border-transparent bg-neutral-200 px-[14px] py-[10px] text-[14px] outline-none focus-visible:border-accent"
-          />
-        </div>
+        <ReasonField
+          id="reopen-reason"
+          options={USUAL.reopenDrawer}
+          value={reason}
+          onChange={setReason}
+        />
         {error && <Alert variant="danger">{error}</Alert>}
         <DialogActions>
           <DialogClose asChild>

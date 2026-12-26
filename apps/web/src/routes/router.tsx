@@ -1,51 +1,41 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
-import { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
 import { MyRequestsPage } from '@/features/approvals/MyRequestsPage';
-import { AuditLogPage } from '@/features/audit/AuditLogPage';
-import { AddProductPage } from '@/features/catalog/AddProductPage';
 import { CatalogLayout } from '@/features/catalog/CatalogLayout';
-import { CategoriesPage } from '@/features/catalog/CategoriesPage';
 import { ProductDetailPage } from '@/features/catalog/ProductDetailPage';
 import { ProductsPage } from '@/features/catalog/ProductsPage';
-import { SuppliersPage } from '@/features/catalog/SuppliersPage';
-import { BackupsPage } from '@/features/backups/BackupsPage';
-import { AttendanceSettingsPage } from '@/features/store/AttendanceSettingsPage';
-import { FeaturesPage } from '@/features/switches/FeaturesPage';
 import { CustomerPage } from '@/features/credit/CustomerPage';
 import { CustomersPage } from '@/features/credit/CustomersPage';
-import { PayHistoryPage } from '@/features/payroll/PayHistoryPage';
-import { PayrollPage } from '@/features/payroll/PayrollPage';
-import { PayRunPage } from '@/features/payroll/PayRuns';
 import { MyPayslipsPage, PayslipPage } from '@/features/payroll/Payslips';
-import { ReportsPage } from '@/features/reports/ReportsPage';
-import { CountPage } from '@/features/stock/CountPage';
-import { NewStockInPage } from '@/features/stock/NewStockInPage';
-import { StockInListPage } from '@/features/stock/StockInListPage';
-import { StockReceiptPage } from '@/features/stock/StockReceiptPage';
-import { StoreSettingsPage } from '@/features/store/StoreSettingsPage';
 import { EnrollTotpPage } from '@/features/auth/EnrollTotpPage';
 import { ROLE_HOME } from '@/features/auth/roles';
 import { SetPasswordPage } from '@/features/auth/SetPasswordPage';
 import { CountDrawerPage } from '@/features/drawer/CountDrawerPage';
 import { DrawerPage } from '@/features/drawer/DrawerPage';
-import { DrawerReportPage } from '@/features/drawer/DrawerReportPage';
-import { HomePage } from '@/features/home/HomePage';
 import { CorrectSalePage } from '@/features/sales/CorrectSalePage';
 import { SaleDetailPage } from '@/features/sales/SaleDetailPage';
 import { SalesHistoryPage } from '@/features/sales/SalesHistoryPage';
 import { AttendancePage } from '@/features/attendance/AttendancePage';
 import { SellPage } from '@/features/sales/SellPage';
-import { SettingsLayout } from '@/features/settings/SettingsLayout';
-import { AddUserPage } from '@/features/users/AddUserPage';
-import { UserDetailPage } from '@/features/users/UserDetailPage';
-import { UsersPage } from '@/features/users/UsersPage';
 import { RequireRole, RoleRedirect, SettingsIndex, SignInRoute } from './guards';
+import { PageLoading, PageProblem } from './PageProblem';
 import { ProtectedLayout } from './ProtectedLayout';
 import { SET_PASSWORD_PATH, TWO_STEP_SETUP_PATH } from './paths';
 
+type OwnerPages = typeof import('./ownerPages');
+type StockPages = typeof import('./stockPages');
+
+// Selling, the drawer and everything staff need offline stay in the main file. The service
+// worker keeps the other two on the phone as well, so they also open without internet.
+const ownerPage = (name: keyof OwnerPages) => async () => ({
+  Component: (await import('./ownerPages'))[name],
+});
+const stockPage = (name: keyof StockPages) => async () => ({
+  Component: (await import('./stockPages'))[name],
+});
+
 // There is deliberately no sign-up route: accounts are created only by the Owner (SEC-01).
-export const routes: RouteObject[] = [
+const pages: RouteObject[] = [
   { path: '/sign-in', element: <SignInRoute /> },
   { path: SET_PASSWORD_PATH, element: <SetPasswordPage /> },
   {
@@ -59,29 +49,29 @@ export const routes: RouteObject[] = [
           {
             element: <RequireRole role="owner" />,
             children: [
-              { path: ROLE_HOME.owner, element: <HomePage /> },
-              { path: '/approvals', element: <ApprovalsPage /> },
+              { path: ROLE_HOME.owner, lazy: ownerPage('HomePage') },
+              { path: '/approvals', lazy: ownerPage('ApprovalsPage') },
               // REP-01 to REP-06, behind the Reports switch (Dec 3, 2026).
-              { path: '/reports', element: <ReportsPage /> },
+              { path: '/reports', lazy: ownerPage('ReportsPage') },
               // PAY-01 to PAY-09, behind the Payroll switch (the owner, Dec 6, 2026).
-              { path: '/payroll', element: <PayrollPage /> },
-              { path: '/payroll/runs/:runId', element: <PayRunPage /> },
-              { path: '/payroll/history', element: <PayHistoryPage /> },
+              { path: '/payroll', lazy: ownerPage('PayrollPage') },
+              { path: '/payroll/runs/:runId', lazy: ownerPage('PayRunPage') },
+              { path: '/payroll/history', lazy: ownerPage('PayHistoryPage') },
               // SHIFT-04: the Owner's daily drawer report.
-              { path: '/drawer/report', element: <DrawerReportPage /> },
+              { path: '/drawer/report', lazy: ownerPage('DrawerReportPage') },
               {
                 path: '/settings',
-                element: <SettingsLayout />,
+                lazy: ownerPage('SettingsLayout'),
                 children: [
                   { index: true, element: <SettingsIndex /> },
-                  { path: 'store', element: <StoreSettingsPage /> },
-                  { path: 'attendance', element: <AttendanceSettingsPage /> },
-                  { path: 'features', element: <FeaturesPage /> },
-                  { path: 'users', element: <UsersPage /> },
-                  { path: 'users/new', element: <AddUserPage /> },
-                  { path: 'users/:uid', element: <UserDetailPage /> },
-                  { path: 'audit-log', element: <AuditLogPage /> },
-                  { path: 'backups', element: <BackupsPage /> },
+                  { path: 'store', lazy: ownerPage('StoreSettingsPage') },
+                  { path: 'attendance', lazy: ownerPage('AttendanceSettingsPage') },
+                  { path: 'features', lazy: ownerPage('FeaturesPage') },
+                  { path: 'users', lazy: ownerPage('UsersPage') },
+                  { path: 'users/new', lazy: ownerPage('AddUserPage') },
+                  { path: 'users/:uid', lazy: ownerPage('UserDetailPage') },
+                  { path: 'audit-log', lazy: ownerPage('AuditLogPage') },
+                  { path: 'backups', lazy: ownerPage('BackupsPage') },
                 ],
               },
             ],
@@ -90,9 +80,9 @@ export const routes: RouteObject[] = [
             // INV-02: stock-in by the Owner and Special Sales.
             element: <RequireRole role={['owner', 'special_sales']} />,
             children: [
-              { path: '/stock-in', element: <StockInListPage /> },
-              { path: '/stock-in/new', element: <NewStockInPage /> },
-              { path: '/stock-in/:receiptId', element: <StockReceiptPage /> },
+              { path: '/stock-in', lazy: stockPage('StockInListPage') },
+              { path: '/stock-in/new', lazy: stockPage('NewStockInPage') },
+              { path: '/stock-in/:receiptId', lazy: stockPage('StockReceiptPage') },
             ],
           },
           {
@@ -105,11 +95,11 @@ export const routes: RouteObject[] = [
               {
                 element: <RequireRole role={['owner', 'special_sales']} />,
                 children: [
-                  { path: 'new', element: <AddProductPage /> },
-                  { path: 'categories', element: <CategoriesPage /> },
-                  { path: 'suppliers', element: <SuppliersPage /> },
+                  { path: 'new', lazy: stockPage('AddProductPage') },
+                  { path: 'categories', lazy: stockPage('CategoriesPage') },
+                  { path: 'suppliers', lazy: stockPage('SuppliersPage') },
                   // INV-07, behind the Physical count switch.
-                  { path: 'count', element: <CountPage /> },
+                  { path: 'count', lazy: stockPage('CountPage') },
                 ],
               },
               { path: ':productId', element: <ProductDetailPage /> },
@@ -151,6 +141,15 @@ export const routes: RouteObject[] = [
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
+];
+
+export const routes: RouteObject[] = [
+  {
+    element: <Outlet />,
+    errorElement: <PageProblem />,
+    HydrateFallback: PageLoading,
+    children: pages,
+  },
 ];
 
 export function createAppRouter() {

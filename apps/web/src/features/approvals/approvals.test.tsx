@@ -178,6 +178,9 @@ describe('Approvals (Owner)', () => {
   test('approves with a note', async () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: /^Approve: / }));
+    // The note is asked for only when it is wanted.
+    expect(screen.queryByLabelText(/^Note to/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add a note' }));
     await user.type(screen.getByLabelText(/^Note to .* \(optional\)$/), 'OK');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(decideApproval).toHaveBeenCalledWith('r1', true, 'OK', null);
@@ -189,6 +192,14 @@ describe('Approvals (Owner)', () => {
     await user.click(screen.getByRole('button', { name: /^Reject: / }));
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     expect(decideApproval).toHaveBeenCalledWith('r1', false, '', null);
+  });
+
+  test('a usual reason for a rejection is one tap', async () => {
+    const user = renderPage(<ApprovalsPage />);
+    await user.click(screen.getByRole('button', { name: /^Reject: / }));
+    await user.click(screen.getByRole('button', { name: 'See me first' }));
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(decideApproval).toHaveBeenCalledWith('r1', false, 'See me first', null);
   });
 
   test('an outdated request shows now and then, and can only be rejected', () => {

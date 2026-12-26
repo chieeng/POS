@@ -1,6 +1,6 @@
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -21,8 +21,16 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyInputMode, qtyWithUnit } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
-import { describeStockError, recordStockIn } from './data';
-import { COST, lineProblem, lineQty, MAX_LINES, OPENING_STOCK, type Line } from './lines';
+import { describeStockError, recordStockIn, useStockReceipts } from './data';
+import {
+  COST,
+  lastUnitCost,
+  lineProblem,
+  lineQty,
+  MAX_LINES,
+  OPENING_STOCK,
+  type Line,
+} from './lines';
 
 /**
  * New stock-in (INV-02, INV-03), the Owner and Special Sales: a delivery from a supplier, or
@@ -34,6 +42,9 @@ export function NewStockInPage() {
   const products = useProducts();
   const suppliers = useSuppliers();
   const categories = useCategories();
+  const receipts = useStockReceipts();
+  // The line just added: its quantity is what is typed next.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const [supplierId, setSupplierId] = useState('');
   const [reference, setReference] = useState('');
@@ -94,6 +105,7 @@ export function NewStockInPage() {
       },
     ]);
     setSearch('');
+    setJustAdded(product.id);
   };
 
   const update = (index: number, change: Partial<Line>) => {
@@ -106,6 +118,20 @@ export function NewStockInPage() {
     const cost = Number(line.cost);
     return qty !== null && Number.isFinite(cost) ? sum + qty * cost : sum;
   }, 0);
+
+  // "Stock-in" on a low product opens the page with that product on it.
+  const [params] = useSearchParams();
+  const wanted = params.get('product');
+  const [seeded, setSeeded] = useState(false);
+  const first = seeded
+    ? undefined
+    : products.data.find((each) => each.id === wanted && each.active);
+  if (first) {
+    setSeeded(true);
+    addLine(first);
+  }
+
+  const lastCost = (productId: string) => lastUnitCost(receipts.data, productId);
 
   const save = async () => {
     setError(null);
@@ -163,6 +189,7 @@ export function NewStockInPage() {
             />
             <Input
               type="search"
+              id="stock-search"
               aria-label="Find a product by name or SKU"
               placeholder="Add a product"
               value={search}
@@ -261,6 +288,12 @@ export function NewStockInPage() {
                 <Input
                   aria-label={`Quantity of ${line.name}`}
                   placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : undefined}
+                  autoFocus={line.productId === justAdded}
+                  enterKeyHint="next"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter')
+                      document.getElementById(`cost-${line.productId}`)?.focus();
+                  }}
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
@@ -270,13 +303,28 @@ export function NewStockInPage() {
               <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
                 Unit cost ₱
                 <Input
+                  id={`cost-${line.productId}`}
                   aria-label={`Unit cost of ${line.name}`}
+                  enterKeyHint="next"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') document.getElementById('stock-search')?.focus();
+                  }}
                   inputMode="decimal"
                   value={line.cost}
                   onChange={(event) => update(index, { cost: event.target.value })}
                   className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
+              {line.cost === '' && lastCost(line.productId) !== null && (
+                <button
+                  type="button"
+                  aria-label={`Use the last cost of ${line.name}, ${formatPeso(lastCost(line.productId) ?? 0)}`}
+                  onClick={() => update(index, { cost: String(lastCost(line.productId)) })}
+                  className="col-start-2 min-h-[44px] rounded-[10px] bg-neutral-200 px-[10px] text-[14px] font-semibold"
+                >
+                  Last cost {formatPeso(lastCost(line.productId) ?? 0)}
+                </button>
+              )}
               <span className="col-span-2 text-right text-[14px] font-semibold empty:max-md:hidden md:col-span-1">
                 {lineQty(line) !== null && COST.test(line.cost)
                   ? formatPeso((lineQty(line) ?? 0) * Number(line.cost))

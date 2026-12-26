@@ -14,7 +14,7 @@ import {
   withdrawRequest,
 } from '@/features/approvals/data';
 import type { Product } from '@/features/catalog/data';
-import { selectClass } from '@/features/catalog/helpers';
+import { ChoiceChips } from '@/components/ui/choice-chips';
 import {
   MAX_QTY,
   minQty,
@@ -84,18 +84,20 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
       setError('Choose why.');
       return;
     }
-    if (!reason.trim()) {
-      setError('Give a reason.');
+    // Damage, Loss, Expiry, Store use and Found say why by themselves; Other needs the words.
+    if (type === 'other' && !reason.trim()) {
+      setError('Say what happened.');
       return;
     }
     const signed = direction === 'out' ? -amount : amount;
+    const why = reason.trim() || ADJUSTMENT_LABELS[type];
     setBusy(true);
     try {
       if (isOwner) {
-        await adjustStock(product.id, type, signed, reason.trim());
+        await adjustStock(product.id, type, signed, why);
         setNotice(`Stock adjusted: ${signedQty(signed)} ${product.unit}.`);
       } else {
-        await requestStockAdjustment(product.id, type, signed, reason.trim());
+        await requestStockAdjustment(product.id, type, signed, why);
         setNotice('Request sent. The Owner will decide.');
       }
       setOpen(false);
@@ -209,41 +211,30 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
                   if (type && !adjustmentFits(type, next)) setType('');
                 }}
               />
-              <div className="grid gap-[12px] sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="adjust-type" className="text-[13px]">
-                    Why
-                  </Label>
-                  <select
-                    id="adjust-type"
-                    className={selectClass}
-                    value={type}
-                    onChange={(event) => setType(event.target.value as AdjustmentType | '')}
-                  >
-                    <option value="">Choose…</option>
-                    {ADJUSTMENTS_BY_DIRECTION[direction].map((value) => (
-                      <option key={value} value={value}>
-                        {ADJUSTMENT_LABELS[value]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="adjust-qty" className="text-[13px]">
-                    Quantity ({product.unit})
-                  </Label>
-                  <Input
-                    id="adjust-qty"
-                    inputMode={qtyInputMode(product.unit)}
-                    autoComplete="off"
-                    value={qty}
-                    onChange={(event) => setQty(event.target.value)}
-                  />
-                </div>
+              <ChoiceChips
+                label="Why"
+                options={ADJUSTMENTS_BY_DIRECTION[direction].map((value) => ({
+                  value,
+                  label: ADJUSTMENT_LABELS[value],
+                }))}
+                value={type || null}
+                onChange={setType}
+              />
+              <div>
+                <Label htmlFor="adjust-qty" className="text-[13px]">
+                  Quantity ({product.unit})
+                </Label>
+                <Input
+                  id="adjust-qty"
+                  inputMode={qtyInputMode(product.unit)}
+                  autoComplete="off"
+                  value={qty}
+                  onChange={(event) => setQty(event.target.value)}
+                />
               </div>
               <div>
                 <Label htmlFor="adjust-reason" className="text-[13px]">
-                  Reason
+                  {type === 'other' ? 'What happened' : 'Note (optional)'}
                 </Label>
                 <Input
                   id="adjust-reason"

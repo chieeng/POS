@@ -136,6 +136,7 @@ export function PaySheet({
                 id="credit-amount"
                 size="md"
                 placeholder="0.00"
+                autoFocus
                 value={amount}
                 onChange={(event) => {
                   setAmount(event.target.value);

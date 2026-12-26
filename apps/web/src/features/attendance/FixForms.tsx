@@ -1,3 +1,5 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { OpenMore } from '@/components/ui/open-more';
 import { DoneNotice } from '@/components/page-chrome';
 import { useEffect, useState } from 'react';
@@ -56,12 +58,15 @@ export function FixRequestForm({
   initialDay,
   initiallyOpen = false,
   trigger = true,
+  missing = 'in',
   onCancel,
 }: {
   initialDay?: string;
   initiallyOpen?: boolean;
   /** False: no button of its own; the page opens it ("Fix ›", "Fix another day ›"). */
   trigger?: boolean;
+  /** The time that is missing on that day: its box is ready to type. */
+  missing?: 'in' | 'out';
   /** Cancel closes the form; the page may take it off the screen. */
   onCancel?: () => void;
 } = {}) {
@@ -70,8 +75,8 @@ export function FixRequestForm({
   useEffect(() => {
     if (!initiallyOpen) return;
     document.getElementById('fix-heading')?.scrollIntoView?.({ block: 'start' });
-    document.getElementById('fix-in')?.focus({ preventScroll: true });
-  }, [initiallyOpen]);
+    document.getElementById(`fix-${missing}`)?.focus({ preventScroll: true });
+  }, [initiallyOpen, missing]);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
   const [reason, setReason] = useState('');
@@ -178,18 +183,7 @@ export function FixRequestForm({
           />
         </div>
       </div>
-      <div className={fieldClass}>
-        <Label htmlFor="fix-reason" className="text-[13px]">
-          Reason
-        </Label>
-        <Input
-          id="fix-reason"
-          value={reason}
-          maxLength={200}
-          autoComplete="off"
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </div>
+      <ReasonField id="fix-reason" options={USUAL.ownTimes} value={reason} onChange={setReason} />
       {error && <Alert variant="danger">{error}</Alert>}
       <DialogActions>
         <Button
@@ -225,10 +219,16 @@ type Action = (typeof ACTIONS)[number]['value'];
 export function OwnerFixPanel({
   initialPerson = '',
   initialDay = '',
+  initialAction = 'times',
+  onSaved,
 }: {
   /** From the board's Fix button. */
   initialPerson?: string;
   initialDay?: string;
+  /** "Mark" on someone who is not in opens on Absent. */
+  initialAction?: Action;
+  /** Opened from a row: the page goes back to it and shows the result. */
+  onSaved?: (message: string) => void;
 }) {
   const [reloads, setReloads] = useState(0);
   const staff = useStaff(reloads);
@@ -236,7 +236,7 @@ export function OwnerFixPanel({
   const [day, setDay] = useState(initialDay || daysAgo(0));
   // A deactivated person's last days may still need a fix: shown when the board points at one.
   const members = staff.data.filter((member) => member.active || member.id === initialPerson);
-  const [action, setAction] = useState<Action>('times');
+  const [action, setAction] = useState<Action>(initialAction);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
   const [reason, setReason] = useState('');
@@ -307,17 +307,14 @@ export function OwnerFixPanel({
       else await markDay(chosen, day, action as DayMark, reason);
       setSaves((n) => n + 1);
       // Who and which day, so a fix saved to the wrong person is seen at once (the Nov 27 test).
-      const whom = `${members.find((member) => member.id === chosen)?.name ?? 'this person'}, ${dayName(day)}`;
-      setNotice(
-        action === 'times'
-          ? `Saved for ${whom}.`
-          : action === 'absent'
-            ? `Saved for ${whom}: marked Absent.`
-            : action === 'rest'
-              ? `Saved for ${whom}: marked Rest day.`
-              : `Saved for ${whom}: the mark is cleared.`,
-      );
+      // One line at 375 px: "Test Staff, Dec 26: Absent."
+      const whom = `${members.find((member) => member.id === chosen)?.name ?? 'This person'}, ${dayName(day).replace(/^\w+, /, '')}`;
+      const message = `${whom}: ${
+        { times: 'saved', absent: 'Absent', rest: 'Rest day', clear: 'mark cleared' }[action]
+      }.`;
       setReason('');
+      if (onSaved) onSaved(message);
+      else setNotice(message);
     } catch (caught) {
       setError(describeFixError(caught));
     } finally {
@@ -404,18 +401,12 @@ export function OwnerFixPanel({
             {recorded.text}
           </p>
         )}
-        <div className={fieldClass}>
-          <Label htmlFor="owner-fix-reason" className="text-[13px]">
-            Reason
-          </Label>
-          <Input
-            id="owner-fix-reason"
-            value={reason}
-            maxLength={200}
-            autoComplete="off"
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </div>
+        <ReasonField
+          id="owner-fix-reason"
+          options={USUAL[action]}
+          value={reason}
+          onChange={setReason}
+        />
         {error && <Alert variant="danger">{error}</Alert>}
         {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         <Button needsInternet size="lg" disabled={busy || !chosen} onClick={() => void submit()}>

@@ -10,7 +10,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,7 @@ import type { Slip, SoldLine } from './checkout';
 import { useCheckoutSettings } from './useCheckoutSettings';
 import { heldFor, MAX_HELD, resumeLines, useHeldSales, type HeldSale } from './held';
 import { HeldSales, HoldButton } from './HeldSales';
+import { oftenSold, rememberSold } from './often';
 import { PaymentSheet } from './PaymentSheet';
 import { cartSummary, priceCart, type Pricing } from './pricing';
 import { SaleSlip } from './SaleSlip';
@@ -66,6 +67,9 @@ import { DoneNotice, PageNotice, PageTitle, ReloadNotice } from '@/components/pa
 
 // Products drawn at a time; the rest come with "Load more" (SRS 7.2).
 const PAGE = 60;
+
+/** The "Often sold" chip, beside the categories. */
+const OFTEN = 'often';
 
 /**
  * Sell (POS-01, POS-02): find products by name, SKU or category and build the cart. Works
@@ -130,6 +134,9 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
   }, [uid]);
   const [paying, setPaying] = useState(false);
   const [slip, setSlip] = useState<Slip | null>(null);
+  // A sale with no change to give comes straight back here, with one line that says it is saved.
+  const [saved, setSaved] = useState<Slip | null>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   // A new search or category starts again from the top.
   const changeSearch = (value: string) => {
     setSearch(value);
@@ -144,9 +151,17 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     () => new Map(products.data.map((product) => [product.id, product])),
     [products.data],
   );
+  // Read again after each sale (`saved`, `slip`), so the list follows what is sold.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const often = useMemo(() => oftenSold(products.data), [products.data, saved, slip]);
+  const showOften = categoryId === OFTEN && often.length > 0;
   const results = useMemo(
-    () => sellResults(products.data, search, categoryId),
-    [products.data, search, categoryId],
+    // A search looks through everything, whichever chip is on.
+    () =>
+      showOften && !search.trim()
+        ? often
+        : sellResults(products.data, search, categoryId === OFTEN ? null : categoryId),
+    [products.data, search, categoryId, often, showOften],
   );
   // Only categories that have something to sell.
   const chips = useMemo(() => {
@@ -246,7 +261,14 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
   };
   // No photo in the whole list: no column of empty boxes, the names start at the edge.
   const anyPhoto = results.some((product) => product.photoKey);
+  // The bar pays at once, unless a line is more than the stock on record: staff see that in the
+  // cart first. A deal waits in the cart and is not pushed here (the owner, Dec 26, 2026).
+  const lookFirst = lines.some((line) => {
+    const product = byId.get(line.productId);
+    return product && lineWarning(product, line.qty)?.kind === 'neg';
+  });
   const startPayment = () => {
+    setSaved(null);
     setCartOpen(false);
     setPaying(true);
   };
@@ -284,10 +306,26 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
                 aria-label="Search name or SKU"
                 placeholder="Search name or SKU"
                 autoComplete="off"
+                ref={searchBox}
                 value={search}
                 onChange={(event) => changeSearch(event.target.value)}
-                className="min-h-[48px] rounded-[12px] bg-surface pl-[44px] text-[15px]"
+                // Coming back to the box: typing replaces the last search.
+                onFocus={(event) => event.target.select()}
+                className="min-h-[48px] rounded-[12px] bg-surface pr-[48px] pl-[44px] text-[15px] [&::-webkit-search-cancel-button]:hidden"
               />
+              {search !== '' && (
+                <button
+                  type="button"
+                  aria-label="Clear the search"
+                  onClick={() => {
+                    changeSearch('');
+                    searchBox.current?.focus();
+                  }}
+                  className="absolute top-1/2 right-[2px] grid size-[44px] -translate-y-1/2 place-items-center rounded-[10px] text-neutral-700"
+                >
+                  <X size={18} strokeWidth={ICON_STROKE} aria-hidden />
+                </button>
+              )}
             </div>
             <HeldSales
               held={held}
@@ -310,12 +348,41 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           </PageNotice>
         )}
         <DrawerBanner />
+        {saved && (
+          <DoneNotice
+            key={saved.id}
+            onGone={() => setSaved(null)}
+            action={
+              <AlertAction
+                onClick={() => {
+                  setSlip(saved);
+                  setSaved(null);
+                }}
+              >
+                Slip
+              </AlertAction>
+            }
+          >
+            {/* Exact cash still says "No change", where staff look for it (the Tester, Nov 29). */}
+            {saved.tendered !== null
+              ? `No change · ${formatPeso(saved.total)} saved`
+              : `Sale saved · ${formatPeso(saved.total)}`}
+          </DoneNotice>
+        )}
         {heldNotice && <DoneNotice onGone={() => setHeldNotice(null)}>{heldNotice}</DoneNotice>}
         {chips.length > 0 && (
           <FilterChips label="Categories">
-            <FilterChip selected={categoryId === null} onClick={() => changeCategory(null)}>
+            <FilterChip
+              selected={categoryId === null || (categoryId === OFTEN && often.length === 0)}
+              onClick={() => changeCategory(null)}
+            >
               All
             </FilterChip>
+            {often.length > 0 && (
+              <FilterChip selected={categoryId === OFTEN} onClick={() => changeCategory(OFTEN)}>
+                Often sold
+              </FilterChip>
+            )}
             {chips.map((category) => (
               <FilterChip
                 key={category.id}
@@ -385,19 +452,41 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
 
       {/* Phone: a bar above the tabs that opens the cart as a sheet. */}
       {count > 0 && (
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          aria-label={`View cart · ${count} ${count === 1 ? 'item' : 'items'} · ${formatPeso(totalCents / 100)}`}
-          className="fixed right-[16px] bottom-[88px] left-[16px] z-30 mx-auto flex max-w-[456px] h-[60px] items-center gap-[10px] rounded-[14px] bg-text px-[16px] text-bg shadow-[var(--shadow-lg)] md:hidden"
-        >
-          <span className="text-[15px] font-semibold">
-            {count} {count === 1 ? 'item' : 'items'}
-          </span>
-          <span className="flex-1" />
-          <span className="font-heading text-[20px]">{formatPeso(totalCents / 100)}</span>
-          <ChevronUp size={20} strokeWidth={ICON_STROKE} aria-hidden />
-        </button>
+        <div className="fixed right-[16px] bottom-[88px] left-[16px] z-30 mx-auto flex h-[60px] max-w-[456px] items-center gap-[8px] rounded-[14px] bg-text pr-[8px] text-bg shadow-[var(--shadow-lg)] md:hidden">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            aria-label={`View cart · ${count} ${count === 1 ? 'item' : 'items'} · ${formatPeso(totalCents / 100)}`}
+            className="flex h-full min-w-0 flex-1 items-center gap-[8px] rounded-l-[14px] pl-[16px] text-left"
+          >
+            <span className="text-[15px] font-semibold whitespace-nowrap">
+              {count} {count === 1 ? 'item' : 'items'}
+            </span>
+            <ChevronUp size={20} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
+            {lookFirst && (
+              <span className="flex-1 pr-[8px] text-right font-heading text-[20px] whitespace-nowrap">
+                {formatPeso(totalCents / 100)}
+              </span>
+            )}
+          </button>
+          {lookFirst ? (
+            <Button
+              variant="secondary"
+              className="min-h-[44px] flex-none border-transparent bg-bg px-[14px] text-[15px] text-text hover:bg-neutral-200"
+              onClick={() => setCartOpen(true)}
+            >
+              Check stock
+            </Button>
+          ) : (
+            <Button
+              variant="money"
+              className="min-h-[44px] flex-none px-[18px] text-[17px] whitespace-nowrap"
+              onClick={startPayment}
+            >
+              Pay {formatPeso(totalCents / 100)}
+            </Button>
+          )}
+        </div>
       )}
       {!wide && (
         <Sheet open={cartOpen && count > 0} onOpenChange={setCartOpen}>
@@ -439,10 +528,20 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           lines={sold}
           settings={settings}
           onDone={(done) => {
+            rememberSold(sold.map((line) => line.product.id));
             cart.clear();
             setResumeNotes([]);
             setPaying(false);
-            setSlip(done);
+            // Change to give, a sale still on this phone, or one saved by the first try: the
+            // whole page says so. Otherwise there is nothing to read, so selling goes on.
+            if (done.change > 0 || done.status === 'waiting' || done.firstTry) {
+              setSaved(null);
+              setSlip(done);
+            } else {
+              setHeldNotice(null);
+              setSaved(done);
+              changeSearch('');
+            }
           }}
         />
       )}
