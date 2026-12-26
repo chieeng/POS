@@ -197,9 +197,7 @@ export function SalesHistoryPage() {
         <p role="status" className="py-[16px] text-neutral-700">
           Loading…
         </p>
-      ) : empty ? (
-        <p className="text-neutral-700">No sales</p>
-      ) : (
+      ) : empty ? null : ( // The card above says "0 sales".
         groups.map(([day, sales]) => {
           const totals = dayTotals.get(day);
           return (
