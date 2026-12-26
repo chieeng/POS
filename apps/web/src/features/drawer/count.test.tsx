@@ -174,7 +174,7 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
 
   it('Special Sales may count it before today’s opens', async () => {
     renderAt(<DrawerPage />);
-    expect(await screen.findByText('Oct 31’s drawer was never closed')).toBeInTheDocument();
+    expect(await screen.findByText('Oct 31’s drawer not counted')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Count and close Oct 31’s drawer' })).toHaveAttribute(
       'href',
       '/drawer/count',
@@ -193,7 +193,7 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
   it('counts that drawer by its id, then names this morning’s waiting cash', async () => {
     server.close = { expected: 1000, counted: 1045, overShort: 45, late: true, waitingCash: 45 };
     const user = renderAt(<CountDrawerPage />);
-    expect(await screen.findByText(/Oct 31’s drawer was never closed/)).toBeInTheDocument();
+    expect(await screen.findByText(/Oct 31’s drawer not counted/)).toBeInTheDocument();
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱1,000' }), '1');
     await user.click(screen.getByRole('button', { name: 'Close drawer' }));
     const dialog = within(screen.getByRole('dialog'));

@@ -9,6 +9,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadMore } from '@/components/ui/load-more';
+import { LinkArrow, RowArrow } from '@/components/ui/row-arrow';
 import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Table,
@@ -193,18 +194,16 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
           </span>
           <span className="text-[16px] font-bold">of {days.length} in</span>
         </p>
-        {(late > 0 || flagged.length > 0 || noOut.length > 0) && (
-          <span className="flex flex-wrap gap-[6px]">
-            {late > 0 && <SummaryTag tone="warn">{late} late</SummaryTag>}
-            {flagged.length > 0 && <SummaryTag tone="warn">{flagged.length} flagged</SummaryTag>}
-            {noOut.length > 0 && <SummaryTag tone="danger">{noOut.length} no time out</SummaryTag>}
+        {/* Flagged and no time out are counted by "Needs you" right below, not here too. */}
+        {late > 0 && (
+          <span className="flex">
+            <SummaryTag tone="warn">{late} late</SummaryTag>
           </span>
         )}
-        {/* Only the counts that need a look; a zero says nothing (QA row 35). */}
+        {/* A zero says nothing (QA row 35); who is not in yet is in the list below. */}
         {(() => {
           const counts = (
             [
-              ['Not in yet', count(({ state }) => state === 'not_in')],
               ['Rest day', count(({ state }) => state === 'rest')],
               ['Absent', count(({ state }) => state === 'absent')],
               ['Left early', count(({ row }) => !!row && row.earlyMinutes > 0)],
@@ -305,7 +304,8 @@ function MarkLink({
       aria-label={`Mark ${day.person.name} absent or rest day`}
       className="inline-flex min-h-[44px] items-center text-[14px] font-bold text-text"
     >
-      {short ? 'Mark ›' : 'Mark absent or rest day ›'}
+      {short ? 'Mark' : 'Mark absent or rest day'}
+      <LinkArrow />
     </Link>
   );
 }
@@ -446,7 +446,9 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
       {/* Money: a day with no time out isn't paid until it's fixed (ATT-11). */}
       {noOut.length > 0 && (
         <p className="m-0 pb-[6px] text-[13px] text-neutral-700">
-          No time out: not counted until fixed.
+          {flagged.length > 0
+            ? 'No time out: not counted until fixed.'
+            : 'Not counted until fixed.'}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -669,7 +671,8 @@ function CsvButtons({
 function PeriodLine({ from, to }: { from: string; to: string }) {
   return (
     <p className="m-0 flex items-center gap-[6px] text-[13.5px] text-neutral-700">
-      {dayName(from)} – {dayName(to)} · {daysBetween(from, to).length} days
+      {/* The dates themselves are on the button above. */}
+      {daysBetween(from, to).length} {from === to ? 'day' : 'days'}
       <InfoTip label="How days are counted">
         Days counted: 1 for a whole day, ½ for a half day. A day with no time out counts once it is
         fixed.
@@ -778,11 +781,11 @@ function Summary({
                   <span className="font-heading text-[22px] leading-none tabular-nums">
                     {t.credit}
                   </span>
-                  <span className="text-[12px] text-neutral-700">days</span>
+                  <span className="text-[12px] text-neutral-700">
+                    {t.credit > 0 && t.credit <= 1 ? 'day' : 'days'}
+                  </span>
                 </span>
-                <span aria-hidden className="text-neutral-700">
-                  ›
-                </span>
+                <RowArrow className="text-neutral-700" />
               </button>
             </li>
           ))}
@@ -875,20 +878,25 @@ const SUMMARY_COLUMNS = [
 const payText = (pay: number | null) =>
   pay === null ? 'No daily rate' : `Pay ${netText(pay)} before vale`;
 
-/** The phone's line under a name: only what isn't zero, money last. */
+/**
+ * The phone's line under a name: only what isn't zero, the number first, money last. Late
+ * minutes of days not closed yet stay apart (P6).
+ */
 function phoneLine(t: Totals): string {
+  const half = t.morningHalf + t.afternoonHalf;
   const parts = [
-    `${t.whole} whole · ${t.morningHalf + t.afternoonHalf} half`,
+    t.whole > 0 ? `${t.whole} whole` : null,
+    half > 0 ? `${half} half` : null,
+    t.absent > 0 ? `${t.absent} absent` : null,
+    t.noOut > 0 ? `${t.noOut} no time out` : null,
+    t.toReview > 0 ? `${t.toReview} to review` : null,
     t.lateCount > 0 ? `late ${countMinutes(t.lateCount, t.lateMinutes)}` : null,
-    t.openLateMinutes > 0 ? `late ${openLateText(t)}` : null,
+    t.openLateMinutes > 0 ? `late ${minutesText(t.openLateMinutes)}, not final` : null,
     t.earlyCount > 0 ? `early out ${countMinutes(t.earlyCount, t.earlyMinutes)}` : null,
     t.overtimeMinutes > 0 ? `overtime ${minutesText(t.overtimeMinutes)}` : null,
-    t.absent > 0 ? `absent ${t.absent}` : null,
-    t.noOut > 0 ? `no time out ${t.noOut}` : null,
-    t.toReview > 0 ? `to review ${t.toReview}` : null,
     t.flatDeductions > 0 ? `deductions ${formatPeso(t.flatDeductions)}` : null,
   ];
-  return parts.filter(Boolean).join(' · ');
+  return parts.filter(Boolean).join(' · ') || 'No days yet';
 }
 
 function Num({
@@ -960,7 +968,8 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
                     aria-label={`Fix ${who.name}, ${dayName(day)}`}
                     className={FIX_LINK}
                   >
-                    Fix ›
+                    Fix
+                    <LinkArrow />
                   </Link>
                 ) : undefined
               }
@@ -1017,6 +1026,11 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
     ['Late deductions', formatPeso(t.flatDeductions)],
   ];
   if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', minutesText(t.minutesToPrice)]);
+  // A zero says nothing: only the lines that have something, and always Whole · half.
+  const shown = lines.filter(
+    ([label, value]) =>
+      label === 'Whole · half' || ![0, '0', minutesText(0), formatPeso(0)].includes(value),
+  );
   return (
     // Round 3: "Days counted" is the big figure at the right; every other total is a label at
     // the left and its value at the right, on one grid (the owner, Dec 6, 2026).
@@ -1029,7 +1043,7 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
         <span className="font-heading text-[32px] leading-none tabular-nums">{t.credit}</span>
       </div>
       <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[5px] border-t border-divider pt-[10px] text-[14px]">
-        {lines.map(([label, value, tone]) => (
+        {shown.map(([label, value, tone]) => (
           <Fragment key={label}>
             <dt className="text-neutral-700">{label}</dt>
             <dd

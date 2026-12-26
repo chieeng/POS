@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { LoadMore } from '@/components/ui/load-more';
+import { LinkArrow } from '@/components/ui/row-arrow';
 import { manilaDay, type ClockState } from './clock';
 import { DayLine, FIX_LINK } from './DayLine';
 import { addDays, dayName, daysBetween, lateCost, stateOf, useDays, type DayRow } from './report';
@@ -116,7 +117,8 @@ export function RecentDays({
                       aria-label={`Ask to fix ${dayName(day)}`}
                       className={FIX_LINK}
                     >
-                      Fix ›
+                      Fix
+                      <LinkArrow />
                     </button>
                   ) : undefined
                 }
@@ -137,7 +139,8 @@ export function RecentDays({
           onClick={() => onAskFix(today, true)}
           className={`${FIX_LINK} self-start`}
         >
-          Fix another day ›
+          Fix another day
+          <LinkArrow />
         </button>
       )}
       <LoadMore shown={shown} total={days.length} onLoadMore={() => setShown(MONTH)} />

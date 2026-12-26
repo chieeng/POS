@@ -238,7 +238,7 @@ describe('opening the drawer (SHIFT-01)', () => {
   it('says an earlier drawer was never counted', async () => {
     server.today.staleOpen = true;
     renderPage();
-    expect(await screen.findByText(/An earlier drawer was never counted/)).toBeInTheDocument();
+    expect(await screen.findByText(/An earlier drawer is not counted/)).toBeInTheDocument();
   });
 
   it('explains when someone else opened it first', async () => {
