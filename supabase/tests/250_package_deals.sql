@@ -195,17 +195,23 @@ select is(
   'a share larger than its line is refused'
 );
 
--- The device took ₱40 off where the deal now gives ₱35: kept, flagged.
+-- The device took ₱40 off where the deal now gives ₱35: refused online (the owner, Dec 26,
+-- 2026); made offline, kept and flagged.
 select is(
   pg_temp.sale(14, jsonb_build_array(pg_temp.l(1, 3, 45, pg_temp.share('Chips 3 for ₱100', 40))), 95),
+  'deal_changed',
+  'online, a deal that does not add up is refused'
+);
+select is(
+  pg_temp.sale(14, jsonb_build_array(pg_temp.l(1, 3, 45, pg_temp.share('Chips 3 for ₱100', 40))), 95, '{"offline": true}'),
   'ok',
-  'a deal that does not add up is kept'
+  'offline, a deal that does not add up is kept'
 );
 select is(pg_temp.totals(14), '135.00 | 40.00 | 95.00 | deal_changed', 'and flagged deal_changed');
 
 -- Not a full set: flagged.
 select is(
-  pg_temp.sale(15, jsonb_build_array(pg_temp.l(1, 2, 45, pg_temp.share('Chips 3 for ₱100', 10))), 80),
+  pg_temp.sale(15, jsonb_build_array(pg_temp.l(1, 2, 45, pg_temp.share('Chips 3 for ₱100', 10))), 80, '{"offline": true}'),
   'ok',
   'two packs are not a set: kept'
 );

@@ -16,7 +16,7 @@ export interface SessionUser {
 }
 
 /** Why the last session ended, shown once on the sign-in screen. */
-export type SignInNotice = 'no-access' | 'two-step-ready' | null;
+export type SignInNotice = 'no-access' | 'unused' | 'two-step-ready' | null;
 
 interface SessionState {
   status: 'loading' | 'signedOut' | 'signedIn';

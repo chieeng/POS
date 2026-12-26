@@ -203,6 +203,15 @@ describe('sending a sale', () => {
     expect(describeSaleError({ message: 'duplicate_reference', details: '1012345678' })).toBe(
       'Reference 1012345678 is already used. Check it.',
     );
+    expect(describeSaleError({ message: 'price_changed', details: 'Chips' })).toBe(
+      'Price changed. Check the new total.',
+    );
+    expect(describeSaleError({ message: 'discount_changed' })).toBe(
+      'Discount changed. Check the new total.',
+    );
+    expect(describeSaleError({ message: 'deal_changed' })).toBe(
+      'Deal changed. Check the new total.',
+    );
     expect(describeSaleError({ message: 'cash_short' })).toBe(
       'The cash given is less than what is due.',
     );

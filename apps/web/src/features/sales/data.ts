@@ -1,5 +1,6 @@
 import { getDeviceTag } from '@/lib/device';
 import { registerSender, sendFailure, type OutboxItem, type SendResult } from '@/lib/outbox';
+import { reloadTable } from '@/lib/realtime';
 import { callAs } from '@/lib/sending';
 
 /**
@@ -138,6 +139,20 @@ export function receiptNumber(userCode: string, when: Date, deviceTag = getDevic
   return `${userCode}-${day}-${deviceTag}-${nextReceiptSequence(day)}`;
 }
 
+/**
+ * POS-14: with internet, a sale at a price, discount or deal that is not the store's any more is
+ * refused. This phone then missed a change, so it loads all three again; the cart shows the new
+ * total. True when that was the reason.
+ */
+export function reloadIfChanged(error: unknown): boolean {
+  const { message } = (error ?? {}) as { message?: unknown };
+  if (message !== 'price_changed' && message !== 'discount_changed' && message !== 'deal_changed') {
+    return false;
+  }
+  for (const table of ['products', 'discounts', 'deals']) reloadTable(table);
+  return true;
+}
+
 /** The server's refusals as a sentence for the person at the counter. */
 export function describeSaleError(error: unknown): string {
   const { code, message, details } = (error ?? {}) as {
@@ -149,6 +164,9 @@ export function describeSaleError(error: unknown): string {
     const reference = typeof details === 'string' && details ? `${details} ` : '';
     return `Reference ${reference}is already used. Check it.`;
   }
+  if (message === 'price_changed') return 'Price changed. Check the new total.';
+  if (message === 'discount_changed') return 'Discount changed. Check the new total.';
+  if (message === 'deal_changed') return 'Deal changed. Check the new total.';
   if (message === 'over_limit') {
     return 'Over the limit. Ask the Owner first.';
   }
