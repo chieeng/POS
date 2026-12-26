@@ -260,6 +260,19 @@ describe('faster selling (Dec 26, 2026)', () => {
     await user.click(screen.getByRole('button', { name: 'Slip' }));
     expect(screen.getByRole('article', { name: /^Slip TT-/ })).toBeInTheDocument();
   });
+
+  test('the line of the last sale goes when the next one is being paid', async () => {
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    const user = renderSell();
+    await user.click(payButton('Pay ₱45.00'));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getByRole('button', { name: 'Exact' }));
+    await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText('No change · ₱45.00 saved')).toBeInTheDocument();
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    await user.click(payButton('Pay ₱45.00'));
+    expect(screen.queryByText('No change · ₱45.00 saved')).toBeNull();
+  });
 });
 
 describe('cash (POS-04)', () => {

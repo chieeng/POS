@@ -1,3 +1,4 @@
+import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
 import { ChevronDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -128,7 +129,11 @@ export function RequestCard({
           className={waiting ? 'mt-[8px] border-t border-divider pt-[12px]' : 'mt-[6px]'}
         >
           <RequestDetails request={request} context={context} outdated={outdated} />
-          <InfoRow label="Reason">{request.reason}</InfoRow>
+          {/* An adjustment without a note has its type as the reason, said right above. */}
+          {!(
+            request.type === 'stock_adjustment' &&
+            request.reason === ADJUSTMENT_LABELS[request.after.type as AdjustmentType]
+          ) && <InfoRow label="Reason">{request.reason}</InfoRow>}
           {waiting && request.ownerNote && <InfoRow label="Owner">{request.ownerNote}</InfoRow>}
           {answered && <InfoRow label="Answered">{answered}</InfoRow>}
         </InfoList>

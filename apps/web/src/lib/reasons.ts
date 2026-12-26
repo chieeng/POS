@@ -24,3 +24,7 @@ export const REASONS = {
   undoPaid: ['Marked by mistake'],
   rejected: ['See me first', 'Wrong details', 'Not allowed'],
 } as const satisfies Record<string, readonly string[]>;
+
+/** Goods returned for these reasons can't be sold again, so they never go back to stock. */
+export const cannotResell = (reason: string) =>
+  ['defective', 'expired'].includes(reason.trim().toLowerCase());

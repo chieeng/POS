@@ -1,6 +1,6 @@
 import { ChevronDown, Download } from 'lucide-react';
 import { minutesText } from '@/lib/duration';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -83,6 +83,14 @@ export function OwnerAttendance() {
   // "Fix" or "Mark" on a row: once saved, back to that row with the result at the top.
   const fromRow = (location.state as { fromRow?: boolean } | null)?.fromRow === true;
   const [done, setDone] = useState<string | null>(null);
+  // Only while the Fix page is still open: the Owner may tap Back before the save is done.
+  const openTab = useRef<string | null>(null);
+  useEffect(() => {
+    openTab.current = tab;
+    return () => {
+      openTab.current = null;
+    };
+  }, [tab]);
   const go = (key: string) => {
     const next = new URLSearchParams(params);
     next.set('tab', key);
@@ -121,7 +129,7 @@ export function OwnerAttendance() {
               fromRow
                 ? (message) => {
                     setDone(message);
-                    void navigate(-1);
+                    if (openTab.current === 'fix') void navigate(-1);
                   }
                 : undefined
             }

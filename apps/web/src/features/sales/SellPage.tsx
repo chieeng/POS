@@ -268,6 +268,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     return product && lineWarning(product, line.qty)?.kind === 'neg';
   });
   const startPayment = () => {
+    setSaved(null);
     setCartOpen(false);
     setPaying(true);
   };
@@ -349,6 +350,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         <DrawerBanner />
         {saved && (
           <DoneNotice
+            key={saved.id}
             onGone={() => setSaved(null)}
             action={
               <AlertAction

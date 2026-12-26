@@ -1,4 +1,4 @@
-import { REASONS as USUAL } from '@/lib/reasons';
+import { cannotResell, REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -643,6 +643,12 @@ function ReturnSheet({
     }
     if (!reason.trim()) {
       setError('Say why the items are coming back.');
+      return;
+    }
+    // "Defective" with every item back to stock would sell it again. One marked Damaged is
+    // enough: a good item may come back with it.
+    if (cannotResell(reason) && picks.every((pick) => pick.condition === 'stock')) {
+      setError('Mark it Damaged, or change the reason.');
       return;
     }
     if (isOwner && ewallet && !reference.trim()) {

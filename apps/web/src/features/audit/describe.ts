@@ -525,7 +525,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         what:
           `adjusted the stock of “${text(after.label)}”` +
           (after.via === 'approval' ? ' (approved request)' : ''),
-        change: `${adjustmentText(after.type, after.qty, after.unit)} · now ${qtyText(after.stock_after)}${entry.reason ? ` · ${entry.reason}` : ''}`,
+        change: `${adjustmentText(after.type, after.qty, after.unit)} · now ${qtyText(after.stock_after)}${entry.reason && entry.reason !== ADJUSTMENT_WORDS[String(after.type)] ? ` · ${entry.reason}` : ''}`,
       };
     case 'stock.correct': {
       const reference = typeof before.reference === 'string' ? ` “${before.reference}”` : '';

@@ -263,6 +263,23 @@ describe('returning items', () => {
     expect(screen.queryByText(/Request sent/)).toBeNull();
   });
 
+  it('a defective or expired item can’t be sent back to stock', async () => {
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Return items/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    await more(user, sheet, 'Test Chips', 1);
+    await user.click(sheet.getByRole('button', { name: 'Expired' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    expect(sheet.getByText('Mark it Damaged, or change the reason.')).toBeInTheDocument();
+    expect(calls('request_sale_return')).toHaveLength(0);
+    await user.click(sheet.getByRole('radio', { name: 'Damaged' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    expect(calls('request_sale_return')[0]?.args).toMatchObject({
+      p_items: [{ lineNo: 1, qty: 1, condition: 'damaged' }],
+      p_reason: 'Expired',
+    });
+  });
+
   it('off the utang: says when the store ends up owing the customer', async () => {
     server.details = [
       detail({

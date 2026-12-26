@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession } from '@/stores/session';
 import { flagText, toRecord } from './clock';
@@ -29,6 +29,7 @@ const db = vi.hoisted(() => ({
   attendance: [] as Record<string, unknown>[],
   profiles: [] as Record<string, unknown>[],
   failing: false,
+  marking: Promise.resolve({ error: null }) as Promise<{ error: null }>,
   ranges: [] as [number, number][],
   watched: [] as { filter: string | undefined; change: (change: never) => void }[],
   saved: [] as { name: string; text: string }[],
@@ -86,6 +87,7 @@ vi.mock('@/lib/supabase', () => ({
     },
     // attendance_first_days(): each person's first worked day, as the SQL does it.
     rpc: (fn: string) => {
+      if (fn === 'mark_attendance_day') return db.marking;
       if (fn !== 'attendance_first_days' || db.failing) {
         return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
       }
@@ -162,6 +164,7 @@ const person = (extra: Partial<Person> = {}): Person => ({
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  db.marking = Promise.resolve({ error: null });
   Object.assign(db, { failing: false, ranges: [], watched: [], saved: [], attendance: [] });
   db.profiles = [
     ['two', 'Test Two', 0, true],
@@ -598,6 +601,32 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     // Tapped again, it is taken back.
     await user.click(screen.getByRole('button', { name: 'Sick' }));
     expect(screen.getByLabelText('Reason')).toHaveValue('');
+  });
+
+  it('saving a mark goes back once, also when the Owner went back first', async () => {
+    const router = createMemoryRouter([{ path: '*', element: <OwnerAttendance /> }], {
+      initialEntries: ['/owner', '/attendance'],
+      initialIndex: 1,
+    });
+    render(<RouterProvider router={router} />);
+    const user = userEvent.setup();
+    const mark = async () => {
+      await user.click(
+        (await screen.findAllByRole('link', { name: 'Mark Test Two absent or rest day' }))[0]!,
+      );
+      await user.click(await screen.findByRole('button', { name: 'Sick' }));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+    };
+    await mark();
+    expect(await screen.findByText('Test Two, Nov 23: Absent.')).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe('/attendance');
+
+    let finish: (value: { error: null }) => void = () => undefined;
+    db.marking = new Promise((resolve) => (finish = resolve));
+    await mark();
+    await act(() => router.navigate(-1));
+    await act(async () => finish({ error: null }));
+    expect(router.state.location.pathname).toBe('/attendance');
   });
 
   it('a board row opens that person’s history', async () => {
