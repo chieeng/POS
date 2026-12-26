@@ -4,7 +4,8 @@
   "private": true,
   "description": "POS + inventory + attendance + lightweight payroll for a single retail store",
   "workspaces": [
-    "apps/web"
+    "apps/web",
+    "apps/mobile"
   ],
   "engines": {
     "node": ">=22"
@@ -15,7 +16,7 @@
     "build": "npm run build -w apps/web",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck -w apps/web && npm run typecheck:functions",
+    "typecheck": "npm run typecheck -w apps/web && npm run typecheck -w apps/mobile && npm run typecheck:functions",
     "typecheck:functions": "deno check --config supabase/functions/admin-users/deno.json supabase/functions/admin-users",
     "test": "npm run test -w apps/web",
     "test:db": "supabase test db",

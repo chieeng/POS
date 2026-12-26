@@ -8,6 +8,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      'apps/mobile/android/**',
+      'apps/mobile/build/**',
       '**/node_modules/**',
       'coverage/**',
       'supabase/.temp/**',
@@ -34,7 +36,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.{ts,mjs}', '*.js', 'apps/web/*.ts'],
+    files: ['scripts/**/*.{ts,mjs}', '*.js', 'apps/web/*.ts', 'apps/mobile/**/*.{ts,mjs}'],
     languageOptions: { globals: globals.node },
   },
   {

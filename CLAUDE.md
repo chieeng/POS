@@ -26,11 +26,13 @@ POS and inventory web app for one retail store, about 20 users on their own phon
 
 - apps/web: React 18 + Vite, TypeScript 6, Tailwind v4, shadcn/ui-style Radix components in
   `components/ui`, Zustand, Vitest + jsdom, Dexie.
+- apps/mobile: the Android app, a Capacitor shell that opens the deployed apps/web (since Dec 22,
+  2026; its README says why). Screens and behaviour are built only in apps/web.
 - Supabase (Free plan): staging follows `dev`, production follows `main`. Migrations in
   `supabase/migrations`, pgTAP tests in `supabase/tests`, Edge Function
   `supabase/functions/admin-users`.
 - Hosting on Cloudflare Pages. GitHub Actions: `ci.yml`, `deploy.yml` (dev to staging; a
-  `v*` tag to production with a required reviewer), `heartbeat.yml`, `backup.yml`.
+  `v*` tag to production with a required reviewer), `mobile.yml` (debug APK), `heartbeat.yml`, `backup.yml`.
 - docs/SRS.md is the source of truth for WHAT the app does.
 
 ## Design rule

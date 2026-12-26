@@ -396,7 +396,7 @@ The UI reference is the design canvas **POS redesign proposal** (a private claud
 
 **Rule.** This SRS and the build order decide *what* the app does; the design decides *how it looks*. Where a design shows different behavior, the app follows the SRS and styles it with the design.
 
-**Phone only (the owner's decision of Nov 29, 2026).** The app stays a web app (PWA), with no native or APK app. Every screen is designed and tested for a phone. On a laptop or tablet it shows the same phone layout, centred. This replaces the tablet rail, the laptop sidebar and the side-by-side layouts below and on the canvas; the design session builds the change. Every Owner task must work on a phone:
+**Phone only (the owner's decision of Nov 29, 2026).** Every screen is designed and tested for a phone. On a laptop or tablet it shows the same phone layout, centred. This replaces the tablet rail, the laptop sidebar and the side-by-side layouts below and on the canvas; the design session builds the change. Every Owner task must work on a phone:
 
 - product setup (add and edit products, photos, categories, stock-in and the opening stock);
 - Settings (store, attendance, accounts, discounts, deals, users and devices);
@@ -405,6 +405,8 @@ The UI reference is the design canvas **POS redesign proposal** (a private claud
 - the 2-step sign-in: setting it up on the same phone as the authenticator app ("Copy key" or "Open authenticator app on this device", no QR scan needed), and typing the 6-digit code at each sign-in.
 
 Testing: phone size first, then one quick laptop check per change. The store's phones run Android with Brave.
+
+**Phone app (the owner's decision of Dec 22, 2026; it replaces "no native or APK app").** An Android app, iOS later, in `apps/mobile`: a thin shell that opens the deployed web app, so every web update reaches it without a new APK. The web app stays the only place where screens and behaviour are built, and keeps working in the browser. The shell only adds what a browser has and an Android WebView lacks (saving files, printing). See `apps/mobile/README.md`.
 
 - **Design-only features are not built** unless the developer adds them to this SRS: email two-step codes and "trust this device", staff PIN unlock, approving from the notification, the live attendance map, photos on adjustment requests, drawer over/short tolerance, a default credit limit, signing out one device, keyboard shortcuts, the Light/Dark/Auto setting, offline stock-ins, the tablet rail's "expand menu" toggle, the Notifications settings tab and the "Date received" field on stock-in.
 - **What the app has and the design lacks is kept:** backups, add user, password reset link, the stock-in list, receipt, corrections and history, the photo panel, CSV export, product edit, withdrawing a request, and Sign out in the menu.
@@ -476,6 +478,7 @@ The shared components that carry these values live in `apps/web/src/components/u
 ```
 POS/
   apps/web/              React PWA
+  apps/mobile/           Android app: a shell around the deployed apps/web (Capacitor)
     src/features/        auth, users, audit, settings, store, backups, catalog, approvals, stock, home
                          (pos, drawer, customers, attendance, payroll, reports come with their steps)
     src/lib/supabase.ts
