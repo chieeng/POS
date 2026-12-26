@@ -63,6 +63,12 @@ function toLocalSale(item: OutboxItem): LocalSale {
   };
 }
 
+/** "2026-12-24", and a day that exists: Feb 31 typed in the address is not one. */
+const isRealDay = (day: string) => {
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day;
+};
+
 /**
  * Sales history (SRS 6.1, the owner's decisions of Nov 13, 2026). Staff: "My sales", their own
  * sales of the last 30 days, with one picker for Today, Yesterday, This week and All 30 days, and
@@ -88,7 +94,7 @@ export function SalesHistoryPage() {
     );
   const range = RANGES.find((each) => each.key === params.get('days'))?.key ?? 'today';
   const askedDay = params.get('day') ?? '';
-  const ownerDay = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay <= today ? askedDay : today;
+  const ownerDay = isRealDay(askedDay) && askedDay <= today ? askedDay : today;
   const salesperson = params.get('by');
 
   const { from, to } = isOwner ? { from: ownerDay, to: ownerDay } : rangeFor(range, today);

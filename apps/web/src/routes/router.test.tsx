@@ -22,6 +22,13 @@ vi.mock('@/features/attendance/clock', async (importOriginal) => ({
     reload: () => undefined,
   }),
 }));
+// This page's part of the app did not download.
+vi.mock('./stockPages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./stockPages')>()),
+  get StockReceiptPage(): never {
+    throw new Error('Failed to fetch dynamically imported module');
+  },
+}));
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {}, passwordLinkFailed: false }));
 vi.mock('@/lib/device', () => ({
   registerDevice: vi.fn(() => Promise.resolve()),
@@ -279,6 +286,15 @@ test.each(['owner', 'special_sales'] as const)('%s opens Stock-in', async (role)
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   renderAt('/stock-in');
   expect(await screen.findByRole('link', { name: 'New stock-in' })).toBeInTheDocument();
+});
+
+test('a page that can’t open keeps the menu', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  useSession.setState({ status: 'signedIn', user: userWith('special_sales') });
+  renderAt('/stock-in/r1');
+  expect(await screen.findByText('Couldn’t open this page')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: /Sell/ }).length).toBeGreaterThan(0);
 });
 
 test('Sales cannot open Stock-in', async () => {

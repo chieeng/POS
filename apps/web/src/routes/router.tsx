@@ -47,95 +47,101 @@ const pages: RouteObject[] = [
         element: <AppShell />,
         children: [
           {
-            element: <RequireRole role="owner" />,
+            element: <Outlet />,
+            errorElement: <PageProblem inShell />,
             children: [
-              { path: ROLE_HOME.owner, lazy: ownerPage('HomePage') },
-              { path: '/approvals', lazy: ownerPage('ApprovalsPage') },
-              // REP-01 to REP-06, behind the Reports switch (Dec 3, 2026).
-              { path: '/reports', lazy: ownerPage('ReportsPage') },
-              // PAY-01 to PAY-09, behind the Payroll switch (the owner, Dec 6, 2026).
-              { path: '/payroll', lazy: ownerPage('PayrollPage') },
-              { path: '/payroll/runs/:runId', lazy: ownerPage('PayRunPage') },
-              { path: '/payroll/history', lazy: ownerPage('PayHistoryPage') },
-              // SHIFT-04: the Owner's daily drawer report.
-              { path: '/drawer/report', lazy: ownerPage('DrawerReportPage') },
               {
-                path: '/settings',
-                lazy: ownerPage('SettingsLayout'),
+                element: <RequireRole role="owner" />,
                 children: [
-                  { index: true, element: <SettingsIndex /> },
-                  { path: 'store', lazy: ownerPage('StoreSettingsPage') },
-                  { path: 'attendance', lazy: ownerPage('AttendanceSettingsPage') },
-                  { path: 'features', lazy: ownerPage('FeaturesPage') },
-                  { path: 'users', lazy: ownerPage('UsersPage') },
-                  { path: 'users/new', lazy: ownerPage('AddUserPage') },
-                  { path: 'users/:uid', lazy: ownerPage('UserDetailPage') },
-                  { path: 'audit-log', lazy: ownerPage('AuditLogPage') },
-                  { path: 'backups', lazy: ownerPage('BackupsPage') },
+                  { path: ROLE_HOME.owner, lazy: ownerPage('HomePage') },
+                  { path: '/approvals', lazy: ownerPage('ApprovalsPage') },
+                  // REP-01 to REP-06, behind the Reports switch (Dec 3, 2026).
+                  { path: '/reports', lazy: ownerPage('ReportsPage') },
+                  // PAY-01 to PAY-09, behind the Payroll switch (the owner, Dec 6, 2026).
+                  { path: '/payroll', lazy: ownerPage('PayrollPage') },
+                  { path: '/payroll/runs/:runId', lazy: ownerPage('PayRunPage') },
+                  { path: '/payroll/history', lazy: ownerPage('PayHistoryPage') },
+                  // SHIFT-04: the Owner's daily drawer report.
+                  { path: '/drawer/report', lazy: ownerPage('DrawerReportPage') },
+                  {
+                    path: '/settings',
+                    lazy: ownerPage('SettingsLayout'),
+                    children: [
+                      { index: true, element: <SettingsIndex /> },
+                      { path: 'store', lazy: ownerPage('StoreSettingsPage') },
+                      { path: 'attendance', lazy: ownerPage('AttendanceSettingsPage') },
+                      { path: 'features', lazy: ownerPage('FeaturesPage') },
+                      { path: 'users', lazy: ownerPage('UsersPage') },
+                      { path: 'users/new', lazy: ownerPage('AddUserPage') },
+                      { path: 'users/:uid', lazy: ownerPage('UserDetailPage') },
+                      { path: 'audit-log', lazy: ownerPage('AuditLogPage') },
+                      { path: 'backups', lazy: ownerPage('BackupsPage') },
+                    ],
+                  },
                 ],
               },
-            ],
-          },
-          {
-            // INV-02: stock-in by the Owner and Special Sales.
-            element: <RequireRole role={['owner', 'special_sales']} />,
-            children: [
-              { path: '/stock-in', lazy: stockPage('StockInListPage') },
-              { path: '/stock-in/new', lazy: stockPage('NewStockInPage') },
-              { path: '/stock-in/:receiptId', lazy: stockPage('StockReceiptPage') },
-            ],
-          },
-          {
-            // SRS 6.1: everyone sees products; the Owner and Special Sales add products and
-            // manage categories and suppliers. The database enforces the same rules.
-            path: '/products',
-            element: <CatalogLayout />,
-            children: [
-              { index: true, element: <ProductsPage /> },
               {
+                // INV-02: stock-in by the Owner and Special Sales.
                 element: <RequireRole role={['owner', 'special_sales']} />,
                 children: [
-                  { path: 'new', lazy: stockPage('AddProductPage') },
-                  { path: 'categories', lazy: stockPage('CategoriesPage') },
-                  { path: 'suppliers', lazy: stockPage('SuppliersPage') },
-                  // INV-07, behind the Physical count switch.
-                  { path: 'count', lazy: stockPage('CountPage') },
+                  { path: '/stock-in', lazy: stockPage('StockInListPage') },
+                  { path: '/stock-in/new', lazy: stockPage('NewStockInPage') },
+                  { path: '/stock-in/:receiptId', lazy: stockPage('StockReceiptPage') },
                 ],
               },
-              { path: ':productId', element: <ProductDetailPage /> },
+              {
+                // SRS 6.1: everyone sees products; the Owner and Special Sales add products and
+                // manage categories and suppliers. The database enforces the same rules.
+                path: '/products',
+                element: <CatalogLayout />,
+                children: [
+                  { index: true, element: <ProductsPage /> },
+                  {
+                    element: <RequireRole role={['owner', 'special_sales']} />,
+                    children: [
+                      { path: 'new', lazy: stockPage('AddProductPage') },
+                      { path: 'categories', lazy: stockPage('CategoriesPage') },
+                      { path: 'suppliers', lazy: stockPage('SuppliersPage') },
+                      // INV-07, behind the Physical count switch.
+                      { path: 'count', lazy: stockPage('CountPage') },
+                    ],
+                  },
+                  { path: ':productId', element: <ProductDetailPage /> },
+                ],
+              },
+              // SRS 6.1: every role opens the day's drawer and records cash in and out.
+              { path: '/drawer', element: <DrawerPage /> },
+              {
+                // SHIFT-03: the Owner or Special Sales counts and closes it.
+                element: <RequireRole role={['owner', 'special_sales']} />,
+                children: [{ path: '/drawer/count', element: <CountDrawerPage /> }],
+              },
+              // POS-01, SRS 6.1: every role sells. Staff start here.
+              { path: '/sell', element: <SellPage /> },
+              // ATT-01: every role reaches its own clock (the Owner sees a note unless they clock in).
+              { path: '/attendance', element: <AttendancePage /> },
+              // The staff homes before build step 9, kept for bookmarks and installed apps.
+              { path: '/special-sales', element: <Navigate to="/sell" replace /> },
+              // CRED-01 to CRED-05, behind the Utang switch: every role (SRS 6.1).
+              { path: '/customers', element: <CustomersPage /> },
+              { path: '/customers/:customerId', element: <CustomerPage /> },
+              { path: '/sales', element: <SalesHistoryPage /> },
+              { path: '/sales/:saleId', element: <SaleDetailPage /> },
+              // POS-11, behind the Sale corrections switch.
+              { path: '/sales/:saleId/correct', element: <CorrectSalePage /> },
+              {
+                // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
+                element: <RequireRole role={['special_sales', 'sales']} />,
+                children: [
+                  { path: '/requests', element: <MyRequestsPage /> },
+                  // PAY-08: their own finalized payslips, behind the Payroll switch.
+                  { path: '/my-payslips', element: <MyPayslipsPage /> },
+                ],
+              },
+              // PAY-08: one payslip; the Owner's any, staff only their own (Row Level Security).
+              { path: '/payslips/:payslipId', element: <PayslipPage /> },
             ],
           },
-          // SRS 6.1: every role opens the day's drawer and records cash in and out.
-          { path: '/drawer', element: <DrawerPage /> },
-          {
-            // SHIFT-03: the Owner or Special Sales counts and closes it.
-            element: <RequireRole role={['owner', 'special_sales']} />,
-            children: [{ path: '/drawer/count', element: <CountDrawerPage /> }],
-          },
-          // POS-01, SRS 6.1: every role sells. Staff start here.
-          { path: '/sell', element: <SellPage /> },
-          // ATT-01: every role reaches its own clock (the Owner sees a note unless they clock in).
-          { path: '/attendance', element: <AttendancePage /> },
-          // The staff homes before build step 9, kept for bookmarks and installed apps.
-          { path: '/special-sales', element: <Navigate to="/sell" replace /> },
-          // CRED-01 to CRED-05, behind the Utang switch: every role (SRS 6.1).
-          { path: '/customers', element: <CustomersPage /> },
-          { path: '/customers/:customerId', element: <CustomerPage /> },
-          { path: '/sales', element: <SalesHistoryPage /> },
-          { path: '/sales/:saleId', element: <SaleDetailPage /> },
-          // POS-11, behind the Sale corrections switch.
-          { path: '/sales/:saleId/correct', element: <CorrectSalePage /> },
-          {
-            // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
-            element: <RequireRole role={['special_sales', 'sales']} />,
-            children: [
-              { path: '/requests', element: <MyRequestsPage /> },
-              // PAY-08: their own finalized payslips, behind the Payroll switch.
-              { path: '/my-payslips', element: <MyPayslipsPage /> },
-            ],
-          },
-          // PAY-08: one payslip; the Owner's any, staff only their own (Row Level Security).
-          { path: '/payslips/:payslipId', element: <PayslipPage /> },
         ],
       },
     ],

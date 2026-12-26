@@ -54,7 +54,7 @@ export function FeaturesPage() {
           return (
             <div key={key} className="flex items-start gap-[14px]">
               <div className="flex-1">
-                <Label htmlFor={id} className="text-[15px] font-semibold">
+                <Label htmlFor={id} className="text-[15px] font-semibold text-text">
                   {label}
                 </Label>
                 <p id={`${id}-hint`} className="mt-[3px] text-[12.5px] text-neutral-700">

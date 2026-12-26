@@ -449,6 +449,7 @@ Testing: phone size first, then one quick laptop check per change. The store's p
 - **Often sold** is a chip beside the categories: up to 12 products sold most on that phone. It shows once the store has 20 active products and 4 of them were sold there. Only product ids and counts are kept, on the phone.
 - **Stock-in** goes to the quantity of the product just added, and offers its last cost from the stock-ins the person may see. Nothing is filled in by itself.
 - **Reasons** (void, return, correction, attendance, over the limit, drawer, payroll, a rejected request) offer the usual ones as chips, one tap each, over a box for any other. The box shows what is saved.
+- **A page that can’t open** (its file did not download) says so with Reload, and the menu stays.
 - **A return for "Defective" or "Expired"** is stopped while every item is on "Back to stock": "Mark it Damaged, or change the reason."
 - **Adjust stock** shows its reasons as chips. Damage, Loss, Expiry, Store use and Found say why by themselves, so the note is optional; Other needs words. The server still gets a reason every time (INV-04).
 - **Counting** (drawer and shelf): the keyboard's Next goes to the next box and never sends the count.
