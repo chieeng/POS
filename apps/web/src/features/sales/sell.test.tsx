@@ -187,7 +187,7 @@ describe('finding products (POS-01)', () => {
     expect(stockState(3, 0)).toBe('ok');
     expect(stockState(0, 6)).toBe('out');
     renderSell();
-    expect(screen.getByText('20 pack left')).toBeInTheDocument();
+    expect(screen.getByText('20 packs left')).toBeInTheDocument();
     expect(screen.getByText('Out of stock')).toBeInTheDocument();
   });
 });
@@ -256,17 +256,17 @@ describe('the cart (POS-02)', () => {
   test('warns before stock goes low or below zero, and still sells (POS-09)', async () => {
     expect(lineWarning(CHIPS, 16)).toEqual({
       kind: 'low',
-      text: 'Low stock · 4 pack left after this sale',
+      text: 'Low stock · 4 packs left after this sale',
     });
     expect(lineWarning(CHIPS, 2)).toBeNull();
     expect(lineWarning(COLA, 1)).toEqual({
       kind: 'neg',
-      text: 'Stock shows 0 pack · will go to -1. Count it later.',
+      text: 'Stock shows 0 packs · will go to -1. Count it later.',
     });
     const user = renderSell();
     await user.click(screen.getByRole('button', { name: /Cola 1.5 L/ }));
     expect(
-      within(cartPanel()).getByText('Stock shows 0 pack · will go to -1. Count it later.'),
+      within(cartPanel()).getByText('Stock shows 0 packs · will go to -1. Count it later.'),
     ).toBeInTheDocument();
   });
 

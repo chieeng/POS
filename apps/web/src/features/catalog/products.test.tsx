@@ -378,11 +378,11 @@ describe('Product page', () => {
     const card = within(screen.getByRole('region', { name: 'Price and stock' }));
     expect(card.getByText('₱45.00')).toBeInTheDocument();
     expect(card.getByText('per pack')).toBeInTheDocument();
-    expect(card.getByText('10 pack')).toBeInTheDocument();
+    expect(card.getByText('10 packs')).toBeInTheDocument();
     // Round 3, pop-up set 3: one "History" row opens the pop-up, on Price first.
     await user.click(screen.getByRole('button', { name: /History/ }));
     const sheet = within(screen.getByRole('dialog'));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 pack left');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 packs left');
     expect(sheet.getByRole('radio', { name: 'Price' })).toBeChecked();
     const rows = sheet.getAllByRole('listitem').map((row) => row.textContent);
     expect(rows[0]).toContain('₱45.00 → ₱48.50');
@@ -551,7 +551,7 @@ describe('Product page', () => {
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
     expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
     expect(screen.queryByText('Water 500 ml')).toBeNull();
-    expect(screen.getByText('3 pack left · low')).toBeInTheDocument();
+    expect(screen.getByText('3 packs left · low')).toBeInTheDocument();
   });
 
   test('out of stock counts even with no reorder level (the owner, Dec 3)', async () => {

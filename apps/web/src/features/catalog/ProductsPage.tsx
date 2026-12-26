@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
 import { Tag } from '@/components/ui/tag';
 import { formatPeso } from '@/lib/money';
-import { formatQty } from '@/lib/quantity';
+import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { isLowStock } from '@/features/stock/data';
@@ -241,12 +241,15 @@ export function ProductsPage() {
                       >
                         {out
                           ? 'Out of stock'
-                          : `${formatQty(product.stockQty)} ${product.unit} left${low ? ' · low' : ''}`}
+                          : `${qtyWithUnit(product.stockQty, product.unit)} left${low ? ' · low' : ''}`}
                       </span>
                     </span>
                     {!product.active && <Tag variant="muted">Inactive</Tag>}
                     <span className="flex-none font-heading text-[16px] tabular-nums">
                       {formatPeso(product.sellPrice)}
+                      {isSoldByMeasure(product.unit) && (
+                        <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>
+                      )}
                     </span>
                   </Link>
                 </li>
