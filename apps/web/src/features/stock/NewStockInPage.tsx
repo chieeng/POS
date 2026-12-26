@@ -341,9 +341,12 @@ export function NewStockInPage() {
         >
           {saving ? 'Saving…' : 'Save stock-in'}
         </Button>
-        <span className="text-[15px]">
-          {lines.length} {lines.length === 1 ? 'line' : 'lines'} · total <b>{formatPeso(total)}</b>
-        </span>
+        {lines.length > 0 && (
+          <span className="text-[15px]">
+            {lines.length} {lines.length === 1 ? 'line' : 'lines'} · total{' '}
+            <b>{formatPeso(total)}</b>
+          </span>
+        )}
       </div>
 
       <Dialog open={addingProduct} onOpenChange={(open) => !open && setAddingProduct(false)}>

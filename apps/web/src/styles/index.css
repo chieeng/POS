@@ -249,6 +249,30 @@
   --color-overlay-edge: rgba(237, 241, 233, 0.2);
 }
 
+/*
+ * The scrollbar's room is always kept, so the centred column does not move sideways between a
+ * long page and a short one. An open dialog then needs no margin of its own for it.
+ */
+html {
+  scrollbar-gutter: stable;
+}
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
+/*
+ * One arrow for every select, as far from the right edge as the words are from the left. The
+ * browser's own sits almost on the edge. The grey reads on both themes. Not in a layer, so a
+ * select's px-[..] does not put its words under the arrow.
+ */
+select:not([multiple]) {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23767e75' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
 @layer base {
   html,
   body,
