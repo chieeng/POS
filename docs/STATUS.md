@@ -66,7 +66,7 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | #205 | Live updates missed after a 2-step sign-in                                        | On the owner's OK, before the release                   |
 | #206 | A waiting cash return shows the cash really given back                            | On the owner's OK, before the release                   |
-| #NEW | Cash drawer in one screen, part 2: the Owner's screen (the database part is #273) | When green and tested                                   |
+| #274 | Cash drawer in one screen, part 2: the Owner's screen (the database part is #273) | When green and tested                                   |
 | #256 | Utang wording: what the store owes                                                | When green and tested                                   |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)                                 | After the switch, then check sign-in and settings forms |
 | #200 | Dependabot: dev-tooling group (tests and lint only)                               | After the release                                       |
