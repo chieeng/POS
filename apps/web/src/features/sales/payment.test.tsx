@@ -300,6 +300,19 @@ describe('cash (POS-04)', () => {
     expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱76.00');
   });
 
+  test('cash below the total says how much is short, not Change ₱0.00', async () => {
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    const box = within(sheet).getByLabelText('Amount received');
+    await user.type(box, '120');
+    expect(within(sheet).getByLabelText('Short')).toHaveTextContent('₱4.00');
+    expect(within(sheet).queryByLabelText('Change')).toBeNull();
+    await user.clear(box);
+    await user.type(box, '124');
+    expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱0.00');
+    expect(within(sheet).queryByLabelText('Short')).toBeNull();
+  });
+
   test('₱123.75 is charged ₱124.00; change shows as you type; the slip shows the rounding', async () => {
     const user = renderSell();
     const sheet = await cartWithRice(user);

@@ -23,8 +23,11 @@ export function LowStockCard() {
   if (low.length === 0) return null;
 
   return (
-    <section aria-labelledby="low-stock" className="flex w-full flex-col gap-[4px]">
-      <h2 id="low-stock" className="font-body text-[15px] font-bold">
+    <section
+      aria-labelledby="low-stock"
+      className="flex w-full flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px]"
+    >
+      <h2 id="low-stock" className="font-body text-[16px] font-bold">
         Low stock · {low.length}
       </h2>
       <ul className="flex flex-col">
@@ -51,7 +54,10 @@ export function LowStockCard() {
         ))}
       </ul>
       {low.length > SHOWN && (
-        <Link to="/products?low=1" className="text-[14px]">
+        <Link
+          to="/products?low=1"
+          className="flex min-h-[44px] items-center border-t border-divider text-[14px]"
+        >
           All {low.length} low-stock products
         </Link>
       )}

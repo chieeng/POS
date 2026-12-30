@@ -25,13 +25,16 @@ function Owed() {
   }, []);
   if (!summary || (summary.customers === 0 && summary.total === 0)) return null;
   return (
-    <section aria-labelledby="owed" className="flex w-full flex-col gap-[4px]">
-      <h2 id="owed" className="font-body text-[15px] font-bold">
+    <section
+      aria-labelledby="owed"
+      className="flex w-full flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px]"
+    >
+      <h2 id="owed" className="font-body text-[16px] font-bold">
         Utang
       </h2>
       <Link
         to="/customers"
-        className="flex min-h-[52px] items-center gap-[10px] border-b border-divider py-[8px] text-[14.5px] text-text no-underline"
+        className="flex min-h-[52px] items-center gap-[10px] py-[8px] text-[14.5px] text-text no-underline"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span>

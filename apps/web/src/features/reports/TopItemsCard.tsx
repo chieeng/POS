@@ -25,8 +25,11 @@ function TopItemsToday() {
   const items = report.data.items.slice(0, SHOWN);
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="top-items" className="flex w-full flex-col gap-[4px]">
-      <h2 id="top-items" className="font-body text-[15px] font-bold">
+    <section
+      aria-labelledby="top-items"
+      className="flex w-full flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px]"
+    >
+      <h2 id="top-items" className="font-body text-[16px] font-bold">
         Top items today
       </h2>
       <ul className="flex flex-col">
