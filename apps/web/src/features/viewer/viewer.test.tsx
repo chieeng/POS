@@ -322,6 +322,36 @@ describe('Staff', () => {
     expect(rpc).toHaveBeenLastCalledWith('viewer_person', { p_user: 'ana', p_range: 'week' });
   });
 
+  it('leaves "days in" out for an Admin, who does not clock in, but not for staff', async () => {
+    const admin = { ...ANA, state: 'none', in: null, daysIn: 0, late: 0 };
+    answers.viewer_staff = {
+      ...STAFF,
+      people: [
+        { ...admin, id: 'rosa', name: 'Rosa Santos' },
+        { ...admin, id: 'ed', name: 'Ed Ramos', state: 'not_in' },
+      ],
+    };
+    const day = { day: '2026-12-30', state: 'none', in: null, out: null, lateMinutes: 0 };
+    answers.viewer_person = {
+      ...DATES,
+      name: 'Rosa Santos',
+      sales: 7250,
+      daysIn: 0,
+      late: 0,
+      absent: 0,
+      days: [{ ...day, sales: 7250 }],
+    };
+    open('/staff?dates=week');
+    const rosa = await screen.findByRole('link', { name: /Rosa Santos/ });
+    expect(within(rosa).queryByText(/days in/)).toBeNull();
+    expect(
+      within(screen.getByRole('link', { name: /Ed Ramos/ })).getByText('0 days in'),
+    ).toBeInTheDocument();
+    fireEvent.click(rosa);
+    expect(await screen.findByRole('heading', { name: 'Rosa Santos' })).toBeInTheDocument();
+    expect(screen.queryByText(/days in/)).toBeNull();
+  });
+
   it('shows one person’s days, without a "0 absent"', async () => {
     answers.viewer_person = {
       ...DATES,

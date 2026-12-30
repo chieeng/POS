@@ -16,7 +16,10 @@ function Times({ person, range }: { person: StaffPerson; range: ViewRange }) {
   if (range !== 'today') {
     return (
       <>
-        <span className={SUB}>{countText(person.daysIn, 'day')} in</span>
+        {/* An Admin doesn't clock in, so "0 days in" would say nothing. */}
+        {(person.daysIn > 0 || person.state !== 'none') && (
+          <span className={SUB}>{countText(person.daysIn, 'day')} in</span>
+        )}
         {person.late > 0 && <Warn>{person.late} late</Warn>}
         {person.absent > 0 && <Warn>{person.absent} absent</Warn>}
       </>

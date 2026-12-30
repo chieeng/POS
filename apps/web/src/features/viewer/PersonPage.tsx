@@ -24,10 +24,12 @@ export function PersonPage() {
           person.late > 0 && `${person.late} late`,
           person.absent > 0 && `${person.absent} absent`,
         ].filter(Boolean);
+        // An Admin doesn't clock in: they have sales, but no attendance on any day.
+        const clocksIn = person.days.some((day) => day.state !== 'none');
         return (
           <>
             <BigAmount label={LABEL[range]} amount={person.sales}>
-              {range !== 'today' && (
+              {range !== 'today' && clocksIn && (
                 <span className="mt-[2px] text-[16px]">
                   {countText(person.daysIn, 'day')} in
                   {late.length > 0 && (

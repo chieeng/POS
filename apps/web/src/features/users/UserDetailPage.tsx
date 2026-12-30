@@ -190,9 +190,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
             <Label className="mb-0">Role</Label>
             {user.role === 'owner' || user.role === 'viewer' || isSelf ? (
               <p className="text-[13.5px] text-neutral-700">
-                {isSelf
-                  ? 'You cannot change your own role.'
-                  : `The ${ROLE_LABELS[user.role]} role cannot be changed here.`}
+                {isSelf ? 'You cannot change your own role.' : "Can't be changed here"}
               </p>
             ) : (
               <Segmented
