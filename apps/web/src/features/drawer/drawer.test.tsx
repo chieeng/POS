@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession, type SessionUser } from '@/stores/session';
 import { parsePeso } from './data';
 import { DrawerPage } from './DrawerPage';
@@ -109,6 +109,11 @@ function renderPage() {
   );
   return userEvent.setup();
 }
+
+// The Owner's screen is a part of its own: loaded once here, so no test waits for it.
+beforeAll(async () => {
+  await import('./OwnerDrawer');
+}, 30_000);
 
 beforeEach(() => {
   server.calls = [];

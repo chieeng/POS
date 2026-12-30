@@ -457,6 +457,12 @@ export const correctedBy = (sales: DrawerSales | null, method: 'gcash' | 'maya')
       .reduce((sum, each) => sum + each.amount, 0) * 100,
   ) / 100;
 
+/** What stayed in GCash or Maya: paid, less refunds, with corrections. */
+export const keptBy = (sales: DrawerSales | null, method: 'gcash' | 'maya') =>
+  Math.round(
+    (paidBy(sales, method) - refundedBy(sales, method) + correctedBy(sales, method)) * 100,
+  ) / 100;
+
 const signedPeso = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
 
 /** "Chips Classic 2 → 3, Cola 0 → 1", and the money: "+₱130.00 cash", "−₱45.00 GCash, ref GC1". */
@@ -977,7 +983,7 @@ export function drawerSummary(
           ? [
               {
                 type: 'GCash refunds',
-                note: `Sent back by the Owner; GCash kept ${formatPeso(paidBy(sales, 'gcash') - refundedBy(sales, 'gcash'))}`,
+                note: `Sent back by the Owner; GCash kept ${formatPeso(keptBy(sales, 'gcash'))}`,
                 amount: -refundedBy(sales, 'gcash'),
               },
             ]
@@ -987,7 +993,7 @@ export function drawerSummary(
           ? [
               {
                 type: 'Maya refunds',
-                note: `Sent back by the Owner; Maya kept ${formatPeso(paidBy(sales, 'maya') - refundedBy(sales, 'maya'))}`,
+                note: `Sent back by the Owner; Maya kept ${formatPeso(keptBy(sales, 'maya'))}`,
                 amount: -refundedBy(sales, 'maya'),
               },
             ]

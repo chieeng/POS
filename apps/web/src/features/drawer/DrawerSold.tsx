@@ -12,6 +12,7 @@ import { METHOD_LABELS, signedPeso, timeLabel, timeOn } from './format';
 import {
   correctedBy,
   discountLines,
+  keptBy,
   movements,
   paidBy,
   refundedBy,
@@ -271,7 +272,7 @@ function CashTab({
         amount,
         note:
           notes.length > 0
-            ? `${notes.join(', ')}, ${formatPeso(amount - back + fixed)} kept`
+            ? `${notes.join(', ')}, ${formatPeso(method === 'credit' ? amount : keptBy(sales, method))} kept`
             : undefined,
       },
     ];

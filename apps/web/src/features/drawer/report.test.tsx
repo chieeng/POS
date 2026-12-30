@@ -479,6 +479,40 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     expect(csv).not.toContain('Maya refunds');
   });
 
+  it('says the same GCash and Maya kept in the CSV as on screen, corrections included', async () => {
+    const fix = {
+      id: 'c1',
+      receiptNo: 'TT-20261107-KY96-2',
+      salesperson: 'Test Two',
+      at: new Date('2026-11-08T11:00:00+08:00'),
+      by: 'Owner',
+      reason: 'Paid by GCash',
+      totalBefore: 90,
+      totalAfter: 105,
+      cash: 0,
+      items: [],
+      ewallet: [
+        { method: 'gcash' as const, amount: 20, reference: null },
+        { method: 'maya' as const, amount: -5, reference: null },
+      ],
+    };
+    const sales: DrawerSales = {
+      ...FIXED,
+      returns: [...FIXED.returns, { ...FIXED.returns[0]!, id: 'rm', method: 'maya', refund: 10 }],
+      corrections: [fix],
+    };
+    state.record = OPEN;
+    state.entries = [];
+    state.sales = sales;
+    await renderCash();
+    // GCash 90 − 45 + 20; Maya 20 − 10 − 5.
+    expect(line('GCash, not in the drawer')).toHaveTextContent('₱65.00 kept');
+    expect(line('Maya, not in the drawer')).toHaveTextContent('₱5.00 kept');
+    const csv = drawerCsv(OPEN, [], [], sales);
+    expect(csv).toContain('GCash kept ₱65.00');
+    expect(csv).toContain('Maya kept ₱5.00');
+  });
+
   it('puts them in the CSV', () => {
     const csv = drawerCsv(OPEN, [], [], FIXED);
     expect(csv).toContain(
