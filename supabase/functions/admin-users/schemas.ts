@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const ROLES = ['owner', 'special_sales', 'sales'] as const;
+// Stored names. People see 'owner' as "Admin" and 'viewer', the view-only role, as "Owner" (AUTH-06).
+export const ROLES = ['owner', 'special_sales', 'sales', 'viewer'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ACTIONS = [
@@ -18,6 +19,10 @@ export type Action = (typeof ACTIONS)[number];
 const uid = z.uuid();
 
 const role = z.enum(ROLES);
+
+// AUTH-06: nobody is changed into the viewer; it is always a new account. The database refuses it
+// too, and refuses changing a viewer into anything else.
+const changeableRole = role.exclude(['viewer']);
 
 // SYS-02: the calling device's tag, recorded in the audit log. Informational only: it is
 // reported by the client and never used for any access decision.
@@ -43,7 +48,7 @@ export const createUserSchema = z.strictObject({
   deviceTag,
 });
 
-export const setUserRoleSchema = z.strictObject({ uid, role, deviceTag });
+export const setUserRoleSchema = z.strictObject({ uid, role: changeableRole, deviceTag });
 
 // AUTH-02: the Owner edits a user's name and user code.
 export const updateUserSchema = z

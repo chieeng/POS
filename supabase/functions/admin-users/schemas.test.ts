@@ -30,6 +30,11 @@ Deno.test('createUserSchema rejects unknown roles', () => {
   assertFalse(createUserSchema.safeParse({ ...valid, role: 'specialSales' }).success);
 });
 
+Deno.test('AUTH-06: a viewer is created, never made out of an existing account', () => {
+  assert(createUserSchema.safeParse({ ...valid, role: 'viewer' }).success);
+  assertFalse(setUserRoleSchema.safeParse({ uid: UID, role: 'viewer' }).success);
+});
+
 Deno.test('createUserSchema rejects extra fields such as a branch, uid or password', () => {
   for (const extra of [
     { branchId: 'other' },

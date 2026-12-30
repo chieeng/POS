@@ -27,6 +27,7 @@ const otherBranch = await createBranch('other');
 const owner = await seedUser('owner', 'owner', branch);
 const sales = await seedUser('sales', 'sales', branch);
 const special = await seedUser('special', 'special_sales', branch);
+const viewer = await seedUser('viewer', 'viewer', branch);
 const nobody = await seedUser('nobody', null);
 const target = await seedUser('target', 'sales', branch);
 const outsider = await seedUser('outsider', 'sales', otherBranch);
@@ -37,10 +38,11 @@ const ownerSession = await signInWithSecondStep(owner);
 const ownerWithoutSecondStep = await signIn(owner);
 const salesSession = await signIn(sales);
 const specialSession = await signIn(special);
+const viewerSession = await signIn(viewer);
 const nobodySession = await signIn(nobody);
 const turnedOffSession = await signInWithSecondStep(turnedOffOwner);
 const signedOutSession = await signInWithSecondStep(signedOutOwner);
-assert(ownerWithoutSecondStep && salesSession && specialSession && nobodySession);
+assert(ownerWithoutSecondStep && salesSession && specialSession && viewerSession && nobodySession);
 
 // A token issued before the account was turned off, and one issued before its sessions
 // were ended. Both are still inside their one-hour lifetime.
@@ -96,8 +98,8 @@ for (const [action, input] of ACTIONS) {
     assertEquals([result.status, result.code], [403, 'permission-denied']);
   });
 
-  Deno.test(`${action}: refuses Sales and Special Sales`, options, async () => {
-    for (const session of [salesSession, specialSession]) {
+  Deno.test(`${action}: refuses Sales, Special Sales and the view-only role`, options, async () => {
+    for (const session of [salesSession, specialSession, viewerSession]) {
       const result = await call(session.token, { action, input: input() });
       assertEquals([result.status, result.code], [403, 'permission-denied']);
       assertEquals(result.message, 'Only the Owner can do this.');
@@ -334,6 +336,24 @@ Deno.test('setRole: cannot reach another branch or an unknown user', options, as
     (await asOwner('setRole', { uid: crypto.randomUUID(), role: 'sales' })).code,
     'not-found',
   );
+});
+
+// ---- The view-only role (AUTH-06) ----------------------------------------------------------
+Deno.test('viewer: created by the Admin, with a link to set a password', options, async () => {
+  const result = await asOwner('create', { ...newUser(), role: 'viewer', userCode: 'LO' });
+  assertEquals(result.status, 200);
+  assertEquals((await profileOf(String(result.body.uid)))?.role, 'viewer');
+  assert(String(result.body.resetLink).includes('#token_hash='));
+});
+
+Deno.test('viewer: nobody is changed into it or out of it', options, async () => {
+  const into = await asOwner('setRole', { uid: target.id, role: 'viewer' });
+  assertEquals([into.status, into.code], [400, 'invalid-argument']);
+  for (const role of ['sales', 'special_sales', 'owner']) {
+    const out = await asOwner('setRole', { uid: viewer.id, role });
+    assertEquals([out.status, out.code], [412, 'failed-precondition']);
+  }
+  assertEquals((await profileOf(viewer.id))?.role, 'viewer');
 });
 
 // ---- deactivate (SEC-04) ------------------------------------------------------------------
