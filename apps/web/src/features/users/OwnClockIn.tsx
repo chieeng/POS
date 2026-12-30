@@ -36,7 +36,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
   const [value, setValue] = useState(user.ownClockIn ?? '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  if (!on || user.role === 'owner' || !branch) return null;
+  if (!on || user.role === 'owner' || user.role === 'viewer' || !branch) return null;
 
   const save = async (time: string | null) => {
     setBusy(true);

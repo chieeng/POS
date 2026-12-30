@@ -1,17 +1,23 @@
-export const ROLES = ['owner', 'special_sales', 'sales'] as const;
+/** As stored. People see `owner` as "Admin" and `viewer`, who only looks, as "Owner" (AUTH-06). */
+export const ROLES = ['owner', 'special_sales', 'sales', 'viewer'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
   owner: 'Admin',
   special_sales: 'Special Sales',
   sales: 'Sales',
+  viewer: 'Owner',
 };
+
+/** Everyone who works in the app: all but the view-only Owner. */
+export const WORKING_ROLES: Role[] = ['owner', 'special_sales', 'sales'];
 
 export const ROLE_HOME: Record<Role, string> = {
   owner: '/owner',
   // Staff start on Sell (build step 9); the Owner on the dashboard.
   special_sales: '/sell',
   sales: '/sell',
+  viewer: '/store',
 };
 
 export interface Access {

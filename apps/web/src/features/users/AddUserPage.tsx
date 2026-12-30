@@ -1,9 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogActions,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
@@ -11,12 +19,20 @@ import { initialsOf } from '@/features/auth/roles';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { api, describeApiError } from '@/lib/api';
 import { ResetLinkPanel } from './ResetLinkPanel';
-import { addUserSchema, STAFF_ROLE_OPTIONS, type AddUserValues } from './schemas';
+import { addUserSchema, NEW_ROLE_OPTIONS, type AddUserValues } from './schemas';
+
+/** What the two roles that are easily mixed up may do (AUTH-06). */
+const ROLE_HINT: Partial<Record<AddUserValues['role'], string>> = {
+  viewer: 'Only looks',
+  owner: 'Can do everything',
+};
 
 /** Settings > Users > Add user (AUTH-02, SEC-01): the only way an account is created. */
 export function AddUserPage() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ name: string; link: string } | null>(null);
+  // A new Admin gets every right, so it is asked once more.
+  const [newAdmin, setNewAdmin] = useState<AddUserValues | null>(null);
   const {
     register,
     control,
@@ -29,15 +45,24 @@ export function AddUserPage() {
     defaultValues: { displayName: '', email: '', role: 'sales', userCode: '' },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
+  const [busy, setBusy] = useState(false);
+  const add = async (values: AddUserValues) => {
     setError(null);
+    setBusy(true);
     try {
       const result = await api.createUser(values);
       setCreated({ name: values.displayName, link: result.resetLink });
     } catch (caught) {
       setError(describeApiError(caught));
+    } finally {
+      setBusy(false);
+      setNewAdmin(null);
     }
-  });
+  };
+  const onSubmit = handleSubmit((values) =>
+    values.role === 'owner' ? setNewAdmin(values) : add(values),
+  );
+  const role = useWatch({ control, name: 'role' });
 
   // Suggest the initials as the user code until the Owner types their own.
   const suggestCode = () => {
@@ -113,12 +138,18 @@ export function AddUserPage() {
               render={({ field }) => (
                 <Segmented
                   label="Role"
-                  options={STAFF_ROLE_OPTIONS}
+                  fit
+                  options={NEW_ROLE_OPTIONS}
                   value={field.value}
                   onChange={field.onChange}
                 />
               )}
             />
+            {ROLE_HINT[role] && (
+              <p role="status" className="mt-[5px] text-[13px] text-neutral-700">
+                {ROLE_HINT[role]}
+              </p>
+            )}
           </div>
 
           <div>
@@ -136,7 +167,7 @@ export function AddUserPage() {
               {...register('userCode')}
             />
             <p id="userCode-hint" className="mt-[5px] text-[12.5px] text-neutral-700">
-              2 to 6 letters or digits, on their receipts.
+              2 to 6 letters or digits{role === 'viewer' ? '' : ', on their receipts'}.
             </p>
             {fieldError(errors.userCode?.message)}
           </div>
@@ -149,12 +180,36 @@ export function AddUserPage() {
             <Button asChild variant="secondary" className="min-h-[52px]">
               <Link to="/settings/users">Cancel</Link>
             </Button>
-            <Button needsInternet type="submit" className="min-h-[52px]" disabled={isSubmitting}>
-              {isSubmitting ? 'Adding…' : 'Add user'}
+            <Button
+              needsInternet
+              type="submit"
+              className="min-h-[52px]"
+              disabled={busy || isSubmitting}
+            >
+              {busy ? 'Adding…' : 'Add user'}
             </Button>
           </div>
         </form>
       )}
+
+      <Dialog open={newAdmin !== null} onOpenChange={(open) => !open && !busy && setNewAdmin(null)}>
+        {newAdmin && (
+          <DialogContent>
+            <DialogTitle>Make {newAdmin.displayName} an Admin?</DialogTitle>
+            <DialogDescription>They can do everything, like you.</DialogDescription>
+            <DialogActions>
+              <DialogClose asChild>
+                <Button variant="secondary" size="md" disabled={busy}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button needsInternet size="md" disabled={busy} onClick={() => void add(newAdmin)}>
+                {busy ? 'Adding…' : 'Add Admin'}
+              </Button>
+            </DialogActions>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

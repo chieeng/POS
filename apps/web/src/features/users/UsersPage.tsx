@@ -16,6 +16,7 @@ const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
   owner: 'accent',
   special_sales: 'neutral',
   sales: 'neutral',
+  viewer: 'accent-2',
 };
 
 export function RoleTag({ role }: { role: Role }) {

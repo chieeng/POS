@@ -8,7 +8,7 @@ import { CustomerPage } from '@/features/credit/CustomerPage';
 import { CustomersPage } from '@/features/credit/CustomersPage';
 import { MyPayslipsPage, PayslipPage } from '@/features/payroll/Payslips';
 import { EnrollTotpPage } from '@/features/auth/EnrollTotpPage';
-import { ROLE_HOME } from '@/features/auth/roles';
+import { ROLE_HOME, WORKING_ROLES } from '@/features/auth/roles';
 import { SetPasswordPage } from '@/features/auth/SetPasswordPage';
 import { CountDrawerPage } from '@/features/drawer/CountDrawerPage';
 import { DrawerPage } from '@/features/drawer/DrawerPage';
@@ -30,6 +30,7 @@ import { SET_PASSWORD_PATH, TWO_STEP_SETUP_PATH } from './paths';
 
 type OwnerPages = typeof import('./ownerPages');
 type StockPages = typeof import('./stockPages');
+type ViewerPages = typeof import('./viewerPages');
 
 // Selling, the drawer and everything staff need offline stay in the main file. The service
 // worker keeps the other two on the phone as well, so they also open without internet.
@@ -38,6 +39,9 @@ const ownerPage = (name: keyof OwnerPages) => async () => ({
 });
 const stockPage = (name: keyof StockPages) => async () => ({
   Component: (await import('./stockPages'))[name],
+});
+const viewerPage = (name: keyof ViewerPages) => async () => ({
+  Component: (await import('./viewerPages'))[name],
 });
 
 // There is deliberately no sign-up route: accounts are created only by the Owner (SEC-01).
@@ -96,56 +100,73 @@ const pages: RouteObject[] = [
                 ],
               },
               {
-                // SRS 6.1: everyone sees products; the Owner and Special Sales add products and
-                // manage categories and suppliers. The database enforces the same rules.
-                path: '/products',
-                element: <CatalogLayout />,
+                // AUTH-06: the view-only Owner's five pages.
+                element: <RequireRole role="viewer" />,
                 children: [
-                  { index: true, element: <ProductsPage /> },
+                  { path: ROLE_HOME.viewer, lazy: viewerPage('StorePage') },
+                  { path: '/store/stock', lazy: viewerPage('StockPage') },
+                  { path: '/live-sales', lazy: viewerPage('LiveSalesPage') },
+                  { path: '/staff', lazy: viewerPage('StaffPage') },
+                  { path: '/staff/:id', lazy: viewerPage('PersonPage') },
+                ],
+              },
+              {
+                // Everyone who works in the app; the view-only Owner goes back to Store.
+                element: <RequireRole role={WORKING_ROLES} />,
+                children: [
                   {
-                    element: <RequireRole role={['owner', 'special_sales']} />,
+                    // SRS 6.1: everyone sees products; the Owner and Special Sales add products and
+                    // manage categories and suppliers. The database enforces the same rules.
+                    path: '/products',
+                    element: <CatalogLayout />,
                     children: [
-                      { path: 'new', lazy: stockPage('AddProductPage') },
-                      { path: 'categories', lazy: stockPage('CategoriesPage') },
-                      { path: 'suppliers', lazy: stockPage('SuppliersPage') },
-                      // INV-07, behind the Physical count switch.
-                      { path: 'count', lazy: stockPage('CountPage') },
+                      { index: true, element: <ProductsPage /> },
+                      {
+                        element: <RequireRole role={['owner', 'special_sales']} />,
+                        children: [
+                          { path: 'new', lazy: stockPage('AddProductPage') },
+                          { path: 'categories', lazy: stockPage('CategoriesPage') },
+                          { path: 'suppliers', lazy: stockPage('SuppliersPage') },
+                          // INV-07, behind the Physical count switch.
+                          { path: 'count', lazy: stockPage('CountPage') },
+                        ],
+                      },
+                      { path: ':productId', element: <ProductDetailPage /> },
                     ],
                   },
-                  { path: ':productId', element: <ProductDetailPage /> },
+                  // SRS 6.1: every role opens the day's drawer and records cash in and out.
+                  { path: '/drawer', element: <DrawerPage /> },
+                  {
+                    // SHIFT-03: the Owner or Special Sales counts and closes it.
+                    element: <RequireRole role={['owner', 'special_sales']} />,
+                    children: [{ path: '/drawer/count', element: <CountDrawerPage /> }],
+                  },
+                  // POS-01, SRS 6.1: every role sells. Staff start here.
+                  { path: '/sell', element: <SellPage /> },
+                  // ATT-01: every role reaches its own clock (the Owner sees a note unless they clock in).
+                  { path: '/attendance', element: <AttendancePage /> },
+                  // The staff homes before build step 9, kept for bookmarks and installed apps.
+                  { path: '/special-sales', element: <Navigate to="/sell" replace /> },
+                  // CRED-01 to CRED-05, behind the Utang switch: every role (SRS 6.1).
+                  { path: '/customers', element: <CustomersPage /> },
+                  { path: '/customers/:customerId', element: <CustomerPage /> },
+                  { path: '/sales', element: <SalesHistoryPage /> },
+                  { path: '/sales/:saleId', element: <SaleDetailPage /> },
+                  // POS-11, behind the Sale corrections switch.
+                  { path: '/sales/:saleId/correct', element: <CorrectSalePage /> },
+                  {
+                    // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
+                    element: <RequireRole role={['special_sales', 'sales']} />,
+                    children: [
+                      { path: '/requests', element: <MyRequestsPage /> },
+                      // PAY-08: their own finalized payslips, behind the Payroll switch.
+                      { path: '/my-payslips', element: <MyPayslipsPage /> },
+                    ],
+                  },
+                  // PAY-08: one payslip; the Owner's any, staff only their own (Row Level Security).
+                  { path: '/payslips/:payslipId', element: <PayslipPage /> },
                 ],
               },
-              // SRS 6.1: every role opens the day's drawer and records cash in and out.
-              { path: '/drawer', element: <DrawerPage /> },
-              {
-                // SHIFT-03: the Owner or Special Sales counts and closes it.
-                element: <RequireRole role={['owner', 'special_sales']} />,
-                children: [{ path: '/drawer/count', element: <CountDrawerPage /> }],
-              },
-              // POS-01, SRS 6.1: every role sells. Staff start here.
-              { path: '/sell', element: <SellPage /> },
-              // ATT-01: every role reaches its own clock (the Owner sees a note unless they clock in).
-              { path: '/attendance', element: <AttendancePage /> },
-              // The staff homes before build step 9, kept for bookmarks and installed apps.
-              { path: '/special-sales', element: <Navigate to="/sell" replace /> },
-              // CRED-01 to CRED-05, behind the Utang switch: every role (SRS 6.1).
-              { path: '/customers', element: <CustomersPage /> },
-              { path: '/customers/:customerId', element: <CustomerPage /> },
-              { path: '/sales', element: <SalesHistoryPage /> },
-              { path: '/sales/:saleId', element: <SaleDetailPage /> },
-              // POS-11, behind the Sale corrections switch.
-              { path: '/sales/:saleId/correct', element: <CorrectSalePage /> },
-              {
-                // APPR-05: Special Sales and Sales follow their requests (Sales: voids, step 10).
-                element: <RequireRole role={['special_sales', 'sales']} />,
-                children: [
-                  { path: '/requests', element: <MyRequestsPage /> },
-                  // PAY-08: their own finalized payslips, behind the Payroll switch.
-                  { path: '/my-payslips', element: <MyPayslipsPage /> },
-                ],
-              },
-              // PAY-08: one payslip; the Owner's any, staff only their own (Row Level Security).
-              { path: '/payslips/:payslipId', element: <PayslipPage /> },
             ],
           },
         ],

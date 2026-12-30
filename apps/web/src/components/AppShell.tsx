@@ -170,7 +170,7 @@ export function AppShell() {
   }, []);
   // SRS 3.9: the Owner's pending approvals, or the requester's own pending requests, live.
   // Row Level Security decides which requests each user can see.
-  const requests = useApprovalRequests(1);
+  const requests = useApprovalRequests(1, user?.role === 'viewer');
   const pending = requests.data.filter((request) => request.status === 'pending').length;
   // NFR-02: what this user made offline and has not reached the server yet.
   const outbox = useOutboxCounts();
@@ -300,7 +300,8 @@ export function AppShell() {
           <main className="contents">
             <Outlet />
           </main>
-          <KeepSellReady />
+          {/* AUTH-06: the view-only Owner never sells. */}
+          {user.role !== 'viewer' && <KeepSellReady />}
         </PageChromeContext.Provider>
       </div>
 
@@ -317,7 +318,7 @@ export function AppShell() {
                 key={item.to}
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
-                className={tabClass(active)}
+                className={cn(tabClass(active), user.role === 'viewer' && 'text-[13px]')}
               >
                 <TabContent
                   active={active}
