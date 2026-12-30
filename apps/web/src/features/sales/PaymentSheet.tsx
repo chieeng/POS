@@ -272,6 +272,10 @@ export function PaymentSheet({
     }
   };
 
+  // Cash still missing from what was typed; nothing while the box is empty or not an amount.
+  const received = pesoValue(tendered);
+  const short =
+    received === null ? 0 : Math.max(Math.round((totals.cashDue - received) * 100) / 100, 0);
   const remaining = Math.max(
     totals.cashDue - (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
     0,
@@ -399,14 +403,25 @@ export function PaymentSheet({
                 </button>
               ))}
             </div>
-            <div className="flex min-h-[68px] items-center justify-between rounded-[16px] bg-accent-2-100 px-[20px] py-[16px] text-accent-2-800">
+            <div
+              className={cn(
+                'flex min-h-[68px] items-center justify-between rounded-[16px] px-[20px] py-[16px]',
+                short > 0 ? 'bg-warn-bg text-warn-fg' : 'bg-accent-2-100 text-accent-2-800',
+              )}
+            >
               <span className="flex items-center gap-[8px] text-[15px] font-bold">
                 <HandCoins size={20} strokeWidth={ICON_STROKE} aria-hidden />
-                Change
+                {short > 0 ? 'Short' : 'Change'}
               </span>
-              {/* Nothing until an amount is typed: no "₱0.00" before the cash (QA row 40). */}
-              <span className="font-heading text-[36px] leading-none" aria-label="Change">
-                {tendered === '' ? '' : formatPeso(totals.problem === null ? totals.change : 0)}
+              {/* Nothing until an amount is typed: no "₱0.00" before the cash (QA row 40). Too
+                  little says what is missing, never "Change ₱0.00" (the owner, Dec 30, 2026). */}
+              <span
+                className="font-heading text-[36px] leading-none"
+                aria-label={short > 0 ? 'Short' : 'Change'}
+              >
+                {tendered === ''
+                  ? ''
+                  : formatPeso(short > 0 ? short : totals.problem === null ? totals.change : 0)}
               </span>
             </div>
           </>

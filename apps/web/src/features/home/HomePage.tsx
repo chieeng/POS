@@ -19,9 +19,10 @@ const today = () =>
   });
 
 /**
- * The Owner's home (Round 3, the dashboard board): "Today", then ONE raised card with what needs
- * the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then today's sales
- * and top items, low stock and utang as flat lists. Staff start on Sell instead.
+ * The Owner's home (Round 3, the dashboard board): "Today", today's sales as the one raised card,
+ * what needs the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then top
+ * items, low stock and utang. Every part is a card, so all the text starts on one line (the owner,
+ * Dec 30, 2026). Staff start on Sell instead.
  */
 export function HomePage() {
   const user = useSession((s) => s.user);
