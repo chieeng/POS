@@ -81,6 +81,8 @@ export interface PersonView extends Dates {
 
 export interface Polled<T> {
   data: T | null;
+  /** The last answer for any choice of dates, for what does not depend on them. */
+  last: T | null;
   /** The last try did not work; `data`, if any, is from before. */
   failed: boolean;
   online: boolean;
@@ -143,8 +145,8 @@ function usePolled<T>(
   }, [key, version, every, online]);
   // Another range's numbers are never shown as this one's.
   return state.key === key
-    ? { data: state.data, failed: state.failed, online }
-    : { data: null, failed: false, online };
+    ? { data: state.data, last: state.data, failed: state.failed, online }
+    : { data: null, last: state.data, failed: false, online };
 }
 
 async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {

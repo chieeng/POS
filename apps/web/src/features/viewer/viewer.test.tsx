@@ -150,11 +150,13 @@ describe('Store', () => {
     open('/store');
     expect(await screen.findByText('₱1,250.00 more than last Wed')).toBeInTheDocument();
     expect(screen.getByText('₱3,690.00')).toBeInTheDocument();
-    expect(screen.getByText('Short ₱20.00')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Stock.*4 low or out/ })).toHaveAttribute(
-      'href',
-      '/store/stock',
-    );
+    expect(screen.getByText('Drawer short ₱20.00 yesterday')).toBeInTheDocument();
+    expect(screen.getByText('4 products low or out')).toBeInTheDocument();
+    // The warning is at the top only: the card's row has no second word about it.
+    expect(screen.queryByText('Cash drawer, yesterday')).toBeNull();
+    for (const name of ['Stock', 'See the stock']) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/store/stock');
+    }
     expect(screen.queryByText('Some items have no cost')).toBeNull();
     // The number of sales is on Sales only.
     expect(screen.queryByText(/\d sales/)).toBeNull();
@@ -165,15 +167,17 @@ describe('Store', () => {
   });
 
   it.each([
+    [{ state: 'over', amount: 20 }, 'Drawer over ₱20.00 yesterday'],
+    [{ state: 'open', amount: null }, "Yesterday's drawer is still open"],
+    [{ state: 'not_counted', amount: null }, "Yesterday's drawer not counted"],
     [{ state: 'matched', amount: null }, 'Matched'],
-    [{ state: 'over', amount: 20 }, 'Over ₱20.00'],
-    [{ state: 'open', amount: null }, 'Still open'],
-    [{ state: 'not_counted', amount: null }, 'Not counted'],
     [{ state: 'none', amount: null }, 'No drawer'],
   ])('says how the drawer ended: %o', async (drawer, words) => {
     answers.viewer_store = { ...STORE, drawer };
     open('/store');
     expect(await screen.findByText(words)).toBeInTheDocument();
+    const quiet = words === 'Matched' || words === 'No drawer';
+    expect(screen.queryAllByText('Cash drawer, yesterday')).toHaveLength(quiet ? 1 : 0);
   });
 
   it('says when there is nothing, and when the profit misses a cost', async () => {
@@ -188,7 +192,7 @@ describe('Store', () => {
     };
     open('/store');
     expect(await screen.findByText('No sales yet')).toBeInTheDocument();
-    expect(screen.getByText('All enough')).toBeInTheDocument();
+    expect(screen.queryByText(/low or out/)).toBeNull();
     expect(screen.getByText('Some items have no cost')).toBeInTheDocument();
     expect(screen.queryByText(/than last/)).toBeNull();
   });
@@ -200,6 +204,8 @@ describe('Store', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     expect(rpc).toHaveBeenLastCalledWith('viewer_store', { p_range: 'month' });
     expect(screen.queryByText('₱3,690.00')).toBeNull();
+    // The drawer and stock lines don't depend on the dates: they stay, so nothing jumps.
+    expect(screen.getByText('4 products low or out')).toBeInTheDocument();
     expect(screen.getByText('Loading…')).toBeInTheDocument();
   });
 
@@ -217,6 +223,13 @@ describe('Store', () => {
       await screen.findByText('Couldn’t load', { normalizer: (t) => t.replace("'", '’') }),
     ).toBeInTheDocument();
   });
+});
+
+it('shows no notice when nothing is wrong', async () => {
+  answers.viewer_store = { ...STORE, drawer: { state: 'matched', amount: null }, lowOrOut: 0 };
+  open('/store');
+  await screen.findByText('Matched');
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 describe('Stock', () => {
