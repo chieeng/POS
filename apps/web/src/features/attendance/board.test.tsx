@@ -49,8 +49,8 @@ vi.mock('@/lib/supabase', () => ({
           (rows = rows.filter((r) => (r[key] ?? null) === value)),
           chain
         ),
-        neq: (key: string, value: unknown) => (
-          (rows = rows.filter((r) => r[key] !== value)),
+        in: (key: string, values: unknown[]) => (
+          (rows = rows.filter((r) => values.includes(r[key]))),
           chain
         ),
         gte: (key: string, value: string) => (
@@ -170,10 +170,12 @@ beforeEach(() => {
     ['two', 'Test Two', 0, true],
     ['five', 'Test Special 5', null, true],
     ['gone', 'Old Staff', null, false],
+    // The view-only Owner is not staff (AUTH-06).
+    ['lola', 'Lola Ocampo', null, true],
   ].map(([key, name, rest, active]) => ({
     id: key,
     display_name: name,
-    role: 'sales',
+    role: key === 'lola' ? 'viewer' : 'sales',
     active,
     rest_weekday: rest,
     created_at: '2026-10-01T09:00:00+08:00',

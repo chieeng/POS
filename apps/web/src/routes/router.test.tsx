@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Role } from '@/features/auth/roles';
@@ -29,7 +29,11 @@ vi.mock('./stockPages', async (importOriginal) => ({
     throw new Error('Failed to fetch dynamically imported module');
   },
 }));
-vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {}, passwordLinkFailed: false }));
+vi.mock('@/lib/supabase', () => ({
+  env: {},
+  supabase: { rpc: () => new Promise(() => undefined) },
+  passwordLinkFailed: false,
+}));
 vi.mock('@/lib/device', () => ({
   registerDevice: vi.fn(() => Promise.resolve()),
   getDeviceTag: () => 'A1B2',
@@ -182,6 +186,62 @@ test.each(['sales', 'special_sales'] as const)('%s cannot open Settings', async 
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   const router = renderAt('/settings/users');
   await vi.waitFor(() => expect(router.state.location.pathname).not.toContain('/settings'));
+});
+
+test('the view-only Owner lands on Store, with three places to go (AUTH-06)', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('viewer') });
+  const router = renderAt('/');
+  expect(await screen.findByRole('heading', { name: 'Store' })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/store');
+  const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!;
+  expect(
+    within(tabs)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Store', 'Sales', 'Staff']);
+});
+
+test.each([
+  '/owner',
+  '/approvals',
+  '/reports',
+  '/payroll',
+  '/settings/users',
+  '/stock-in',
+  '/products',
+  '/products/p1',
+  '/drawer',
+  '/drawer/count',
+  '/sell',
+  '/attendance',
+  '/customers',
+  '/customers/c1',
+  '/sales',
+  '/sales/s1',
+  '/sales/s1/correct',
+  '/requests',
+  '/my-payslips',
+  '/payslips/p1',
+])('the view-only Owner is sent from %s to Store (AUTH-06)', async (path) => {
+  useSession.setState({ status: 'signedIn', user: userWith('viewer') });
+  const router = renderAt(path);
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/store'), 20_000);
+});
+
+test.each(['/store', '/store/stock', '/live-sales', '/staff', '/staff/u1'])(
+  'staff cannot open %s',
+  async (path) => {
+    useSession.setState({ status: 'signedIn', user: userWith('sales') });
+    const router = renderAt(path);
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'), 20_000);
+  },
+);
+
+test('the view-only Owner has no idle lock (AUTH-06)', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('viewer'), locked: true });
+  renderAt('/store');
+  expect(await screen.findByRole('heading', { name: 'Store' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('the Admin opens Settings > Users', async () => {

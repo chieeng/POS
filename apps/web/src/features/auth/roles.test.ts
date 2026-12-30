@@ -5,7 +5,7 @@ describe('parseProfileAccess', () => {
   const valid = { role: 'sales', active: true, branch_id: 'main' };
 
   test('accepts each role with active true and a branch', () => {
-    for (const role of ['owner', 'special_sales', 'sales']) {
+    for (const role of ['owner', 'special_sales', 'sales', 'viewer']) {
       expect(parseProfileAccess({ ...valid, role })).toEqual({ role, branchId: 'main' });
     }
   });

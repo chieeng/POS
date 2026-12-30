@@ -143,12 +143,42 @@ describe('AddUserPage (AUTH-02, SEC-01)', () => {
     expect(await screen.findByText('https://example.test/reset?oobCode=abc')).toBeInTheDocument();
   });
 
-  test('has no password field and offers staff roles only', () => {
+  test('adds the view-only Owner, and says what the role may do (AUTH-06)', async () => {
+    mocked.createUser.mockResolvedValue({ uid: 'v', resetLink: 'https://example.test/x' });
+    const user = renderAt('/settings/users/new');
+    await user.type(screen.getByLabelText('Full name'), 'Lola Ocampo');
+    await user.type(screen.getByLabelText('Email'), 'lola@example.com');
+    expect(screen.queryByText('Only looks')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Owner' }));
+    expect(screen.getByText('Only looks')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
+    expect(mocked.createUser).toHaveBeenCalledWith(expect.objectContaining({ role: 'viewer' }));
+  });
+
+  test('asks once more before adding an Admin (AUTH-06)', async () => {
+    mocked.createUser.mockReset();
+    mocked.createUser.mockResolvedValue({ uid: 'a', resetLink: 'https://example.test/x' });
+    const user = renderAt('/settings/users/new');
+    await user.type(screen.getByLabelText('Full name'), 'Lola Ocampo');
+    await user.type(screen.getByLabelText('Email'), 'lola@example.com');
+    await user.click(screen.getByRole('radio', { name: 'Admin' }));
+    expect(screen.getByText('Can do everything')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Make Lola Ocampo an Admin?')).toBeInTheDocument();
+    expect(mocked.createUser).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole('button', { name: 'Add Admin' }));
+    expect(mocked.createUser).toHaveBeenCalledWith(expect.objectContaining({ role: 'owner' }));
+  });
+
+  test('has no password field and offers the four roles', () => {
     renderAt('/settings/users/new');
     expect(screen.queryByLabelText(/password/i)).toBeNull();
     expect(screen.getAllByRole('radio').map((radio) => radio.parentElement?.textContent)).toEqual([
       'Sales',
       'Special Sales',
+      'Owner',
+      'Admin',
     ]);
   });
 
@@ -163,6 +193,14 @@ describe('AddUserPage (AUTH-02, SEC-01)', () => {
 });
 
 describe('UserDetailPage', () => {
+  test('shows the Owner tag and no role buttons for the view-only Owner (AUTH-06)', () => {
+    setUser(0, { role: 'viewer' });
+    renderAt('/settings/users/o1');
+    expect(screen.getByText('Owner')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).toBeNull();
+    setUser(0, { role: 'owner' });
+  });
+
   test('changes the role after confirmation (AUTH-03)', async () => {
     mocked.setUserRole.mockResolvedValue({ uid: 's1', role: 'special_sales' });
     const user = renderAt('/settings/users/s1');

@@ -100,7 +100,10 @@ export const WEEKDAYS = [
   'Saturday',
 ];
 
-/** The staff, deactivated ones too (their days stay in history), for the Owner. */
+/**
+ * The staff, deactivated ones too (their days stay in history), for the Admin. Not the view-only
+ * Owner: they are not staff (AUTH-06).
+ */
 export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; error: boolean } {
   const [state, setState] = useState<{ data: Person[]; loading: boolean; error: boolean }>({
     data: [],
@@ -112,7 +115,7 @@ export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; err
     void supabase
       .from('profiles')
       .select('id, display_name, role, active, rest_weekday, created_at')
-      .neq('role', 'owner')
+      .in('role', ['sales', 'special_sales'])
       .order('display_name')
       .then(({ data, error }) => {
         if (cancelled) return;

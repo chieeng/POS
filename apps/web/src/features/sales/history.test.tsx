@@ -61,6 +61,14 @@ vi.mock('@/features/users/data', async (importOriginal) => ({
         active: true,
       },
       {
+        uid: 'v1',
+        displayName: 'Lola Ocampo',
+        email: '',
+        role: 'viewer',
+        userCode: 'LO',
+        active: true,
+      },
+      {
         uid: 'u5',
         displayName: 'Test Special 5',
         email: '',
@@ -267,6 +275,8 @@ describe('Sales history (the Admin)', () => {
     expect(screen.getByRole('heading', { name: 'Sales history' })).toBeInTheDocument();
     expect(screen.queryByText('Last 30 days')).toBeNull();
     expect(await screen.findByText(/· Test Two/)).toBeInTheDocument();
+    // The view-only Owner never sells (AUTH-06).
+    expect(screen.queryByRole('option', { name: 'Lola Ocampo' })).toBeNull();
     await user.selectOptions(screen.getByLabelText('Salesperson'), 'u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_salesperson: 'u5' });
   });

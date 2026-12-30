@@ -75,12 +75,15 @@ const toRequest = (row: Row): ApprovalRequest => ({
 /**
  * The requests this user may see, newest first: every request of the branch for the Owner,
  * their own for anyone else (Row Level Security decides). Pending ones are always loaded.
+ * `off`: nothing is asked or watched, for the view-only Owner, who has none.
  */
-export function useApprovalRequests(count = 100) {
+export function useApprovalRequests(count = 100, off = false) {
   return useLiveRows({
     table: 'approval_requests',
-    queryKey: String(count),
+    queryKey: `${count}|${off}`,
+    live: !off,
     load: async () => {
+      if (off) return { data: [], error: null };
       const columns =
         'id, type, target_type, target_id, before, after, reason, requested_by, status, decided_by, decided_at, owner_note, created_at';
       const pending = await supabase
