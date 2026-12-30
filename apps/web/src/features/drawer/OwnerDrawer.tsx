@@ -48,34 +48,62 @@ export function OwnerDrawer() {
   const [params, setParams] = useSearchParams();
   const today = manilaDay(new Date());
   const day = params.get('date') ?? today;
-  const drawer = useDrawerDay(day);
-  const record = drawer.data[0] ?? null;
   const [notice, setNotice] = useState<string | null>(null);
-  const waiting = useWaitingSales(day === today && !drawer.loading && record?.status !== 'open');
 
   return (
     <div className="flex w-full flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle
         detail={
-          <DateInput
-            aria-label="Day"
-            value={day}
-            max={today}
-            onChange={(event) => {
-              if (!event.target.value) return;
-              setNotice(null);
-              setParams(event.target.value === today ? {} : { date: event.target.value }, {
-                replace: true,
-              });
-            }}
-            className="h-[44px] w-[104px] rounded-[10px] bg-neutral-200 px-[12px] text-[14px] text-text"
-          />
+          // Narrow, with its own arrow: the title stays on one line beside "Offline" at 375 px.
+          // Another year's day takes a second line.
+          <span className="relative block">
+            <DateInput
+              aria-label="Day"
+              value={day}
+              max={today}
+              onChange={(event) => {
+                if (!event.target.value) return;
+                setNotice(null);
+                setParams(event.target.value === today ? {} : { date: event.target.value }, {
+                  replace: true,
+                });
+              }}
+              className="relative h-[44px] w-[80px] rounded-[10px] bg-neutral-200 pr-[18px] pl-[8px] text-[14px] leading-[1.2] whitespace-normal text-text [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:opacity-0"
+            />
+            <ChevronDown
+              size={14}
+              strokeWidth={ICON_STROKE}
+              aria-hidden
+              className="pointer-events-none absolute top-[15px] right-[5px] text-text"
+            />
+          </span>
         }
       >
         Cash drawer
       </PageTitle>
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+      {/* A new day starts empty: the day before it never shows under the new date. */}
+      <PickedDay key={day} day={day} today={today} onDone={setNotice} />
+    </div>
+  );
+}
+
+/** The drawer of the day picked: its report, today's blind count, or that there was none. */
+function PickedDay({
+  day,
+  today,
+  onDone,
+}: {
+  day: string;
+  today: string;
+  onDone: (message: string | null) => void;
+}) {
+  const drawer = useDrawerDay(day);
+  const record = drawer.data[0] ?? null;
+  const waiting = useWaitingSales(day === today && !drawer.loading && record?.status !== 'open');
+  return (
+    <>
       {waiting > 0 && (
         <PageNotice variant="info">
           {waiting === 1 ? '1 sale waits for a drawer' : `${waiting} sales wait for a drawer`}
@@ -89,13 +117,13 @@ export function OwnerDrawer() {
           Loading…
         </p>
       ) : record ? (
-        <Day key={record.id} record={record} today={today} onDone={setNotice} />
+        <Day key={record.id} record={record} today={today} onDone={onDone} />
       ) : day === today ? (
-        <OpenToday onOpened={() => setNotice('Today’s drawer is open.')} />
+        <OpenToday onOpened={() => onDone('Today’s drawer is open.')} />
       ) : (
         <p className="text-neutral-700">No drawer was opened on this day.</p>
       )}
-    </div>
+    </>
   );
 }
 

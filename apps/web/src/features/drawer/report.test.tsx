@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnerDrawer } from './OwnerDrawer';
 import {
@@ -31,17 +32,26 @@ const state = vi.hoisted(() => ({
   list: { rows: [], hasMore: false } as { rows: unknown[]; hasMore: boolean },
   loadMore: vi.fn(),
   waiting: 0,
+  slowDay: '',
   todayOnly: null as unknown,
 }));
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 vi.mock('./report', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./report')>()),
-  useDrawerDay: () => ({
-    data: state.record ? [state.record] : [],
-    loading: false,
-    error: false,
-  }),
+  // Like useLiveRows: it keeps the rows it has until another day's answer arrives.
+  useDrawerDay: (day: string) => {
+    const [answer, setAnswer] = useState<{ data: unknown[]; loading: boolean }>(() =>
+      day === state.slowDay
+        ? { data: [], loading: true }
+        : { data: state.record ? [state.record] : [], loading: false },
+    );
+    useEffect(() => {
+      if (day !== state.slowDay)
+        setAnswer({ data: state.record ? [state.record] : [], loading: false });
+    }, [day]);
+    return { ...answer, error: false };
+  },
   useDrawerEntries: () => ({ data: state.entries, loading: false, error: false }),
   useDrawerEvents: () => ({ data: state.events, loading: false, error: false }),
   useLatestDrawer: () => ({ data: [{ id: state.latestId }], loading: false, error: false }),
@@ -142,6 +152,7 @@ beforeEach(() => {
   state.list = { rows: [], hasMore: false };
   state.loadMore.mockClear();
   state.waiting = 0;
+  state.slowDay = '';
   vi.mocked(reopenDrawer).mockClear();
 });
 
@@ -1085,6 +1096,20 @@ describe('the Owner’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
       '/drawer/count',
     );
     expect(screen.queryByRole('button', { name: 'Cash in' })).toBeNull();
+  });
+
+  it.each([
+    ['a drawer', CLOSED],
+    ['no drawer', null],
+  ])('shows Loading, not the day before it, while another day loads (from %s)', (_, record) => {
+    state.record = record;
+    state.slowDay = '2026-10-28';
+    renderReport();
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-10-28' } });
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-10-28');
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByText('No drawer was opened on this day.')).toBeNull();
   });
 
   it('says when no drawer was opened that day', () => {
