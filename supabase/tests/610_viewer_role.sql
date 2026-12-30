@@ -28,7 +28,7 @@ select is(pg_temp.access('viewer'), 'false/true', 'the old rule would have let t
 -- ---- Every function --------------------------------------------------------------------------
 create temp table allowed_functions (name text primary key);
 insert into allowed_functions values
-  ('viewer_store'), ('viewer_staff'), ('viewer_person'),
+  ('viewer_store'), ('viewer_staff'), ('viewer_person'), ('viewer_sales'), ('viewer_stock'),
   ('record_sign_in'), ('record_account_event'), ('session_unused');
 
 create temp table calls as
@@ -174,6 +174,8 @@ create temp table reads (name text, statement text);
 insert into reads values
   ('viewer_store', $$select public.viewer_store('today')$$),
   ('viewer_staff', $$select public.viewer_staff('today')$$),
+  ('viewer_sales', 'select public.viewer_sales()'),
+  ('viewer_stock', 'select public.viewer_stock()'),
   ('viewer_person', format('select public.viewer_person(%L, ''today'')', tests.uid('sales')));
 grant select on reads to authenticated, anon;
 select is(tests.run(caller, statement), '42501', caller || ' is refused: ' || name)
@@ -229,12 +231,12 @@ select is((select (v ->> 'profit')::numeric from store), 135::numeric, 'profit t
 select is((select (v ->> 'noCost')::boolean from store), false, 'every item has a cost');
 select is((select v -> 'best' from store), '[{"name": "Rice", "amount": 300}, {"name": "Chips", "amount": 180}]'::jsonb,
   'best sellers: a name and an amount, no cost');
-select is((select jsonb_array_length(v -> 'week') from store), 7, 'this week is seven days');
-select is((select v #>> '{week,0,day}' from store), date_trunc('week', pg_temp.day(0))::date::text, 'from Monday');
-select is((select (d ->> 'sales')::numeric from store, jsonb_array_elements(v -> 'week') d where (d ->> 'day')::date = pg_temp.day(0)),
+select is((select jsonb_array_length(v -> 'days') from store), 7, 'seven days');
+select is((select v #>> '{days,6,day}' from store), pg_temp.day(0)::text, 'that end today');
+select is((select (d ->> 'sales')::numeric from store, jsonb_array_elements(v -> 'days') d where (d ->> 'day')::date = pg_temp.day(0)),
   435::numeric, 'today''s bar is today''s sales');
 select is((select array_agg(k order by k) from store, jsonb_object_keys(v) k),
-  array['before', 'best', 'drawer', 'from', 'noCost', 'profit', 'sales', 'to', 'today', 'week'], 'and nothing else is sent');
+  array['before', 'best', 'days', 'drawer', 'from', 'lowOrOut', 'noCost', 'profit', 'sales', 'to', 'today'], 'and nothing else is sent');
 
 -- The same figures as the Admin's Reports, for each range.
 create function pg_temp.report(p_from date) returns jsonb language plpgsql as $$
@@ -303,6 +305,54 @@ select is((select array_agg(k order by k) from person, jsonb_object_keys(v) k),
   array['absent', 'count', 'days', 'daysIn', 'from', 'late', 'name', 'sales', 'to', 'today'], 'and nothing else is sent');
 select ok(((select v::text from staff) || (select v::text from person)) !~ '(secret|lat"|lng|location|rate|flag)',
   'no place, note or pay in what is sent');
+
+-- ---- Sales today, as they happen ---------------------------------------------------------------------
+create temp table live as select pg_temp.read('select public.viewer_sales()') as v;
+select is((select (v ->> 'count')::int from live), 2, 'two sales today: not the voided one, not the return');
+select is((select jsonb_agg(l - 'at' order by l ->> 'name', (l ->> 'amount')::numeric) from live, jsonb_array_elements(v -> 'lines') l),
+  '[{"name": "Sales", "amount": -45}, {"name": "Sales", "amount": 180}, {"name": "Special", "amount": 300}]'::jsonb,
+  'a line is a name, a time and an amount; a return counts against who made the sale');
+select is((select sum((l ->> 'amount')::numeric) from live, jsonb_array_elements(v -> 'lines') l), 435::numeric, 'the lines add up to the store');
+select is((select v ->> 'more' from live), 'false', 'that is all of them');
+select is((select array_agg(k order by k) from live, jsonb_object_keys(v) k), array['count', 'lines', 'more', 'stamp', 'today'],
+  'and nothing else is sent');
+select is(pg_temp.read(format('select public.viewer_sales(50, %L)', (select v ->> 'stamp' from live))),
+  (select jsonb_build_object('stamp', v ->> 'stamp') from live), 'nothing new: only the stamp');
+select is((select jsonb_array_length(v -> 'lines') || (v ->> 'more') from pg_temp.read('select public.viewer_sales(2)') v), '2true', 'the newest two, and more');
+update public.sales set status = 'voided', voided_at = now() where id = '00000000-0000-4000-8000-000000000602';
+select is((select (v ->> 'count')::int from pg_temp.read(format('select public.viewer_sales(50, %L)', (select v ->> 'stamp' from live))) v), 1,
+  'a void is news: the line is gone');
+update public.sales set status = 'completed', voided_at = null where id = '00000000-0000-4000-8000-000000000602';
+select is(tests.message('viewer', format('select public.viewer_sales(%s)', n)), 'invalid_input', 'no list of ' || n)
+from unnest(array['0', '1001', 'null']) as n;
+
+-- ---- Stock --------------------------------------------------------------------------------------------
+-- Chips 50 and Rice 50 are enough: no "Low stock at".
+insert into public.products (branch_id, sku, name, category_id, unit, sell_price, stock_qty, reorder_level, active)
+select 'tmain', sku, sku, '00000000-0000-4000-8000-0000000000c1', unit, 10, qty, level, active
+from (values ('LOW-A', 'pack', 8, 10, true), ('LOW-B', 'kg', 1.5, 10, true), ('EDGE', 'pc', 10, 10, true), ('OUT', 'pc', 0, 0, true),
+  ('MINUS', 'pc', -2, 5, true), ('OFF', 'pc', 0, 5, false)) as t (sku, unit, qty, level, active);
+create temp table stock as select pg_temp.read('select public.viewer_stock()') as v;
+select is((select v - 'lowOrOut' - 'rest' from stock), '{"enough": 2, "low": 3, "out": 2}'::jsonb, 'enough, low, out; inactive ones are not counted');
+select is((select jsonb_agg(l ->> 'name' order by n) from stock, jsonb_array_elements(v -> 'lowOrOut') with ordinality as t (l, n)),
+  '["MINUS", "OUT", "LOW-B", "LOW-A", "EDGE"]'::jsonb, 'out first, then the lowest');
+select is((select v #> '{lowOrOut,2}' from stock), '{"name": "LOW-B", "unit": "kg", "qty": 1.5, "state": "low"}'::jsonb, 'one line, without price or cost');
+select is((select v -> 'rest' from stock), '[{"name": "Chips", "unit": "pack", "qty": 50}, {"name": "Rice", "unit": "kg", "qty": 50}]'::jsonb, 'the rest by name');
+select is((pg_temp.read($$select public.viewer_store('today')$$) ->> 'lowOrOut')::int, 5, 'Store says the same number');
+
+-- ---- Not staff: the Admin cannot give them days ----------------------------------------------------------
+update public.branches set features = features || '{"ownClockIn": true}' where id = 'tmain';
+create temp table not_staff (name text, call text, answer text);
+insert into not_staff values
+  ('an absent mark', $$select public.mark_attendance_day(%L, current_date - 3, 'absent', 'Reason')$$, 'not_found'),
+  ('a rest mark', $$select public.mark_attendance_day(%L, current_date - 3, 'rest', 'Reason')$$, 'not_found'),
+  ('a cleared day', $$select public.mark_attendance_day(%L, current_date - 3, 'clear', 'Reason')$$, 'not_found'),
+  ('a fixed day', $$select public.fix_attendance(%L, current_date - 3, '08:00', '18:00', 'Reason')$$, 'not_found'),
+  ('a rest weekday', $$select public.set_rest_weekday(%L, 3::smallint)$$, 'not_found'),
+  ('an own clock-in time', $$select public.set_own_clock_in(%L, '09:00')$$, 'invalid_input');
+select is(tests.message('owner', format(call, tests.uid('viewer'))), answer, 'refused for the viewer: ' || name) from not_staff;
+select is(tests.message('owner', format(call, tests.uid('special'))), 'ok', 'still works for staff: ' || name) from not_staff;
+select is((select count(*) from public.attendance where user_id = tests.uid('viewer')), 0::bigint, 'the viewer has no day');
 
 select * from finish();
 rollback;
