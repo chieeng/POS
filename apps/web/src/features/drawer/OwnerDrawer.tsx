@@ -289,6 +289,7 @@ function Day({
       <CashMoveSheet
         open={sheet !== null}
         initialType={sheet ?? 'cash_out'}
+        showExpected={shown}
         onOpenChange={(next) => !next && setSheet(null)}
         onRecorded={onDone}
       />
