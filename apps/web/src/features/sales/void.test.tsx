@@ -13,6 +13,8 @@ const server = vi.hoisted(() => ({
   details: [] as Json[],
   calls: [] as { fn: string; args: Json }[],
   error: null as string | null,
+  /** What Nena owes now; null when the answer doesn't come. */
+  balance: 250 as number | null,
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -22,6 +24,16 @@ vi.mock('@/lib/supabase', () => ({
       if (fn === 'sale_detail') {
         const detail = server.details.length > 1 ? server.details.shift() : server.details[0];
         return Promise.resolve({ data: detail, error: null });
+      }
+      if (fn === 'credit_customers') {
+        return Promise.resolve(
+          server.balance === null
+            ? { data: null, error: { message: 'feature_off' } }
+            : {
+                data: { customers: [{ id: 'nena', name: 'Nena', balance: server.balance }] },
+                error: null,
+              },
+        );
       }
       if (server.error) {
         return Promise.resolve({ data: null, error: { message: server.error } });
@@ -144,14 +156,16 @@ describe('voiding a sale (POS-10)', () => {
     expect(sheet.getByText('Say why the sale should be voided.')).toBeInTheDocument();
     expect(calls('request_sale_void')).toEqual([]);
 
-    await user.type(sheet.getByLabelText('Reason'), 'Wrong item');
+    // One tap; the box shows what will be saved.
+    await user.click(sheet.getByRole('button', { name: 'Wrong item' }));
+    expect(sheet.getByLabelText('Reason')).toHaveValue('Wrong item');
     await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
     expect(calls('request_sale_void')[0]?.args).toMatchObject({
       p_sale_id: 's1',
       p_reason: 'Wrong item',
     });
     // One message (the Tester, Nov 29): the waiting line, not also "Request sent".
-    expect(await screen.findByText('You asked to void this sale.')).toBeInTheDocument();
+    expect(await screen.findByText('Void asked.')).toBeInTheDocument();
     expect(screen.queryByText(/Request sent/)).toBeNull();
     expect(screen.getByRole('link', { name: 'My requests' })).toHaveAttribute('href', '/requests');
   });
@@ -206,7 +220,7 @@ describe('voiding a sale (POS-10)', () => {
       p_reason: 'Customer returned at once',
       p_refund_reference: 'GC555',
     });
-    expect(await screen.findByText(/Voided .* by Owner\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Voided .* by Owner/)).toBeInTheDocument();
     expect(screen.getByText(/GCash\/Maya refund ref GC555/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
   });
@@ -215,7 +229,7 @@ describe('voiding a sale (POS-10)', () => {
     signInAs('owner');
     server.details = [detail({ pendingVoid: { id: 'r1', mine: false, reason: 'Wrong item' } })];
     renderSale();
-    expect(await screen.findByText('Test Two asked to void this sale:')).toBeInTheDocument();
+    expect(await screen.findByText('Void asked by Test')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/approvals');
   });
 
@@ -229,5 +243,32 @@ describe('voiding a sale (POS-10)', () => {
     expect(
       await sheet.findByText(/Its drawer was closed, so it can no longer be voided/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('voiding a utang sale says the real effect (the #243 test, Dec 23, 2026)', () => {
+  const utang = () => {
+    server.details = [
+      detail({
+        customer: { id: 'nena', name: 'Nena' },
+        total: 450,
+        payments: [{ method: 'credit', amount: 450, reference: null, accountLabel: null }],
+      }),
+    ];
+  };
+
+  it.each([
+    [250, 'The store will owe Nena', '₱200.00'],
+    [-50, 'The store will owe Nena', '₱500.00'],
+    [450, 'Off what Nena owes', '₱450.00'],
+    [null, 'Off the utang', '₱450.00'],
+  ])('owes %s: %s %s', async (balance, label, amount) => {
+    server.balance = balance;
+    utang();
+    signInAs('sales');
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Void the sale/ }));
+    const row = (await within(screen.getByRole('dialog')).findByText(label)).parentElement!;
+    expect(row).toHaveTextContent(amount);
   });
 });

@@ -112,6 +112,14 @@ describe('phoneNav', () => {
     }
   });
 
+  it('gives staff My payslips in More once Payroll is on (PAY-08)', () => {
+    for (const role of ['special_sales', 'sales'] as const) {
+      const staff = phoneNav(role, navItems(role, 0, { payroll: true }));
+      expect(keys(staff.more)).toEqual(['products', 'requests', 'payroll']);
+      expect(staff.more.at(-1)).toMatchObject({ to: '/my-payslips', label: 'My payslips' });
+    }
+  });
+
   it('shows every item and no More while five fit', () => {
     const five = navItems('sales', 0).slice(0, 5);
     expect(phoneNav('sales', five)).toEqual({ bar: five, more: [] });

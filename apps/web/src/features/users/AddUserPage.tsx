@@ -54,7 +54,7 @@ export function AddUserPage() {
     );
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader
         title={created ? 'User added' : 'Add user'}
         backTo="/settings/users"
@@ -63,7 +63,7 @@ export function AddUserPage() {
       />
 
       {created ? (
-        <div className="flex flex-col gap-[16px] rounded-card bg-surface p-[20px]">
+        <div className="flex flex-col gap-[16px] md:p-[20px] rounded-card bg-surface p-[16px]">
           <ResetLinkPanel link={created.link} name={created.name} />
           <Button asChild size="lg" className="min-h-[50px] text-[16px]">
             <Link to="/settings/users">Done</Link>
@@ -136,26 +136,20 @@ export function AddUserPage() {
               {...register('userCode')}
             />
             <p id="userCode-hint" className="mt-[5px] text-[12.5px] text-neutral-700">
-              2 to 6 letters or digits. It starts this person&apos;s receipt numbers.
+              2 to 6 letters or digits, on their receipts.
             </p>
             {fieldError(errors.userCode?.message)}
           </div>
 
           <p className="text-[13px] text-neutral-700">
-            No password is set here. You&apos;ll get a one-time link to send them so they choose
-            their own.
+            You get a one-time link for them to set a password.
           </p>
 
-          <div className="flex justify-end gap-[10px]">
-            <Button asChild variant="secondary" className="min-h-[48px] px-[20px]">
+          <div className="grid grid-cols-[2fr_3fr] gap-[10px]">
+            <Button asChild variant="secondary" className="min-h-[52px]">
               <Link to="/settings/users">Cancel</Link>
             </Button>
-            <Button
-              needsInternet
-              type="submit"
-              className="min-h-[48px] px-[28px]"
-              disabled={isSubmitting}
-            >
+            <Button needsInternet type="submit" className="min-h-[52px]" disabled={isSubmitting}>
               {isSubmitting ? 'Adding…' : 'Add user'}
             </Button>
           </div>

@@ -195,13 +195,22 @@ describe('sending a sale', () => {
       error: { code: '22023', message: 'invalid_input' },
     } as never);
     await expect(sendSale(item())).resolves.toEqual({
-      rejected: 'This sale does not add up. Check the cart and payment.',
+      rejected: 'It doesn’t add up. Check the payment.',
     });
   });
 
   test('refusals read in plain words', () => {
     expect(describeSaleError({ message: 'duplicate_reference', details: '1012345678' })).toBe(
-      "Reference 1012345678 is already on another sale. Check the number on the customer's phone.",
+      'Reference 1012345678 is already used. Check it.',
+    );
+    expect(describeSaleError({ message: 'price_changed', details: 'Chips' })).toBe(
+      'Price changed. Check the new total.',
+    );
+    expect(describeSaleError({ message: 'discount_changed' })).toBe(
+      'Discount changed. Check the new total.',
+    );
+    expect(describeSaleError({ message: 'deal_changed' })).toBe(
+      'Deal changed. Check the new total.',
     );
     expect(describeSaleError({ message: 'cash_short' })).toBe(
       'The cash given is less than what is due.',

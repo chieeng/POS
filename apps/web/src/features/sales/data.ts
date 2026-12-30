@@ -1,5 +1,6 @@
 import { getDeviceTag } from '@/lib/device';
 import { registerSender, sendFailure, type OutboxItem, type SendResult } from '@/lib/outbox';
+import { reloadTable } from '@/lib/realtime';
 import { callAs } from '@/lib/sending';
 
 /**
@@ -31,7 +32,10 @@ export interface SalePayload {
   payments: (
     | { method: 'cash'; amount: number }
     | { method: 'gcash' | 'maya'; amount: number; reference: string; account_id?: string | null }
+    | { method: 'credit'; amount: number }
   )[];
+  /** Whose utang it is; only with a 'credit' payment (POS-04). */
+  customer_id?: string;
 }
 
 export type SaleFlag =
@@ -135,6 +139,20 @@ export function receiptNumber(userCode: string, when: Date, deviceTag = getDevic
   return `${userCode}-${day}-${deviceTag}-${nextReceiptSequence(day)}`;
 }
 
+/**
+ * POS-14: with internet, a sale at a price, discount or deal that is not the store's any more is
+ * refused. This phone then missed a change, so it loads all three again; the cart shows the new
+ * total. True when that was the reason.
+ */
+export function reloadIfChanged(error: unknown): boolean {
+  const { message } = (error ?? {}) as { message?: unknown };
+  if (message !== 'price_changed' && message !== 'discount_changed' && message !== 'deal_changed') {
+    return false;
+  }
+  for (const table of ['products', 'discounts', 'deals']) reloadTable(table);
+  return true;
+}
+
 /** The server's refusals as a sentence for the person at the counter. */
 export function describeSaleError(error: unknown): string {
   const { code, message, details } = (error ?? {}) as {
@@ -144,15 +162,25 @@ export function describeSaleError(error: unknown): string {
   };
   if (message === 'duplicate_reference') {
     const reference = typeof details === 'string' && details ? `${details} ` : '';
-    return `Reference ${reference}is already on another sale. Check the number on the customer's phone.`;
+    return `Reference ${reference}is already used. Check it.`;
   }
+  if (message === 'price_changed') return 'Price changed. Check the new total.';
+  if (message === 'discount_changed') return 'Discount changed. Check the new total.';
+  if (message === 'deal_changed') return 'Deal changed. Check the new total.';
+  if (message === 'over_limit') {
+    return 'Over the limit. Ask the Owner first.';
+  }
+  if (message === 'customer_inactive') return 'This customer is switched off for new utang.';
+  if (message === 'customer_not_found') return 'Customer is gone. Choose another.';
+  if (message === 'credit_offline') return 'Utang needs the internet.';
+  if (message === 'feature_off') return 'Utang is off. Choose another way to pay.';
   if (message === 'cash_short') return 'The cash given is less than what is due.';
-  if (message === 'receipt_taken') return 'This receipt number is already used. Try again.';
-  if (message === 'not_found') return 'A product or account in this sale no longer exists.';
-  if (message === 'invalid_input') return 'This sale does not add up. Check the cart and payment.';
+  if (message === 'receipt_taken') return 'Receipt number already used. Try again.';
+  if (message === 'not_found') return 'A product or account is gone.';
+  if (message === 'invalid_input') return 'It doesn’t add up. Check the payment.';
   if (code === '42501') return 'This account cannot record sales.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. The sale is kept on this device and sent later.';
+    return 'No internet. Kept here and sent later.';
   }
   return 'Something went wrong. Try again.';
 }

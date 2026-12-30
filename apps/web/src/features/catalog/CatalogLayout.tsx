@@ -1,78 +1,24 @@
-import { Plus } from 'lucide-react';
-import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { Outlet, useMatch } from 'react-router-dom';
 import { PageTitle } from '@/components/page-chrome';
-import { Button } from '@/components/ui/button';
-import { cn, ICON_STROKE } from '@/lib/utils';
-import { useSession } from '@/stores/session';
+import { CatalogTabs } from './CatalogTabs';
 
 /**
  * Products area (SRS 3.2). Everyone sees the product list; the Owner and Special Sales also
  * manage categories and suppliers. A product's page and Add product have their own header.
  */
 export function CatalogLayout() {
-  const role = useSession((s) => s.user?.role);
-  const manages = role === 'owner' || role === 'special_sales';
   const atList = useMatch('/products') !== null;
   const atCategories = useMatch('/products/categories') !== null;
   const atSuppliers = useMatch('/products/suppliers') !== null;
-  const showTabs = atList || atCategories || atSuppliers;
-
-  const tabs = [
-    { to: '/products', label: 'Products', end: true },
-    ...(manages
-      ? [
-          { to: '/products/categories', label: 'Categories', end: false },
-          { to: '/products/suppliers', label: 'Suppliers', end: false },
-          // INV-02: Stock-in shares the "Products & stock-in" menu item, so it is reached here.
-          { to: '/stock-in', label: 'Stock-in', end: false },
-        ]
-      : []),
-  ];
+  const atCount = useMatch('/products/count') !== null;
+  const showTabs = atList || atCategories || atSuppliers || atCount;
 
   return (
-    <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {showTabs && (
         <>
           <PageTitle>Products</PageTitle>
-          {/* The tabs scroll in one row; the page's Add is a "+" pinned at its right end
-              (the owner, Dec 6, 2026). */}
-          <div className="flex items-center gap-[8px]">
-            {tabs.length > 1 && (
-              <nav
-                // One row that scrolls, like the Sell chips: "Stock-in" wrapped alone at 360 px.
-                aria-label="Products"
-                className="-ml-[16px] flex min-w-0 flex-1 gap-[6px] overflow-x-auto pl-[16px] [scrollbar-width:none]"
-              >
-                {tabs.map(({ to, label, end }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex min-h-[40px] flex-none items-center rounded-full px-[16px] text-[14px] whitespace-nowrap text-text no-underline',
-                        isActive ? 'bg-accent font-bold text-bg' : 'bg-surface hover:bg-text/7',
-                      )
-                    }
-                  >
-                    {label}
-                  </NavLink>
-                ))}
-              </nav>
-            )}
-            {atList && manages && (
-              <Button
-                needsInternet
-                asChild
-                size="icon"
-                className="ml-auto size-[44px] flex-none rounded-full"
-              >
-                <Link to="/products/new" aria-label="Add product">
-                  <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
-                </Link>
-              </Button>
-            )}
-          </div>
+          <CatalogTabs />
         </>
       )}
       <Outlet />

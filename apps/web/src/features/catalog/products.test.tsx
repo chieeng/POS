@@ -179,9 +179,7 @@ describe('Products list', () => {
   test('offline, it says the list is the copy saved on this device, and when it was updated', () => {
     state.savedAt = new Date('2026-10-31T14:05:00+08:00');
     renderAt('/products');
-    expect(
-      screen.getByText(/Offline\. Showing the product list saved on this device/),
-    ).toHaveTextContent(/last updated Oct 31, 2026/);
+    expect(screen.getByText(/^Offline\. List of/)).toHaveTextContent(/Oct 31/);
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
   });
 
@@ -199,21 +197,21 @@ describe('Products list', () => {
     expect(screen.getByText('Showing 200 of 250')).toBeInTheDocument();
     expect(screen.getByText('Item 199')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Search by name or SKU'), 'item 2');
-    expect(screen.getByText('Showing 50 of 50')).toBeInTheDocument();
+    expect(screen.getByText('50 products')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
   test('filters by search and by category', async () => {
     const { user } = renderAt('/products');
     await user.type(screen.getByLabelText('Search by name or SKU'), 'water');
-    expect(screen.getByText('Water 500 ml')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Water 500 ml/ })).toBeInTheDocument();
     expect(screen.queryByText('Chips Classic')).toBeNull();
     await user.clear(screen.getByLabelText('Search by name or SKU'));
     // Round 3: one Filter button opens the category and the two switches.
     await user.click(screen.getByRole('button', { name: /Filter/ }));
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
-    expect(screen.queryByText('Water 500 ml')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Water 500 ml/ })).toBeNull();
   });
 
   test('the filters survive opening a product and coming back', async () => {
@@ -273,7 +271,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await user.type(screen.getByLabelText('SKU'), 'cola-15');
     await user.selectOptions(screen.getByLabelText('Category'), 'c2');
     await user.selectOptions(screen.getByLabelText('Unit'), 'bottle');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '75.50');
+    await user.type(screen.getByLabelText('Price (₱)'), '75.50');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
 
     expect(createProduct).toHaveBeenCalledWith({
@@ -287,6 +285,14 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/products/p9'));
   });
 
+  test('Add another keeps the category and the unit of the one just added', async () => {
+    const { user } = renderAt('/products/p2', { added: true });
+    await user.click(await screen.findByRole('link', { name: 'Add another' }));
+    expect(await screen.findByLabelText('Category')).toHaveValue('c2');
+    expect(screen.getByLabelText('Unit')).toHaveValue('pc');
+    expect(screen.getByLabelText('Product name')).toHaveValue('');
+  });
+
   test('inactive categories cannot be chosen', () => {
     renderAt('/products/new');
     const options = screen.getAllByRole('option').map((option) => option.textContent);
@@ -298,7 +304,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
     const { user } = renderAt('/products/new');
     await user.type(screen.getByLabelText('Product name'), 'X');
     await user.type(screen.getByLabelText('SKU'), 'CK 12');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '0');
+    await user.type(screen.getByLabelText('Price (₱)'), '0');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(await screen.findByText('Use 1 to 20 letters, digits or dashes.')).toBeInTheDocument();
     expect(screen.getByText('Choose a category.')).toBeInTheDocument();
@@ -312,7 +318,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await user.type(screen.getByLabelText('Product name'), 'Copy');
     await user.type(screen.getByLabelText('SKU'), 'ck-12');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '45');
+    await user.type(screen.getByLabelText('Price (₱)'), '45');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(await screen.findByText('Another product already uses this SKU.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('SKU'), 'X');
@@ -325,10 +331,10 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await user.type(screen.getByLabelText('Product name'), 'Copy');
     await user.type(screen.getByLabelText('SKU'), 'ck-12');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '45');
+    await user.type(screen.getByLabelText('Price (₱)'), '45');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(await screen.findByText('Another product already uses this SKU.')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Selling price (₱)'));
+    await user.clear(screen.getByLabelText('Price (₱)'));
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(await screen.findByText(/Enter a price in pesos/)).toBeInTheDocument();
     expect(screen.queryByText('Another product already uses this SKU.')).toBeNull();
@@ -343,8 +349,8 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await user.type(screen.getByLabelText('Product name'), 'Rice');
     await user.type(screen.getByLabelText('SKU'), 'rice-kg');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '52');
-    const reorder = screen.getByLabelText('Reorder level (pc)');
+    await user.type(screen.getByLabelText('Price (₱)'), '52');
+    const reorder = screen.getByLabelText('Low stock at (pc)');
     await user.clear(reorder);
     await user.type(reorder, '2.5');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
@@ -352,8 +358,8 @@ describe('Add product (PROD-02, PROD-03)', () => {
     expect(createProduct).not.toHaveBeenCalled();
 
     await user.selectOptions(unit, 'kg');
-    expect(screen.getByText('Price per kg; up to 3 decimals (e.g. 1.25).')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reorder level (kg)')).toHaveAttribute('inputmode', 'decimal');
+    expect(screen.getByLabelText('Price per kg (₱)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Low stock at (kg)')).toHaveAttribute('inputmode', 'decimal');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(createProduct).toHaveBeenCalledWith(
       expect.objectContaining({ unit: 'kg', reorder_level: 2.5 }),
@@ -366,7 +372,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await user.type(screen.getByLabelText('Product name'), 'Copy');
     await user.type(screen.getByLabelText('SKU'), 'ck-12');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
-    await user.type(screen.getByLabelText('Selling price (₱)'), '45');
+    await user.type(screen.getByLabelText('Price (₱)'), '45');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(await screen.findByText('Another product already uses this SKU.')).toBeInTheDocument();
   });
@@ -380,11 +386,11 @@ describe('Product page', () => {
     const card = within(screen.getByRole('region', { name: 'Price and stock' }));
     expect(card.getByText('₱45.00')).toBeInTheDocument();
     expect(card.getByText('per pack')).toBeInTheDocument();
-    expect(card.getByText('10 pack')).toBeInTheDocument();
+    expect(card.getByText('10 packs')).toBeInTheDocument();
     // Round 3, pop-up set 3: one "History" row opens the pop-up, on Price first.
     await user.click(screen.getByRole('button', { name: /History/ }));
     const sheet = within(screen.getByRole('dialog'));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 pack left');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 packs left');
     expect(sheet.getByRole('radio', { name: 'Price' })).toBeChecked();
     const rows = sheet.getAllByRole('listitem').map((row) => row.textContent);
     expect(rows[0]).toContain('₱45.00 → ₱48.50');
@@ -396,7 +402,7 @@ describe('Product page', () => {
   test('the Owner edits the product', async () => {
     const { user } = renderAt('/products/p1');
     await user.click(screen.getByRole('button', { name: 'Edit product' }));
-    const price = screen.getByLabelText('Selling price (₱)');
+    const price = screen.getByLabelText('Price (₱)');
     await user.clear(price);
     await user.type(price, '48.50');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -422,11 +428,11 @@ describe('Product page', () => {
     expect(screen.getByText('2.5 kg')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit product' }));
     await user.selectOptions(screen.getByLabelText('Unit'), 'pack');
-    await user.clear(screen.getByLabelText('Reorder level (pack)'));
-    await user.type(screen.getByLabelText('Reorder level (pack)'), '3');
+    await user.clear(screen.getByLabelText('Low stock at (pack)'));
+    await user.type(screen.getByLabelText('Low stock at (pack)'), '3');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(
-      await screen.findByText(/has part of a unit in stock or in its reorder level/),
+      await screen.findByText(/Make stock and “Low stock at” whole first/),
     ).toBeInTheDocument();
   });
 
@@ -434,7 +440,7 @@ describe('Product page', () => {
     const { user } = renderAt('/products/p1');
     // A quiet link at the bottom of the page (the owner's look, Dec 3).
     await user.click(screen.getByRole('button', { name: 'Deactivate this product' }));
-    expect(screen.getByText(/disappears from selling and searches/)).toBeInTheDocument();
+    expect(screen.getByText(/It leaves Sell/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!);
     expect(updateProduct).toHaveBeenCalledWith('p1', { active: false });
   });
@@ -449,7 +455,7 @@ describe('Product page', () => {
   test('Special Sales sees the price history and can request a change', async () => {
     signInAs('special_sales');
     const { user } = renderAt('/products/p1');
-    expect(screen.getByRole('button', { name: 'Request a change' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask to change' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit product' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /History/ }));
@@ -473,7 +479,7 @@ describe('Product page', () => {
       new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
     );
     expect(await screen.findByText('Photo added.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     expect(screen.queryByText('Photo added.')).toBeNull();
   });
 
@@ -511,7 +517,7 @@ describe('Product page', () => {
     signInAs('special_sales');
     const { router, user } = renderAt('/products/p1', { added: true, photoFailed: false });
     expect(screen.getByText('Product added.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     expect(screen.queryByText('Product added.')).toBeNull();
     expect(router.state.location.state).toBeNull();
     expect(router.state.location.pathname).toBe('/products/p1');
@@ -553,9 +559,9 @@ describe('Product page', () => {
     expect(screen.getByText('2 low or out of stock')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByText('Chips Classic')).toBeInTheDocument();
-    expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
-    expect(screen.queryByText('Water 500 ml')).toBeNull();
-    expect(screen.getByText('3 pack left · low')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Soda 1 L/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Water 500 ml/ })).toBeNull();
+    expect(screen.getByText('3 packs left · low')).toBeInTheDocument();
   });
 
   test('out of stock counts even with no reorder level (the owner, Dec 3)', async () => {
@@ -567,18 +573,16 @@ describe('Product page', () => {
     const { user } = renderAt('/products');
     expect(screen.getByText('2 low or out of stock')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show' }));
-    expect(screen.getByText('Soda 1 L')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Soda 1 L/ })).toBeInTheDocument();
     expect(screen.getByText('Out of stock')).toBeInTheDocument();
-    expect(screen.queryByText('Water 500 ml')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Water 500 ml/ })).toBeNull();
   });
 
   test('offline, the product page says it once at the top, not under each button', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     try {
       renderAt('/products/p1');
-      expect(
-        screen.getByText('Offline · editing, photos and stock requests need internet'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Offline · changes need internet')).toBeInTheDocument();
       expect(screen.queryByText('Needs internet')).toBeNull();
       expect(screen.getByRole('button', { name: 'Edit product' })).toBeDisabled();
     } finally {
@@ -594,7 +598,7 @@ describe('Product page', () => {
     expect(screen.queryByRole('button', { name: /History/ })).toBeNull();
     expect(screen.queryByText('Average cost')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit product' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Request a change' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask to change' })).toBeNull();
   });
 
   test('an unknown product says so', () => {
@@ -612,7 +616,7 @@ describe('messages and audit log', () => {
       describeCatalogError({ code: '23503', message: 'category_in_use', details: '1' }, 'category'),
     ).toBe('Move or deactivate its 1 product first.');
     expect(describeCatalogError({ message: 'category_inactive' }, 'product')).toBe(
-      'This category is inactive. Choose an active one.',
+      'Inactive category. Choose another.',
     );
   });
 

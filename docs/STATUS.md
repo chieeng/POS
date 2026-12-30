@@ -66,11 +66,17 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | ---- | ------------------------------------------------------ | ------------------------------------------------------- |
 | #205 | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                   |
 | #206 | A waiting cash return shows the cash really given back | On the owner's OK, before the release                   |
+| #256 | Utang wording: what the store owes                     | When green and tested                                   |
 | #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
 | #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
 | #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
 | #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                        |
 | #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it         |
+
+**Design polish round (Dec 19, 2026), look and wording only:** #211 drawer report, #212 Reports,
+#213 whole names, #215 stock-in pages and #216 small fixes go into `dev`. #217 (payroll) waits for
+#202, and #218 (held sales, physical count) for #214. None is merged before the restore rehearsal
+has passed and the owner has approved the pages that show money.
 
 The Dependabot ones change the same lock file: one at a time, green before the next; the
 others may need a rebase. #99 and #101 were closed by Dependabot (replaced by #119 and #120).
@@ -102,6 +108,14 @@ layout everywhere, centred on a laptop. The board's "No time out" row on the
 Owner home was left out (it needs new data): after the release
 ([PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md)).
 
+**Feature PRs brought up to today's `dev` (Dec 22-23, 2026), each switched OFF:** held sales
+(#210), physical count (#214), sale corrections (#219), utang (#220), payroll part 1 (#194) and
+utang money given back (#243, Ritchie's decisions of Dec 23, SRS CRED-03), payroll part 2, the
+pay run (#195), part 3, finalize and reopen (#197), and part 4, mark paid and payslips (#199), are
+merged, and so is payroll part 5, pay history and CSV, with the fixes from the payroll review of
+Dec 19 (#202, migration `20261219000900`). #256 fixes the utang wording from the #243 test: no "left
+of the limit" while the store owes, and voids and returns say when the store ends up owing.
+
 ## Step 11: the owner's answers of Nov 23, 2026 (built in #115)
 
 The owner accepted every recommendation. These are in SRS ATT-01, ATT-11, ATT-12 and ATT-14,
@@ -125,6 +139,13 @@ Days already recorded are not recalculated by these fixes. Production has no att
 yet.
 
 ## Next, in order
+
+**v1.4.0 is released (Dec 22, 2026)** and the production Owner exists. The owner's after-release
+queue, one small PR at a time, each tested by Hand-off before merging: (1) Settings > Features
+asks once more when the store's row comes back empty (this PR); (2) the password lock shows at
+once when the server can't be reached, and the sign-in renews in the background; (3) Adjust
+stock: direction first, only the reasons that fit, also refused by the server (requests already
+waiting stay approvable as asked); (4) Adjust stock opens as a bottom sheet.
 
 **Round 3 approved (the owner, Nov 27, 2026):** #127, #130 and #129 are merged and on staging.
 The design's Round 3 (a full UI update of every page) is built before the release, and the dates

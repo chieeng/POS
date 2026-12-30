@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Whole } from '@/components/ui/whole';
 import { refusalText } from '@/features/attendance/clock';
 import { formatPeso } from '@/lib/money';
 import { retryRefused, watchRefused, type OutboxItem } from '@/lib/outbox';
@@ -47,13 +48,10 @@ export function RefusedSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetTitle>Not saved</SheetTitle>
-        <SheetDescription>
-          The store refused these. Try again, or tell the Owner, who can mark them resolved in the
-          audit log.
-        </SheetDescription>
+        <SheetDescription>The store refused these. Try again, or tell the Owner.</SheetDescription>
         {items.length === 0 ? (
           <p role="status" className="text-[15px] text-neutral-700">
-            Nothing left here. What you tried again is sent, or waits for the connection.
+            Nothing left here.
           </p>
         ) : (
           <ul className="flex flex-col">
@@ -66,7 +64,9 @@ export function RefusedSheet({
                   <span className="text-[15px] font-bold">{title(item)}</span>
                   <span className="text-[12.5px] break-words text-neutral-700">
                     {when(new Date(item.madeAt))}
-                    {typeof item.payload.receipt_no === 'string' && ` · ${item.payload.receipt_no}`}
+                    {typeof item.payload.receipt_no === 'string' && (
+                      <Whole>{` · ${item.payload.receipt_no}`}</Whole>
+                    )}
                   </span>
                   <span className="text-[13.5px] text-danger-fg">
                     {refusalText(item.error ?? 'Refused.')}

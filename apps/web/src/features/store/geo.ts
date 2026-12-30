@@ -46,7 +46,7 @@ export const OFFLINE_READING: ReadingLimits = { timeoutMs: 30_000, maxAgeMs: 60_
 export function currentLocation(limits: ReadingLimits = ONLINE_READING): Promise<Fix> {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
-      reject(new LocationError('This browser cannot read the location. Type the coordinates.'));
+      reject(new LocationError('No location here. Type the coordinates.'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -58,21 +58,11 @@ export function currentLocation(limits: ReadingLimits = ONLINE_READING): Promise
         }),
       (error) => {
         if (error.code === error.PERMISSION_DENIED) {
-          reject(
-            new LocationError(
-              'Location permission is off for this site. Allow it in the browser’s site settings, or type the coordinates.',
-            ),
-          );
+          reject(new LocationError('Location is blocked. Allow it, or type it.'));
         } else if (error.code === error.TIMEOUT) {
-          reject(
-            new LocationError('The location took too long. Check that GPS is on and try again.'),
-          );
+          reject(new LocationError('Location took too long. Is GPS on?'));
         } else {
-          reject(
-            new LocationError(
-              'The location could not be read. Check that GPS is on and try again.',
-            ),
-          );
+          reject(new LocationError('Can’t read the location. Is GPS on?'));
         }
       },
       { enableHighAccuracy: true, timeout: limits.timeoutMs, maximumAge: limits.maxAgeMs },

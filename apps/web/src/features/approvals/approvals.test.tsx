@@ -20,6 +20,8 @@ import { MyRequestsPage } from './MyRequestsPage';
 import { RequestChangePanel } from './RequestChangePanel';
 
 const state = vi.hoisted(() => ({
+  loading: false,
+  online: true,
   requests: [] as ApprovalRequest[],
   products: [] as Product[],
   categories: [] as Category[],
@@ -28,9 +30,10 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
+vi.mock('@/hooks/useOnline', () => ({ useOnline: () => state.online }));
 vi.mock('./data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data')>()),
-  useApprovalRequests: () => ({ data: state.requests, loading: false, error: false }),
+  useApprovalRequests: () => ({ data: state.requests, loading: state.loading, error: false }),
   requestProductChange: vi.fn(),
   withdrawRequest: vi.fn(),
   decideApproval: vi.fn(),
@@ -139,15 +142,28 @@ describe('outdated (decision 3)', () => {
 
   test('errors read as sentences', () => {
     expect(describeApprovalError({ message: 'request_outdated' })).toBe(
-      'This changed since the request was made, so it can only be rejected.',
+      'It changed since. You can only reject it.',
     );
     expect(describeApprovalError({ message: 'request_pending' })).toMatch(
-      /already have a pending request/,
+      /Withdraw your waiting request/,
     );
   });
 });
 
 describe('Approvals (Owner)', () => {
+  test('offline with nothing loaded yet says it needs the internet, not "Loading…"', () => {
+    state.loading = true;
+    state.online = false;
+    try {
+      renderPage(<ApprovalsPage />);
+      expect(screen.getByText(/Approvals need the internet/)).toBeInTheDocument();
+      expect(screen.queryByText('Loading…')).toBeNull();
+    } finally {
+      state.loading = false;
+      state.online = true;
+    }
+  });
+
   test('shows a pending request: who, what changes, the reason', () => {
     renderPage(<ApprovalsPage />);
     expect(screen.getByText('Waiting for you · 1')).toBeInTheDocument();
@@ -162,7 +178,10 @@ describe('Approvals (Owner)', () => {
   test('approves with a note', async () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: /^Approve: / }));
-    await user.type(screen.getByLabelText('Note (optional)'), 'OK');
+    // The note is asked for only when it is wanted.
+    expect(screen.queryByLabelText(/^Note to/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add a note' }));
+    await user.type(screen.getByLabelText(/^Note to .* \(optional\)$/), 'OK');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(decideApproval).toHaveBeenCalledWith('r1', true, 'OK', null);
     expect(await screen.findByText('Approved: Chips Classic.')).toBeInTheDocument();
@@ -175,10 +194,18 @@ describe('Approvals (Owner)', () => {
     expect(decideApproval).toHaveBeenCalledWith('r1', false, '', null);
   });
 
+  test('a usual reason for a rejection is one tap', async () => {
+    const user = renderPage(<ApprovalsPage />);
+    await user.click(screen.getByRole('button', { name: /^Reject: / }));
+    await user.click(screen.getByRole('button', { name: 'See me first' }));
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(decideApproval).toHaveBeenCalledWith('r1', false, 'See me first', null);
+  });
+
   test('an outdated request shows now and then, and can only be rejected', () => {
     state.products = [{ ...CHIPS, sellPrice: 49 }];
     renderPage(<ApprovalsPage />);
-    expect(screen.getByText(/the product changed since this request/)).toBeInTheDocument();
+    expect(screen.getByText(/The product changed since\. Reject it/)).toBeInTheDocument();
     const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱49.00')).toBeInTheDocument();
@@ -187,7 +214,7 @@ describe('Approvals (Owner)', () => {
     expect(screen.getByRole('button', { name: /^Reject: / })).toBeEnabled();
   });
 
-  test('decided requests are listed with their status and note', () => {
+  test('decided requests are listed with their status and note', async () => {
     state.requests = [
       request({
         id: 'r2',
@@ -197,12 +224,15 @@ describe('Approvals (Owner)', () => {
         ownerNote: 'Still selling',
       }),
     ];
-    renderPage(<ApprovalsPage />);
+    const user = renderPage(<ApprovalsPage />);
     expect(screen.getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
-    expect(screen.getByText('Owner', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
-      'Still selling',
-    );
+    // The answer and the note show; the rest opens with one tap.
+    expect(screen.getByText('Owner: Still selling')).toBeInTheDocument();
+    expect(screen.queryByText('Reason', { selector: 'dt' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Details:/ }));
+    expect(screen.getByText('Reason', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText('Answered', { selector: 'dt' })).toBeInTheDocument();
   });
 });
 
@@ -215,7 +245,7 @@ describe('My requests (APPR-05)', () => {
     ];
     renderPage(<MyRequestsPage />);
     expect(screen.getByText('Approved')).toBeInTheDocument();
-    expect(screen.getByText('OK')).toBeInTheDocument();
+    expect(screen.getByText('Owner: OK')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   });
 
@@ -231,7 +261,7 @@ describe('My requests (APPR-05)', () => {
     state.products = [{ ...CHIPS, sellPrice: 49 }];
     renderPage(<MyRequestsPage />);
     expect(screen.getByText('Outdated')).toBeInTheDocument();
-    expect(screen.getByText(/make a new one if the change is still needed/)).toBeInTheDocument();
+    expect(screen.getByText(/changed since\. Withdraw it/)).toBeInTheDocument();
   });
 });
 
@@ -246,8 +276,8 @@ describe('Request a change (PROD-04)', () => {
 
   test('sends only what changed, with the reason', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
-    const price = screen.getByLabelText('Selling price (₱)');
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
+    const price = screen.getByLabelText('Price (₱)');
     await user.clear(price);
     await user.type(price, '48.50');
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Supplier raised the price');
@@ -268,7 +298,7 @@ describe('Request a change (PROD-04)', () => {
         <RequestChangePanel product={CHIPS} categories={state.categories} />
       </MemoryRouter>,
     );
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -283,12 +313,12 @@ describe('Request a change (PROD-04)', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText(/Request sent/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Request a change' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask to change' })).toBeInTheDocument();
   });
 
   test('asks to deactivate', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -297,12 +327,10 @@ describe('Request a change (PROD-04)', () => {
 
   test('needs a change and a reason', async () => {
     const user = panel();
-    await user.click(screen.getByRole('button', { name: 'Request a change' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.type(screen.getByLabelText('Reason for the Owner'), 'x');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(
-      await screen.findByText('Change at least one thing, or close the form.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Change at least one thing first.')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Reason for the Owner'));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.click(screen.getByRole('button', { name: 'Send request' }));
@@ -314,7 +342,7 @@ describe('Request a change (PROD-04)', () => {
     state.requests = [request()];
     const user = panel();
     expect(screen.getByText('Your request is waiting for the Owner.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Request a change' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask to change' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(withdrawRequest).toHaveBeenCalledWith('r1');
   });
@@ -605,19 +633,21 @@ describe('attendance fix requests (ATT-11)', () => {
         targetId: 'k1',
         productId: '',
         before: { day: { kind: 'worked', in: '2026-11-21T07:50:00+08:00', out: null } },
-        after: { workDate: '2026-11-21', in: null, out: '18:05', label: 'Test Two, Nov 21' },
+        after: { workDate: '2026-11-21', in: null, out: '18:05', label: 'Maria Cruz, Nov 21' },
         reason: 'Forgot to clock out',
         requestedBy: 's1',
       }),
     ];
     renderPage(<ApprovalsPage />);
-    expect(screen.getByRole('link', { name: 'Attendance fix · Test Two, Nov 21' })).toHaveAttribute(
-      'href',
-      '/attendance',
-    );
+    expect(
+      screen.getByRole('link', { name: 'Attendance fix · Maria Cruz, Nov 21' }),
+    ).toHaveAttribute('href', '/attendance');
     expect(screen.getByText('none', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('6:05 PM')).toBeInTheDocument();
     expect(screen.queryByText(/Time in:/)).toBeNull();
+    // The asker is said once, on the line under the title, with the day.
+    expect(screen.getByText(/^By Maria Cruz/)).toHaveTextContent('Nov 21');
+    expect(screen.queryByText('Maria Cruz, Nov 21')).toBeNull();
   });
 
   test('the approve dialog names the day, not a product (POLISH, Nov 23)', async () => {
@@ -637,7 +667,7 @@ describe('attendance fix requests (ATT-11)', () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: /^Approve: / }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/The day’s times change exactly as requested/)).toBeVisible();
+    expect(within(dialog).getByText(/The day’s times change/)).toBeVisible();
     expect(within(dialog).queryByText(/product/i)).toBeNull();
   });
 });

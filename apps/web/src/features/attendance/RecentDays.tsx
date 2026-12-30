@@ -1,11 +1,28 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { LoadMore } from '@/components/ui/load-more';
+import { LinkArrow } from '@/components/ui/row-arrow';
 import { manilaDay, type ClockState } from './clock';
 import { DayLine, FIX_LINK } from './DayLine';
-import { addDays, dayName, daysBetween, stateOf, useDays } from './report';
+import { addDays, dayName, daysBetween, lateCost, stateOf, useDays, type DayRow } from './report';
 
 const WEEK = 7;
 const MONTH = 30;
+
+/**
+ * Whether today's line says something the card above it doesn't: a late deduction in pesos, or
+ * the Owner's mark, change or reason. Otherwise today shows once, on the card (Dec 24, 2026),
+ * unless a fix was asked for today: then its line says "Fix asked".
+ */
+function addsToCard(row: DayRow | null): boolean {
+  if (!row) return false;
+  const cost = lateCost(row, { open: true });
+  return (
+    row.kind !== 'worked' ||
+    (cost.kind === 'flat' && cost.amount > 0) ||
+    row.note !== null ||
+    row.flags.includes('edited')
+  );
+}
 
 /**
  * ATT-15: a staff member's own days, the last 7 first and up to 30, so they see a fix the
@@ -20,6 +37,7 @@ export function RecentDays({
   person,
   onAskFix,
   asking = null,
+  asked = [],
   fixForm = null,
 }: {
   uid: string;
@@ -27,9 +45,11 @@ export function RecentDays({
   /** From the clock's answer; null until the server answered once (then no day is absent). */
   person: ClockState['person'];
   /** Opens the fix request for a day (a day with no time in or no time out, or any day). */
-  onAskFix?: (day: string, anyDay?: boolean) => void;
+  onAskFix?: (day: string, anyDay?: boolean, missing?: 'in' | 'out') => void;
   /** The day whose fix form is open: under that row, or under the list for "another day". */
   asking?: { day: string; anyDay: boolean } | null;
+  /** Days ("YYYY-MM-DD") with a fix request still waiting for the Owner. */
+  asked?: readonly string[];
   fixForm?: ReactNode;
 }) {
   const today = manilaDay(new Date());
@@ -71,6 +91,14 @@ export function RecentDays({
             today,
             person ? person.firstIn : today,
           );
+          if (
+            day === today &&
+            state !== 'rest' &&
+            !addsToCard(row) &&
+            asking?.day !== today &&
+            !asked.includes(day)
+          )
+            return null;
           return (
             <Fragment key={day}>
               <DayLine
@@ -78,14 +106,19 @@ export function RecentDays({
                 state={state}
                 row={row}
                 fix={
-                  onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
+                  asked.includes(day) ? (
+                    <span className="text-right text-[12.5px] leading-[1.2] text-neutral-700">
+                      Fix asked
+                    </span>
+                  ) : onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
                     <button
                       type="button"
-                      onClick={() => onAskFix(day)}
+                      onClick={() => onAskFix(day, false, state === 'no_out' ? 'out' : 'in')}
                       aria-label={`Ask to fix ${dayName(day)}`}
                       className={FIX_LINK}
                     >
-                      Fix ›
+                      Fix
+                      <LinkArrow />
                     </button>
                   ) : undefined
                 }
@@ -106,7 +139,8 @@ export function RecentDays({
           onClick={() => onAskFix(today, true)}
           className={`${FIX_LINK} self-start`}
         >
-          Fix another day ›
+          Fix another day
+          <LinkArrow />
         </button>
       )}
       <LoadMore shown={shown} total={days.length} onLoadMore={() => setShown(MONTH)} />

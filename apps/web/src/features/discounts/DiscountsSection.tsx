@@ -1,11 +1,14 @@
+import { SheetActions } from '@/components/ui/sheet';
 import { Plus } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Tag } from '@/components/ui/tag';
 import { useCategories, useProducts, type Product } from '@/features/catalog/data';
 import { matchesSearch } from '@/features/catalog/helpers';
@@ -25,12 +28,12 @@ import {
   type DiscountRule,
   type DiscountTarget,
 } from './rules';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
-  'flex flex-col gap-[14px] rounded-[30px] bg-surface px-[18px] py-[18px] md:px-[22px]';
-const headingClass = 'font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase';
-const inputClass = 'min-h-[48px] bg-bg text-[15px]';
+  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
+const headingClass = 'font-body text-[15px] font-bold';
+const inputClass = 'min-h-[48px] text-[15px]';
 
 const KINDS = [
   { value: 'percent', label: 'Percent' },
@@ -55,9 +58,15 @@ export function DiscountsSection() {
   const discounts = useDiscounts();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const closeForm = () => {
+    setAdding(false);
+    setEditingId(null);
+  };
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const list = sortRules(discounts.data);
+  const editing = editingId ? list.find((rule) => rule.id === editingId) : undefined;
 
   const setActive = async (rule: DiscountRule, active: boolean) => {
     setError(null);
@@ -74,83 +83,102 @@ export function DiscountsSection() {
   return (
     <section className={sectionClass} aria-labelledby="discounts-heading">
       <h2 id="discounts-heading" className={headingClass}>
-        Preset discounts
+        Preset discounts{' '}
+        <InfoTip label="About preset discounts">
+          Staff never type a discount. They pick one of these on a cart line, one per line. A
+          percent comes off the line total to the centavo; a peso amount comes off each unit (each
+          kg or L) and is not offered on products priced at or below it.
+        </InfoTip>
       </h2>
-      <p className="text-[13.5px] text-neutral-700">
-        Staff never type a discount. They pick one of these on a cart line, one per line. A percent
-        comes off the line total to the centavo; a peso amount comes off each unit (each kg or L)
-        and is not offered on products priced at or below it.
-      </p>
       {error && <Alert variant="danger">{error}</Alert>}
 
       {discounts.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the discounts.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the discounts</ReloadNotice>
       ) : discounts.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : list.length === 0 ? (
-        !adding && <p className="text-[14px] text-neutral-700">No discounts yet.</p>
+        <p className="text-[14px] text-neutral-700">No discounts yet.</p>
       ) : (
         <ul aria-label="Preset discounts" className="flex flex-col">
           {list.map((rule) => (
             <li
               key={rule.id}
               aria-label={rule.name}
-              className="flex flex-col gap-[10px] border-b border-text/8 py-[10px] last:border-b-0"
+              className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
             >
-              {editingId === rule.id ? (
-                <DiscountForm
-                  rule={rule}
-                  onDone={() => setEditingId(null)}
-                  onCancel={() => setEditingId(null)}
-                />
-              ) : (
+              {
                 <div className="flex flex-wrap items-center gap-[10px]">
                   <span
-                    className={rule.active ? 'min-w-0 flex-1' : 'min-w-0 flex-1 text-neutral-700'}
+                    className={
+                      rule.active
+                        ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
+                        : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
+                    }
                   >
                     <b className="block text-[15px]">{rule.name}</b>
                     <span className="block text-[13.5px]">
                       {ruleAmount(rule)} · {targetText(rule)}
                     </span>
                   </span>
-                  {!rule.active && <Tag variant="muted">Off</Tag>}
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`Edit ${rule.name}`}
-                    onClick={() => {
-                      setError(null);
-                      setAdding(false);
-                      setEditingId(rule.id);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    needsInternet
-                    variant="secondary"
-                    className="min-h-[44px] px-[14px]"
-                    aria-label={`${rule.active ? 'Switch off' : 'Switch on'} ${rule.name}`}
-                    disabled={busyId === rule.id}
-                    onClick={() => void setActive(rule, !rule.active)}
-                  >
-                    {rule.active ? 'Switch off' : 'Switch on'}
-                  </Button>
+                  {/* Off, Edit and Switch off stay together on one line (QA, Dec 21). */}
+                  <span className="ml-auto flex shrink-0 items-center gap-[8px]">
+                    {!rule.active && <Tag variant="muted">Off</Tag>}
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`Edit ${rule.name}`}
+                      onClick={() => {
+                        setError(null);
+                        setAdding(false);
+                        setEditingId(rule.id);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      needsInternet
+                      variant="secondary"
+                      className="min-h-[44px] px-[14px]"
+                      aria-label={`${rule.active ? 'Switch off' : 'Switch on'} ${rule.name}`}
+                      disabled={busyId === rule.id}
+                      onClick={() => void setActive(rule, !rule.active)}
+                    >
+                      {rule.active ? 'Switch off' : 'Switch on'}
+                    </Button>
+                  </span>
                 </div>
-              )}
+              }
             </li>
           ))}
         </ul>
       )}
 
-      {adding ? (
-        <DiscountForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
-      ) : (
+      {/* Add and Edit open as a sheet over the page (QA row 13, Dec 21): the page doesn't move. */}
+      <Sheet
+        open={adding || editing !== undefined}
+        onOpenChange={(open) => {
+          if (!open) closeForm();
+        }}
+      >
+        <SheetContent aria-describedby={undefined}>
+          {(adding || editing) && (
+            <DiscountForm
+              key={editing?.id ?? 'new'}
+              rule={editing}
+              onDone={(message) => {
+                closeForm();
+                setNotice(message);
+              }}
+              onCancel={closeForm}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+      {
         <Button
           needsInternet
           variant="secondary"
@@ -164,10 +192,9 @@ export function DiscountsSection() {
           <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
           Add discount
         </Button>
-      )}
+      }
       <p className="text-[12.5px] text-neutral-700">
-        Senior citizen and PWD discounts are not presets: they also change the VAT and need the
-        customer&apos;s ID, which comes later.
+        Not for Senior citizen or PWD discounts: those also change the VAT.
       </p>
     </section>
   );
@@ -188,7 +215,7 @@ function DiscountForm({
   onCancel,
 }: {
   rule?: DiscountRule;
-  onDone: () => void;
+  onDone: (message: string) => void;
   onCancel: () => void;
 }) {
   const prefix = rule ? `discount-${rule.id}` : 'discount-new';
@@ -233,7 +260,7 @@ function DiscountForm({
     try {
       if (rule) await updateDiscount(rule.id, fields);
       else await createDiscount(fields);
-      onDone();
+      onDone(rule ? `Saved “${fields.name}”.` : `Added “${fields.name}”.`);
     } catch (caught) {
       setError(describeDiscountError(caught));
     } finally {
@@ -246,9 +273,9 @@ function DiscountForm({
       onSubmit={(event) => void onSubmit(event)}
       noValidate
       aria-label={rule ? `Edit ${rule.name}` : 'Add a discount'}
-      className="flex flex-col gap-[12px] rounded-[22px] bg-bg px-[14px] py-[14px]"
+      className="flex flex-col gap-[12px]"
     >
-      {error && <Alert variant="danger">{error}</Alert>}
+      <SheetTitle>{rule ? `Edit ${rule.name}` : 'Add a discount'}</SheetTitle>
       <div>
         <Label htmlFor={`${prefix}-name`} className="text-[13px]">
           Name
@@ -299,6 +326,7 @@ function DiscountForm({
       </div>
       <Segmented
         label="Applies to"
+        fit
         options={TARGETS}
         value={target}
         onChange={(next) => setTarget(next as DiscountTarget)}
@@ -306,20 +334,15 @@ function DiscountForm({
       {target === 'categories' && <CategoryChoice chosen={categoryIds} onChange={setCategoryIds} />}
       {target === 'products' && <ProductChoice chosen={productIds} onChange={setProductIds} />}
       {errors.targets && <p className="text-[13px] text-danger-fg">{errors.targets}</p>}
-      <div className="flex flex-wrap gap-[10px]">
-        <Button needsInternet type="submit" className="min-h-[46px] px-[20px]" disabled={saving}>
-          {saving ? 'Saving…' : rule ? 'Save discount' : 'Add discount'}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-[46px] px-[18px]"
-          disabled={saving}
-          onClick={onCancel}
-        >
+      {error && <Alert variant="danger">{error}</Alert>}
+      <SheetActions className="sticky bottom-[-22px] z-10 -mx-[16px] -mb-[22px] px-[16px] bg-bg pt-[10px] pb-[22px]">
+        <Button type="button" variant="secondary" size="lg" disabled={saving} onClick={onCancel}>
           Cancel
         </Button>
-      </div>
+        <Button needsInternet type="submit" size="lg" disabled={saving}>
+          {saving ? 'Saving…' : rule ? 'Save discount' : 'Add discount'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

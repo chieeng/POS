@@ -4,6 +4,45 @@ What each production release changes for the store, in plain words. The release 
 (`dev` to `main`) copies its section. How to release is in [GO-LIVE.md](GO-LIVE.md),
 "Release".
 
+## v1.5.0: easier screens, and new parts to switch on (date set by the owner)
+
+The new parts are built in and **switched OFF**; the Owner turns each one on in Settings > Features.
+
+- **Held sales:** put a sale aside on the phone and take it up again later.
+- **Physical count:** a blind count by the Owner or Special Sales; stock changes only when the
+  Owner approves it.
+- **Sale corrections:** staff ask the Owner to correct a sale entered wrong.
+- **Utang:** customers with a limit, selling on utang, payments, each customer's ledger, and how
+  old the balances are.
+- **Payroll:** daily rates, vale, pay runs worked out from attendance, finalizing, marking as paid
+  (a record only) and payslips. Staff see only their own finished payslips.
+
+**A clearer look, not behind a switch:** a new, easier text style (Figtree), and 62 screens made shorter:
+fewer words, one row of tabs for products and stock, and pop-ups with their buttons always in view.
+The Owner's 6-digit code is checked by itself after the last digit.
+
+**Faster every day, not behind a switch:**
+
+- **Pay** is on Sell's bar, so a sale can be paid without opening the cart. A sale with no change
+  goes straight back to Sell. A deal that fits waits in the cart.
+- **Often sold** shows the products that phone sells most, once the store has 20 products.
+- **Reasons are one tap** for a void, a return, a day to fix, taking out stock and more; or type
+  your own. A return for "Defective" or "Expired" is stopped if everything would go back to stock.
+- **Counting:** Next on the keyboard goes to the next box.
+- **Stock-in** opens from a low product with that product on it, and offers its last cost.
+- The Owner marks someone absent in fewer taps, and Sales history keeps the day after a look at a sale.
+
+**Safer, not behind a switch:**
+
+- **Prices:** with internet, a sale at an old price or discount is stopped and the new total shows.
+  Sales made offline are kept, and the Owner sees them on the Dashboard.
+- **Phones not used for 7 days** are signed out. Sales waiting on them are sent after signing in.
+- **A daily limit per person** on new records, far above normal work.
+
+Small fixes, not behind a switch: offline, the menu keeps the store's name; Approvals says when it
+needs the internet; a day with a fix request waiting says "Fix asked"; and the audit log says a
+drawer "was closed without a count".
+
 ## v1.4.0: selling, cash drawer, returns and attendance (Tue Dec 15, 2026)
 
 Production is on v1.3.0 (build steps 0 to 5: sign-in, users, settings, products, approvals,

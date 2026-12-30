@@ -8,12 +8,20 @@ import {
   Tags,
   Trash2,
   TriangleAlert,
+  X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertAction } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogActions,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
@@ -29,6 +37,7 @@ import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
 import { takeCutOffSale } from '@/lib/outbox';
 import { formatQty, isSoldByMeasure, MAX_QTY, minQty, parseQty, qtyWithUnit } from '@/lib/quantity';
+import { Whole } from '@/components/ui/whole';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { dealSummary, inDeal, type DealRule } from '@/features/deals/rules';
@@ -39,9 +48,13 @@ import {
   rulesFor,
   type DiscountRule,
 } from '@/features/discounts/rules';
+import { useFeature } from '@/features/switches/data';
 import { cartLinesFor, useCart, type CartLine } from './cart';
 import type { Slip, SoldLine } from './checkout';
 import { useCheckoutSettings } from './useCheckoutSettings';
+import { heldFor, MAX_HELD, resumeLines, useHeldSales, type HeldSale } from './held';
+import { HeldSales, HoldButton } from './HeldSales';
+import { oftenSold, rememberSold } from './often';
 import { PaymentSheet } from './PaymentSheet';
 import { cartSummary, priceCart, type Pricing } from './pricing';
 import { SaleSlip } from './SaleSlip';
@@ -50,16 +63,19 @@ import { lineTotalCents } from './totals';
 import { ClockPanel } from '@/features/attendance/AttendancePage';
 import { timeText, useClockState } from '@/features/attendance/clock';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 // Products drawn at a time; the rest come with "Load more" (SRS 7.2).
 const PAGE = 60;
 
+/** The "Often sold" chip, beside the categories. */
+const OFTEN = 'often';
+
 /**
  * Sell (POS-01, POS-02): find products by name, SKU or category and build the cart. Works
  * offline from the product list saved on this device (NFR-01, NFR-02); payment and the slip
- * too (POS-04, POS-07). No Hold yet (step 15), and no typed discounts: staff never type one
- * (POS-03); preset deals arrive later in step 9.
+ * too (POS-04, POS-07). Staff never type a discount (POS-03). Hold and Held sales show only
+ * with the Owner's Held sales switch on (POS-05).
  */
 /**
  * ATT-16: staff clock in before the first sale of the day. Until they do, Sell shows the clock
@@ -71,14 +87,14 @@ export function SellPage() {
   // Only the first time on this phone: after that the day's state is kept on the phone.
   if (clockState.loading) {
     return (
-      <p role="status" className="px-[16px] pt-[14px] text-neutral-700 md:px-[26px]">
+      <p role="status" className="px-[16px] pt-[4px] text-neutral-700 md:px-[26px]">
         Loading…
       </p>
     );
   }
   if (clockState.canClock && !clockState.clockedIn) {
     return (
-      <div className="flex w-full max-w-[492px] flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]">
+      <div className="flex w-full max-w-[492px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
         {/* Round 3, pop-up set 4: one raised card, the time now big, Clock in inside. */}
         <PageTitle>Sell</PageTitle>
         <ClockPanel state={clockState} compact />
@@ -118,6 +134,9 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
   }, [uid]);
   const [paying, setPaying] = useState(false);
   const [slip, setSlip] = useState<Slip | null>(null);
+  // A sale with no change to give comes straight back here, with one line that says it is saved.
+  const [saved, setSaved] = useState<Slip | null>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   // A new search or category starts again from the top.
   const changeSearch = (value: string) => {
     setSearch(value);
@@ -132,9 +151,17 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     () => new Map(products.data.map((product) => [product.id, product])),
     [products.data],
   );
+  // Read again after each sale (`saved`, `slip`), so the list follows what is sold.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const often = useMemo(() => oftenSold(products.data), [products.data, saved, slip]);
+  const showOften = categoryId === OFTEN && often.length > 0;
   const results = useMemo(
-    () => sellResults(products.data, search, categoryId),
-    [products.data, search, categoryId],
+    // A search looks through everything, whichever chip is on.
+    () =>
+      showOften && !search.trim()
+        ? often
+        : sellResults(products.data, search, categoryId === OFTEN ? null : categoryId),
+    [products.data, search, categoryId, often, showOften],
   );
   // Only categories that have something to sell.
   const chips = useMemo(() => {
@@ -170,6 +197,47 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     return [{ product, qty: line.qty, ...(discount ? { discount } : {}) }];
   });
   const totalCents = pricing.subtotalCents - pricing.discountCents;
+
+  // POS-05: held sales, on this phone only.
+  const holding = useFeature('heldSales');
+  const heldSales = useHeldSales();
+  const held = holding ? heldFor(heldSales, user?.uid) : [];
+  const [resumeNotes, setResumeNotes] = useState<string[]>([]);
+  const [heldNotice, setHeldNotice] = useState<string | null>(null);
+  const holdCart = (replacing?: string) =>
+    !!user &&
+    heldSales.hold(
+      user.uid,
+      lines.flatMap((line) => {
+        const product = byId.get(line.productId);
+        return product ? [{ ...line, name: product.name, price: product.sellPrice }] : [];
+      }),
+      totalCents / 100,
+      replacing,
+    );
+  const productsReady = products.data.length > 0;
+  const resume = (sale: HeldSale) => {
+    if (!user || !productsReady) return;
+    const back = resumeLines(sale, byId);
+    const notes: string[] = [];
+    // The sale already in the cart takes the resumed one's place, so nothing is lost.
+    if (lines.length > 0 && holdCart(sale.id)) notes.push('The sale in the cart was held.');
+    else heldSales.remove(sale.id);
+    const now = priceCart(back.lines, byId, settings.discounts, settings.deals);
+    if (
+      back.lines.some(
+        (line) => (line.dealId ?? line.discountId) && !now.perLine.has(line.productId),
+      )
+    ) {
+      notes.push('A deal or discount has ended.');
+    }
+    if (back.leftOut.length > 0) {
+      notes.push(`No longer sold: ${back.leftOut.join(', ')}`);
+    }
+    cart.resume(user.uid, back.lines);
+    setResumeNotes(notes);
+    setCartOpen(true);
+  };
   const cartProps = {
     lines,
     byId,
@@ -177,8 +245,30 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     pricing,
     roundCash: settings.roundCash,
     onPay: () => startPayment(),
+    notes: resumeNotes,
+    hold: holding
+      ? {
+          full: held.length >= MAX_HELD,
+          onHold: () => {
+            if (!holdCart()) return;
+            cart.clear();
+            setResumeNotes([]);
+            setCartOpen(false);
+            setHeldNotice('Sale held. Find it under Held sales.');
+          },
+        }
+      : null,
   };
+  // No photo in the whole list: no column of empty boxes, the names start at the edge.
+  const anyPhoto = results.some((product) => product.photoKey);
+  // The bar pays at once, unless a line is more than the stock on record: staff see that in the
+  // cart first. A deal waits in the cart and is not pushed here (the owner, Dec 26, 2026).
+  const lookFirst = lines.some((line) => {
+    const product = byId.get(line.productId);
+    return product && lineWarning(product, line.qty)?.kind === 'neg';
+  });
   const startPayment = () => {
+    setSaved(null);
     setCartOpen(false);
     setPaying(true);
   };
@@ -198,26 +288,53 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col gap-[10px] px-[16px] pt-[2px] pb-[160px] md:px-[20px] md:pt-[16px] md:pb-[20px] xl:px-[24px] xl:pt-[22px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-[10px] px-[16px] pt-[4px] pb-[160px] md:px-[20px] md:pt-[16px] md:pb-[20px] xl:px-[24px] xl:pt-[22px]">
         {/* Round 3: the title, then search (beside it on a laptop); the product list is the
             working area, flat on the ground. */}
         <div className="flex flex-col gap-[10px] xl:flex-row xl:items-center xl:gap-[20px]">
           <PageTitle>Sell</PageTitle>
-          <div className="relative xl:w-[min(520px,50%)]">
-            <Search
-              size={19}
-              strokeWidth={ICON_STROKE}
-              className="pointer-events-none absolute top-1/2 left-[16px] -translate-y-1/2 text-neutral-700"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              aria-label="Search name or SKU"
-              placeholder="Search name or SKU"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => changeSearch(event.target.value)}
-              className="min-h-[48px] rounded-[12px] bg-surface pl-[44px] text-[15px]"
+          <div className="flex items-center gap-[8px] xl:w-[min(520px,50%)]">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={19}
+                strokeWidth={ICON_STROKE}
+                className="pointer-events-none absolute top-1/2 left-[16px] -translate-y-1/2 text-neutral-700"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                aria-label="Search name or SKU"
+                placeholder="Search name or SKU"
+                autoComplete="off"
+                ref={searchBox}
+                value={search}
+                onChange={(event) => changeSearch(event.target.value)}
+                // Coming back to the box: typing replaces the last search.
+                onFocus={(event) => event.target.select()}
+                className="min-h-[48px] rounded-[12px] bg-surface pr-[48px] pl-[44px] text-[15px] [&::-webkit-search-cancel-button]:hidden"
+              />
+              {search !== '' && (
+                <button
+                  type="button"
+                  aria-label="Clear the search"
+                  onClick={() => {
+                    changeSearch('');
+                    searchBox.current?.focus();
+                  }}
+                  className="absolute top-1/2 right-[2px] grid size-[44px] -translate-y-1/2 place-items-center rounded-[10px] text-neutral-700"
+                >
+                  <X size={18} strokeWidth={ICON_STROKE} aria-hidden />
+                </button>
+              )}
+            </div>
+            <HeldSales
+              held={held}
+              byId={byId}
+              ready={productsReady}
+              discounts={settings.discounts}
+              deals={settings.deals}
+              onResume={resume}
+              onDelete={heldSales.remove}
             />
           </div>
         </div>
@@ -227,16 +344,45 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             variant="info"
             action={<AlertAction onClick={() => setCutOff(false)}>OK</AlertAction>}
           >
-            The app closed during your last sale. It is saved; check it in My sales before you ring
-            it up again.
+            Last sale is saved. Don’t repeat it.
           </PageNotice>
         )}
         <DrawerBanner />
+        {saved && (
+          <DoneNotice
+            key={saved.id}
+            onGone={() => setSaved(null)}
+            action={
+              <AlertAction
+                onClick={() => {
+                  setSlip(saved);
+                  setSaved(null);
+                }}
+              >
+                Slip
+              </AlertAction>
+            }
+          >
+            {/* Exact cash still says "No change", where staff look for it (the Tester, Nov 29). */}
+            {saved.tendered !== null
+              ? `No change · ${formatPeso(saved.total)} saved`
+              : `Sale saved · ${formatPeso(saved.total)}`}
+          </DoneNotice>
+        )}
+        {heldNotice && <DoneNotice onGone={() => setHeldNotice(null)}>{heldNotice}</DoneNotice>}
         {chips.length > 0 && (
           <FilterChips label="Categories">
-            <FilterChip selected={categoryId === null} onClick={() => changeCategory(null)}>
+            <FilterChip
+              selected={categoryId === null || (categoryId === OFTEN && often.length === 0)}
+              onClick={() => changeCategory(null)}
+            >
               All
             </FilterChip>
+            {often.length > 0 && (
+              <FilterChip selected={categoryId === OFTEN} onClick={() => changeCategory(OFTEN)}>
+                Often sold
+              </FilterChip>
+            )}
             {chips.map((category) => (
               <FilterChip
                 key={category.id}
@@ -254,9 +400,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             Loading products…
           </p>
         ) : products.error && products.data.length === 0 ? (
-          <PageNotice variant="danger">
-            <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-          </PageNotice>
+          <ReloadNotice>Couldn&apos;t load the products</ReloadNotice>
         ) : results.length === 0 ? (
           <p role="status" className="py-[20px] text-neutral-700">
             {search.trim() ? `No product matches “${search.trim()}”.` : 'No products to sell yet.'}
@@ -270,6 +414,8 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
               {results.slice(0, shown).map((product) => (
                 <ProductItem
                   key={product.id}
+                  photos={anyPhoto}
+                  onLess={() => cart.setQty(product.id, qtyInCart(product.id) - 1)}
                   product={product}
                   inCart={qtyInCart(product.id)}
                   onTap={() => tap(product)}
@@ -306,19 +452,41 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
 
       {/* Phone: a bar above the tabs that opens the cart as a sheet. */}
       {count > 0 && (
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          aria-label={`View cart · ${count} ${count === 1 ? 'item' : 'items'} · ${formatPeso(totalCents / 100)}`}
-          className="fixed right-[12px] bottom-[88px] left-[12px] z-30 mx-auto flex max-w-[456px] h-[60px] items-center gap-[10px] rounded-[14px] bg-text px-[18px] text-bg shadow-[var(--shadow-lg)] md:hidden"
-        >
-          <span className="text-[15px] font-semibold">
-            {count} {count === 1 ? 'item' : 'items'}
-          </span>
-          <span className="flex-1" />
-          <span className="font-heading text-[20px]">{formatPeso(totalCents / 100)}</span>
-          <ChevronUp size={20} strokeWidth={ICON_STROKE} aria-hidden />
-        </button>
+        <div className="fixed right-[16px] bottom-[88px] left-[16px] z-30 mx-auto flex h-[60px] max-w-[456px] items-center gap-[8px] rounded-[14px] bg-text pr-[8px] text-bg shadow-[var(--shadow-lg)] md:hidden">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            aria-label={`View cart · ${count} ${count === 1 ? 'item' : 'items'} · ${formatPeso(totalCents / 100)}`}
+            className="flex h-full min-w-0 flex-1 items-center gap-[8px] rounded-l-[14px] pl-[16px] text-left"
+          >
+            <span className="text-[15px] font-semibold whitespace-nowrap">
+              {count} {count === 1 ? 'item' : 'items'}
+            </span>
+            <ChevronUp size={20} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
+            {lookFirst && (
+              <span className="flex-1 pr-[8px] text-right font-heading text-[20px] whitespace-nowrap">
+                {formatPeso(totalCents / 100)}
+              </span>
+            )}
+          </button>
+          {lookFirst ? (
+            <Button
+              variant="secondary"
+              className="min-h-[44px] flex-none border-transparent bg-bg px-[14px] text-[15px] text-text hover:bg-neutral-200"
+              onClick={() => setCartOpen(true)}
+            >
+              Check stock
+            </Button>
+          ) : (
+            <Button
+              variant="money"
+              className="min-h-[44px] flex-none px-[18px] text-[17px] whitespace-nowrap"
+              onClick={startPayment}
+            >
+              Pay {formatPeso(totalCents / 100)}
+            </Button>
+          )}
+        </div>
       )}
       {!wide && (
         <Sheet open={cartOpen && count > 0} onOpenChange={setCartOpen}>
@@ -360,9 +528,20 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           lines={sold}
           settings={settings}
           onDone={(done) => {
+            rememberSold(sold.map((line) => line.product.id));
             cart.clear();
+            setResumeNotes([]);
             setPaying(false);
-            setSlip(done);
+            // Change to give, a sale still on this phone, or one saved by the first try: the
+            // whole page says so. Otherwise there is nothing to read, so selling goes on.
+            if (done.change > 0 || done.status === 'waiting' || done.firstTry) {
+              setSaved(null);
+              setSlip(done);
+            } else {
+              setHeldNotice(null);
+              setSaved(done);
+              changeSearch('');
+            }
           }}
         />
       )}
@@ -373,71 +552,109 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
 function ProductItem({
   product,
   inCart,
+  photos,
   onTap,
+  onLess,
 }: {
   product: Product;
   inCart: number;
+  photos: boolean;
   onTap: () => void;
+  onLess: () => void;
 }) {
   const state = stockState(product.stockQty, product.reorderLevel);
   const weighed = isSoldByMeasure(product.unit);
   return (
-    <li className="border-b border-text/8 md:border-b-0">
+    <li className="flex items-center gap-[10px] border-b border-text/8">
       <button
         type="button"
         onClick={onTap}
         aria-label={`${product.name}, ${formatPeso(product.sellPrice)}${weighed ? ` per ${product.unit}` : ''}`}
-        className="relative flex min-h-[64px] w-full items-center gap-[12px] py-[8px] text-left hover:bg-text/5 md:min-h-[120px] md:flex-col md:items-stretch md:gap-[6px] md:rounded-[12px] md:bg-surface md:p-[12px] md:hover:bg-surface/70"
+        className="flex min-h-[64px] min-w-0 flex-1 items-center gap-[12px] py-[8px] text-left"
       >
-        <ProductPhoto
-          productId={product.id}
-          photoKey={product.photoKey}
-          size={200}
-          className="size-[40px] rounded-full md:size-[36px]"
-        />
-        <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-          <span className="truncate text-[15px] font-semibold md:whitespace-normal md:text-[14px] md:leading-[1.25]">
-            {product.name}
+        {photos && (
+          <ProductPhoto
+            productId={product.id}
+            photoKey={product.photoKey}
+            size={200}
+            className="size-[40px] flex-none rounded-[10px]"
+          />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+          <span className="text-[15px] leading-[1.3] font-semibold break-words">
+            <Whole>{product.name}</Whole>
           </span>
-          <span className="flex items-center gap-[6px] text-[12.5px] text-neutral-700">
-            <span className="md:hidden">{product.sku} ·</span>
-            <StockNote product={product} state={state} />
+          <span className="flex flex-wrap items-baseline gap-x-[10px]">
+            <span className="font-heading text-[16px] whitespace-nowrap">
+              {formatPeso(product.sellPrice)}
+              {weighed && (
+                <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>
+              )}
+            </span>
+            <span className="text-[13px] text-neutral-700">
+              <StockNote product={product} state={state} />
+            </span>
           </span>
         </span>
-        <span className="font-heading text-[16px] whitespace-nowrap">
-          {formatPeso(product.sellPrice)}
-          {weighed && <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>}
-        </span>
-        {inCart > 0 && (
+        {/* Same width as the − 2 + below, so nothing moves when an item is added. */}
+        {inCart === 0 && (
           <span
-            aria-label={`${formatQty(inCart)} in the cart`}
-            className="grid h-[28px] min-w-[28px] place-items-center rounded-full bg-accent px-[8px] text-[13px] font-bold text-bg md:absolute md:top-[10px] md:right-[10px] md:h-[30px] md:min-w-[30px] md:text-[14px]"
+            aria-hidden
+            className="grid h-[44px] w-[104px] flex-none place-items-center rounded-[12px] bg-surface"
           >
-            {formatQty(inCart)}
+            <Plus size={18} strokeWidth={ICON_STROKE} />
           </span>
         )}
       </button>
+      {inCart > 0 &&
+        (weighed ? (
+          <button
+            type="button"
+            onClick={onTap}
+            aria-label={`Change the amount of ${product.name}`}
+            className="h-[44px] w-[104px] flex-none rounded-[12px] bg-accent text-[15px] font-bold text-bg"
+          >
+            <span aria-label={`${formatQty(inCart)} in the cart`}>
+              {qtyWithUnit(inCart, product.unit)}
+            </span>
+          </button>
+        ) : (
+          <span className="flex h-[44px] w-[104px] flex-none items-center justify-between rounded-[12px] bg-accent text-bg">
+            <button
+              type="button"
+              onClick={onLess}
+              aria-label={`One less ${product.name}`}
+              className="grid h-[44px] w-[38px] place-items-center"
+            >
+              <Minus size={17} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
+            <span
+              aria-label={`${formatQty(inCart)} in the cart`}
+              className="text-[15px] font-bold tabular-nums"
+            >
+              {formatQty(inCart)}
+            </span>
+            <button
+              type="button"
+              onClick={onTap}
+              aria-label={`One more ${product.name}`}
+              className="grid h-[44px] w-[38px] place-items-center"
+            >
+              <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
+            </button>
+          </span>
+        ))}
     </li>
   );
 }
 
 function StockNote({ product, state }: { product: Product; state: StockState }) {
   if (state === 'out') {
-    return (
-      <span className="inline-flex items-center gap-[3px] font-bold text-danger-fg">
-        <CircleAlert size={12} strokeWidth={ICON_STROKE} aria-hidden />
-        Out of stock
-      </span>
-    );
+    return <span className="font-bold text-danger-fg">Out of stock</span>;
   }
   const text = `${qtyWithUnit(product.stockQty, product.unit)} left`;
   if (state === 'low') {
-    return (
-      <span className="inline-flex items-center gap-[3px] font-bold text-warn-fg">
-        <TriangleAlert size={12} strokeWidth={ICON_STROKE} aria-hidden />
-        {text}
-      </span>
-    );
+    return <span className="font-bold text-warn-fg">{text} · low</span>;
   }
   return <span>{text}</span>;
 }
@@ -449,6 +666,8 @@ function CartContents({
   pricing,
   roundCash,
   onPay,
+  notes,
+  hold,
 }: {
   lines: CartLine[];
   byId: Map<string, Product>;
@@ -456,6 +675,10 @@ function CartContents({
   pricing: Pricing;
   roundCash: boolean;
   onPay: () => void;
+  /** POS-05: what changed on a resumed sale. */
+  notes: string[];
+  /** POS-05: null with the Held sales switch off. */
+  hold: { full: boolean; onHold: () => void } | null;
 }) {
   const { subtotalCents } = pricing;
   const summary = cartSummary(pricing, roundCash);
@@ -481,15 +704,19 @@ function CartContents({
 
   if (lines.length === 0) {
     return (
-      <p className="py-[20px] text-[14px] text-neutral-700">
-        The cart is empty. Tap a product to add it.
-      </p>
+      <>
+        <ResumeNotes notes={notes} />
+        <p className="py-[20px] text-[14px] text-neutral-700">
+          The cart is empty. Tap a product to add it.
+        </p>
+      </>
     );
   }
 
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto">
+        <ResumeNotes notes={notes} />
         {/* Round 3: flat hairline rows; each keeps −/+, Discount and remove (round 1). */}
         <ul aria-label="Cart lines" className="flex flex-col">
           {lines.map((line) => {
@@ -500,6 +727,7 @@ function CartContents({
             const offers = rulesFor(rules, product);
             const price = pricing.perLine.get(line.productId);
             const inDealLine = price?.kind === 'deal';
+            const priceChanged = line.wasPrice !== undefined && line.wasPrice !== product.sellPrice;
             return (
               <li
                 key={line.productId}
@@ -509,10 +737,22 @@ function CartContents({
                 <div className="flex items-start gap-[10px]">
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] leading-[1.3] font-semibold md:text-[14.5px]">
-                      {product.name}
+                      <Whole>{product.name}</Whole>
                     </div>
                     <div className="text-[13px] text-neutral-700">
-                      {formatPeso(product.sellPrice)} {weighed ? `per ${product.unit}` : 'each'}
+                      {/* One piece: its price is the line's amount, already at the right. A price that
+                          changed while held always shows both. */}
+                      {(weighed || line.qty !== 1 || priceChanged) && (
+                        <>
+                          {formatPeso(product.sellPrice)} {weighed ? `per ${product.unit}` : 'each'}
+                        </>
+                      )}
+                      {priceChanged && (
+                        <span className="font-semibold text-warn-fg">
+                          {' '}
+                          · was {formatPeso(line.wasPrice ?? 0)} when held
+                        </span>
+                      )}
                     </div>
                     {price && !inDealLine && price.amount > 0 && (
                       <div className="text-[13px] font-semibold text-accent-2-700">
@@ -601,7 +841,7 @@ function CartContents({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-neutral-700"
+                    className="justify-end px-0 text-neutral-700"
                     aria-label={`Remove ${product.name}`}
                     onClick={() => cart.remove(product.id)}
                   >
@@ -699,11 +939,9 @@ function CartContents({
         </div>
         {summary.cashRoundingCents !== 0 && (
           <div className="flex justify-between text-[13px] text-neutral-700">
-            <span>Rounding if paid in cash</span>
+            <span>If paid in cash</span>
             <span className="tabular-nums">
-              {summary.cashRoundingCents > 0 ? '+' : '−'}
-              {formatPeso(Math.abs(summary.cashRoundingCents) / 100)} (cash{' '}
-              {formatPeso((summary.totalCents + summary.cashRoundingCents) / 100)})
+              {formatPeso((summary.totalCents + summary.cashRoundingCents) / 100)}
             </span>
           </div>
         )}
@@ -714,6 +952,7 @@ function CartContents({
         >
           Pay {formatPeso(summary.totalCents / 100)}
         </Button>
+        {hold && <HoldButton {...hold} />}
       </div>
       {weighing && (
         <WeighDialog
@@ -743,6 +982,20 @@ function CartContents({
   );
 }
 
+/** POS-05: what is different from when the sale was held. */
+function ResumeNotes({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <>
+      {notes.map((note) => (
+        <Alert key={note} variant="warn">
+          {note}
+        </Alert>
+      ))}
+    </>
+  );
+}
+
 /**
  * POS-03: staff pick one of the Owner's presets for a line, or none. Only the presets that fit
  * this product are offered; nothing is typed. Round 3 (pop-up set 1): flat rows, the chosen
@@ -762,7 +1015,7 @@ function DiscountPicker({
   onClose: () => void;
 }) {
   const current = lineDiscount(rules, line, product)?.id ?? null;
-  const option = (id: string | null, title: string, detail: string, off: string | null) => (
+  const option = (id: string | null, title: string, detail: string | null, off: string | null) => (
     <button
       key={id ?? 'none'}
       type="button"
@@ -783,7 +1036,7 @@ function DiscountPicker({
       />
       <span className="min-w-0 flex-1">
         <b className="block text-[15.5px]">{title}</b>
-        <span className="block text-[13px] text-neutral-700">{detail}</span>
+        {detail && <span className="block text-[13px] text-neutral-700">{detail}</span>}
       </span>
       {off && (
         <span className="font-heading text-[17px] whitespace-nowrap text-accent-2-700">{off}</span>
@@ -793,6 +1046,12 @@ function DiscountPicker({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
+        <DialogClose
+          aria-label="Close"
+          className="absolute top-[12px] right-[12px] grid size-[44px] place-items-center rounded-[12px] text-neutral-700 hover:bg-text/7"
+        >
+          <X size={19} strokeWidth={ICON_STROKE} aria-hidden />
+        </DialogClose>
         <DialogTitle className="flex items-center gap-[8px]">
           Discount
           <InfoTip label="About discounts">
@@ -805,7 +1064,7 @@ function DiscountPicker({
           {formatPeso(lineTotalCents(line.qty, product.sellPrice) / 100)} before discount
         </DialogDescription>
         <div role="radiogroup" aria-label="Discounts" className="flex flex-col gap-[4px]">
-          {option(null, 'No discount', 'The regular price', null)}
+          {option(null, 'No discount', null, null)}
           {rules.map((rule) =>
             option(
               rule.id,
@@ -861,7 +1120,7 @@ function WeighDialog({
         <form onSubmit={submit} noValidate className="flex flex-col gap-[12px]">
           <div className="flex flex-col gap-[6px]">
             <span className="flex items-center gap-[6px]">
-              <Label htmlFor="weigh-qty" className="text-[13px]">
+              <Label htmlFor="weigh-qty" className="mb-0 text-[13px]">
                 Amount ({unit})
               </Label>
               <InfoTip label="About the amount">Up to 3 decimals, for example 0.5 or 1.25.</InfoTip>
@@ -881,38 +1140,37 @@ function WeighDialog({
               className="min-h-[60px] rounded-[12px] bg-neutral-200 font-heading text-[26px]"
             />
           </div>
-          {error ? (
-            <p
-              id="weigh-error"
-              className="m-0 rounded-[12px] bg-danger-bg px-[14px] py-[10px] text-[14px] font-semibold text-danger-fg"
-            >
-              {error}
-            </p>
-          ) : (
-            ok &&
-            qty !== null && (
-              <div
-                id="weigh-total"
-                className="flex items-baseline justify-between rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
+          {/* The price line has its room before it shows, so "Add to cart" never moves under a
+              quick tap (QA row 15). */}
+          <div className="flex min-h-[66px] flex-col justify-center">
+            {error ? (
+              <p
+                id="weigh-error"
+                className="m-0 rounded-[12px] bg-danger-bg px-[14px] py-[10px] text-[14px] font-semibold text-danger-fg"
               >
-                <span className="font-semibold">{qtyWithUnit(qty, unit)}</span>
-                <span className="font-heading text-[30px]">
-                  {formatPeso(lineTotalCents(qty, product.sellPrice) / 100)}
-                </span>
-              </div>
-            )
-          )}
-          <Button type="submit" className="min-h-[56px] w-full text-[17px]">
-            {current > 0 ? 'Update cart' : 'Add to cart'}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="mx-auto min-h-[44px] px-[12px] underline underline-offset-[3px]"
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
+                {error}
+              </p>
+            ) : (
+              ok &&
+              qty !== null && (
+                <div
+                  id="weigh-total"
+                  className="flex items-baseline justify-between rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
+                >
+                  <span className="font-semibold">{qtyWithUnit(qty, unit)}</span>
+                  <span className="font-heading text-[30px]">
+                    {formatPeso(lineTotalCents(qty, product.sellPrice) / 100)}
+                  </span>
+                </div>
+              )
+            )}
+          </div>
+          <DialogActions>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit">{current > 0 ? 'Update cart' : 'Add to cart'}</Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -933,7 +1191,7 @@ const STRIP_LINK =
 function ClockWaiting({ at }: { at: Date }) {
   return (
     <PageNotice variant="info">
-      <span className="inline-flex flex-wrap items-center gap-[8px]">
+      <span className="inline-flex items-center gap-[8px]">
         <b>Time in {timeText(at)}</b>
         <StatusBadge tone="pending">Waiting to send</StatusBadge>
         <InfoTip label="About the time in">
@@ -966,11 +1224,7 @@ function DrawerBanner() {
   const session = drawer.data.session;
   if (session?.status === 'open') return null;
   if (session) {
-    return (
-      <PageNotice variant="info">
-        <b>Today’s drawer is closed.</b> New sales go to the next drawer.
-      </PageNotice>
-    );
+    return <PageNotice variant="info">Drawer closed. Sales go to the next one.</PageNotice>;
   }
   const stale = drawer.data.stale;
   if (stale && canCount) {
@@ -978,13 +1232,13 @@ function DrawerBanner() {
     return (
       <PageNotice variant="warn">
         <span className="flex w-full items-center gap-[8px]">
-          <b>{day} drawer was never counted</b>
+          <b>{day} drawer not counted</b>
           <InfoTip label="About the uncounted drawer">
             Count it, then open today’s. You can still sell meanwhile.
           </InfoTip>
           <span className="flex-1" />
           <Link to="/drawer/count" aria-label={`Count ${day} drawer`} className={STRIP_LINK}>
-            Count it
+            Count
           </Link>
         </span>
       </PageNotice>

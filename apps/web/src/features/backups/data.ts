@@ -77,11 +77,11 @@ export function describeDaysAgo(days: number): string {
   return `${days} days ago`;
 }
 
-export const formatBackupTime = (when: Date) =>
+export const formatBackupTime = (when: Date, today = new Date()) =>
   when.toLocaleString('en-PH', {
     month: 'short',
     day: 'numeric',
-    year: 'numeric',
+    year: when.getFullYear() === today.getFullYear() ? undefined : 'numeric',
     hour: 'numeric',
     minute: '2-digit',
   });

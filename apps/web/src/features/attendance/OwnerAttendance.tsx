@@ -1,6 +1,7 @@
 import { ChevronDown, Download } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { minutesText } from '@/lib/duration';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FilterChip, FilterChips } from '@/components/ui/filter-chips';
@@ -8,6 +9,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadMore } from '@/components/ui/load-more';
+import { LinkArrow, RowArrow } from '@/components/ui/row-arrow';
 import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Table,
@@ -18,6 +20,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { download } from '@/features/catalog/export';
+import { netText, usePayRates } from '@/features/payroll/data';
+import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
@@ -29,6 +33,7 @@ import { OwnerFixPanel } from './FixForms';
 import { useStaff } from './fixes';
 import {
   addDays,
+  computedPay,
   dayName,
   daysBetween,
   daysCsv,
@@ -45,7 +50,7 @@ import {
   type PersonDay,
   type Totals,
 } from './report';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 /** Two views (Round 3): Today and Days. Fixing a day opens from a row's "Fix ›" or "Fix a day". */
 const TABS = [
@@ -73,6 +78,19 @@ const LOOK_BACK = 30;
 export function OwnerAttendance() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get('tab'));
+  const navigate = useNavigate();
+  const location = useLocation();
+  // "Fix" or "Mark" on a row: once saved, back to that row with the result at the top.
+  const fromRow = (location.state as { fromRow?: boolean } | null)?.fromRow === true;
+  const [done, setDone] = useState<string | null>(null);
+  // Only while the Fix page is still open: the Owner may tap Back before the save is done.
+  const openTab = useRef<string | null>(null);
+  useEffect(() => {
+    openTab.current = tab;
+    return () => {
+      openTab.current = null;
+    };
+  }, [tab]);
   const go = (key: string) => {
     const next = new URLSearchParams(params);
     next.set('tab', key);
@@ -80,6 +98,7 @@ export function OwnerAttendance() {
   };
   return (
     <div className="flex min-w-0 flex-col gap-[16px]">
+      {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <div className="flex flex-wrap items-center gap-[10px]">
         <FilterChips label="Attendance views" className="-mx-[16px] px-[16px] xl:mx-0 xl:px-0">
           {TABS.map((each) => (
@@ -105,6 +124,15 @@ export function OwnerAttendance() {
             key={`${params.get('person')}|${params.get('day')}`}
             initialPerson={params.get('person') ?? ''}
             initialDay={params.get('day') ?? ''}
+            initialAction={params.get('mark') === '1' ? 'absent' : 'times'}
+            onSaved={
+              fromRow
+                ? (message) => {
+                    setDone(message);
+                    if (openTab.current === 'fix') void navigate(-1);
+                  }
+                : undefined
+            }
           />
         </div>
       ) : (
@@ -123,11 +151,7 @@ function Loading() {
 }
 
 function NeedsInternet() {
-  return (
-    <PageNotice variant="danger">
-      <b>Attendance needs internet.</b> Connect and try again.
-    </PageNotice>
-  );
+  return <ReloadNotice>Attendance needs internet</ReloadNotice>;
 }
 
 /** What every view needs before it can tell "absent" from "no record". */
@@ -193,26 +217,41 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
           </span>
           <span className="text-[16px] font-bold">of {days.length} in</span>
         </p>
-        {(late > 0 || flagged.length > 0 || noOut.length > 0) && (
-          <span className="flex flex-wrap gap-[6px]">
-            {late > 0 && <SummaryTag tone="warn">{late} late</SummaryTag>}
-            {flagged.length > 0 && <SummaryTag tone="warn">{flagged.length} flagged</SummaryTag>}
-            {noOut.length > 0 && <SummaryTag tone="danger">{noOut.length} no time out</SummaryTag>}
+        {/* Flagged and no time out are counted by "Needs you" right below, not here too. */}
+        {late > 0 && (
+          <span className="flex">
+            <SummaryTag tone="warn">{late} late</SummaryTag>
           </span>
         )}
-        <p className="m-0 text-[15px]">
-          Not in yet <b>{count(({ state }) => state === 'not_in')}</b> · Rest day{' '}
-          <b>{count(({ state }) => state === 'rest')}</b> · Absent{' '}
-          <b>{count(({ state }) => state === 'absent')}</b> · Left early{' '}
-          <b>{count(({ row }) => !!row && row.earlyMinutes > 0)}</b>
-        </p>
+        {/* A zero says nothing (QA row 35); who is not in yet is in the list below. */}
+        {(() => {
+          const counts = (
+            [
+              ['Rest day', count(({ state }) => state === 'rest')],
+              ['Absent', count(({ state }) => state === 'absent')],
+              ['Left early', count(({ row }) => !!row && row.earlyMinutes > 0)],
+            ] as const
+          ).filter(([, n]) => n > 0);
+          return (
+            counts.length > 0 && (
+              <p className="m-0 text-[15px]">
+                {counts.map(([label, n], index) => (
+                  <span key={label}>
+                    {index > 0 && ' · '}
+                    {label} <b>{n}</b>
+                  </span>
+                ))}
+              </p>
+            )
+          );
+        })()}
       </section>
 
       {noOut.length + flagged.length > 0 && <NeedsYou noOut={noOut} flagged={flagged} />}
 
       <section
         aria-label="Today’s board"
-        className="flex flex-col rounded-[12px] bg-surface px-[14px] pt-[10px] pb-[4px] md:px-[18px]"
+        className="flex flex-col rounded-[12px] bg-surface px-[16px] pt-[10px] pb-[4px] md:px-[18px]"
       >
         <h2 className="m-0 pb-[4px] font-body text-[15px] font-extrabold">
           Everyone · {dayName(today)}
@@ -284,11 +323,13 @@ function MarkLink({
 }) {
   return (
     <Link
-      to={fixOf(day.person.id, today)}
+      to={`${fixOf(day.person.id, today)}&mark=1`}
+      state={{ fromRow: true }}
       aria-label={`Mark ${day.person.name} absent or rest day`}
       className="inline-flex min-h-[44px] items-center text-[14px] font-bold text-text"
     >
-      {short ? 'Mark ›' : 'Mark absent or rest day ›'}
+      {short ? 'Mark' : 'Mark absent or rest day'}
+      <LinkArrow />
     </Link>
   );
 }
@@ -395,6 +436,7 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
         <Button asChild variant="secondary" size="md" className="flex-none">
           <Link
             to={fixOf(row.userId, row.workDate)}
+            state={{ fromRow: true }}
             aria-label={`Fix ${row.userName}, ${dayName(row.workDate)}`}
           >
             Fix
@@ -423,13 +465,15 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
   return (
     <section
       aria-label="Needs you"
-      className="flex flex-col rounded-[12px] bg-surface px-[14px] pt-[10px] md:px-[18px]"
+      className="flex flex-col rounded-[12px] bg-surface px-[16px] pt-[10px] md:px-[18px]"
     >
       <h2 className="m-0 font-body text-[15px] font-extrabold">Needs you · {items.length}</h2>
       {/* Money: a day with no time out isn't paid until it's fixed (ATT-11). */}
       {noOut.length > 0 && (
         <p className="m-0 pb-[6px] text-[13px] text-neutral-700">
-          A day with no time out counts for nothing until it’s fixed.
+          {flagged.length > 0
+            ? 'No time out: not counted until fixed.'
+            : 'Not counted until fixed.'}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -469,6 +513,7 @@ const EVERYONE = 'all';
  * and then their days in the same row as the staff page, with "Fix ›" where a day needs it.
  */
 function Days({ staff, firstIns }: ViewProps) {
+  const payroll = useFeature('payroll');
   const [params, setParams] = useSearchParams();
   const me = useSession((s) => s.user);
   const today = manilaDay(new Date());
@@ -563,7 +608,11 @@ function Days({ staff, firstIns }: ViewProps) {
       {problem ? (
         <Alert variant="danger">{problem}</Alert>
       ) : person === EVERYONE ? (
-        <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+        payroll ? (
+          <SummaryWithPay key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+        ) : (
+          <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+        )
       ) : (
         <PersonDays
           key={`${person}|${from}|${to}`}
@@ -614,9 +663,11 @@ function CsvButtons({
   name,
   from,
   to,
+  pay,
 }: {
   className?: string;
   totals: Totals[];
+  pay?: ReadonlyMap<string, number | null>;
   days: PersonDay[];
   name: string;
   from: string;
@@ -629,7 +680,7 @@ function CsvButtons({
         onClick={() =>
           download(
             `attendance-summary-${name}${from}-to-${to}.csv`,
-            summaryCsv(totals, { from, to }),
+            summaryCsv(totals, { from, to }, pay),
           )
         }
       />
@@ -645,22 +696,41 @@ function CsvButtons({
 function PeriodLine({ from, to }: { from: string; to: string }) {
   return (
     <p className="m-0 flex items-center gap-[6px] text-[13.5px] text-neutral-700">
-      {dayName(from)} – {dayName(to)} · {daysBetween(from, to).length} days
+      {/* The dates themselves are on the button above. */}
+      {daysBetween(from, to).length} {from === to ? 'day' : 'days'}
       <InfoTip label="How days are counted">
         Days counted: 1 for a whole day, ½ for a half day. A day with no time out counts once it is
-        fixed. Pay is worked out in payroll, after go-live.
+        fixed.
       </InfoTip>
     </p>
   );
 }
 
-const minutesText = (count: number, minutes: number) =>
-  count > 0 ? `${count}× · ${minutes} min` : '0';
+const countMinutes = (count: number, minutes: number) =>
+  count > 0 ? `${count}× · ${minutesText(minutes)}` : '0';
 
 /** P6 (SRS PAY-02): late minutes of days not closed yet, shown apart and never priced. */
-const openLateText = (t: Totals) => `+${t.openLateMinutes} min, no time out yet`;
+const openLateText = (t: Totals) => `+${minutesText(t.openLateMinutes)}, no time out yet`;
 
-function Summary({ staff, firstIns, today, from, to }: RangeProps) {
+/** ATT-14: with Payroll on, each person's computed pay for the range. */
+function SummaryWithPay(props: RangeProps) {
+  const branchId = useSession((s) => s.user?.branchId ?? '');
+  const rates = usePayRates(branchId, 0);
+  if (rates.error) return <NeedsInternet />;
+  if (rates.loading) return <Loading />;
+  return (
+    <Summary {...props} rates={new Map(rates.data.map((rate) => [rate.userId, rate.dailyRate]))} />
+  );
+}
+
+function Summary({
+  staff,
+  firstIns,
+  today,
+  from,
+  to,
+  rates,
+}: RangeProps & { rates?: ReadonlyMap<string, number> }) {
   const [, setParams] = useSearchParams();
   const rows = useDays(from, to);
   if (rows.error) return <NeedsInternet />;
@@ -668,6 +738,14 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
   const people = peopleIn(staff, rows.data);
   const days = personDays(people, rows.data, { from, to }, today, firstIns);
   const totals = people.map((person) => totalsFor(person, days));
+  const pay =
+    rates &&
+    new Map(
+      people.map((person) => [
+        person.id,
+        computedPay(person.id, days, rates.get(person.id) ?? null),
+      ]),
+    );
   const unfixed = totals.reduce((sum, t) => sum + t.noOut, 0);
   const stillOpen = to === today && days.some((d) => d.state === 'in');
   const open = (id: string) =>
@@ -683,6 +761,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
         {/* Phone: the files come after the list, so the people are on the first screen. */}
         <CsvButtons
           className="max-md:hidden"
+          pay={pay}
           totals={totals}
           days={days}
           name=""
@@ -693,17 +772,14 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
       {/* One line for both (the #145 test, Nov 29): red when a day has no time out. */}
       {(unfixed > 0 || stillOpen) && (
         <Alert variant={unfixed > 0 ? 'danger' : 'info'}>
-          {unfixed > 0 &&
-            `${unfixed} ${unfixed === 1 ? 'day has' : 'days have'} no time out and ${
-              unfixed === 1 ? 'counts' : 'count'
-            } for nothing until fixed.`}
-          {unfixed > 0 && stillOpen && ' '}
-          {stillOpen && 'Today is still open: it counts once each person clocks out.'}
+          {unfixed > 0
+            ? `${unfixed} ${unfixed === 1 ? 'day' : 'days'} not counted: no time out`
+            : 'Today counts once everyone clocks out'}
         </Alert>
       )}
       <section
         aria-label="Summary"
-        className="rounded-[16px] bg-surface px-[12px] py-[6px] shadow-[var(--shadow-md)] md:px-[16px]"
+        className="rounded-[16px] bg-surface px-[16px] py-[6px] shadow-[var(--shadow-md)] md:px-[16px]"
       >
         {/* Phone: one line per person, the numbers that need a look under the name. */}
         <ul className="m-0 flex list-none flex-col p-0 md:hidden">
@@ -720,16 +796,21 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                     {t.person.name}
                   </span>
                   <span className="text-[13px] text-neutral-700">{phoneLine(t)}</span>
+                  {pay && (
+                    <span className="text-[13px] font-semibold">
+                      {payText(pay.get(t.person.id) ?? null)}
+                    </span>
+                  )}
                 </span>
                 <span className="flex flex-col items-end">
                   <span className="font-heading text-[22px] leading-none tabular-nums">
                     {t.credit}
                   </span>
-                  <span className="text-[12px] text-neutral-700">days</span>
+                  <span className="text-[12px] text-neutral-700">
+                    {t.credit > 0 && t.credit <= 1 ? 'day' : 'days'}
+                  </span>
                 </span>
-                <span aria-hidden className="text-neutral-700">
-                  ›
-                </span>
+                <RowArrow className="text-neutral-700" />
               </button>
             </li>
           ))}
@@ -762,7 +843,7 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                     {t.whole} · {t.morningHalf + t.afternoonHalf}
                   </Num>
                   <Num tone={t.lateCount > 0 ? 'warn' : undefined}>
-                    {minutesText(t.lateCount, t.lateMinutes)}
+                    {countMinutes(t.lateCount, t.lateMinutes)}
                     {t.openLateMinutes > 0 && (
                       <span className="block text-[12px] font-normal text-neutral-700">
                         {openLateText(t)}
@@ -770,9 +851,9 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
                     )}
                   </Num>
                   <Num tone={t.earlyCount > 0 ? 'warn' : undefined}>
-                    {minutesText(t.earlyCount, t.earlyMinutes)}
+                    {countMinutes(t.earlyCount, t.earlyMinutes)}
                   </Num>
-                  <Num>{t.overtimeMinutes} min</Num>
+                  <Num>{minutesText(t.overtimeMinutes)}</Num>
                   <Num tone={t.absent > 0 ? 'danger' : undefined}>{t.absent}</Num>
                   <Num tone={t.noOut > 0 ? 'danger' : undefined}>{t.noOut}</Num>
                   <Num tone={t.toReview > 0 ? 'warn' : undefined}>{t.toReview}</Num>
@@ -783,13 +864,21 @@ function Summary({ staff, firstIns, today, from, to }: RangeProps) {
           </Table>
         </div>
       </section>
-      <CsvButtons className="md:hidden" totals={totals} days={days} name="" from={from} to={to} />
-      {totals.some((t) => t.minutesToPrice > 0) && (
+      <CsvButtons
+        className="md:hidden"
+        pay={pay}
+        totals={totals}
+        days={days}
+        name=""
+        from={from}
+        to={to}
+      />
+      {!pay && totals.some((t) => t.minutesToPrice > 0) && (
         <p className="m-0 text-[13px] text-neutral-700">
           Late minutes priced in payroll:{' '}
           {totals
             .filter((t) => t.minutesToPrice > 0)
-            .map((t) => `${t.person.name} ${t.minutesToPrice} min`)
+            .map((t) => `${t.person.name} ${minutesText(t.minutesToPrice)}`)
             .join(' · ')}
           .
         </p>
@@ -810,20 +899,22 @@ const SUMMARY_COLUMNS = [
   'Late deductions',
 ];
 
-/** The phone's line under a name: only what isn't zero, money last. */
+/** Before vale and the Owner's additions and deductions: the payslip has those. */
+const payText = (pay: number | null) =>
+  pay === null ? 'No daily rate' : `${netText(pay)} before vale`;
+
+/**
+ * The phone's line under a name: only what isn't zero, the number first, money last. Late
+ * minutes of days not closed yet stay apart (P6).
+ */
 function phoneLine(t: Totals): string {
   const parts = [
-    `${t.whole} whole · ${t.morningHalf + t.afternoonHalf} half`,
-    t.lateCount > 0 ? `late ${minutesText(t.lateCount, t.lateMinutes)}` : null,
-    t.openLateMinutes > 0 ? `late ${openLateText(t)}` : null,
-    t.earlyCount > 0 ? `early out ${minutesText(t.earlyCount, t.earlyMinutes)}` : null,
-    t.overtimeMinutes > 0 ? `overtime ${t.overtimeMinutes} min` : null,
-    t.absent > 0 ? `absent ${t.absent}` : null,
-    t.noOut > 0 ? `no time out ${t.noOut}` : null,
-    t.toReview > 0 ? `to review ${t.toReview}` : null,
-    t.flatDeductions > 0 ? `deductions ${formatPeso(t.flatDeductions)}` : null,
+    t.absent > 0 ? `${t.absent} absent` : null,
+    t.noOut > 0 ? `${t.noOut} no time out` : null,
+    t.toReview > 0 ? `${t.toReview} to review` : null,
+    t.lateCount > 0 ? `late ${t.lateCount}×` : null,
   ];
-  return parts.filter(Boolean).join(' · ');
+  return parts.filter(Boolean).join(' · ') || (t.credit > 0 ? 'All good' : 'No days yet');
 }
 
 function Num({
@@ -881,26 +972,58 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
       <TotalsCard totals={totals} />
       <section className="flex flex-col">
         <ul aria-label="Days" className="m-0 flex list-none flex-col p-0">
-          {newest.slice(0, shown).map(({ day, row, state }) => (
-            <DayLine
-              key={day}
-              day={day}
-              state={state}
-              row={row}
-              wide
-              fix={
-                state === 'no_out' || (state === 'absent' && !row) ? (
-                  <Link
-                    to={fixOf(who.id, day)}
-                    aria-label={`Fix ${who.name}, ${dayName(day)}`}
-                    className={FIX_LINK}
-                  >
-                    Fix ›
-                  </Link>
-                ) : undefined
+          {folded(newest)
+            .slice(0, shown)
+            .map((item) => {
+              if ('from' in item) {
+                return (
+                  <li key={item.from} className="border-b border-divider">
+                    <details className="group">
+                      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-[10px] text-[14px] text-neutral-700 [&::-webkit-details-marker]:hidden">
+                        <span className="flex-1">
+                          {shortName(item.from)} – {shortName(item.to)} · {item.days.length} days,
+                          no record
+                        </span>
+                        <ChevronDown
+                          size={18}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden
+                          className="-mr-[3.5px] group-open:rotate-180"
+                        />
+                      </summary>
+                      <ul className="m-0 list-none p-0">
+                        {item.days.map(({ day, row, state }) => (
+                          <DayLine key={day} day={day} state={state} row={row} wide />
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                );
               }
-            />
-          ))}
+              const { day, row, state } = item;
+              return (
+                <DayLine
+                  key={day}
+                  day={day}
+                  state={state}
+                  row={row}
+                  wide
+                  fix={
+                    state === 'no_out' || (state === 'absent' && !row) ? (
+                      <Link
+                        to={fixOf(who.id, day)}
+                        state={{ fromRow: true }}
+                        aria-label={`Fix ${who.name}, ${dayName(day)}`}
+                        className={FIX_LINK}
+                      >
+                        Fix
+                        <LinkArrow />
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              );
+            })}
         </ul>
         <LoadMore
           shown={Math.min(shown, newest.length)}
@@ -920,6 +1043,28 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
   );
 }
 
+/** Two or more days in a row with nothing recorded are one line. */
+function folded(
+  days: PersonDay[],
+): (PersonDay | { from: string; to: string; days: PersonDay[] })[] {
+  const out: (PersonDay | { from: string; to: string; days: PersonDay[] })[] = [];
+  let run: PersonDay[] = [];
+  const close = () => {
+    if (run.length > 1) out.push({ from: run.at(-1)!.day, to: run[0]!.day, days: run });
+    else out.push(...run);
+    run = [];
+  };
+  for (const day of days) {
+    if (day.state === 'none') run.push(day);
+    else {
+      close();
+      out.push(day);
+    }
+  }
+  close();
+  return out;
+}
+
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 function Csv({ label, onClick }: { label: string; onClick: () => void }) {
@@ -935,19 +1080,28 @@ function Csv({ label, onClick }: { label: string; onClick: () => void }) {
 function TotalsCard({ totals: t }: { totals: Totals }) {
   const lines: [label: string, value: string | number, tone?: 'warn' | 'danger'][] = [
     ['Whole · half', `${t.whole} · ${t.morningHalf + t.afternoonHalf}`],
-    ['Late', minutesText(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
+    ['Late', countMinutes(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
     ...(t.openLateMinutes > 0
-      ? [['Late, no time out yet', `${t.openLateMinutes} min`] as [string, string]]
+      ? [['Late, no time out yet', minutesText(t.openLateMinutes)] as [string, string]]
       : []),
-    ['Early out', minutesText(t.earlyCount, t.earlyMinutes), t.earlyCount > 0 ? 'warn' : undefined],
-    ['Overtime', `${t.overtimeMinutes} min`],
+    [
+      'Early out',
+      countMinutes(t.earlyCount, t.earlyMinutes),
+      t.earlyCount > 0 ? 'warn' : undefined,
+    ],
+    ['Overtime', minutesText(t.overtimeMinutes)],
     ['Absent', t.absent, t.absent > 0 ? 'danger' : undefined],
     ['Rest days', t.rest],
     ['No time out', t.noOut, t.noOut > 0 ? 'danger' : undefined],
     ['To review', t.toReview, t.toReview > 0 ? 'warn' : undefined],
     ['Late deductions', formatPeso(t.flatDeductions)],
   ];
-  if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', `${t.minutesToPrice} min`]);
+  if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', minutesText(t.minutesToPrice)]);
+  // A zero says nothing: only the lines that have something, and always Whole · half.
+  const shown = lines.filter(
+    ([label, value]) =>
+      label === 'Whole · half' || ![0, '0', minutesText(0), formatPeso(0)].includes(value),
+  );
   return (
     // Round 3: "Days counted" is the big figure at the right; every other total is a label at
     // the left and its value at the right, on one grid (the owner, Dec 6, 2026).
@@ -960,7 +1114,7 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
         <span className="font-heading text-[32px] leading-none tabular-nums">{t.credit}</span>
       </div>
       <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[5px] border-t border-divider pt-[10px] text-[14px]">
-        {lines.map(([label, value, tone]) => (
+        {shown.map(([label, value, tone]) => (
           <Fragment key={label}>
             <dt className="text-neutral-700">{label}</dt>
             <dd

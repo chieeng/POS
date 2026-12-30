@@ -2,7 +2,8 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn, focusDialogItself } from '@/lib/utils';
-import { DialogContent, DialogOverlay } from './dialog';
+import { DialogContent } from './dialog';
+import { OverlayNotices } from './overlay-notices';
 
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
@@ -32,11 +33,13 @@ const SheetContent = React.forwardRef<
   }
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
+      {/* Its own dimmed layer, under the sheet (z-50). Pop-ups and theirs sit above both, at
+          z-[60] (Dec 22, 2026: sharing the pop-ups' layer covered the sheet and ate its taps). */}
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim" />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed inset-x-0 bottom-0 z-50 mx-auto flex w-full max-w-[480px] max-h-[calc(100dvh-24px)] flex-col gap-[14px] overflow-y-auto rounded-t-[20px] border border-b-0 border-overlay-edge bg-bg px-[18px] pb-[22px] shadow-[var(--shadow-lg)]',
+          'fixed inset-x-0 bottom-0 z-50 mx-auto flex w-full max-w-[480px] max-h-[calc(100dvh-24px)] flex-col gap-[14px] overflow-y-auto rounded-t-[20px] border border-b-0 border-overlay-edge bg-bg px-[16px] pb-[22px] shadow-[var(--shadow-lg)]',
           className,
         )}
         {...props}
@@ -49,7 +52,7 @@ const SheetContent = React.forwardRef<
           aria-hidden
           className="mx-auto mt-[10px] h-[5px] w-[44px] flex-none rounded-full bg-neutral-400"
         />
-        {children}
+        <OverlayNotices>{children}</OverlayNotices>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

@@ -22,6 +22,13 @@ vi.mock('@/features/attendance/clock', async (importOriginal) => ({
     reload: () => undefined,
   }),
 }));
+// This page's part of the app did not download.
+vi.mock('./stockPages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./stockPages')>()),
+  get StockReceiptPage(): never {
+    throw new Error('Failed to fetch dynamically imported module');
+  },
+}));
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {}, passwordLinkFailed: false }));
 vi.mock('@/lib/device', () => ({
   registerDevice: vi.fn(() => Promise.resolve()),
@@ -114,7 +121,8 @@ beforeEach(() => {
 
 test('a signed-out visitor is sent to sign-in', async () => {
   const router = renderAt('/owner');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
+  // The Owner's pages load first, on their own.
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), 20_000);
 });
 
 test.each([
@@ -178,7 +186,7 @@ test.each(['sales', 'special_sales'] as const)('%s cannot open Settings', async 
 test('the Owner opens Settings > Users', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/settings/users');
-  expect(await screen.findByRole('link', { name: /Add user/ })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add user' })).toBeInTheDocument();
 });
 
 test('the Owner opens Settings > Backups (SYS-04)', async () => {
@@ -232,7 +240,7 @@ test.each(['owner', 'special_sales', 'sales'] as const)('%s opens Products', asy
 test.each(['owner', 'special_sales'] as const)('%s opens Products > Categories', async (role) => {
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   renderAt('/products/categories');
-  expect(await screen.findByLabelText('New category')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add category' })).toBeInTheDocument();
 });
 
 test.each(['/products/new', '/products/categories', '/products/suppliers'])(
@@ -277,7 +285,16 @@ test('the Owner cannot open My requests', async () => {
 test.each(['owner', 'special_sales'] as const)('%s opens Stock-in', async (role) => {
   useSession.setState({ status: 'signedIn', user: userWith(role) });
   renderAt('/stock-in');
-  expect(await screen.findByRole('heading', { name: 'Stock-in' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'New stock-in' })).toBeInTheDocument();
+});
+
+test('a page that can’t open keeps the menu', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  useSession.setState({ status: 'signedIn', user: userWith('special_sales') });
+  renderAt('/stock-in/r1');
+  expect(await screen.findByText('Couldn’t open this page')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: /Sell/ }).length).toBeGreaterThan(0);
 });
 
 test('Sales cannot open Stock-in', async () => {

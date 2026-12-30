@@ -1,4 +1,5 @@
 import { Clock, MapPin } from 'lucide-react';
+import { minutesText } from '@/lib/duration';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,10 +12,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
-import { StatusBadge } from '@/components/ui/status-badge';
+import type { StatusTone } from '@/components/ui/status-badge';
+import { useApprovalRequests } from '@/features/approvals/data';
 import { useOnline } from '@/hooks/useOnline';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
+import { DayMore, DayTags } from './DayBadges';
+import { useMore, type DayParts } from './dayRow';
 import { FixRequestForm } from './FixForms';
 import { OwnerAttendance } from './OwnerAttendance';
 import { RecentDays } from './RecentDays';
@@ -28,10 +32,11 @@ import {
   manilaDay,
   timeText,
   useClockState,
+  type AttendanceRecord,
   type ClockKind,
   type ClockState,
 } from './clock';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { PageTitle, PageNotice, DoneNotice } from '@/components/page-chrome';
 
 /** "Fri, Nov 27", store time. */
 const shortDay = (at: Date) =>
@@ -63,11 +68,22 @@ export function AttendancePage() {
   const isOwner = user?.role === 'owner';
   const state = useClockState(user?.uid, isOwner);
   // "Fix ›" on a day, or "Fix another day ›", opens the request form for that day.
-  const [ask, setAsk] = useState<{ day: string; n: number; anyDay: boolean } | null>(null);
+  const [ask, setAsk] = useState<{
+    day: string;
+    n: number;
+    anyDay: boolean;
+    missing: 'in' | 'out';
+  } | null>(null);
+  // The days they already asked to fix and the Owner hasn't answered (their own requests only:
+  // Row Level Security). The menu keeps the same live feed open, so this adds no Realtime load.
+  const requests = useApprovalRequests(1);
+  const asked = requests.data
+    .filter((request) => request.type === 'attendance_fix' && request.status === 'pending')
+    .map((request) => String(request.after.workDate ?? ''));
   return (
     <div
       className={cn(
-        'flex w-full flex-col gap-[14px] px-[16px] pt-[14px] pb-[24px] md:px-[26px] md:pt-[22px]',
+        'flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]',
         isOwner ? 'max-w-[1180px]' : 'max-w-[560px]',
       )}
     >
@@ -92,17 +108,19 @@ export function AttendancePage() {
               person={state.person}
               onAskFix={
                 state.canClock
-                  ? (day, anyDay = false) =>
-                      setAsk((before) => ({ day, anyDay, n: (before?.n ?? 0) + 1 }))
+                  ? (day, anyDay = false, missing = 'in') =>
+                      setAsk((before) => ({ day, anyDay, missing, n: (before?.n ?? 0) + 1 }))
                   : undefined
               }
               asking={ask}
+              asked={asked}
               // The form opens where it was asked for: under the row, or under the list.
               fixForm={
                 ask && (
                   <FixRequestForm
                     key={ask.n}
                     initialDay={ask.day}
+                    missing={ask.missing}
                     initiallyOpen
                     trigger={false}
                     onCancel={() => setAsk(null)}
@@ -121,7 +139,6 @@ export function AttendancePage() {
 /** "Sat, Nov 21, 7:58 AM", store time. */
 const refusedWhen = (at: Date) =>
   at.toLocaleString('en-PH', {
-    weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -166,6 +183,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   const [notice, setNotice] = useState<{ text: string; saved: ClockKind | null } | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const record = state.record;
+  const more = useMore();
 
   // A second tap before the button shows it is busy does nothing (no double clock tap).
   const tapping = useRef(false);
@@ -186,10 +204,10 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
       setNotice({
         text:
           result === 'saved'
-            ? `${what} saved on this phone. It’s sent when you’re back online.`
+            ? `${what} saved. Sent when you’re online.`
             : located
               ? `${what} recorded.`
-              : `${what} recorded. Your location couldn’t be read, so the Owner will check it.`,
+              : `${what} recorded. Location not checked.`,
         saved: result === 'saved' ? kind : null,
       });
       state.reload();
@@ -206,6 +224,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
 
   const inAt = record?.inAt ?? state.waitingIn;
   const outAt = record?.outAt ?? state.waitingOut;
+  const todayParts = todayTags(record, !!(inAt && !record?.inAt) || !!(outAt && !record?.outAt));
   // The saved tap reached the server: say so instead of "saved on this phone".
   const sentNow =
     notice?.saved === 'clock_in'
@@ -226,11 +245,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
     ) : null
   ) : (
     <>
-      {state.clockedOut && (
-        <span className="mb-[6px] block">
-          Done for today. If a time is wrong, tap Fix on that day to ask the Owner.
-        </span>
-      )}
+      {state.clockedOut && <span className="mb-[6px] block">Done for today.</span>}
       {state.rules && <RulesText rules={state.rules} />}
     </>
   );
@@ -240,7 +255,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   const words = record?.outAt
     ? [
         record.dayType ? DAY_TYPE_LABELS[record.dayType] : null,
-        record.overtimeMinutes > 0 ? `overtime ${record.overtimeMinutes} min` : null,
+        record.overtimeMinutes > 0 ? `overtime ${minutesText(record.overtimeMinutes)}` : null,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -273,7 +288,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px]">
             <div className="flex min-w-0 flex-col gap-[3px] whitespace-nowrap">
               <div className="flex items-center gap-[6px]">
-                <h2 className="m-0 truncate font-body text-[15px] leading-[1.25] font-bold">
+                <h2 className="m-0 min-w-0 whitespace-normal font-body text-[15px] leading-[1.25] font-bold">
                   {heading}
                 </h2>
                 {showTip && (
@@ -285,7 +300,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
               <span className="text-[14px] text-neutral-700">{shortDay(now)}</span>
               <span className="flex items-center gap-[4px] text-[13px] text-neutral-700">
                 <MapPin size={14} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
-                <span className="truncate">
+                <span className="min-w-0 whitespace-normal">
                   {!online
                     ? 'Offline · saved on this phone'
                     : state.storeLocationSet
@@ -307,26 +322,9 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
               <BigTime label="Out" at={outAt} />
             </dl>
             {words && <span className="text-[13.5px] text-neutral-700">{words}</span>}
-            <span className="flex flex-wrap gap-[6px]">
-              {record?.inAt ? (
-                record.lateMinutes > 0 ? (
-                  <StatusBadge tone="warn">Late {record.lateMinutes} min</StatusBadge>
-                ) : (
-                  <StatusBadge tone="ok">On time</StatusBadge>
-                )
-              ) : null}
-              {((inAt && !record?.inAt) || (outAt && !record?.outAt)) && (
-                <StatusBadge tone="pending">Waiting to send</StatusBadge>
-              )}
-              {record && record.earlyMinutes > 0 && (
-                <StatusBadge tone="warn">Early out {record.earlyMinutes} min</StatusBadge>
-              )}
-              {record?.flags.map((flag) => (
-                <StatusBadge key={flag} tone="warn" className="max-w-full whitespace-normal">
-                  {flagText(flag, record)}
-                </StatusBadge>
-              ))}
-            </span>
+            {/* One tag, then "+N" for the rest, like the day rows below (QA row 31). */}
+            <DayTags parts={todayParts} open={more.open} onToggle={more.toggle} label="today" />
+            {more.open && todayParts.more.length > 0 && <DayMore parts={todayParts} />}
           </div>
         ) : (
           <div className="flex items-baseline justify-between gap-[12px]">
@@ -394,17 +392,15 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
         ) : null}
       </section>
 
-      {notice && (
-        <p role="status" className="m-0 text-[14px] text-neutral-800">
-          {noticeText}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{noticeText}</DoneNotice>}
       {state.refused && (
         <PageNotice variant="danger">
-          Your {state.refused.kind === 'clock_in' ? 'time in' : 'time out'} of{' '}
-          {refusedWhen(state.refused.at)}, saved on this phone, wasn’t counted.{' '}
-          {state.refused.reason} If that day’s times are wrong, tap Fix on that day
-          {compact ? ' on the Attendance page.' : ' below.'}
+          {state.refused.kind === 'clock_in' ? 'Time in' : 'Time out'}{' '}
+          {refusedWhen(state.refused.at)} wasn’t counted{' '}
+          <InfoTip label="Why it wasn’t counted" align="end">
+            {state.refused.reason} If that day’s times are wrong, tap Fix on that day
+            {compact ? ' on the Attendance page.' : '.'}
+          </InfoTip>
         </PageNotice>
       )}
 
@@ -443,4 +439,29 @@ function BigTime({ label, at }: { label: string; at: Date | null }) {
       </dd>
     </>
   );
+}
+
+/**
+ * Today's tags as one tag and "+N" (QA row 31): "Waiting to send" always shows, as it says
+ * the tap is not in yet; of the others, the first is the tag and the rest are behind "+N".
+ */
+function todayTags(record: AttendanceRecord | null, waiting: boolean): DayParts {
+  const all: { text: string; tone: StatusTone }[] = [];
+  if (record?.inAt) {
+    all.push(
+      record.lateMinutes > 0
+        ? { text: `Late ${minutesText(record.lateMinutes)}`, tone: 'warn' }
+        : { text: 'On time', tone: 'ok' },
+    );
+  }
+  if (record && record.earlyMinutes > 0) {
+    all.push({ text: `Early out ${minutesText(record.earlyMinutes)}`, tone: 'warn' });
+  }
+  if (record)
+    for (const flag of record.flags) all.push({ text: flagText(flag, record), tone: 'warn' });
+  const tags = [
+    ...all.slice(0, 1),
+    ...(waiting ? [{ text: 'Waiting to send', tone: 'pending' as StatusTone }] : []),
+  ];
+  return { tags, more: all.slice(1).map((tag) => tag.text) };
 }

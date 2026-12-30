@@ -41,6 +41,27 @@ export function useRequestContext() {
             to: '/attendance',
           };
         }
+        if (request.type === 'stock_count') {
+          return { label: 'Physical count', to: '/products/count' };
+        }
+        if (request.type === 'credit_over_limit') {
+          return {
+            label: `Utang over the limit · ${String(request.after.customer ?? '')}`,
+            to: `/customers/${request.targetId}`,
+          };
+        }
+        if (request.type === 'credit_refund') {
+          return {
+            label: `Give utang money back · ${String(request.after.customer ?? '')}`,
+            to: `/customers/${request.targetId}`,
+          };
+        }
+        if (request.type === 'sale_correction') {
+          return {
+            label: `Correct sale · ${String(request.after.receiptNo ?? '')}`,
+            to: `/sales/${request.targetId}`,
+          };
+        }
         if (request.type === 'sale_return') {
           return {
             label: `Return · ${String(request.after.receiptNo ?? '')}`,

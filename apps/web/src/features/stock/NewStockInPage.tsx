@@ -1,6 +1,6 @@
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -21,8 +21,16 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyInputMode, qtyWithUnit } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
-import { describeStockError, recordStockIn } from './data';
-import { COST, lineProblem, lineQty, MAX_LINES, OPENING_STOCK, type Line } from './lines';
+import { describeStockError, recordStockIn, useStockReceipts } from './data';
+import {
+  COST,
+  lastUnitCost,
+  lineProblem,
+  lineQty,
+  MAX_LINES,
+  OPENING_STOCK,
+  type Line,
+} from './lines';
 
 /**
  * New stock-in (INV-02, INV-03), the Owner and Special Sales: a delivery from a supplier, or
@@ -34,6 +42,9 @@ export function NewStockInPage() {
   const products = useProducts();
   const suppliers = useSuppliers();
   const categories = useCategories();
+  const receipts = useStockReceipts();
+  // The line just added: its quantity is what is typed next.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const [supplierId, setSupplierId] = useState('');
   const [reference, setReference] = useState('');
@@ -94,6 +105,7 @@ export function NewStockInPage() {
       },
     ]);
     setSearch('');
+    setJustAdded(product.id);
   };
 
   const update = (index: number, change: Partial<Line>) => {
@@ -106,6 +118,20 @@ export function NewStockInPage() {
     const cost = Number(line.cost);
     return qty !== null && Number.isFinite(cost) ? sum + qty * cost : sum;
   }, 0);
+
+  // "Stock-in" on a low product opens the page with that product on it.
+  const [params] = useSearchParams();
+  const wanted = params.get('product');
+  const [seeded, setSeeded] = useState(false);
+  const first = seeded
+    ? undefined
+    : products.data.find((each) => each.id === wanted && each.active);
+  if (first) {
+    setSeeded(true);
+    addLine(first);
+  }
+
+  const lastCost = (productId: string) => lastUnitCost(receipts.data, productId);
 
   const save = async () => {
     setError(null);
@@ -144,7 +170,7 @@ export function NewStockInPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[860px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader
         title="New stock-in"
         backTo="/stock-in"
@@ -152,53 +178,9 @@ export function NewStockInPage() {
         alwaysBack
       />
 
-      <section className="grid gap-[14px] rounded-[30px] bg-surface px-[18px] py-[16px] sm:grid-cols-2 md:px-[22px]">
-        <div>
-          <Label htmlFor="stock-supplier" className="text-[13px]">
-            Supplier (optional)
-          </Label>
-          <select
-            id="stock-supplier"
-            className={selectClass}
-            value={supplierId}
-            onChange={(event) => setSupplierId(event.target.value)}
-          >
-            <option value="">No supplier</option>
-            {activeSuppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label htmlFor="stock-reference" className="text-[13px]">
-            DR / invoice number (optional)
-          </Label>
-          <Input
-            id="stock-reference"
-            value={reference}
-            maxLength={60}
-            autoComplete="off"
-            onChange={(event) => setReference(event.target.value)}
-            className="min-h-[48px] bg-bg text-[15px]"
-          />
-          <button
-            type="button"
-            className="mt-[6px] text-[13px] text-accent-700 underline"
-            onClick={() => {
-              setReference(OPENING_STOCK);
-              setSupplierId('');
-            }}
-          >
-            This is the opening stock (what is on the shelves today)
-          </button>
-        </div>
-      </section>
-
       <section className="flex flex-col gap-[10px]">
-        <div className="flex flex-wrap items-center gap-[10px]">
-          <div className="relative min-w-[220px] flex-1">
+        <div className="flex items-center gap-[8px]">
+          <div className="relative min-w-0 flex-1">
             <Search
               size={17}
               strokeWidth={ICON_STROKE}
@@ -207,28 +189,30 @@ export function NewStockInPage() {
             />
             <Input
               type="search"
+              id="stock-search"
               aria-label="Find a product by name or SKU"
-              placeholder="Find a product by name or SKU"
+              placeholder="Add a product"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="min-h-[46px] bg-surface pl-[40px] text-[15px]"
+              className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
             />
           </div>
           <Button
             needsInternet
             variant="secondary"
-            className="min-h-[46px] px-[16px]"
+            aria-label="New product"
+            className="min-h-[48px] flex-none border-transparent bg-neutral-200 px-[14px]"
             onClick={() => {
               setProductError(null);
               setAddingProduct(true);
             }}
           >
             <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-            New product
+            New
           </Button>
         </div>
         {search.trim() && (
-          <ul aria-label="Matching products" className="rounded-[22px] bg-surface p-[6px]">
+          <ul aria-label="Matching products" className="rounded-[12px] bg-surface p-[6px]">
             {inactiveMatches.map((product) => (
               <li key={product.id} className="px-[10px] py-[8px] text-[14px] text-warn-fg">
                 {product.name} ({product.sku}) is inactive. Ask the Owner to reactivate it.
@@ -266,7 +250,7 @@ export function NewStockInPage() {
           </ul>
         )}
         {message && (
-          <p role="status" className="px-[4px] text-[14px] font-semibold text-warn-fg">
+          <p role="status" className="text-[14px] font-semibold text-warn-fg">
             {message}
           </p>
         )}
@@ -278,73 +262,143 @@ export function NewStockInPage() {
             <li
               key={line.productId}
               aria-label={`Line ${index + 1}: ${line.name}`}
-              className="grid grid-cols-[28px_1fr_auto] items-center gap-x-[10px] gap-y-[8px] rounded-[22px] bg-surface px-[14px] py-[10px] md:grid-cols-[28px_1fr_110px_140px_110px_auto]"
+              className="grid grid-cols-2 items-center gap-x-[10px] gap-y-[8px] rounded-[12px] bg-surface px-[16px] py-[12px] md:grid-cols-[28px_1fr_110px_140px_110px_auto] md:py-[10px]"
             >
-              <span className="text-[13px] text-neutral-700">{index + 1}</span>
-              <span className="min-w-0 leading-[1.25]">
-                <span className="block truncate text-[15px] font-semibold">{line.name}</span>
-                <span className="block text-[12.5px] text-neutral-700">
-                  {line.sku} · per {line.unit}
+              {/* On a phone: name and Remove on top, the two boxes below them, edge to edge. */}
+              <div className="col-span-2 flex items-center gap-[10px] md:contents">
+                <span className="text-[13px] text-neutral-700 max-md:hidden">{index + 1}</span>
+                <span className="min-w-0 flex-1 leading-[1.25]">
+                  <span className="block text-[15px] break-words font-semibold">{line.name}</span>
+                  <span className="block text-[12.5px] text-neutral-700">
+                    {line.sku} · per {line.unit}
+                  </span>
                 </span>
-              </span>
-              <Button
-                variant="secondary"
-                size="icon"
-                className="md:order-last"
-                aria-label={`Remove ${line.name}`}
-                onClick={() => setLines((current) => current.filter((_, i) => i !== index))}
-              >
-                <Trash2 size={16} strokeWidth={ICON_STROKE} aria-hidden />
-              </Button>
-              <label className="col-start-2 flex flex-col gap-[2px] text-[12px] text-neutral-700 md:col-start-auto">
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="md:order-last"
+                  aria-label={`Remove ${line.name}`}
+                  onClick={() => setLines((current) => current.filter((_, i) => i !== index))}
+                >
+                  <Trash2 size={16} strokeWidth={ICON_STROKE} aria-hidden />
+                </Button>
+              </div>
+              <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
                 Qty ({line.unit})
                 <Input
                   aria-label={`Quantity of ${line.name}`}
-                  placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : 'Qty'}
+                  placeholder={isSoldByMeasure(line.unit) ? 'e.g. 1.25' : undefined}
+                  autoFocus={line.productId === justAdded}
+                  enterKeyHint="next"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter')
+                      document.getElementById(`cost-${line.productId}`)?.focus();
+                  }}
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
-                  className="min-h-[44px] bg-bg text-[15px] text-text"
+                  className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
-              <label className="col-start-2 flex flex-col gap-[2px] text-[12px] text-neutral-700 md:col-start-auto">
+              <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
                 Unit cost ₱
                 <Input
+                  id={`cost-${line.productId}`}
                   aria-label={`Unit cost of ${line.name}`}
-                  placeholder="Unit cost ₱"
+                  enterKeyHint="next"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') document.getElementById('stock-search')?.focus();
+                  }}
                   inputMode="decimal"
                   value={line.cost}
                   onChange={(event) => update(index, { cost: event.target.value })}
-                  className="min-h-[44px] bg-bg text-[15px] text-text"
+                  className="min-h-[48px] bg-bg text-[15px] text-text"
                 />
               </label>
-              <span className="col-start-2 text-right text-[14px] font-semibold md:col-start-auto">
+              {line.cost === '' && lastCost(line.productId) !== null && (
+                <button
+                  type="button"
+                  aria-label={`Use the last cost of ${line.name}, ${formatPeso(lastCost(line.productId) ?? 0)}`}
+                  onClick={() => update(index, { cost: String(lastCost(line.productId)) })}
+                  className="col-start-2 min-h-[44px] rounded-[10px] bg-neutral-200 px-[10px] text-[14px] font-semibold"
+                >
+                  Last cost {formatPeso(lastCost(line.productId) ?? 0)}
+                </button>
+              )}
+              <span className="col-span-2 text-right text-[14px] font-semibold empty:max-md:hidden md:col-span-1">
                 {lineQty(line) !== null && COST.test(line.cost)
                   ? formatPeso((lineQty(line) ?? 0) * Number(line.cost))
-                  : '—'}
+                  : // Nothing until there is a cost to multiply (QA row 5).
+                    ''}
               </span>
             </li>
           ))}
         </ol>
       )}
 
+      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[16px] py-[16px] ">
+        <div>
+          <Label htmlFor="stock-supplier" className="text-[13px]">
+            Supplier (optional)
+          </Label>
+          <select
+            id="stock-supplier"
+            className={selectClass}
+            value={supplierId}
+            onChange={(event) => setSupplierId(event.target.value)}
+          >
+            <option value="">No supplier</option>
+            {activeSuppliers.map((supplier) => (
+              <option key={supplier.id} value={supplier.id}>
+                {supplier.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label htmlFor="stock-reference" className="text-[13px]">
+            DR / invoice number (optional)
+          </Label>
+          <Input
+            id="stock-reference"
+            value={reference}
+            maxLength={60}
+            autoComplete="off"
+            onChange={(event) => setReference(event.target.value)}
+            className="min-h-[48px] bg-bg text-[15px]"
+          />
+          <button
+            type="button"
+            className="mt-[6px] text-left text-[13px] text-accent-700 underline"
+            onClick={() => {
+              setReference(OPENING_STOCK);
+              setSupplierId('');
+            }}
+          >
+            This is the opening stock
+          </button>
+        </div>
+      </section>
+
       {error && <Alert variant="danger">{error}</Alert>}
-      <div className="flex flex-wrap items-center gap-[14px]">
-        <Button
-          needsInternet
-          className="min-h-[48px] px-[24px]"
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          {saving ? 'Saving…' : 'Save stock-in'}
-        </Button>
-        <span className="text-[15px]">
-          {lines.length} {lines.length === 1 ? 'line' : 'lines'} · total <b>{formatPeso(total)}</b>
-        </span>
-      </div>
-      <p className="px-[4px] text-[12.5px] text-neutral-700">
-        Saving adds the quantities to stock at once. A mistake is fixed with a correction later.
-      </p>
+      {lines.length > 0 && (
+        <div className="flex items-baseline justify-between">
+          <span className="text-[15px]">
+            Total · {lines.length} {lines.length === 1 ? 'item' : 'items'}
+          </span>
+          <span className="font-heading text-[28px] leading-none tabular-nums">
+            {formatPeso(total)}
+          </span>
+        </div>
+      )}
+      <Button
+        needsInternet
+        size="lg"
+        disabled={saving || lines.length === 0}
+        onClick={() => void save()}
+      >
+        {saving ? 'Saving…' : 'Save stock-in'}
+      </Button>
 
       <Dialog open={addingProduct} onOpenChange={(open) => !open && setAddingProduct(false)}>
         <DialogContent className="w-[min(560px,calc(100vw-32px))]">
@@ -361,6 +415,7 @@ export function NewStockInPage() {
               reorderLevel: '0',
             }}
             categories={categories.data}
+            bare
             submitLabel="Add product"
             submittingLabel="Adding…"
             onEdit={() => setProductError(null)}

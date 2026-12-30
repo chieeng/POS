@@ -1,7 +1,7 @@
-import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { OfflineHintContext } from '@/components/ui/offline-hint';
 import {
@@ -19,7 +19,7 @@ import { isLowStock, useProductCost } from '@/features/stock/data';
 import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
-import { cn, ICON_STROKE } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useOnline } from '@/hooks/useOnline';
 import { useSession } from '@/stores/session';
 import {
@@ -33,7 +33,7 @@ import { toFields } from './helpers';
 import { HistorySheet } from './HistorySheet';
 import { PhotoPanel } from './PhotoPanel';
 import { ProductForm } from './ProductForm';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 import { InfoList, InfoRow } from '@/components/ui/info-list';
 
 /**
@@ -49,9 +49,7 @@ export function ProductDetailPage() {
   return (
     <div className="flex max-w-[640px] flex-col gap-[14px]">
       {products.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the product.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the product</ReloadNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -69,7 +67,8 @@ export function ProductDetailPage() {
 }
 
 /** One of the side-by-side actions; a cell with an open form takes the whole row. */
-const ACTION_CELL = 'min-w-[150px] flex-1 has-[form]:basis-full has-[textarea]:basis-full';
+const ACTION_CELL =
+  'min-w-[150px] flex-1 has-[form]:order-first has-[form]:basis-full has-[section]:order-last has-[section]:basis-full has-[textarea]:basis-full';
 
 function ProductDetail({ product }: { product: Product }) {
   const role = useSession((s) => s.user?.role);
@@ -92,10 +91,12 @@ function ProductDetail({ product }: { product: Product }) {
   const [notice, setNotice] = useState<string | null>(
     (location.state as { added?: boolean; photoFailed?: boolean } | null)?.added
       ? (location.state as { photoFailed?: boolean }).photoFailed
-        ? 'Product added. The photo didn’t upload; add it again below.'
+        ? 'Added, but the photo didn’t upload.'
         : 'Product added.'
       : null,
   );
+  // Just added: the next one is one tap away, in the same category and unit.
+  const [justAdded] = useState(notice !== null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -124,7 +125,7 @@ function ProductDetail({ product }: { product: Product }) {
       ? []
       : ([['Average cost', `${formatPeso(averageCost)} / ${product.unit}`]] as [string, string][])),
     [
-      'Reorder level',
+      'Low stock at',
       product.reorderLevel === 0 ? 'Off' : qtyWithUnit(product.reorderLevel, product.unit),
     ],
   ];
@@ -136,14 +137,26 @@ function ProductDetail({ product }: { product: Product }) {
       </PageHeader>
       {/* One line for the page instead of "Needs internet" under each button (Dec 3). */}
       {!online && (role === 'owner' || role === 'special_sales') && (
-        <PageNotice variant="offline">
-          Offline · editing, photos and stock requests need internet
-        </PageNotice>
+        <PageNotice variant="offline">Offline · changes need internet</PageNotice>
       )}
       {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
+        <DoneNotice
+          onGone={() => setNotice(null)}
+          action={
+            justAdded && notice === 'Product added.' ? (
+              <AlertAction asChild>
+                <Link
+                  to="/products/new"
+                  state={{ like: { categoryId: product.categoryId, unit: product.unit } }}
+                >
+                  Add another
+                </Link>
+              </AlertAction>
+            ) : undefined
+          }
+        >
           {notice}
-        </p>
+        </DoneNotice>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
 
@@ -212,7 +225,17 @@ function ProductDetail({ product }: { product: Product }) {
             </span>
           </div>
           {(lowStock || outOfStock) && (
-            <PageNotice variant={outOfStock ? 'danger' : 'warn'}>
+            <PageNotice
+              variant={outOfStock ? 'danger' : 'warn'}
+              action={
+                (isOwner || role === 'special_sales') &&
+                product.active && (
+                  <AlertAction asChild>
+                    <Link to={`/stock-in/new?product=${product.id}`}>Stock-in</Link>
+                  </AlertAction>
+                )
+              }
+            >
               {outOfStock ? 'Out of stock' : 'Low stock'}
               {product.reorderLevel > 0 &&
                 ` · reorder at ${qtyWithUnit(product.reorderLevel, product.unit)}`}
@@ -230,7 +253,7 @@ function ProductDetail({ product }: { product: Product }) {
 
       {/* The two everyday actions side by side; an open form takes the whole row (Dec 3). */}
       {(isOwner || role === 'special_sales') && !editing && (
-        <div className="flex flex-wrap gap-[8px]">
+        <div className="group/actions flex flex-wrap gap-[8px]">
           {isOwner && (
             <div className={ACTION_CELL}>
               <Button
@@ -261,7 +284,7 @@ function ProductDetail({ product }: { product: Product }) {
               />
             </div>
           )}
-          <div className={ACTION_CELL}>
+          <div className={cn(ACTION_CELL, 'group-has-[form]/actions:hidden')}>
             <AdjustStockPanel product={product} isOwner={isOwner} />
           </div>
         </div>
@@ -279,7 +302,7 @@ function ProductDetail({ product }: { product: Product }) {
               <span className="text-[15px] font-bold">History</span>
               <span className="text-[13px] text-neutral-700">Price and stock changes</span>
             </span>
-            <ChevronRight size={20} strokeWidth={ICON_STROKE} aria-hidden />
+            <RowArrow />
           </button>
           <HistorySheet
             product={product}
@@ -312,7 +335,7 @@ function ProductDetail({ product }: { product: Product }) {
           </DialogTitle>
           <DialogDescription>
             {product.active
-              ? 'It disappears from selling and searches, but stays in sales history and reports. You can reactivate it later.'
+              ? 'It leaves Sell, but stays in history and reports. You can reactivate it.'
               : 'It can be sold again.'}
           </DialogDescription>
           <DialogActions>

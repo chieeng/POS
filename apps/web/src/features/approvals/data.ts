@@ -11,7 +11,11 @@ export type RequestType =
   | 'stock_in_correction'
   | 'sale_void'
   | 'sale_return'
-  | 'attendance_fix';
+  | 'attendance_fix'
+  | 'stock_count'
+  | 'sale_correction'
+  | 'credit_over_limit'
+  | 'credit_refund';
 
 /** SRS 3.9: one approval request. */
 export interface ApprovalRequest {
@@ -46,6 +50,10 @@ const TYPES: RequestType[] = [
   'sale_void',
   'sale_return',
   'attendance_fix',
+  'stock_count',
+  'sale_correction',
+  'credit_over_limit',
+  'credit_refund',
 ];
 
 const toRequest = (row: Row): ApprovalRequest => ({
@@ -184,7 +192,7 @@ export const returnRefund = (request: ApprovalRequest) => ({
     request.after.cashRefund === null || request.after.cashRefund === undefined
       ? null
       : Number(request.after.cashRefund),
-  method: String(request.after.method ?? 'cash') as 'cash' | 'gcash' | 'maya',
+  method: String(request.after.method ?? 'cash') as 'cash' | 'gcash' | 'maya' | 'credit',
   defective: request.after.defective === true,
   late: request.after.late === true,
   items: (Array.isArray(request.after.items) ? request.after.items : []) as {
@@ -199,7 +207,45 @@ export const returnRefund = (request: ApprovalRequest) => ({
 export const voidRefund = (request: ApprovalRequest) => ({
   cash: Number(request.after.cash ?? 0),
   ewallet: Number(request.after.ewallet ?? 0),
+  /** Off what the customer owes; no money moves. */
+  credit: Number(request.after.credit ?? 0),
+  customer: typeof request.after.customer === 'string' ? request.after.customer : 'the customer',
 });
+
+/** CRED-02: one utang sale over a customer's limit, as it was when asked. */
+export const overLimitRequest = (request: ApprovalRequest) => ({
+  customer: String(request.after.customer ?? ''),
+  balance: Number(request.before.balance ?? 0),
+  limit: Number(request.before.creditLimit ?? 0),
+  amount: Number(request.after.amount ?? 0),
+});
+
+/** Utang money given back: what the store owes the customer, and how (Dec 23, 2026). */
+export const refundRequest = (request: ApprovalRequest) => ({
+  customer: String(request.after.customer ?? ''),
+  amount: Number(request.after.amount ?? 0),
+  method: (['cash', 'gcash', 'maya'].includes(String(request.after.method))
+    ? String(request.after.method)
+    : 'cash') as 'cash' | 'gcash' | 'maya',
+});
+
+/** The money a request is about, shown on its row even when the details are closed (SRS 7.2). */
+export function requestAmount(request: ApprovalRequest): number | null {
+  switch (request.type) {
+    case 'sale_void': {
+      const back = voidRefund(request);
+      return Math.round((back.cash + back.ewallet + back.credit) * 100) / 100;
+    }
+    case 'sale_return':
+      return returnRefund(request).refund;
+    case 'credit_over_limit':
+      return overLimitRequest(request).amount;
+    case 'credit_refund':
+      return refundRequest(request).amount;
+    default:
+      return null;
+  }
+}
 
 /**
  * After a product change request is closed, deletes the photo files nothing shows any more:
@@ -220,37 +266,45 @@ export function describeApprovalError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'no_change':
-      return 'Change at least one thing, or close the form.';
+      return 'Change at least one thing first.';
     case 'request_pending':
-      return 'You already have a pending request for this product. Withdraw it first to make a new one.';
+      return 'Withdraw your waiting request first.';
+    case 'customer_inactive':
+      return 'Customer is off for utang. Reject it.';
+    case 'feature_off':
+      return 'Turn it on in Features first, or reject.';
     case 'request_outdated':
-      return 'This changed since the request was made, so it can only be rejected.';
+      return 'It changed since. You can only reject it.';
+    case 'duplicate_reference':
+      return 'Reference is on another sale. Reject it.';
     case 'refund_reference_required':
-      return 'Type the reference of the GCash or Maya refund you sent.';
+      return 'Type the refund’s GCash/Maya reference.';
     case 'out_before_in':
       return 'The time out must be after the time in.';
+    case 'payroll_locked':
+      return 'Day is in a finalized pay run. Reopen it.';
     case 'drawer_not_open':
-      return 'This cash refund comes out of today’s drawer. Open today’s drawer first, then approve.';
+      return 'Open today’s drawer first.';
     case 'stock_negative':
-      return 'Approving this would take stock below zero. Reject it, or adjust the stock first.';
+      return 'Not enough stock. Reject it, or adjust.';
     case 'request_closed':
-      return 'This request was already decided or withdrawn.';
+      return 'Already decided or withdrawn.';
     case 'sku_taken':
       return 'Another product already uses this SKU.';
     case 'category_inactive':
-      return 'This category is inactive. Choose an active one.';
+      return 'Inactive category. Choose another.';
     case 'stock_fractional':
       return STOCK_FRACTIONAL;
     case 'invalid_input':
-      return 'Some details are not valid. Check the form.';
+      return 'Some details are not valid. Check them.';
     case 'photo_missing':
-      return 'The new photo didn’t finish uploading. Try again.';
+      return 'The photo didn’t upload. Try again.';
     case 'not_found':
-      return 'This request or product no longer exists. Reload the page.';
+      return 'No longer here. Reload the page.';
   }
   if (code === '42501') return 'This account cannot do that.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. This needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

@@ -11,7 +11,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
 import { attendanceSchema, LATE_DEDUCTION_OPTIONS, type AttendanceValues } from './schemas';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -40,8 +40,8 @@ function Field({
   return (
     <div>
       {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
-      <span className="flex items-center gap-[4px]">
-        <Label htmlFor={id} className="text-[13px]">
+      <span className="mb-[5px] flex items-center gap-[6px]">
+        <Label htmlFor={id} className="mb-0 text-[13px]">
           {label}
         </Label>
         {hint && (
@@ -91,12 +91,10 @@ export function AttendanceSettingsPage() {
   const { branch, loading, error } = useBranch();
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Attendance" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the attendance settings.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the attendance settings</ReloadNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -175,10 +173,10 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         <h2 id="shifts-heading" className={headingClass}>
           Shifts
         </h2>
-        <div className="grid gap-[14px] sm:grid-cols-2">
+        <div className="grid grid-cols-2 items-end gap-x-[12px] gap-y-[14px]">
           <Field
             id="att-morning"
-            label="Latest time in (morning)"
+            label="Morning start"
             hint="After this plus the grace period, a morning start is late."
             error={errors.morningClockIn?.message}
           >
@@ -210,14 +208,14 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           </Field>
           <TimeField
             id="att-afternoon-line"
-            label="Afternoon half day if in at or after"
+            label="Half day if in from"
             hint="Time in from this time on counts as an afternoon half day."
             error={errors.afternoonLine?.message}
             register={register('afternoonLine')}
           />
           <TimeField
             id="att-morning-out"
-            label="Morning half day if out before"
+            label="Half day if out before"
             hint="A morning start that clocks out before this is a morning half day."
             error={errors.morningOutLine?.message}
             register={register('morningOutLine')}
@@ -229,23 +227,23 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
             error={errors.earliestOut?.message}
             register={register('earliestOut')}
           />
-        </div>
-        <Field
-          id="att-grace"
-          label="Grace period (minutes)"
-          hint="A clock-in up to this long after the shift time is on time. After that it is late, and the minutes late count from the shift time."
-          error={errors.graceMinutes?.message}
-        >
-          <Input
+          <Field
             id="att-grace"
-            inputMode="numeric"
-            autoComplete="off"
-            className={`${inputClass} max-w-[140px]`}
-            aria-invalid={!!errors.graceMinutes || undefined}
-            aria-describedby={describedBy('att-grace', errors.graceMinutes)}
-            {...register('graceMinutes')}
-          />
-        </Field>
+            label="Grace (minutes)"
+            hint="A clock-in up to this long after the shift time is on time. After that it is late, and the minutes late count from the shift time."
+            error={errors.graceMinutes?.message}
+          >
+            <Input
+              id="att-grace"
+              inputMode="numeric"
+              autoComplete="off"
+              className={inputClass}
+              aria-invalid={!!errors.graceMinutes || undefined}
+              aria-describedby={describedBy('att-grace', errors.graceMinutes)}
+              {...register('graceMinutes')}
+            />
+          </Field>
+        </div>
       </section>
 
       <section className={sectionClass} aria-labelledby="late-heading">
@@ -258,6 +256,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           render={({ field }) => (
             <Segmented
               label="Late deduction"
+              fit
               options={LATE_DEDUCTION_OPTIONS}
               value={field.value}
               onChange={field.onChange}
@@ -300,14 +299,11 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
                 {...register('latePenalty')}
               />
             </Field>
-            <Alert variant="warn">
-              <span>
-                <b>Check before using a flat amount.</b> Philippine rules limit deductions from
-                wages, and a fine larger than the pay for the time actually missed may not be
-                allowed. Ask your accountant or DOLE. Deducting only the minutes late is generally
-                safe.
-              </span>
-            </Alert>
+            <Alert variant="warn">A flat amount may not be allowed</Alert>
+            <p className="m-0 text-[13.5px] text-warn-fg">
+              A fine above the pay for the time missed may break labor rules. Ask DOLE. “Minutes
+              late” is generally safe.
+            </p>
           </>
         )}
         {example && (
@@ -361,23 +357,17 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         </div>
       </section>
 
-      <p className="text-[13px] text-neutral-700">
-        Changes apply from the next clock-in. Past attendance and pay never change.
-      </p>
+      <p className="text-[13px] text-neutral-700">Applies from the next clock-in.</p>
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save attendance rules'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );

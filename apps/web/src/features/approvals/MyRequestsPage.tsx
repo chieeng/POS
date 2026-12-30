@@ -12,7 +12,7 @@ import {
 } from './data';
 import { useRequestContext } from './context';
 import { RequestCard } from './RequestCard';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * My requests (APPR-05): what this user asked for, its status and the Owner's note, live.
@@ -43,13 +43,13 @@ export function MyRequestsPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {/* Round 3: how to ask sits behind (i); waiting requests are raised, answers are rows. */}
       <PageTitle
         detail={
           <InfoTip label="How to ask" align="end">
             {isSpecial
-              ? 'To ask for a change, open the product (“Request a change”, “Request an adjustment”), your stock-in (“Request a correction”) or your sale (“Void the sale”, “Return items”), or My attendance (“Fix ›”).'
+              ? 'To ask for a change, open the product (“Ask to change”, “Ask to adjust stock”), your stock-in (“Request a correction”) or your sale (“Void the sale”, “Return items”), or My attendance (“Fix ›”).'
               : 'To ask for a void or a return, open your sale in My sales (“Void the sale”, “Return items”). To fix a day, open My attendance (“Fix ›”).'}{' '}
             The Owner decides; you see the answer here.
           </InfoTip>
@@ -57,23 +57,17 @@ export function MyRequestsPage() {
       >
         My requests
       </PageTitle>
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {error && <Alert variant="danger">{error}</Alert>}
 
       {requests.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load your requests.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>My requests needs internet</ReloadNotice>
       ) : requests.loading || context.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : requests.data.length === 0 ? (
-        <p className="px-[4px] text-neutral-700">You have not made any requests yet.</p>
+        <p className="text-neutral-700">You have not made any requests yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-[12px] p-0">
           {requests.data.map((request) => {
@@ -89,24 +83,20 @@ export function MyRequestsPage() {
                 sub={formatWhen(request.createdAt)}
                 notice={
                   outdated && (
-                    <Alert variant="warn">
-                      <span>
-                        <b>Outdated:</b>{' '}
-                        {request.type === 'stock_in_correction'
-                          ? 'this stock-in was corrected since you asked.'
-                          : 'the product changed since you asked.'}{' '}
-                        Withdraw this request and make a new one if the change is still needed.
-                      </span>
-                    </Alert>
+                    <p className="m-0 text-[13.5px] font-semibold text-warn-fg">
+                      {request.type === 'stock_in_correction'
+                        ? 'The stock-in changed since. Withdraw it.'
+                        : 'The product changed since. Withdraw it.'}
+                    </p>
                   )
                 }
                 footer={
                   waiting && (
-                    <div className="flex justify-end">
+                    <div className="-mb-[10px] flex justify-end">
                       <Button
                         needsInternet
                         variant="ghost"
-                        className="min-h-[44px] px-[4px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+                        className="min-h-[44px] px-0 font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
                         disabled={busyId === request.id}
                         onClick={() => void withdraw(request.id)}
                       >

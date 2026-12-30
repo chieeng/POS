@@ -55,8 +55,17 @@ export function formatQty(value: number): string {
   return String(rounded === 0 ? 0 : rounded);
 }
 
-/** "1.25 kg", "12 pc". */
-export const qtyWithUnit = (value: number, unit: string) => `${formatQty(value)} ${unit}`;
+/** Units written the same for one and for many: "12 pc", "2 kg". */
+const SAME_FOR_MANY = ['pc', ...MEASURE_UNITS] as readonly string[];
+
+const unitFor = (value: number, unit: string) => {
+  if (Math.abs(value) === 1 || SAME_FOR_MANY.includes(unit)) return unit;
+  return `${unit}${unit.endsWith('x') ? 'es' : 's'}`;
+};
+
+/** "1.25 kg", "12 pc", "1 pack", "38 packs", "2 boxes". */
+export const qtyWithUnit = (value: number, unit: string) =>
+  `${formatQty(value)} ${unitFor(value, unit)}`;
 
 /** "+2.5", "−3": a stock change with its sign (a true minus sign, as the app writes it). */
 export const signedQty = (value: number) => `${value > 0 ? '+' : '−'}${formatQty(Math.abs(value))}`;

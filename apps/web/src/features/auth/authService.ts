@@ -345,6 +345,19 @@ function stopWatchingProfile() {
   window.removeEventListener('online', onOnline);
 }
 
+/**
+ * The server shows no profile row: this phone was not used for 7 days (SEC-13), or there is no
+ * account here. Asked only then; without an answer it is "no access", as before.
+ */
+async function whyNoProfile(): Promise<SignInNotice> {
+  try {
+    const { data } = await supabase.rpc('session_unused');
+    return data === true ? 'unused' : 'no-access';
+  } catch {
+    return 'no-access';
+  }
+}
+
 /** Applies the latest copy of the user's own profile row to this device. */
 function applyProfile(uid: string, row: Record<string, unknown>) {
   const current = useSession.getState().user;
@@ -383,7 +396,12 @@ export async function recheckAccess(): Promise<void> {
     .eq('id', uid)
     .maybeSingle();
   if (watchedUid !== uid) return;
-  if (!error) applyProfile(uid, row ?? {});
+  if (!error && !row) {
+    const reason = await whyNoProfile();
+    if (watchedUid === uid) void signOutUser(reason);
+    return;
+  }
+  if (row) applyProfile(uid, row);
   if (watchedUid !== uid || useSession.getState().status !== 'signedIn') return;
 
   const checked = await supabase.auth.getUser();
@@ -471,7 +489,8 @@ async function handleAuthChange(event: AuthChangeEvent, session: Session | null)
     const resolved = await resolveSession(session);
     if (run !== latest) return;
     if (!resolved) {
-      await signOutUser('no-access');
+      const reason = await whyNoProfile();
+      if (run === latest) await signOutUser(reason);
       return;
     }
     if (resolved.owesSecondStep && !useSession.getState().passwordSetup) {
@@ -512,8 +531,46 @@ export function startAuthListener(): () => void {
     // deadlock, so the work runs on the next tick.
     setTimeout(() => void handleAuthChange(event, session), 0);
   });
+  const early = setTimeout(openFromSavedSession, OFFLINE_START_MS);
   return () => {
+    clearTimeout(early);
     data.subscription.unsubscribe();
     stopWatchingProfile();
   };
+}
+
+/** How long the start screen waits for Supabase before a saved sign-in opens without it. */
+export const OFFLINE_START_MS = 2000;
+
+/** The user and expiry of the session Supabase keeps on this device, without checking it. */
+function storedSession(): { uid: string; expiresAt: number } | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { expires_at?: unknown; user?: { id?: unknown } };
+    const uid = parsed.user?.id;
+    const expiresAt = parsed.expires_at;
+    return typeof uid === 'string' && typeof expiresAt === 'number' ? { uid, expiresAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * NFR-02, the owner's decision of Dec 22, 2026: reopened with an expired sign-in and no
+ * working server, Supabase retries the renewal for about 30 seconds before it answers. When
+ * the start screen is still waiting, the sign-in has expired (or the browser is offline) and
+ * this device has the same person's last verified session, the app opens from it now, exactly
+ * as it does once Supabase gives up (the idle lock still applies). Supabase's answer, when it
+ * comes, still decides: a session the server ended signs out as before.
+ */
+function openFromSavedSession() {
+  const store = useSession.getState();
+  if (store.status !== 'loading' || store.passwordSetup) return;
+  const saved = storedSession();
+  if (!saved) return;
+  const expired = saved.expiresAt * 1000 <= Date.now();
+  if (!expired && navigator.onLine) return;
+  const cached = readCachedSession(saved.uid);
+  if (cached) store.setSignedIn(cached);
 }

@@ -39,7 +39,7 @@ test('stays locked on a wrong password', async () => {
   render(<IdleLock user={owner} minutes={15} />);
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Password'), 'nope{Enter}');
-  expect(await screen.findByText('That password is wrong.')).toBeInTheDocument();
+  expect(await screen.findByText('Wrong password.')).toBeInTheDocument();
   expect(useSession.getState().locked).toBe(true);
   expect(readLocked()).toBe(true);
 });
@@ -80,10 +80,8 @@ test('offline: a wrong password says how many tries are left', async () => {
   render(<IdleLock user={owner} minutes={15} />);
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Password'), 'nope{Enter}');
-  expect(await screen.findByText('That password is wrong.')).toBeInTheDocument();
-  expect(
-    screen.getByText('4 tries left before this device needs the internet to unlock.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('Wrong password.')).toBeInTheDocument();
+  expect(screen.getByText('4 tries left.')).toBeInTheDocument();
   expect(useSession.getState().locked).toBe(true);
 });
 

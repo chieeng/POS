@@ -22,8 +22,8 @@ export function ResetLinkPanel({ link, name }: { link: string; name: string }) {
   return (
     <div className="flex flex-col gap-[10px]">
       <p className="text-[14.5px] leading-[1.5] text-neutral-800">
-        Send this link to <b>{name}</b> only. They open it once to choose their own password. Anyone
-        who has the link can set the password, so don&apos;t post it in a group chat.
+        Send this link to <b>{name}</b> only. Anyone with it can set the password, so never post it
+        in a group chat.
       </p>
       <div className="max-h-[120px] overflow-auto rounded-[20px] border border-divider bg-bg p-[12px] font-mono text-[12.5px] break-all select-all">
         {link}

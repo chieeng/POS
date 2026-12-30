@@ -12,7 +12,7 @@ const FIELD_LABELS: Record<string, string> = {
   category_id: 'Category',
   unit: 'Unit',
   sell_price: 'Price',
-  reorder_level: 'Reorder level',
+  reorder_level: 'Low stock at',
   active: 'Status',
   photo_key: 'Photo',
 };

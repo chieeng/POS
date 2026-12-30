@@ -7,15 +7,16 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
-import { dayLabel, timeLabel } from './format';
+import { shortDay, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
-import { PageTitle, PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * Cash drawer (SRS 3.4): open today's drawer and record cash in and out (every role); the
@@ -31,39 +32,16 @@ export function DrawerPage() {
   const session = drawer.data?.session ?? null;
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <PageTitle>{drawer.data && !session ? 'Open today’s drawer' : 'Cash drawer'}</PageTitle>
-      <div className="flex flex-wrap items-center gap-[12px]">
-        <div className="flex-1">
-          {drawer.data && (
-            <p className="text-[14.5px] text-neutral-700">{dayLabel(drawer.data.today)}</p>
-          )}
-        </div>
-        {isOwner && (
-          <Button
-            asChild
-            variant="secondary"
-            size="md"
-            className="border-transparent bg-neutral-200"
-          >
-            <Link to="report">
-              <ClipboardList size={16} strokeWidth={ICON_STROKE} aria-hidden />
-              Drawer report
-            </Link>
-          </Button>
-        )}
-      </div>
+    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+      {/* The day sits beside the name, like the Owner's "Today" (no row of its own). */}
+      <PageTitle detail={drawer.data ? shortDay(drawer.data.today) : undefined}>
+        {drawer.data && !session ? 'Open drawer' : 'Cash drawer'}
+      </PageTitle>
 
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {drawer.error ? (
-        <PageNotice variant="danger">
-          <b>The drawer needs internet.</b> Connect and try again.
-        </PageNotice>
+        <ReloadNotice>The drawer needs internet</ReloadNotice>
       ) : drawer.loading || !drawer.data ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -81,7 +59,7 @@ export function DrawerPage() {
           {/* Round 3: the open drawer is the main thing, with its one money action inside. */}
           <section
             aria-label="Today’s drawer"
-            className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[18px] pt-[16px] pb-[18px] shadow-[var(--shadow-md)]"
+            className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] pt-[16px] pb-[18px] shadow-[var(--shadow-md)]"
           >
             <div className="flex items-center gap-[8px] text-[14px] text-neutral-700">
               <LockOpen
@@ -140,10 +118,10 @@ export function DrawerPage() {
       ) : (
         <section
           aria-label="Today’s drawer"
-          className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]"
+          className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]"
         >
           <p className="text-[15px] leading-[1.4]">
-            <b>Today’s drawer is closed.</b> Sales from now on go to tomorrow’s drawer.
+            <b>Today’s drawer is closed.</b> New sales go to tomorrow’s.
           </p>
           {/* No dead end (Round 3 states board): selling goes on. */}
           <Button
@@ -154,6 +132,17 @@ export function DrawerPage() {
             <Link to="/sell">Back to Sell</Link>
           </Button>
         </section>
+      )}
+
+      {isOwner && (
+        <Link
+          to="report"
+          className="flex min-h-[48px] items-center gap-[10px] border-t border-divider text-[15px] font-semibold text-text no-underline"
+        >
+          <ClipboardList size={18} strokeWidth={ICON_STROKE} aria-hidden />
+          Drawer report
+          <RowArrow className="ml-auto text-neutral-700" />
+        </Link>
       )}
 
       <CashMoveSheet

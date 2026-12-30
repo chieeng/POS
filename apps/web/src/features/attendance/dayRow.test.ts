@@ -84,7 +84,7 @@ describe('one tag and "+N" (cleanup round 1, SRS 7.2)', () => {
     const parts = dayParts({ state: 'done', row });
     expect(parts.tags.map((tag) => tag.text)).toEqual(['Flagged']);
     expect(parts.more).toEqual([
-      'Overtime 98 min',
+      'Overtime 1 h 38 min',
       'Location not read',
       'Sent from this phone later',
     ]);

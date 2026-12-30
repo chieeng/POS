@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
  * a sale's cost; the server holds staff to their own 30 days whatever the screen asks.
  */
 export type SaleStatus = 'completed' | 'voided' | 'corrected';
-export type PayMethod = 'cash' | 'gcash' | 'maya';
+export type PayMethod = 'cash' | 'gcash' | 'maya' | 'credit';
 
 export interface HistorySale {
   id: string;
@@ -23,6 +23,8 @@ export interface HistorySale {
   madeOffline: boolean;
   /** POS-10: every unit came back ('all'), some did ('some'), or none (null). */
   returned: 'all' | 'some' | null;
+  /** POS-12: this is the corrected copy of another sale. */
+  correction: boolean;
 }
 
 export interface HistoryDay {
@@ -59,6 +61,10 @@ export interface SaleDetail {
   madeOffline: boolean;
   lines: {
     lineNo: number;
+    productId: string;
+    /** The preset or the deal it took, never both. */
+    discountId: string | null;
+    dealId: string | null;
     name: string;
     sku: string;
     unit: string;
@@ -78,8 +84,16 @@ export interface SaleDetail {
     reference: string | null;
     accountLabel: string | null;
   }[];
+  /** Whose utang it is, for a sale with a utang part (POS-04). */
+  customer?: { id: string; name: string } | null;
   /** 'ok', or why a void can't be asked for now (POS-10). */
   voidable: Voidable;
+  /** 'ok', or why it can't be corrected now; 'feature_off' with the switch off (POS-11). */
+  correctable: string;
+  /** POS-12: the sale this one corrects, and the sale that corrects this one. */
+  correctionOf: CorrectionLink | null;
+  correctedTo: CorrectionLink | null;
+  pendingCorrection: { id: string; mine: boolean; reason: string } | null;
   /** How it was voided, when it was. */
   void: { at: Date; by: string; reason: string; refundReference: string | null } | null;
   /** A void request still waiting for the Owner: the caller's own, or anyone's for the Owner. */
@@ -102,6 +116,14 @@ export interface SaleDetail {
   returns: SaleReturn[];
 }
 
+export interface CorrectionLink {
+  id: string;
+  receiptNo: string;
+  at: Date;
+  by: string;
+  reason: string;
+}
+
 export interface SaleReturn {
   at: Date;
   by: string;
@@ -121,11 +143,17 @@ export interface SaleReturn {
 }
 
 export type Voidable =
-  'ok' | 'sale_not_completed' | 'sale_has_returns' | 'drawer_waiting' | 'drawer_closed';
+  | 'ok'
+  | 'sale_not_completed'
+  | 'sale_has_returns'
+  | 'sale_is_correction'
+  | 'drawer_waiting'
+  | 'drawer_closed';
 const VOIDABLE: Voidable[] = [
   'ok',
   'sale_not_completed',
   'sale_has_returns',
+  'sale_is_correction',
   'drawer_waiting',
   'drawer_closed',
 ];
@@ -136,6 +164,7 @@ export const METHOD_LABELS: Record<PayMethod, string> = {
   cash: 'Cash',
   gcash: 'GCash',
   maya: 'Maya',
+  credit: 'Utang',
 };
 
 const num = (value: unknown) => Number(value ?? 0);
@@ -156,6 +185,7 @@ export function toHistoryPage(raw: unknown): HistoryPage {
       flags: (s.flags ?? []) as string[],
       madeOffline: s.madeOffline === true,
       returned: s.returned === 'all' || s.returned === 'some' ? s.returned : null,
+      correction: s.correction === true,
     })),
     days: ((data.days ?? []) as Json[]).map((d) => ({
       day: String(d.day),
@@ -165,6 +195,18 @@ export function toHistoryPage(raw: unknown): HistoryPage {
     hasMore: data.hasMore === true,
     from: String(data.from ?? ''),
     to: String(data.to ?? ''),
+  };
+}
+
+function correctionLink(value: unknown): CorrectionLink | null {
+  if (!value || typeof value !== 'object') return null;
+  const link = value as Json;
+  return {
+    id: String(link.id),
+    receiptNo: String(link.receiptNo ?? ''),
+    at: new Date(String(link.at)),
+    by: String(link.by ?? ''),
+    reason: String(link.reason ?? ''),
   };
 }
 
@@ -188,6 +230,9 @@ export function toSaleDetail(raw: unknown): SaleDetail {
     madeOffline: s.madeOffline === true,
     lines: ((s.lines ?? []) as Json[]).map((l) => ({
       lineNo: num(l.lineNo),
+      productId: String(l.productId ?? ''),
+      discountId: text(l.discountId),
+      dealId: text(l.dealId),
       name: String(l.name ?? ''),
       sku: String(l.sku ?? ''),
       unit: String(l.unit ?? ''),
@@ -205,9 +250,27 @@ export function toSaleDetail(raw: unknown): SaleDetail {
       reference: text(p.reference),
       accountLabel: text(p.accountLabel),
     })),
+    customer:
+      s.customer && typeof s.customer === 'object'
+        ? {
+            id: String((s.customer as Json).id),
+            name: String((s.customer as Json).name ?? ''),
+          }
+        : null,
     voidable: VOIDABLE.includes(s.voidable as Voidable)
       ? (s.voidable as Voidable)
       : 'drawer_closed',
+    correctable: String(s.correctable ?? 'feature_off'),
+    correctionOf: correctionLink(s.correctionOf),
+    correctedTo: correctionLink(s.correctedTo),
+    pendingCorrection:
+      s.pendingCorrection && typeof s.pendingCorrection === 'object'
+        ? {
+            id: String((s.pendingCorrection as Json).id),
+            mine: (s.pendingCorrection as Json).mine === true,
+            reason: String((s.pendingCorrection as Json).reason ?? ''),
+          }
+        : null,
     void:
       s.void && typeof s.void === 'object'
         ? {

@@ -42,7 +42,7 @@ export function AuthLayout({ children, phoneBrand = false }: AuthLayoutProps) {
 
       <main
         className={cn(
-          'relative flex min-h-dvh flex-col overflow-hidden px-[24px] pb-[28px]',
+          'relative flex min-h-dvh flex-col overflow-hidden px-[16px] pb-[28px]',
           'md:justify-center md:px-[64px] md:py-[48px]',
           !phoneBrand && 'pt-[24px]',
         )}

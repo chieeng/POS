@@ -115,7 +115,8 @@ describe('counting by denomination, blind (SHIFT-03)', () => {
     await user.click(screen.getByRole('button', { name: 'Close drawer' }));
 
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('Close today’s drawer with ₱2,140.00 counted?')).toBeInTheDocument();
+    expect(dialog.getByText('Close today’s drawer?')).toBeInTheDocument();
+    expect(dialog.getByText('₱2,140.00')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Close drawer' }));
 
     expect(called('close_drawer')[0]?.args).toEqual({
@@ -150,9 +151,7 @@ describe('counting by denomination, blind (SHIFT-03)', () => {
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close drawer' }),
     );
-    expect(
-      await screen.findByText('No drawer is open any more: someone may have closed it already.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('The drawer is already closed.')).toBeInTheDocument();
   });
 
   it('has nothing to count when no drawer is open', async () => {
@@ -176,7 +175,7 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
 
   it('Special Sales may count it before today’s opens', async () => {
     renderAt(<DrawerPage />);
-    expect(await screen.findByText('Oct 31’s drawer was never closed.')).toBeInTheDocument();
+    expect(await screen.findByText('Oct 31’s drawer not counted')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Count and close Oct 31’s drawer' })).toHaveAttribute(
       'href',
       '/drawer/count',
@@ -195,19 +194,17 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
   it('counts that drawer by its id, then names this morning’s waiting cash', async () => {
     server.close = { expected: 1000, counted: 1045, overShort: 45, late: true, waitingCash: 45 };
     const user = renderAt(<CountDrawerPage />);
-    expect(await screen.findByText(/Oct 31’s drawer was never closed/)).toBeInTheDocument();
+    expect(await screen.findByText('Count Oct 31’s cash')).toBeInTheDocument();
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱1,000' }), '1');
     await user.click(screen.getByRole('button', { name: 'Close drawer' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('Close Oct 31’s drawer with ₱1,000.00 counted?')).toBeInTheDocument();
+    expect(dialog.getByText('Close Oct 31’s drawer?')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Close drawer' }));
     expect(called('close_drawer')[0]?.args).toMatchObject({ p_session_id: 'd0' });
     expect(
-      await screen.findByText('The earlier drawer is closed. Open today’s drawer next.'),
+      await screen.findByText('Earlier drawer closed. Open today’s next.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/₱45.00 in cash sales were made today before this count/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/₱45.00 of today’s cash may be in it/)).toBeInTheDocument();
   });
 
   it('explains when today’s drawer was opened meanwhile', async () => {
@@ -217,10 +214,6 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Close drawer' }),
     );
-    expect(
-      await screen.findByText(
-        'Today’s drawer was opened meanwhile, so Oct 31’s was closed as not counted.',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Oct 31’s drawer closed as not counted.')).toBeInTheDocument();
   });
 });

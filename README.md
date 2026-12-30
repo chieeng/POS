@@ -142,7 +142,8 @@ the colors, ramps, type, spacing, radii and shadows as CSS variables, which are 
 Tailwind theme (`bg-accent-200`, `text-neutral-700`, `font-heading`, `shadow-lg`). Dark mode
 follows the device; set `data-theme="light"` or `"dark"` on `<html>` to force one. In this
 project `accent` is the terracotta brand color, not shadcn's hover tint, so check that class
-when adding shadcn components. Fonts (Caprasimo, Figtree) load from Google Fonts.
+when adding shadcn components. The font, Figtree, is
+bundled with the app, with one extra file for its ₱ sign (`src/assets/fonts`).
 
 ## First-time setup of a real project (manual)
 
@@ -172,8 +173,11 @@ Do this for `pos-staging` first, then `pos-prod`.
 7. **Cloudflare Pages:** set up the site as described under "Hosting" below.
 8. **The first Owner** (SEC-03) was made once per project by a one-time script,
    `scripts/bootstrap-owner.ts`, run from the developer's machine with the service role key
-   read only from that terminal. Both projects have their Owner, so the script and its npm
-   script were deleted on Dec 6, 2026, as SEC-03 requires. More Owners are added by an Owner
+   read only from that terminal. The script and its npm script were deleted from the repo on
+   Dec 6, 2026, as SEC-03 requires. Production in fact had no Owner (found Dec 22, 2026, after
+   v1.4.0), so its first Owner is made by running the script once more from git history
+   (`git show afd5db2^:scripts/bootstrap-owner.ts`) in an uncommitted local folder, with
+   `npx tsx`; the copy is deleted right after. More Owners are added by an Owner
    in Settings > Users. A brand-new project that must start empty would take the script back
    from git history for that one run and delete it again; a project restored from a backup
    ([docs/RESTORE.md](docs/RESTORE.md)) already has its users.

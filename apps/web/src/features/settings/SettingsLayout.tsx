@@ -1,5 +1,4 @@
 import {
-  ChevronRight,
   Clock,
   DatabaseBackup,
   ScrollText,
@@ -9,6 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useMatch } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { PageTitle } from '@/components/page-chrome';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
@@ -46,7 +46,7 @@ export function SettingsLayout() {
     <div className="flex min-w-0 flex-1 flex-col md:flex-row">
       <aside
         className={cn(
-          'flex-none flex-col gap-[2px] pt-[8px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
+          'flex-none flex-col gap-[2px] pt-[4px] md:flex md:w-[220px] md:pt-[18px] md:pr-[8px] md:pl-[14px] xl:w-[230px] xl:pt-[28px] xl:pl-[18px]',
           atIndex ? 'flex' : 'hidden',
         )}
       >
@@ -54,24 +54,19 @@ export function SettingsLayout() {
 
         {/* Phone: grouped rows */}
         <div className="flex flex-col gap-[12px] px-[16px] md:hidden">
-          <div className="flex flex-col rounded-[16px] bg-surface px-[4px] py-[2px] shadow-[var(--shadow-md)]">
+          <div className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[2px] shadow-[var(--shadow-md)]">
             {SECTIONS.map(({ to, label, sub, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider px-[12px] text-text no-underline last:border-b-0"
+                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider text-text no-underline last:border-b-0"
               >
                 <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
                 <div className="flex-1 leading-[1.3]">
                   <div className="text-[15px]">{label}</div>
                   <div className="text-[12.5px] text-neutral-700">{sub}</div>
                 </div>
-                <ChevronRight
-                  size={16}
-                  strokeWidth={ICON_STROKE}
-                  className="text-neutral-700"
-                  aria-hidden
-                />
+                <RowArrow className="text-neutral-700" />
               </NavLink>
             ))}
           </div>

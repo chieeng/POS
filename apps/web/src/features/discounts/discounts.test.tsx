@@ -209,3 +209,17 @@ test('the audit log reads presets in plain words', () => {
     ),
   ).toMatchObject({ what: 'changed discount “Promo”', change: 'Amount: 10% off → ₱5.00 off each' });
 });
+
+test('Add opens as a sheet over the page; saving closes it and shows the green line (QA row 13)', async () => {
+  render(<DiscountsSection />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Add discount' }));
+  const sheet = within(screen.getByRole('dialog'));
+  expect(sheet.getByRole('heading', { name: 'Add a discount' })).toBeVisible();
+  expect(sheet.getByRole('radio', { name: 'Every product' })).toBeChecked();
+  await user.type(sheet.getByLabelText('Name'), 'Suki 10%');
+  await user.type(sheet.getByLabelText('Percent off'), '10');
+  await user.click(sheet.getByRole('button', { name: 'Add discount' }));
+  expect(await screen.findByText('Added “Suki 10%”.')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

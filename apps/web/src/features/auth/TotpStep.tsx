@@ -51,7 +51,7 @@ export function TotpStep({ challenge, onBack }: TotpStepProps) {
             <span className="grid size-[40px] flex-none place-items-center rounded-full bg-accent-2-100 text-accent-2-800">
               <ShieldCheck size={22} strokeWidth={ICON_STROKE} aria-hidden />
             </span>
-            <h1 className="flex-1 text-[24px] leading-[1.1]">Enter your code</h1>
+            <h1 className="flex-1 text-[20px] leading-[1.1]">Enter your code</h1>
             <InfoTip label="About the code" align="end">
               Open your authenticator app and enter the 6-digit code for POS. The code changes every
               30 seconds.
@@ -71,7 +71,11 @@ export function TotpStep({ challenge, onBack }: TotpStepProps) {
               <CodeInput
                 ref={field.ref}
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(next) => {
+                  field.onChange(next);
+                  // The sixth digit sends the code; no button to tap.
+                  if (next.length === 6 && field.value.length < 6 && !isSubmitting) void onSubmit();
+                }}
                 onBlur={field.onBlur}
                 name={field.name}
                 autoFocus

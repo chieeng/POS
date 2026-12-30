@@ -19,6 +19,12 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     rpc: (fn: string, args: Json) => {
       server.calls.push({ fn, args });
+      if (fn === 'credit_customers') {
+        return Promise.resolve({
+          data: { customers: [{ id: 'nena', name: 'Nena', balance: 25 }] },
+          error: null,
+        });
+      }
       if (fn === 'sale_detail') {
         const detail = server.details.length > 1 ? server.details.shift() : server.details[0];
         return Promise.resolve({ data: detail, error: null });
@@ -252,9 +258,42 @@ describe('returning items', () => {
       p_reason: 'Wrong flavour',
       p_defective: false,
     });
-    expect(await screen.findByText(/You asked for a return/)).toBeInTheDocument();
+    expect(await screen.findByText(/Return asked/)).toBeInTheDocument();
     // One message, the one with the amount (the Tester, Nov 29, 2026).
     expect(screen.queryByText(/Request sent/)).toBeNull();
+  });
+
+  it('a defective or expired item can’t be sent back to stock', async () => {
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Return items/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    await more(user, sheet, 'Test Chips', 1);
+    await user.click(sheet.getByRole('button', { name: 'Expired' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    expect(sheet.getByText('Mark it Damaged, or change the reason.')).toBeInTheDocument();
+    expect(calls('request_sale_return')).toHaveLength(0);
+    await user.click(sheet.getByRole('radio', { name: 'Damaged' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    expect(calls('request_sale_return')[0]?.args).toMatchObject({
+      p_items: [{ lineNo: 1, qty: 1, condition: 'damaged' }],
+      p_reason: 'Expired',
+    });
+  });
+
+  it('off the utang: says when the store ends up owing the customer', async () => {
+    server.details = [
+      detail({
+        customer: { id: 'nena', name: 'Nena' },
+        payments: [{ method: 'credit', amount: 120, reference: null, accountLabel: null }],
+      }),
+    ];
+    const user = renderSale();
+    await user.click(await screen.findByRole('button', { name: /Return items/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText('no cash moves')).toBeInTheDocument();
+    // ₱40.00 comes off the ₱25.00 she owes.
+    await more(user, sheet, 'Test Chips', 1);
+    expect(await sheet.findByText('the store will owe Nena ₱15.00')).toBeInTheDocument();
   });
 
   it('past the window, only a defective item, marked so', async () => {
@@ -318,7 +357,7 @@ describe('returning items', () => {
       }),
     ];
     renderSale();
-    expect(await screen.findByText(/You asked for a return/)).toBeInTheDocument();
+    expect(await screen.findByText(/Return asked/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Return items/ })).toBeNull();
   });
@@ -342,7 +381,7 @@ describe('returning items', () => {
     ];
     renderSale();
     expect(
-      (await screen.findByText(/You asked for a return/)).closest('[role=alert], [role=status]') ??
+      (await screen.findByText(/Return asked/)).closest('[role=alert], [role=status]') ??
         document.body,
     ).toHaveTextContent(given.text);
   });

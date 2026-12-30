@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
 import { cn, focusDialogItself } from '@/lib/utils';
+import { OverlayNotices } from './overlay-notices';
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -11,7 +12,7 @@ const DialogClose = DialogPrimitive.Close;
  * Tokens only: the theme removes Tailwind's own colors, so its black would draw nothing.
  */
 function DialogOverlay() {
-  return <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim" />;
+  return <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-scrim" />;
 }
 
 // Overlays sit on the page color so the surface-colored inputs and cards inside stay visible.
@@ -24,7 +25,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-[14px] overflow-y-auto rounded-card border border-overlay-edge bg-bg p-[22px] shadow-[var(--shadow-lg)]',
+        'fixed top-1/2 left-1/2 z-[60] flex max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-[14px] overflow-y-auto rounded-card border border-overlay-edge bg-bg p-[22px] shadow-[var(--shadow-lg)]',
         className,
       )}
       {...props}
@@ -33,7 +34,7 @@ const DialogContent = React.forwardRef<
         props.onOpenAutoFocus?.(event);
       }}
     >
-      {children}
+      <OverlayNotices>{children}</OverlayNotices>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>
 ));
@@ -65,7 +66,13 @@ DialogDescription.displayName = 'DialogDescription';
 
 function DialogActions({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('mt-[6px] flex flex-wrap justify-end gap-[10px]', className)} {...props} />
+    <div
+      className={cn(
+        'mt-[6px] grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[10px] [&>*]:min-h-[52px] [&>*]:w-full [&>*]:px-[8px] [&>*]:text-[16px] [&>*:only-child]:col-span-2',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

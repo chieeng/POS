@@ -1,10 +1,12 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
+import { DoneNotice } from '@/components/page-chrome';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckboxField } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import type { Category, Product } from '@/features/catalog/data';
@@ -93,14 +95,7 @@ export function RequestChangePanel({
       <Card asChild size="panel" className="gap-[10px] py-[16px]">
         <section aria-label="Your request">
           <p className="text-[15px] font-semibold">Your request is waiting for the Owner.</p>
-          {outdated && (
-            <Alert variant="warn">
-              <span>
-                <b>Outdated:</b> the product changed since you asked. Withdraw this request and make
-                a new one if the change is still needed.
-              </span>
-            </Alert>
-          )}
+          {outdated && <Alert variant="warn">Product changed since. Withdraw and ask again.</Alert>}
           <RequestChanges
             request={pending}
             product={product}
@@ -135,11 +130,14 @@ export function RequestChangePanel({
     return (
       <div className="flex flex-col gap-[8px]">
         {(showSent || notice) && (
-          <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-            {showSent
-              ? 'Request sent. The Owner will decide; you can follow it in My requests.'
-              : notice}
-          </p>
+          <DoneNotice
+            onGone={() => {
+              setSentId(null);
+              setNotice(null);
+            }}
+          >
+            {showSent ? 'Request sent. The Owner will decide.' : notice}
+          </DoneNotice>
         )}
         <div className="flex">
           <Button
@@ -157,7 +155,7 @@ export function RequestChangePanel({
               setOpen(true);
             }}
           >
-            Request a change
+            Ask to change
           </Button>
         </div>
       </div>
@@ -166,10 +164,8 @@ export function RequestChangePanel({
 
   return (
     <div className="flex flex-col gap-[10px]">
-      <h2 className="px-[4px] text-[18px]">Request a change</h2>
-      <p className="px-[4px] text-[13.5px] text-neutral-700">
-        Change what should be different. Nothing changes until the Owner approves.
-      </p>
+      <h2 className="text-[18px]">Ask to change</h2>
+      <p className="text-[13.5px] text-neutral-700">Nothing changes until the Owner approves.</p>
       {error && <Alert variant="danger">{error}</Alert>}
       <ProductForm
         defaultValues={{
@@ -201,7 +197,7 @@ export function RequestChangePanel({
             return;
           }
           if (Object.keys(changes).length === 0 && photo !== 'replace') {
-            setError('Change at least one thing, or close the form.');
+            setError('Change at least one thing first.');
             return;
           }
           if (!reason.trim()) {
@@ -256,19 +252,15 @@ export function RequestChangePanel({
             )}
           </div>
         )}
-        <div>
-          <Label htmlFor="request-reason">Reason for the Owner</Label>
-          <Input
-            id="request-reason"
-            value={reason}
-            maxLength={REASON_MAX}
-            autoComplete="off"
-            placeholder="For example: the supplier raised the price"
-            onChange={(event) => setReason(event.target.value)}
-            size="touch"
-            className="bg-bg"
-          />
-        </div>
+        <ReasonField
+          id="request-reason"
+          label="Reason for the Owner"
+          options={USUAL.productChange}
+          value={reason}
+          onChange={setReason}
+          maxLength={REASON_MAX}
+          inputClassName="min-h-[48px] bg-bg"
+        />
       </ProductForm>
     </div>
   );

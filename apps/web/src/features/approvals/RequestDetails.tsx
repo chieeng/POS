@@ -1,9 +1,19 @@
+import { useCustomers } from '@/features/credit/data';
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
+import { CountDetails } from '@/features/stock/CountDetails';
+import { moneyMoves, toPlan, toShownSale } from '@/features/sales/correction';
+import { CorrectionCompare, CorrectionMoney } from '@/features/sales/CorrectionCompare';
 import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
 import { formatQty, signedQty } from '@/lib/quantity';
 import type { RequestContext } from './context';
-import { returnRefund, voidRefund, type ApprovalRequest } from './data';
+import {
+  overLimitRequest,
+  refundRequest,
+  returnRefund,
+  voidRefund,
+  type ApprovalRequest,
+} from './data';
 import { RequestChanges } from './RequestChanges';
 
 interface LineValue {
@@ -14,7 +24,7 @@ interface LineValue {
 
 const lines = (value: unknown): LineValue[] => (Array.isArray(value) ? (value as LineValue[]) : []);
 
-const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya' } as const;
+const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya', credit: 'off the utang' } as const;
 
 /**
  * The money row of a void or return. Waiting: the amount is the card's big number, with where
@@ -30,6 +40,21 @@ function MoneyRow({
   amount: number;
   method: keyof typeof METHODS;
 }) {
+  if (method === 'credit') {
+    return (
+      <InfoRow
+        label="Utang"
+        big={request.status === 'pending'}
+        note={
+          request.status === 'approved'
+            ? 'taken off what the customer owes'
+            : 'off what the customer owes; no cash moves'
+        }
+      >
+        −{formatPeso(amount)}
+      </InfoRow>
+    );
+  }
   if (request.status === 'pending') {
     return method === 'cash' ? (
       <InfoRow label="Cash back" big note="from today’s drawer">
@@ -52,6 +77,30 @@ function MoneyRow({
  * What a request asks for, whatever its type, as rows of the aligned grid (InfoList): the
  * same rows in the same order for the same kind of request.
  */
+/** CRED-02. While it waits: what the customer owes now, so the Owner decides on today's figure. */
+function OverLimitRows({ request }: { request: ApprovalRequest }) {
+  const pending = request.status === 'pending';
+  const asked = overLimitRequest(request);
+  const now = useCustomers(pending).data.find((each) => each.id === request.targetId);
+  const balance = pending && now ? now.balance : asked.balance;
+  const limit = pending && now ? now.creditLimit : asked.limit;
+  const over = Math.round((balance + asked.amount - limit) * 100) / 100;
+  return (
+    <>
+      <InfoRow
+        label="This sale"
+        big={pending}
+        note={over > 0 ? `${formatPeso(over)} over the limit` : 'within the limit now'}
+      >
+        {formatPeso(asked.amount)}
+      </InfoRow>
+      <InfoRow label="Owed" note={pending && now ? undefined : 'when they asked'}>
+        {formatPeso(balance)} of the {formatPeso(limit)} limit
+      </InfoRow>
+    </>
+  );
+}
+
 export function RequestDetails({
   request,
   context,
@@ -72,6 +121,41 @@ export function RequestDetails({
     );
   }
 
+  if (request.type === 'stock_count') {
+    return <CountDetails countId={request.targetId} total={Number(request.after.products ?? 0)} />;
+  }
+
+  if (request.type === 'sale_correction') {
+    const plan = toPlan(request.after);
+    return (
+      <div className="col-span-2 flex flex-col gap-[10px]">
+        <CorrectionCompare before={toShownSale(request.before)} after={plan} />
+        <CorrectionMoney moves={moneyMoves(plan, request.after.methodFixed === true)} />
+      </div>
+    );
+  }
+
+  if (request.type === 'credit_over_limit') {
+    return <OverLimitRows request={request} />;
+  }
+
+  if (request.type === 'credit_refund') {
+    const refund = refundRequest(request);
+    return (
+      <InfoRow
+        label="Give back"
+        big={request.status === 'pending'}
+        note={
+          refund.method === 'cash'
+            ? 'in cash, from today’s drawer'
+            : `by ${refund.method === 'gcash' ? 'GCash' : 'Maya'}, not from the drawer`
+        }
+      >
+        {formatPeso(refund.amount)}
+      </InfoRow>
+    );
+  }
+
   if (request.type === 'attendance_fix') {
     const day = (request.before.day ?? {}) as Record<string, unknown>;
     const recorded = (value: unknown) =>
@@ -89,16 +173,15 @@ export function RequestDetails({
     };
     const timeIn = asked(request.after.in);
     const timeOut = asked(request.after.out);
-    const note = 'Late, early and overtime are worked out again.';
     return (
       <>
         {timeIn && (
-          <InfoRow label="Time in" note={timeOut ? undefined : note}>
+          <InfoRow label="Time in">
             {recorded(day.in)} → <b>{timeIn}</b>
           </InfoRow>
         )}
         {timeOut && (
-          <InfoRow label="Time out" note={note}>
+          <InfoRow label="Time out">
             {recorded(day.out)} → <b>{timeOut}</b>
           </InfoRow>
         )}
@@ -153,11 +236,11 @@ export function RequestDetails({
   }
 
   if (request.type === 'sale_void') {
-    const { cash, ewallet } = voidRefund(request);
+    const { cash, ewallet, credit } = voidRefund(request);
     return (
       <>
         <InfoRow label="Sale">
-          {formatPeso(Number(request.after.total ?? 0))} · every item back to stock
+          {formatPeso(Number(request.after.total ?? 0))} · items back to stock
         </InfoRow>
         {cash > 0 && <MoneyRow request={request} amount={cash} method="cash" />}
         {ewallet > 0 &&
@@ -170,6 +253,7 @@ export function RequestDetails({
               {formatPeso(ewallet)} GCash/Maya
             </InfoRow>
           ))}
+        {credit > 0 && <MoneyRow request={request} amount={credit} method="credit" />}
       </>
     );
   }
@@ -186,7 +270,7 @@ export function RequestDetails({
             {signedQty(qty)} {product?.unit}
           </b>
         </InfoRow>
-        <InfoRow label="Stock">now {product ? formatQty(product.stockQty) : '—'} in stock</InfoRow>
+        <InfoRow label="In stock">{product ? formatQty(product.stockQty) : '—'} now</InfoRow>
       </>
     );
   }
@@ -204,7 +288,7 @@ export function RequestDetails({
     <div className="col-span-2 flex flex-col gap-[8px] text-[14px]">
       {deleting && (
         <p className="text-[15px] font-semibold text-danger-fg">
-          Delete this stock-in: every quantity on it comes back out of stock.
+          Delete this stock-in; its stock comes back out.
         </p>
       )}
       {!deleting && request.before.supplier_id !== request.after.supplier_id && (

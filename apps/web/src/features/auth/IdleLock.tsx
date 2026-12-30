@@ -1,4 +1,6 @@
+import { ICON_STROKE } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
@@ -19,7 +21,7 @@ import { useTurnstile } from './useTurnstile';
 const NEEDS_INTERNET: AuthErrorMessage = {
   kind: 'offline',
   title: 'Connect to the internet to unlock.',
-  detail: 'This device can check your password offline only after one online sign-in or unlock.',
+  detail: '',
 };
 
 interface IdleLockProps {
@@ -32,6 +34,7 @@ interface IdleLockProps {
  * Full screen on phones, a centered card from tablet width up.
  */
 export function IdleLock({ user, minutes }: IdleLockProps) {
+  const [shown, setShown] = useState(false);
   const [error, setError] = useState<AuthErrorMessage | null>(null);
   const { containerRef, getToken } = useTurnstile();
   const {
@@ -58,11 +61,11 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
     } else {
       setError({
         kind: 'wrong-credentials',
-        title: 'That password is wrong.',
+        title: 'Wrong password.',
         detail:
           checked.triesLeft > 0
-            ? `${checked.triesLeft} ${checked.triesLeft === 1 ? 'try' : 'tries'} left before this device needs the internet to unlock.`
-            : 'Too many tries. Connect to the internet to unlock.',
+            ? `${checked.triesLeft} ${checked.triesLeft === 1 ? 'try' : 'tries'} left.`
+            : 'Connect to unlock.',
       });
     }
   };
@@ -82,7 +85,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
         // The device says online, but the server or the CAPTCHA could not be reached.
         await unlockOffline(password);
       } else if (described.kind === 'wrong-credentials') {
-        setError({ ...described, title: 'That password is wrong.', detail: 'Try again.' });
+        setError({ ...described, title: 'Wrong password.', detail: 'Try again.' });
       } else if (described.kind === 'disabled' || described.kind === 'recent-sign-in-needed') {
         await signOutUser();
       } else {
@@ -101,7 +104,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
       <form
         onSubmit={onSubmit}
         noValidate
-        className="flex w-full flex-col items-center gap-[14px] px-[28px] pt-[56px] pb-[28px] md:w-[440px] md:items-start md:rounded-[40px] md:bg-bg md:p-[36px] md:shadow-[var(--shadow-lg)]"
+        className="flex w-full flex-col items-center gap-[14px] px-[16px] pt-[56px] pb-[28px] md:w-[440px] md:items-start md:rounded-[40px] md:bg-bg md:p-[36px] md:shadow-[var(--shadow-lg)]"
       >
         <div
           aria-hidden
@@ -109,7 +112,7 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
         >
           {initialsOf(user.displayName)}
         </div>
-        <h1 id="lock-title" className="text-center text-[30px] leading-[1.1] md:text-left">
+        <h1 id="lock-title" className="text-center text-[20px] leading-[1.2]">
           Locked after {minutes} {minutes === 1 ? 'minute' : 'minutes'} idle
         </h1>
         <div className="text-[14.5px] text-neutral-800">
@@ -133,15 +136,30 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
           <Label htmlFor="unlock-password" className="text-[13px]">
             Password
           </Label>
-          <Input
-            id="unlock-password"
-            type="password"
-            autoComplete="current-password"
-            className="min-h-[52px] text-[16px]"
-            aria-invalid={!!errors.password || error?.kind === 'wrong-credentials' || undefined}
-            aria-describedby={errors.password ? 'unlock-error' : undefined}
-            {...register('password')}
-          />
+          <div className="relative">
+            <Input
+              id="unlock-password"
+              type={shown ? 'text' : 'password'}
+              autoComplete="current-password"
+              className="min-h-[52px] pr-[52px] text-[16px]"
+              aria-invalid={!!errors.password || error?.kind === 'wrong-credentials' || undefined}
+              aria-describedby={errors.password ? 'unlock-error' : undefined}
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShown((value) => !value)}
+              aria-label={shown ? 'Hide password' : 'Show password'}
+              aria-pressed={shown}
+              className="absolute top-[4px] right-[4px] grid size-[44px] place-items-center rounded-full text-neutral-700 hover:bg-text/7"
+            >
+              {shown ? (
+                <EyeOff size={19} strokeWidth={ICON_STROKE} aria-hidden />
+              ) : (
+                <Eye size={19} strokeWidth={ICON_STROKE} aria-hidden />
+              )}
+            </button>
+          </div>
           {errors.password && (
             <p id="unlock-error" className="mt-[5px] text-[13px] text-danger-fg">
               {errors.password.message}
@@ -152,16 +170,8 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
         {/* SEC-06: Turnstile. Empty unless Cloudflare asks for a challenge. */}
         <div ref={containerRef} className="empty:hidden" />
 
-        <Button
-          type="submit"
-          size="lg"
-          className="min-h-[54px] justify-between px-[22px] text-[18px]"
-          disabled={isSubmitting || (!online && !offlineReady)}
-        >
-          <span>{isSubmitting ? 'Unlocking…' : 'Unlock'}</span>
-          <kbd className="hidden rounded-[8px] bg-bg/22 px-[8px] py-[3px] font-body text-[12px] font-semibold md:inline">
-            Enter
-          </kbd>
+        <Button type="submit" size="lg" disabled={isSubmitting || (!online && !offlineReady)}>
+          {isSubmitting ? 'Unlocking…' : 'Unlock'}
         </Button>
         <div className="flex-1 md:hidden" />
         <Button variant="quiet" size="touch" onClick={() => void requestSignOut()}>

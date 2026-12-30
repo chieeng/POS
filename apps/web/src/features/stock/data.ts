@@ -37,7 +37,8 @@ export type MovementType =
   | 'void'
   | 'return'
   | 'damaged'
-  | 'count';
+  | 'count'
+  | 'correction';
 
 export const MOVEMENT_LABELS: Record<MovementType, string> = {
   stock_in: 'Stock-in',
@@ -48,6 +49,7 @@ export const MOVEMENT_LABELS: Record<MovementType, string> = {
   return: 'Return',
   damaged: 'Damaged',
   count: 'Count',
+  correction: 'Sale corrected',
 };
 
 /** INV-06: one line of a product's stock history. */
@@ -242,6 +244,20 @@ export const ADJUSTMENT_LABELS: Record<AdjustmentType, string> = {
   other: 'Other',
 };
 
+export type Direction = 'out' | 'in';
+
+/**
+ * The reasons that fit each direction (SRS INV-04, the owner's decision of Dec 20, 2026). The
+ * server refuses a pair that doesn't fit ("wrong_direction").
+ */
+export const ADJUSTMENTS_BY_DIRECTION: Record<Direction, readonly AdjustmentType[]> = {
+  out: ['damage', 'loss', 'expiry', 'store_use', 'other'],
+  in: ['found', 'other'],
+};
+
+export const adjustmentFits = (type: AdjustmentType, direction: Direction) =>
+  ADJUSTMENTS_BY_DIRECTION[direction].includes(type);
+
 async function call(fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await supabase.rpc(fn, { ...args, p_device_tag: getDeviceTag() });
   if (error) throw error;
@@ -315,9 +331,12 @@ export function describeStockError(error: unknown, productName: (id: string) => 
     }
   }
   if (message === 'product_inactive') {
-    return `${productName(String(details))} is inactive and cannot be stocked in.`;
+    return `${productName(String(details))} is inactive.`;
   }
-  if (message === 'supplier_inactive') return 'This supplier is inactive. Choose another.';
+  if (message === 'supplier_inactive') return 'Inactive supplier. Choose another.';
+  if (message === 'wrong_direction') {
+    return 'The reason doesn’t fit. Choose again.';
+  }
   if (message === 'stock_negative') {
     try {
       const detail = JSON.parse(String(details)) as {
@@ -331,18 +350,17 @@ export function describeStockError(error: unknown, productName: (id: string) => 
     }
   }
   if (message === 'receipt_corrected') {
-    return 'This stock-in was already corrected. Correct the newer version instead.';
+    return 'Already corrected. Open the newer one.';
   }
-  if (message === 'no_change') return 'Change at least one thing, or close the form.';
+  if (message === 'no_change') return 'Change at least one thing first.';
   if (message === 'request_pending') {
-    return 'You already have a pending request for this. Withdraw it first to make a new one.';
+    return 'Withdraw your waiting request first.';
   }
-  if (message === 'invalid_input')
-    return 'Some lines are not valid. Check the quantities and costs.';
-  if (message === 'not_found') return 'A product or supplier no longer exists. Reload the page.';
+  if (message === 'invalid_input') return 'Check the quantities and costs.';
+  if (message === 'not_found') return 'Something was removed. Reload the page.';
   if (code === '42501') return 'This account cannot record stock-ins.';
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'No internet connection. Stock-in needs to be online; try again.';
+    return 'No internet. Connect and try again.';
   }
   return 'Something went wrong. Try again.';
 }

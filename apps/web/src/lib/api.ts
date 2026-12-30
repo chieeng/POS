@@ -82,7 +82,7 @@ const READABLE = new Set([
 export function describeApiError(error: unknown): string {
   const code = error instanceof ApiError ? error.code : '';
   if (READABLE.has(code) && error instanceof Error && error.message) return error.message;
-  if (code === 'invalid-argument') return 'Some details are not valid. Check the form.';
-  if (code === 'unavailable') return 'No internet connection. This needs to be online; try again.';
+  if (code === 'invalid-argument') return 'Some details are not valid. Check them.';
+  if (code === 'unavailable') return 'No internet. Connect and try again.';
   return 'Something went wrong. Try again.';
 }

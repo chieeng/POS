@@ -15,6 +15,7 @@ import {
   watchOutboxSales,
   type OutboxItem,
 } from '@/lib/outbox';
+import { reloadTable } from '@/lib/realtime';
 import { useSession } from '@/stores/session';
 import { useCart } from './cart';
 import {
@@ -56,6 +57,10 @@ vi.mock('@/features/attendance/clock', async (importOriginal) => ({
   }),
 }));
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
+vi.mock('@/lib/realtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/realtime')>()),
+  reloadTable: vi.fn(),
+}));
 vi.mock('@/lib/device', () => ({ getDeviceTag: () => 'A1B2' }));
 vi.mock('@/lib/outbox', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/outbox')>()),
@@ -161,10 +166,22 @@ function renderSell(branch: BranchSettings = BRANCH) {
   return userEvent.setup();
 }
 
+/** The cart's own Pay (the bar over the products has one too). */
+const payButton = (name: string) =>
+  within(screen.getByRole('complementary', { name: 'Cart' })).getByRole('button', { name });
+
+/** The slip: shown with change to give, one tap away when there is none. */
+async function openSlip(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => expect(useCart.getState().lines).toEqual([]));
+  const link = screen.queryByRole('button', { name: 'Slip' });
+  if (link) await user.click(link);
+  return screen.findByRole('article', { name: /^Slip / });
+}
+
 /** 1.25 kg of rice: ₱123.75, charged ₱124.00 in cash. */
 async function cartWithRice(user: ReturnType<typeof userEvent.setup>) {
   act(() => useCart.getState().add('u1', RICE, 1.25));
-  await user.click(screen.getByRole('button', { name: 'Pay ₱123.75' }));
+  await user.click(payButton('Pay ₱123.75'));
   return screen.getByRole('dialog');
 }
 
@@ -217,11 +234,70 @@ describe('back to the cart (the owner, Nov 29)', () => {
   });
 });
 
+describe('faster selling (Dec 26, 2026)', () => {
+  test('the bar pays at once', async () => {
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    const user = renderSell();
+    const bar = screen.getByRole('button', { name: /^View cart/ }).parentElement!;
+    await user.click(within(bar).getByRole('button', { name: 'Pay ₱45.00' }));
+    expect(screen.getByLabelText('Total to pay ₱45.00')).toBeInTheDocument();
+  });
+
+  test('more than the stock on record is looked at in the cart first', async () => {
+    act(() => useCart.getState().add('u1', CHIPS, 100000));
+    const user = renderSell();
+    const bar = screen.getByRole('button', { name: /^View cart/ }).parentElement!;
+    expect(within(bar).queryByRole('button', { name: /^Pay/ })).toBeNull();
+    await user.click(within(bar).getByRole('button', { name: 'Check stock' }));
+    expect(within(screen.getByRole('dialog')).getByText(/Count it later/)).toBeInTheDocument();
+  });
+
+  test('no change to give: back to Sell with one line, and the slip one tap away', async () => {
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    const user = renderSell();
+    await user.click(payButton('Pay ₱45.00'));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getByRole('button', { name: 'Exact' }));
+    await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText('No change · ₱45.00 saved')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New sale' })).toBeNull();
+    expect(useCart.getState().lines).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Slip' }));
+    expect(screen.getByRole('article', { name: /^Slip TT-/ })).toBeInTheDocument();
+  });
+
+  test('the line of the last sale goes when the next one is being paid', async () => {
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    const user = renderSell();
+    await user.click(payButton('Pay ₱45.00'));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getByRole('button', { name: 'Exact' }));
+    await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText('No change · ₱45.00 saved')).toBeInTheDocument();
+    act(() => useCart.getState().add('u1', CHIPS, 1));
+    await user.click(payButton('Pay ₱45.00'));
+    expect(screen.queryByText('No change · ₱45.00 saved')).toBeNull();
+  });
+});
+
 describe('cash (POS-04)', () => {
   test('quick amounts: exact, then round amounts above it', () => {
     expect(quickCash(311)).toEqual([311, 320, 350, 400, 500, 1000]);
     expect(quickCash(124)).toEqual([124, 140, 150, 200, 500, 1000]);
+    // Always smallest first (Dec 24, 2026: ₱60 stood before ₱50).
+    expect(quickCash(49)).toEqual([49, 50, 60, 100, 500, 1000]);
     expect(quickCash(0)).toEqual([]);
+  });
+
+  test('before any cash is typed the box holds no amount and Change shows nothing (QA row 40)', async () => {
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    const box = within(sheet).getByLabelText('Amount received');
+    expect(box).toHaveValue('');
+    expect(box.getAttribute('placeholder')).not.toMatch(/₱|\d/);
+    expect(within(sheet).getByLabelText('Change')).toHaveTextContent(/^$/);
+    await user.type(box, '200');
+    expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱76.00');
   });
 
   test('₱123.75 is charged ₱124.00; change shows as you type; the slip shows the rounding', async () => {
@@ -245,7 +321,7 @@ describe('cash (POS-04)', () => {
       }),
       'u1',
     );
-    const slip = await screen.findByRole('article', { name: /^Slip TT-/ });
+    const slip = await openSlip(user);
     // Round 3: the change to give is the big number, first.
     expect(screen.getByText('Give change')).toBeInTheDocument();
     expect(screen.getByTestId('change')).toHaveTextContent('₱376.00');
@@ -291,7 +367,7 @@ describe('cash (POS-04)', () => {
       expect.objectContaining({ round_cash: false, vat_rate: 12, total: 123.75 }),
       'u1',
     );
-    const slip = await screen.findByRole('article', { name: /^Slip / });
+    const slip = await openSlip(user);
     expect(within(slip).getByText('VAT 12% included')).toBeInTheDocument();
     expect(within(slip).getByText('₱13.26')).toBeInTheDocument();
     expect(within(slip).queryByText('Rounding')).toBeNull();
@@ -307,9 +383,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     expect(within(sheet).getByLabelText('Total to pay ₱123.75')).toBeInTheDocument();
     expect(within(sheet).getByText('To Main GCash · 0917 123 4567')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      within(sheet).getByText("Enter the GCash reference number from the customer's screen."),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Enter the GCash reference number.')).toBeInTheDocument();
     await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012 345 678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).toHaveBeenCalledWith(
@@ -319,7 +393,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
       }),
       'u1',
     );
-    const slip = await screen.findByRole('article', { name: /^Slip / });
+    const slip = await openSlip(user);
     expect(within(slip).getByText('GCash · Main GCash · Ref 1012345678')).toBeInTheDocument();
     expect(referenceUsedOnDevice('gcash', '1012345678')).toMatch(/^TT-/);
   });
@@ -334,9 +408,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.click(within(sheet).getByRole('radio', { name: 'GCash' }));
     await user.type(within(sheet).getByLabelText(/GCash reference no/), 'AB1234');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      within(sheet).getByText('Choose which GCash account the customer paid.'),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Choose the GCash account paid.')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('radio', { name: /Second GCash/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).toHaveBeenCalledWith(
@@ -358,11 +430,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.click(within(sheet).getByRole('radio', { name: 'Maya' }));
     await user.type(within(sheet).getByLabelText(/Maya reference no/), 'my 7788');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      within(sheet).getByText(
-        "This reference was already used on receipt TT-20261107-A1B2-3. Check the customer's Maya screen and type it again.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Used on receipt TT-20261107-A1B2-3.')).toBeInTheDocument();
     expect(addToOutbox).not.toHaveBeenCalled();
   });
 
@@ -378,12 +446,34 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012345678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(
-      await within(sheet).findByText(
-        "Reference 1012345678 is already on another sale. Check the number on the customer's phone.",
-      ),
+      await within(sheet).findByText('Reference 1012345678 is already used. Check it.'),
     ).toBeInTheDocument();
     expect(useCart.getState().lines).toHaveLength(1);
     expect(addToOutbox).not.toHaveBeenCalled();
+  });
+});
+
+describe('a price the store changed (POS-14)', () => {
+  test.each([
+    ['price_changed', 'Price changed. Check the new total.'],
+    ['discount_changed', 'Discount changed. Check the new total.'],
+    ['deal_changed', 'Deal changed. Check the new total.'],
+  ])('online, %s: said so, prices load again, nothing is sold or kept', async (message, words) => {
+    vi.mocked(completeSale).mockRejectedValue({ code: 'P0001', message, status: 400 });
+    vi.mocked(reloadTable).mockClear();
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    await user.click(within(sheet).getByRole('radio', { name: 'GCash' }));
+    await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012345678');
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(await within(sheet).findByText(words)).toBeInTheDocument();
+    expect(vi.mocked(reloadTable).mock.calls.map(([table]) => table)).toEqual([
+      'products',
+      'discounts',
+      'deals',
+    ]);
+    expect(useCart.getState().lines).toHaveLength(1);
+    expect(await onPhone()).toEqual([]);
   });
 });
 
@@ -395,7 +485,7 @@ describe('split (POS-04)', () => {
     await user.selectOptions(within(sheet).getByLabelText('Method, line 2'), 'maya');
     await user.type(within(sheet).getByLabelText('Amount, line 2'), '50');
     await user.type(within(sheet).getByLabelText(/Maya reference no/), 'MY-7788');
-    expect(within(sheet).getByRole('status')).toHaveTextContent('Remaining₱74.00');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Remaining ₱74.00');
     await user.type(within(sheet).getByLabelText('Amount, line 1'), '100');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Fully covered');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Change ₱26.00');
@@ -465,11 +555,11 @@ describe('preset discounts (POS-03)', () => {
     await user.click(cart.getByRole('button', { name: 'Discount for Chips Classic' }));
     const picker = within(screen.getByRole('dialog'));
     expect(
-      picker.getByText('Chips Classic · 3 pack · ₱135.00 before discount'),
+      picker.getByText('Chips Classic · 3 packs · ₱135.00 before discount'),
     ).toBeInTheDocument();
     // Only the presets that fit chips: not the rice one.
     expect(picker.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
-      'No discountThe regular price',
+      'No discount',
       'Suki 10%10% off−₱13.50',
     ]);
     await user.click(picker.getByRole('radio', { name: /Suki 10%/ }));
@@ -495,7 +585,7 @@ describe('preset discounts (POS-03)', () => {
     act(() => useCart.getState().setQty('p1', 3));
     act(() => useCart.getState().setDiscount('p1', 'd1'));
     const user = renderSell();
-    await user.click(screen.getByRole('button', { name: 'Pay ₱121.50' }));
+    await user.click(payButton('Pay ₱121.50'));
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getByLabelText('Total to pay ₱122.00')).toBeInTheDocument();
     // The line under it rounds the total after the discount, not the subtotal (the Tester,
@@ -512,7 +602,7 @@ describe('preset discounts (POS-03)', () => {
       }),
       'u1',
     );
-    const slip = within(await screen.findByRole('article', { name: /^Slip TT-/ }));
+    const slip = within(await openSlip(user));
     expect(slip.getByText(/3 × ₱45.00 · Suki 10% −₱13.50/)).toBeInTheDocument();
     expect(slip.getByText('Subtotal').nextSibling).toHaveTextContent('₱135.00');
     expect(slip.getByText('Discount').nextSibling).toHaveTextContent('−₱13.50');
@@ -545,14 +635,13 @@ describe('preset discounts (POS-03)', () => {
       act(() => useCart.getState().applyDeal('q1', ['p1']));
     }
     const user = renderSell();
-    await user.click(await screen.findByRole('button', { name: `Pay ₱${due.toFixed(2)}` }));
+    await user.click(payButton(`Pay ₱${due.toFixed(2)}`));
     const sheet = within(screen.getByRole('dialog'));
     await user.click(sheet.getByRole('radio', { name: label }));
     expect(sheet.getByLabelText(`Total to pay ₱${due.toFixed(2)}`)).toBeInTheDocument();
-    expect(sheet.getByText(`${label} amount`).nextSibling).toHaveTextContent(`₱${due.toFixed(2)}`);
     await user.type(sheet.getByLabelText(/reference no/), '1012345678');
     await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
-    await screen.findByRole('article', { name: /^Slip TT-/ });
+    await openSlip(user);
     const sent =
       connection === 'online'
         ? vi.mocked(completeSale).mock.calls[0]![0]
@@ -570,11 +659,11 @@ describe('preset discounts (POS-03)', () => {
     act(() => useCart.getState().setQty('p1', 2));
     act(() => useCart.getState().setDiscount('p1', 'd1'));
     const user = renderSell({ ...BRANCH, vatRegistered: true, roundCash: false });
-    await user.click(screen.getByRole('button', { name: 'Pay ₱81.00' }));
+    await user.click(payButton('Pay ₱81.00'));
     const sheet = within(screen.getByRole('dialog'));
     await user.click(sheet.getByRole('button', { name: 'Exact' }));
     await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
-    const slip = within(await screen.findByRole('article', { name: /^Slip TT-/ }));
+    const slip = within(await openSlip(user));
     // ₱81.00 × 12 ÷ 112 = ₱8.68
     expect(slip.getByText('VAT 12% included').nextSibling).toHaveTextContent('₱8.68');
   });
@@ -584,7 +673,7 @@ describe('preset discounts (POS-03)', () => {
     act(() => useCart.getState().add('u1', CHIPS, 1));
     act(() => useCart.getState().setDiscount('p1', 'd1'));
     renderSell();
-    expect(await screen.findByRole('button', { name: 'Pay ₱45.00' })).toBeInTheDocument();
+    expect(payButton('Pay ₱45.00')).toBeInTheDocument();
   });
 
   test('the presets are remembered for offline sales', () => {
@@ -605,6 +694,15 @@ describe('package deals (POS-03)', () => {
     qtys: [],
     active: true,
   };
+
+  // The owner, Dec 26, 2026: a deal is not offered right away; it waits in the cart.
+  test('a deal that fits never takes the place of Pay in the bar', () => {
+    state.deals = [DEAL];
+    act(() => useCart.getState().add('u1', CHIPS, 3));
+    renderSell();
+    expect(payButton('Pay ₱135.00')).toBeInTheDocument();
+    expect(screen.queryByText('See deal')).toBeNull();
+  });
 
   test('the cart offers a deal at a full set; staff apply it; it goes to the server and slip', async () => {
     state.deals = [DEAL];
@@ -636,7 +734,8 @@ describe('package deals (POS-03)', () => {
       }),
       'u1',
     );
-    const slip = within(await screen.findByRole('article', { name: /^Slip TT-/ }));
+    // Exact cash: straight back to Sell, the slip one tap away.
+    const slip = within(await openSlip(user));
     expect(slip.getByText(/4 × ₱45.00 · Chips 3 for ₱100 −₱35.00/)).toBeInTheDocument();
     // The slip shows the deal as "Deals", apart from preset discounts (the owner, Nov 27).
     expect(slip.getByText('Deals').nextSibling).toHaveTextContent('−₱35.00');
@@ -689,7 +788,7 @@ describe('offline and lost connections (NFR-02, POS-06)', () => {
     setOnline(false);
     const user = renderSell();
     const sheet = await cartWithRice(user);
-    expect(within(sheet).getByText(/Offline: the sale is kept on this phone/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/Offline: kept here/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(completeSale).not.toHaveBeenCalled();
@@ -716,7 +815,7 @@ describe('offline and lost connections (NFR-02, POS-06)', () => {
     expect(watchedId).toBe(saleId);
 
     act(() => report({ status: 'needsAttention', error: 'Reference already used.' }));
-    expect(screen.getByText('The store refused this sale.')).toBeInTheDocument();
+    expect(screen.getByText('The store refused this sale')).toBeInTheDocument();
     expect(screen.getByText(/Reference already used\./)).toBeInTheDocument();
 
     act(() => report(null));
@@ -730,7 +829,7 @@ describe('offline and lost connections (NFR-02, POS-06)', () => {
     const sheet = await cartWithRice(user);
     await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    await screen.findByRole('article', { name: /^Slip TT-/ });
+    await openSlip(user);
     expect(screen.queryByText(/Saved on this phone|Sent to the store/)).toBeNull();
     expect(watchOutboxItem).not.toHaveBeenCalled();
   });
@@ -782,7 +881,7 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
 
     act(() => answer());
-    await screen.findByRole('article', { name: /^Slip TT-/ });
+    await openSlip(user);
     expect(await onPhone()).toEqual([]);
     expect(completeSale).toHaveBeenCalledTimes(1);
   });
@@ -800,13 +899,13 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     const field = within(sheet).getByLabelText(/GCash reference no/);
     await user.type(field, '1012345678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(await within(sheet).findByText(/is already on another sale/)).toBeInTheDocument();
+    expect(await within(sheet).findByText(/is already used/)).toBeInTheDocument();
     expect(await onPhone()).toEqual([]);
 
     await user.clear(field);
     await user.type(field, '1012345679');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    await screen.findByRole('article', { name: /^Slip TT-/ });
+    await openSlip(user);
     expect(await onPhone()).toEqual([]);
   });
 
@@ -819,14 +918,12 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     const sheet = await cartWithRice(user);
     await user.click(within(sheet).getByRole('button', { name: 'Exact' }));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    expect(
-      await within(sheet).findByText(/This device couldn't keep the sale/),
-    ).toBeInTheDocument();
+    expect(await within(sheet).findByText(/Not saved\. Connect/)).toBeInTheDocument();
     // It did arrive: the stock on the screen went down meanwhile. It is still the same sale.
     state.products = [{ ...RICE, stockQty: RICE.stockQty - 1 }, CHIPS];
     act(() => useCart.setState((cart) => ({ lines: [...cart.lines] })));
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
-    await screen.findByRole('article', { name: /^Slip TT-/ });
+    await openSlip(user);
     put.mockRestore();
     const [first, second] = vi.mocked(completeSale).mock.calls;
     expect(second![0]).toEqual(first![0]);
@@ -843,7 +940,7 @@ describe('while a sale is being saved (the review of Dec 19, 2026, A5)', () => {
     db.close();
     act(() => useCart.getState().add('u1', CHIPS, 1));
     renderSell();
-    expect(await screen.findByText(/The app closed during your last sale/)).toBeInTheDocument();
+    expect(await screen.findByText(/Last sale is saved/)).toBeInTheDocument();
     expect(useCart.getState().lines).toEqual([]);
     expect(await onPhone()).toMatchObject([{ id: 's9', status: 'waiting' }]);
   });

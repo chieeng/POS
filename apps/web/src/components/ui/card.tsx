@@ -7,9 +7,9 @@ const cardVariants = cva('flex flex-col', {
   variants: {
     size: {
       // List items and phone sections.
-      default: 'gap-2 rounded-card px-[14px] py-3',
+      default: 'gap-2 rounded-card px-[16px] py-3',
       // Tables and laptop containers.
-      panel: 'rounded-card px-5 py-2',
+      panel: 'rounded-card px-[16px] py-2 md:px-5',
     },
     tone: {
       surface: 'bg-surface',

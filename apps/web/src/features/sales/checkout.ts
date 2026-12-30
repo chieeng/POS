@@ -4,6 +4,7 @@ import type { DiscountRule } from '@/features/discounts/rules';
 import type { BranchSettings, PaymentAccount, PaymentProvider } from '@/features/store/data';
 import { CHECKOUT_SETTINGS_KEY } from '@/lib/deviceNotes';
 import { addToOutbox, NotKept, sendFirst } from '@/lib/outbox';
+import { callAs, SEND_LIMIT_MS } from '@/lib/sending';
 import { vatPart } from '@/lib/money';
 import { completeSale, receiptNumber, type SalePayload } from './data';
 import { lineTotalCents, saleTotals, type SalePaymentInput } from './totals';
@@ -134,7 +135,7 @@ export function referenceUsedOnDevice(method: PaymentProvider, reference: string
 
 function rememberReferences(receiptNo: string, payments: PaymentEntry[]): void {
   const added = payments.flatMap((payment) =>
-    payment.method === 'cash'
+    payment.method === 'cash' || payment.method === 'credit'
       ? []
       : [{ method: payment.method, reference: normalizeReference(payment.reference), receiptNo }],
   );
@@ -152,6 +153,7 @@ function rememberReferences(receiptNo: string, payments: PaymentEntry[]): void {
 // ---- The sale ----------------------------------------------------------------------------------
 export type PaymentEntry =
   | { method: 'cash'; amount: number }
+  | { method: 'credit'; amount: number }
   | { method: PaymentProvider; amount: number; reference: string; accountId: string | null };
 
 export interface SoldLine {
@@ -172,6 +174,8 @@ export const totalsLines = (lines: SoldLine[]) =>
 /** Everything the slip shows (POS-07). */
 export interface Slip {
   id: string;
+  /** The first try was saved after all, so this is that sale, as it was paid then. */
+  firstTry?: boolean;
   receiptNo: string;
   madeAt: Date;
   store: Pick<CheckoutSettings, 'name' | 'address' | 'contact' | 'tin' | 'receiptFooter'>;
@@ -193,8 +197,10 @@ export interface Slip {
   total: number;
   vatRate: number | null;
   vatAmount: number | null;
+  /** Whose utang it is (POS-04). */
+  customer?: string;
   payments: {
-    method: 'cash' | PaymentProvider;
+    method: 'cash' | 'credit' | PaymentProvider;
     amount: number;
     reference?: string;
     accountLabel?: string;
@@ -208,7 +214,14 @@ export interface Slip {
 
 export class CheckoutError extends Error {
   constructor(
-    readonly reason: 'no_user_code' | 'storage' | 'server',
+    readonly reason:
+      | 'no_user_code'
+      | 'storage'
+      | 'server'
+      | 'connection'
+      // An earlier try has no answer yet, or turned out to be saved (`detail`: its receipt no.).
+      | 'unanswered'
+      | 'first_saved',
     readonly detail?: unknown,
   ) {
     super(reason);
@@ -216,17 +229,75 @@ export class CheckoutError extends Error {
 }
 
 /**
- * The last sale nobody knows the end of: no answer came, and the phone couldn't keep it. Pressing
- * Complete sale again sends the very same sale, so the server records it once, whether or not the
- * first one arrived (POS-06).
+ * The last sale nobody knows the end of: no answer came, and it is not waiting on the phone.
+ * Pressing Complete sale again sends the very same sale, so the server records it once, whether
+ * or not the first one arrived (POS-06). Either the phone couldn't keep it, or it is utang, which
+ * never waits on the phone (the limit must be checked first).
  */
-let unanswered: { key: string; id: string; receiptNo: string; at: Date } | null = null;
+interface Unanswered {
+  key: string;
+  uid: string;
+  /** What is sold, whoever pays and however. */
+  goods: string;
+  id: string;
+  receiptNo: string;
+  at: string;
+  /** When it was last sent. */
+  tried: number;
+  slip: Slip;
+}
+// Beside the cart (sessionStorage), so it also holds when the page reloads while saving.
+const UNANSWERED_KEY = 'pos.unanswered';
 const UNANSWERED_MINUTES = 10;
 
-/** The same sale pressed again: what is sold, at what price, and how it is paid. Not the stock. */
-const attemptKey = (input: { uid: string; lines: SoldLine[]; payments: PaymentEntry[] }) =>
+function readUnanswered(): Unanswered | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(UNANSWERED_KEY) ?? 'null') as Unanswered | null;
+  } catch {
+    return null;
+  }
+}
+
+function setUnanswered(sale: Unanswered | null) {
+  try {
+    if (sale) sessionStorage.setItem(UNANSWERED_KEY, JSON.stringify(sale));
+    else sessionStorage.removeItem(UNANSWERED_KEY);
+  } catch {
+    // No storage at all: nothing to remember it with.
+  }
+}
+
+const goodsKey = (lines: SoldLine[]) => JSON.stringify(lines.map((l) => [l.product.id, l.qty]));
+
+/**
+ * Does the server have the first try? null: no answer to that either. The server may still be
+ * busy with it, so "not there" only counts once a send can no longer be under way.
+ */
+async function firstTrySaved(first: Unanswered): Promise<boolean | null> {
+  for (;;) {
+    const asked = Date.now();
+    try {
+      await callAs(first.uid, 'sale_detail', { p_sale_id: first.id });
+      return true;
+    } catch (error) {
+      if ((error as { message?: unknown } | null)?.message !== 'not_found') return null;
+    }
+    const left = first.tried + 2 * SEND_LIMIT_MS - asked;
+    if (left <= 0) return false;
+    await new Promise((resolve) => setTimeout(resolve, left));
+  }
+}
+
+/** The same sale pressed again: who, what is sold, at what price, and how it is paid. Not the stock. */
+const attemptKey = (input: {
+  uid: string;
+  customer?: { id: string };
+  lines: SoldLine[];
+  payments: PaymentEntry[];
+}) =>
   JSON.stringify([
     input.uid,
+    input.customer?.id,
     input.lines.map((line) => [line.product.id, line.qty, line.product.sellPrice, line.discount]),
     input.payments,
   ]);
@@ -235,6 +306,7 @@ const attemptKey = (input: { uid: string; lines: SoldLine[]; payments: PaymentEn
  * Records the sale: kept on the phone first, then online it goes straight to the server, so a
  * refusal (a reused reference) can be corrected with the customer still there. Without a
  * connection, or with no answer in time, it waits in the outbox and syncs later (NFR-02).
+ * Utang is the one that is not kept on the phone.
  */
 export async function checkout(input: {
   uid: string;
@@ -244,18 +316,39 @@ export async function checkout(input: {
   settings: CheckoutSettings;
   lines: SoldLine[];
   payments: PaymentEntry[];
+  /** With a 'credit' payment only. */
+  customer?: { id: string; name: string };
   online: boolean;
   now?: Date;
 }): Promise<Slip> {
   if (!input.userCode) throw new CheckoutError('no_user_code');
+  const onCredit = input.payments.some((payment) => payment.method === 'credit');
+  if (onCredit && !input.online) throw new CheckoutError('connection');
   const clock = input.now ?? new Date();
   const key = attemptKey(input);
+  const unanswered = readUnanswered();
   const again =
     unanswered?.key === key &&
-    clock.getTime() - unanswered.at.getTime() < UNANSWERED_MINUTES * 60_000
+    clock.getTime() - Date.parse(unanswered.at) < UNANSWERED_MINUTES * 60_000
       ? unanswered
       : null;
-  const now = again?.at ?? clock;
+  // Anything else: first find out what became of that try, so one cart is never sold twice (as
+  // utang, then in cash).
+  if (unanswered && !again && unanswered.uid === input.uid) {
+    const sameGoods = unanswered.goods === goodsKey(input.lines);
+    const saved = input.online ? await firstTrySaved(unanswered) : null;
+    if (saved === null) {
+      if (sameGoods || onCredit) throw new CheckoutError('unanswered', unanswered.receiptNo);
+    } else {
+      setUnanswered(null);
+      if (saved && !sameGoods) throw new CheckoutError('first_saved', unanswered.receiptNo);
+      if (saved) {
+        const { slip } = unanswered;
+        return { ...slip, madeAt: new Date(slip.madeAt), status: 'sent', firstTry: true };
+      }
+    }
+  }
+  const now = again ? new Date(again.at) : clock;
   const { settings } = input;
   const totals = saleTotals(
     totalsLines(input.lines),
@@ -282,8 +375,8 @@ export async function checkout(input: {
           : {}),
     })),
     payments: input.payments.map((payment) =>
-      payment.method === 'cash'
-        ? { method: 'cash', amount: payment.amount }
+      payment.method === 'cash' || payment.method === 'credit'
+        ? { method: payment.method, amount: payment.amount }
         : {
             method: payment.method,
             amount: payment.amount,
@@ -291,6 +384,7 @@ export async function checkout(input: {
             account_id: payment.accountId,
           },
     ),
+    ...(onCredit && input.customer ? { customer_id: input.customer.id } : {}),
   };
 
   const accountLabel = (id: string | null) =>
@@ -337,15 +431,18 @@ export async function checkout(input: {
       settings.vatRate === null
         ? null
         : vatPart(totals.subtotal - totals.discountTotal, settings.vatRate),
+    ...(onCredit && input.customer ? { customer: input.customer.name } : {}),
     payments: input.payments.map((payment) =>
       payment.method === 'cash'
         ? { method: 'cash', amount: totals.cashDue }
-        : {
-            method: payment.method,
-            amount: payment.amount,
-            reference: normalizeReference(payment.reference),
-            accountLabel: accountLabel(payment.accountId),
-          },
+        : payment.method === 'credit'
+          ? { method: 'credit', amount: payment.amount }
+          : {
+              method: payment.method,
+              amount: payment.amount,
+              reference: normalizeReference(payment.reference),
+              accountLabel: accountLabel(payment.accountId),
+            },
     ),
     tendered: cash ? cash.amount : null,
     change: totals.change,
@@ -360,21 +457,40 @@ export async function checkout(input: {
     // If the outbox has to send it, the customer is gone by then (see sendSale).
     payload: { ...payload, offline: true } as unknown as Record<string, unknown>,
   };
+  const attempt: Unanswered = {
+    key,
+    uid: input.uid,
+    goods: goodsKey(input.lines),
+    tried: Date.now(),
+    slip,
+    id: payload.id,
+    receiptNo: payload.receipt_no,
+    at: now.toISOString(),
+  };
+  // Another try still waiting for its answer is not forgotten.
+  const settled = () => {
+    if (readUnanswered()?.id === attempt.id) setUnanswered(null);
+  };
   let status: Slip['status'] = 'waiting';
   try {
     if (input.online) {
-      status = await sendFirst(item, () => completeSale(payload, input.uid));
+      if (onCredit) setUnanswered(attempt);
+      status = await sendFirst(item, () => completeSale(payload, input.uid), {
+        onPhone: !onCredit,
+      });
     } else {
       await addToOutbox(item);
     }
   } catch (error) {
-    if (input.online && !(error instanceof NotKept)) throw new CheckoutError('server', error);
+    if (!input.online) throw new CheckoutError('storage', error);
     if (error instanceof NotKept) {
-      unanswered = { key, id: payload.id, receiptNo: payload.receipt_no, at: now };
+      setUnanswered(attempt);
+      throw new CheckoutError(onCredit ? 'connection' : 'storage');
     }
-    throw new CheckoutError('storage', error);
+    settled();
+    throw new CheckoutError('server', error);
   }
-  unanswered = null;
+  settled();
   rememberReferences(slip.receiptNo, input.payments);
   return { ...slip, status };
 }

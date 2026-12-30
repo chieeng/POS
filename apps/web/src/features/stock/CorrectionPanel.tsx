@@ -1,9 +1,12 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
+import { SheetActions } from '@/components/ui/sheet';
+import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -134,7 +137,7 @@ export function CorrectionPanel({
       } else {
         await requestStockInCorrection(receipt.id, correction);
         setOpen(false);
-        setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+        setNotice('Request sent. The Owner will decide.');
       }
     } catch (caught) {
       const { message } = (caught ?? {}) as { message?: unknown };
@@ -191,11 +194,7 @@ export function CorrectionPanel({
   if (!open) {
     return (
       <div className="flex flex-col gap-[6px]">
-        {notice && (
-          <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-            {notice}
-          </p>
-        )}
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         <Button needsInternet variant="secondary" size="md" className="self-start" onClick={start}>
           {isOwner ? 'Correct this stock-in' : 'Request a correction'}
         </Button>
@@ -214,15 +213,10 @@ export function CorrectionPanel({
           {isOwner ? 'Correct this stock-in' : 'Request a correction'}
         </h2>
         <p className="text-[13.5px] text-neutral-700">
-          The stock-in stays as it was recorded; the correction is saved as a new, linked stock-in
-          and the stock and cost follow it.
+          Saved as a new, linked stock-in. Stock and cost follow it.
           {!isOwner && ' Nothing changes until the Owner approves.'}
         </p>
-        <CheckboxField
-          label="Delete this stock-in (every quantity on it comes back out of stock)"
-          checked={deleting}
-          onCheckedChange={(checked) => setDeleting(checked === true)}
-        />
+        {deleting && <Alert variant="warn">Every quantity on it comes back out of stock</Alert>}
         {!deleting && (
           <>
             <div className="grid gap-[12px] sm:grid-cols-2">
@@ -264,11 +258,11 @@ export function CorrectionPanel({
                     asChild
                     tone="inset"
                     key={line.productId}
-                    className="grid grid-cols-1 sm:grid-cols-[1fr_120px_150px] sm:items-end"
+                    className="grid grid-cols-2 items-end sm:grid-cols-[1fr_120px_150px]"
                   >
                     <li>
                       {/* As tall as the inputs, so the name lines up with them, not with their labels. */}
-                      <span className="flex min-h-[48px] items-center text-[15px] font-semibold">
+                      <span className="col-span-2 flex items-center text-[15px] font-semibold sm:col-span-1 sm:min-h-[48px]">
                         {name}
                       </span>
                       <div>
@@ -312,35 +306,19 @@ export function CorrectionPanel({
                 );
               })}
             </ol>
-            <p className="text-[12.5px] text-neutral-700">
-              A quantity of 0 takes that product off this stock-in.
-            </p>
+            <p className="text-[12.5px] text-neutral-700">Type 0 to take a product off.</p>
           </>
         )}
-        <div>
-          <Label htmlFor="correct-reason">Reason{isOwner ? ' (optional)' : ''}</Label>
-          <Input
-            id="correct-reason"
-            value={reason}
-            maxLength={200}
-            autoComplete="off"
-            placeholder="For example: typed the wrong cost"
-            onChange={(event) => setReason(event.target.value)}
-            size="touch"
-            className="bg-bg"
-          />
-        </div>
+        <ReasonField
+          id="correct-reason"
+          label={`Reason${isOwner ? ' (optional)' : ''}`}
+          options={USUAL.stockInCorrection}
+          value={reason}
+          onChange={setReason}
+          inputClassName="min-h-[48px] bg-bg"
+        />
         {error && <Alert variant="danger">{error}</Alert>}
-        <div className="flex flex-wrap gap-[10px]">
-          <Button needsInternet type="submit" size="md" disabled={busy}>
-            {busy
-              ? 'Saving…'
-              : isOwner
-                ? deleting
-                  ? 'Delete stock-in'
-                  : 'Save correction'
-                : 'Send request'}
-          </Button>
+        <SheetActions>
           <Button
             type="button"
             variant="secondary"
@@ -350,7 +328,26 @@ export function CorrectionPanel({
           >
             Cancel
           </Button>
-        </div>
+          <Button needsInternet type="submit" size="md" disabled={busy}>
+            {busy
+              ? 'Saving…'
+              : isOwner
+                ? deleting
+                  ? 'Delete stock-in'
+                  : 'Save correction'
+                : 'Send request'}
+          </Button>
+        </SheetActions>
+        <Button
+          type="button"
+          variant="quiet"
+          size="touch"
+          className={deleting ? undefined : 'text-danger-fg'}
+          disabled={busy}
+          onClick={() => setDeleting(!deleting)}
+        >
+          {deleting ? 'Keep it, correct it instead' : 'Delete this stock-in instead'}
+        </Button>
       </form>
     </Card>
   );

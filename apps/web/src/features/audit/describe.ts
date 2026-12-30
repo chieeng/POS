@@ -21,6 +21,7 @@ import {
   UserCheck,
   UserPlus,
   UserX,
+  Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -63,6 +64,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'stock.in': 'Stock-ins',
   'stock.adjust': 'Stock adjustments',
   'stock.correct': 'Stock-in corrections',
+  'stock.count': 'Physical counts',
   'approval.request': 'Change requests',
   'approval.withdraw': 'Requests withdrawn',
   'approval.approve': 'Requests approved',
@@ -83,11 +85,47 @@ export const ACTION_LABELS: Record<string, string> = {
   'deal.update': 'Deal changes',
   'sale.void': 'Sales voided',
   'sale.return': 'Returns and refunds',
+  'sale.correct': 'Sale corrections',
+  'customer.create': 'Customers added',
+  'customer.edit': 'Customer and limit changes',
+  'credit.payment': 'Utang payments',
+  'credit.refund': 'Utang money given back',
   'sale.duplicateReference': 'GCash/Maya references used twice',
   'attendance.fix': 'Attendance fixes',
   'attendance.mark': 'Days marked absent or rest',
   'attendance.restDay': 'Rest day changes',
+  'payroll.rate': 'Daily rate changes',
+  'payroll.advance': 'Cash advances added',
+  'payroll.advanceCancel': 'Cash advances cancelled',
+  'payroll.runCreate': 'Pay runs started',
+  'payroll.runDelete': 'Pay run drafts deleted',
+  'payroll.lineAdd': 'Payslip lines added',
+  'payroll.lineRemove': 'Payslip lines removed',
+  'payroll.runFinalize': 'Pay runs finalized',
+  'payroll.runReopen': 'Pay runs reopened',
+  'payroll.paid': 'Payslips marked paid',
+  'payroll.paidUndo': 'Paid marks undone',
 };
+
+const GROUPS: [string, string[]][] = [
+  ['Sales', ['sale', 'payment', 'discount', 'deal']],
+  ['Drawer', ['drawer']],
+  ['Requests', ['approval', 'outbox']],
+  ['Products and stock', ['product', 'products', 'category', 'supplier', 'stock']],
+  ['Customers', ['customer', 'credit']],
+  ['Attendance', ['attendance']],
+  ['Payroll', ['payroll']],
+  ['Users and sign-ins', ['auth', 'user']],
+  ['Settings', ['branch']],
+];
+
+/** The actions of the filter under short headings, so one is found without reading them all. */
+export const ACTION_GROUPS = GROUPS.map(([label, prefixes]) => ({
+  label,
+  actions: Object.entries(ACTION_LABELS).filter(([action]) =>
+    prefixes.includes(action.split('.')[0] ?? ''),
+  ),
+}));
 
 /** "3 for ₱100.00", "a bundle of 2 items for ₱20.00", from an audit line. */
 const dealText = (kind: unknown, setSize: unknown, productIds: unknown, price: unknown) =>
@@ -160,7 +198,7 @@ const PRODUCT_LABELS: Record<string, string> = {
   name: 'Name',
   unit: 'Unit',
   sell_price: 'Price',
-  reorder_level: 'Reorder level',
+  reorder_level: 'Low stock at',
 };
 
 const ADJUSTMENT_WORDS: Record<string, string> = {
@@ -320,11 +358,19 @@ function returnItemsText(items: unknown): string {
 function refundText(value: Json): string {
   const method = { cash: 'cash', gcash: 'GCash', maya: 'Maya' }[String(value.method)] ?? '';
   const refund = formatPeso(Number(value.refund ?? 0));
+  if (value.method === 'credit') return `${refund} off the utang`;
   if (value.method === 'cash') {
     return `Refund ${refund} cash (${formatPeso(Number(value.cashRefund ?? value.refund ?? 0))} from the drawer)`;
   }
   return `Refund ${refund} ${method}${typeof value.refundReference === 'string' ? `, ref ${value.refundReference}` : ''}`;
 }
+
+/** "Utang ₱100.00 (Aling Nena) → ₱80.00 (Aling Nena)". */
+const creditText = (credit: Json): string => {
+  const part = (amount: unknown, who: unknown) =>
+    `${formatPeso(Number(amount ?? 0))}${typeof who === 'string' ? ` (${who})` : ''}`;
+  return `Utang ${part(credit.before, credit.customerBefore)} → ${part(credit.after, credit.customerAfter)}`;
+};
 
 /** A photo change in plain words (the keys themselves mean nothing to a person). */
 function photoText(old: unknown, next: unknown): string {
@@ -332,12 +378,30 @@ function photoText(old: unknown, next: unknown): string {
   return typeof old === 'string' ? 'Replace the photo' : 'Add a photo';
 }
 
+/** "Nov 24" for "2026-11-24". */
+const dayText = (value: unknown) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? shortDay(value) : text(value);
+
 /** What a request asks for, in plain words. */
 function requestChanges(after: Json): string[] {
   const changes = asObject(after.changes);
   const before = asObject(after.before);
   const names = asObject(after.names);
   switch (after.type) {
+    case 'stock_count':
+      return [];
+    case 'sale_correction':
+      return [
+        `${formatPeso(Number(before.total ?? 0))} → ${formatPeso(Number(changes.total ?? 0))}`,
+      ];
+    case 'credit_refund':
+      return [
+        `Give back ${formatPeso(Number(changes.amount ?? 0))} ${changes.method === 'cash' ? 'in cash' : `by ${providerText(changes.method)}`}`,
+      ];
+    case 'credit_over_limit':
+      return [
+        `${formatPeso(Number(changes.amount ?? 0))} on top of ${formatPeso(Number(before.balance ?? 0))}, limit ${formatPeso(Number(before.creditLimit ?? 0))}`,
+      ];
     case 'sale_void':
       return [`Void the sale of ${formatPeso(Number(changes.total ?? 0))}`];
     case 'sale_return':
@@ -345,8 +409,8 @@ function requestChanges(after: Json): string[] {
     case 'attendance_fix':
       return [
         [
-          changes.in ? `in ${text(changes.in)}` : null,
-          changes.out ? `out ${text(changes.out)}` : null,
+          changes.in ? `in ${clockTime(String(changes.in))}` : null,
+          changes.out ? `out ${clockTime(String(changes.out))}` : null,
         ]
           .filter(Boolean)
           .join(', '),
@@ -461,7 +525,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         what:
           `adjusted the stock of “${text(after.label)}”` +
           (after.via === 'approval' ? ' (approved request)' : ''),
-        change: `${adjustmentText(after.type, after.qty, after.unit)} · now ${qtyText(after.stock_after)}${entry.reason ? ` · ${entry.reason}` : ''}`,
+        change: `${adjustmentText(after.type, after.qty, after.unit)} · now ${qtyText(after.stock_after)}${entry.reason && entry.reason !== ADJUSTMENT_WORDS[String(after.type)] ? ` · ${entry.reason}` : ''}`,
       };
     case 'stock.correct': {
       const reference = typeof before.reference === 'string' ? ` “${before.reference}”` : '';
@@ -489,6 +553,20 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           .join(' · '),
       };
     }
+    case 'stock.count': {
+      const items = (Array.isArray(after.items) ? after.items : []) as Record<string, unknown>[];
+      return {
+        icon: PackagePlus,
+        what: `corrected the stock from ${text(after.by)}’s count of ${plural(after.products, 'product')}`,
+        change: [
+          ...items.map((item) => `${text(item.name)} ${signedQty(Number(item.qty))}`),
+          items.length === 0 ? 'Nothing was different' : null,
+          entry.reason,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'approval.request':
     case 'approval.withdraw':
     case 'approval.approve':
@@ -496,6 +574,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
       const product = `“${text(after.label)}”`;
       // Sales are named by their receipt: "asked to void sale TT-…", "asked for a return on …".
       const receipt = String(after.label ?? '').replace(/^sale /, '');
+      const customer = text(asObject(after.changes).customer);
       const asked =
         after.type === 'sale_void'
           ? `asked to void sale ${receipt}`
@@ -503,7 +582,15 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             ? `asked for a return on sale ${receipt}`
             : after.type === 'attendance_fix'
               ? `asked to fix attendance (${text(after.label)})`
-              : `requested a change to ${product}`;
+              : after.type === 'sale_correction'
+                ? `asked to correct sale ${receipt}`
+                : after.type === 'credit_over_limit'
+                  ? `asked for ${text(after.label)} over the limit`
+                  : after.type === 'credit_refund'
+                    ? `asked to give utang money back to ${customer}`
+                    : after.type === 'stock_count'
+                      ? `sent ${text(after.label)}`
+                      : `requested a change to ${product}`;
       const subject =
         after.type === 'sale_void'
           ? `the void of sale ${receipt}`
@@ -511,7 +598,15 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
             ? `the return on sale ${receipt}`
             : after.type === 'attendance_fix'
               ? `the attendance fix (${text(after.label)})`
-              : `a request for ${product}`;
+              : after.type === 'sale_correction'
+                ? `the correction of sale ${receipt}`
+                : after.type === 'credit_over_limit'
+                  ? `${text(after.label)} over the limit`
+                  : after.type === 'credit_refund'
+                    ? `giving utang money back to ${customer}`
+                    : after.type === 'stock_count'
+                      ? text(after.label)
+                      : `a request for ${product}`;
       const what = {
         'approval.request': asked,
         'approval.withdraw': `withdrew ${subject}`,
@@ -599,8 +694,8 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
     case 'drawer.notCounted':
       return {
         icon: Wallet,
-        what: `opened today's drawer; the drawer for ${drawerDay(after.businessDate)} was never counted`,
-        change: `Expected ${formatPeso(Number(after.expected))}, not counted`,
+        what: `opened today's drawer; the drawer for ${drawerDay(after.businessDate)} was closed without a count`,
+        change: `Expected ${formatPeso(Number(after.expected))}`,
       };
     case 'drawer.reopen':
       return {
@@ -632,7 +727,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
     case 'attendance.fix':
       return {
         icon: ClipboardCheck,
-        what: `fixed attendance for ${text(after.name)}, ${text(after.day)}`,
+        what: `fixed attendance for ${text(after.name)}, ${dayText(after.day)}`,
         change: [
           after.dayType ? String(after.dayType).replace('_', ' ') : 'no time out yet',
           Number(after.lateMinutes) > 0 ? `${text(after.lateMinutes)} min late` : null,
@@ -647,10 +742,10 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         icon: ClipboardCheck,
         what:
           after.kind === 'clear'
-            ? `cleared the mark on ${text(after.name)}, ${text(after.day)}`
+            ? `cleared the mark on ${text(after.name)}, ${dayText(after.day)}`
             : after.kind === 'replaced'
-              ? `clocked in on ${text(after.day)}, replacing the ${after.was === 'rest' ? 'Rest day' : 'Absent'} mark`
-              : `marked ${text(after.name)} ${after.kind === 'rest' ? 'on a rest day' : 'absent'}, ${text(after.day)}`,
+              ? `clocked in on ${dayText(after.day)}, replacing the ${after.was === 'rest' ? 'Rest day' : 'Absent'} mark`
+              : `marked ${text(after.name)} ${after.kind === 'rest' ? 'on a rest day' : 'absent'}, ${dayText(after.day)}`,
         change: entry.reason
           ? `${after.kind === 'replaced' ? 'The mark’s reason' : 'Reason'}: ${entry.reason}`
           : '',
@@ -679,6 +774,83 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           .filter(Boolean)
           .join(' · '),
       };
+    case 'customer.create':
+      return {
+        icon: Users,
+        what: `added customer “${text(after.name)}”`,
+        change: `Utang limit ${formatPeso(Number(after.creditLimit ?? 0))}`,
+      };
+    case 'customer.edit':
+      return {
+        icon: Users,
+        what: `changed customer “${text(after.name)}”`,
+        change: [
+          before.name !== after.name ? `Name: ${text(before.name)} → ${text(after.name)}` : null,
+          Number(before.creditLimit ?? 0) !== Number(after.creditLimit ?? 0)
+            ? `Utang limit: ${formatPeso(Number(before.creditLimit ?? 0))} → ${formatPeso(Number(after.creditLimit ?? 0))}`
+            : null,
+          before.active !== after.active
+            ? after.active === false
+              ? 'Switched off for new utang'
+              : 'Switched on for new utang'
+            : null,
+          after.contactChanged === true ? 'Phone or address' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'credit.refund':
+      return {
+        icon: Wallet,
+        what: `gave utang money back to ${text(after.name)}`,
+        change: [
+          `${formatPeso(Number(after.cash ?? after.amount ?? 0))} ${after.method === 'cash' ? 'cash, out of today’s drawer' : providerText(after.method)}`,
+          after.reference ? `ref ${text(after.reference)}` : null,
+          `the store owed ${formatPeso(-Number(after.balanceBefore ?? 0))} → ${formatPeso(Math.max(0, -Number(after.balanceAfter ?? 0)))}`,
+          after.request ? 'approved request' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'credit.payment':
+      return {
+        icon: Wallet,
+        what: `took a utang payment from ${text(after.name)}`,
+        change: [
+          `${formatPeso(Number(after.paid ?? 0))} ${after.method === 'cash' ? 'cash, today’s drawer' : providerText(after.method)}`,
+          after.reference ? `ref ${text(after.reference)}` : null,
+          `owed ${formatPeso(Number(after.balanceBefore ?? 0))} → ${formatPeso(Number(after.balanceAfter ?? 0))}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'sale.correct': {
+      const items = (Array.isArray(after.items) ? after.items : []) as Record<string, unknown>[];
+      const ewallet = (Array.isArray(after.ewallet) ? after.ewallet : []) as Record<
+        string,
+        unknown
+      >[];
+      const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
+      const cash = Number(after.cash ?? 0);
+      return {
+        icon: Wallet,
+        what: `corrected sale ${text(after.receiptNo)} by ${text(after.salesperson)}`,
+        change: [
+          `${formatPeso(Number(after.totalBefore ?? 0))} → ${formatPeso(Number(after.totalAfter ?? 0))}`,
+          ...items.map((item) => `${text(item.name)} ${qtyText(item.from)} → ${qtyText(item.to)}`),
+          cash !== 0 ? `${signed(cash)} cash, today’s drawer` : null,
+          ...ewallet.map(
+            (each) =>
+              `${signed(Number(each.amount ?? 0))} ${providerText(each.method)}${each.reference ? `, ref ${text(each.reference)}` : ''}`,
+          ),
+          after.credit ? creditText(asObject(after.credit)) : null,
+          after.requestId ? 'approved request' : 'by the Owner directly',
+          entry.reason ? `Reason: ${entry.reason}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'sale.duplicateReference': {
       const others = Array.isArray(after.others) ? after.others.map(text).join(', ') : '';
       return {
@@ -704,6 +876,9 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           cash > 0 ? `${formatPeso(cash)} cash out of the drawer` : null,
           ewallet > 0
             ? `${formatPeso(ewallet)} GCash/Maya sent back, ref ${text(after.refundReference)}`
+            : null,
+          Number(after.credit ?? 0) > 0
+            ? `${formatPeso(Number(after.credit))} off what ${text(after.customer)} owes`
             : null,
           after.requestId ? 'approved request' : 'by the Owner directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
@@ -842,6 +1017,84 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
       return { icon: LogOut, what: `signed ${target} out of all devices`, change: '' };
     case 'user.passwordResetLink':
       return { icon: KeyRound, what: `made a password reset link for ${target}`, change: '' };
+    case 'payroll.rate':
+      return {
+        icon: Wallet,
+        what: `set ${text(after.name)}'s daily rate`,
+        change: `${before.dailyRate == null ? 'none' : formatPeso(Number(before.dailyRate))} → ${formatPeso(Number(after.dailyRate))}`,
+      };
+    case 'payroll.advance':
+      return {
+        icon: Wallet,
+        what: `recorded a cash advance of ${formatPeso(Number(after.amount))} for ${text(after.name)}`,
+        change: [
+          `Given ${shortDay(String(after.givenOn))}`,
+          after.perRun == null
+            ? 'all in the next pay run'
+            : `${formatPeso(Number(after.perRun))} each pay run`,
+          text(after.note),
+        ].join(' · '),
+      };
+    case 'payroll.advanceCancel':
+      return {
+        icon: Wallet,
+        what: `cancelled ${text(before.name)}'s cash advance of ${formatPeso(Number(before.amount))}`,
+        change: entry.reason ? `Reason: ${entry.reason}` : '',
+      };
+    case 'payroll.runCreate':
+      return {
+        icon: Wallet,
+        what: `started a pay run for ${shortDay(String(after.start))} – ${shortDay(String(after.end))}`,
+        change: `${text(after.people)} people · net ${formatPeso(Number(after.net))}`,
+      };
+    case 'payroll.runDelete':
+      return {
+        icon: Wallet,
+        what: `deleted the draft pay run for ${shortDay(String(before.start))} – ${shortDay(String(before.end))}`,
+        change: '',
+      };
+    case 'payroll.lineAdd':
+    case 'payroll.lineRemove': {
+      const line = entry.action === 'payroll.lineAdd' ? after : before;
+      const kind = line.kind === 'addition' ? 'an addition' : 'a deduction';
+      return {
+        icon: Wallet,
+        what: `${entry.action === 'payroll.lineAdd' ? 'added' : 'removed'} ${kind} of ${formatPeso(Number(line.amount))} ${entry.action === 'payroll.lineAdd' ? 'to' : 'from'} ${text(line.name)}'s payslip`,
+        change: [text(line.note), `${shortDay(String(line.start))} – ${shortDay(String(line.end))}`]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+    case 'payroll.runFinalize':
+      return {
+        icon: Wallet,
+        what: `finalized the pay run for ${shortDay(String(after.start))} – ${shortDay(String(after.end))}`,
+        change: `${text(after.people)} people · net ${formatPeso(Number(after.net))}`,
+      };
+    case 'payroll.paid':
+      return {
+        icon: Wallet,
+        what: `marked ${text(after.name)}'s payslip of ${formatPeso(Number(after.net))} paid`,
+        change: [
+          shortDay(String(after.paidOn)),
+          after.method === 'gcash' ? 'GCash' : 'Cash',
+          after.reference ? text(after.reference) : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    case 'payroll.paidUndo':
+      return {
+        icon: Wallet,
+        what: `took back the paid mark on ${text(before.name)}'s payslip of ${formatPeso(Number(before.net))}`,
+        change: entry.reason ? `Reason: ${entry.reason}` : '',
+      };
+    case 'payroll.runReopen':
+      return {
+        icon: Wallet,
+        what: `reopened the pay run for ${shortDay(String(before.start))} – ${shortDay(String(before.end))}`,
+        change: entry.reason ? `Reason: ${entry.reason}` : '',
+      };
     default:
       return { icon: ScrollText, what: entry.action, change: '' };
   }

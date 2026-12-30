@@ -1,6 +1,7 @@
 import { ChevronDown, CloudCheck, CloudOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { watchOutboxItem } from '@/lib/outbox';
+import { Whole } from '@/components/ui/whole';
 import { Button } from '@/components/ui/button';
 import { PROVIDER_LABELS } from '@/features/store/data';
 import { formatPeso } from '@/lib/money';
@@ -46,15 +47,21 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
       <div className="flex flex-col gap-[14px]">
         <PageTitle>Sale complete</PageTitle>
         {/* Round 3: one card, the label at the left and the change, the big figure, at the right. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] -order-2 rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]">
           <div className="flex min-w-0 flex-col gap-[2px]">
             <span className="text-[15px] font-semibold">
               {slip.change > 0 ? 'Give change' : 'Change'}
             </span>
             <span className="text-[13px] text-neutral-700 tabular-nums">
-              {cash && slip.tendered !== null
-                ? `Cash ${formatPeso(slip.tendered)} · total ${formatPeso(slip.total)}`
-                : `Total ${formatPeso(slip.total)}`}
+              {/* One amount a line, so nothing breaks in the middle (QA row 8). */}
+              {cash && slip.tendered !== null ? (
+                <>
+                  <span className="block whitespace-nowrap">Total {formatPeso(slip.total)}</span>
+                  <span className="block whitespace-nowrap">Cash {formatPeso(slip.tendered)}</span>
+                </>
+              ) : (
+                <span className="whitespace-nowrap">Total {formatPeso(slip.total)}</span>
+              )}
             </span>
           </div>
           {slip.change > 0 ? (
@@ -72,10 +79,14 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           )}
         </div>
 
+        {slip.firstTry && (
+          <PageNotice variant="warn">
+            Already saved{slip.customer ? ' as utang' : ''}. Don&apos;t take payment again.
+          </PageNotice>
+        )}
         {sending === 'waiting' && (
           <PageNotice variant="offline" icon={CloudOff}>
-            Saved on this phone. It is sent to the store as soon as there is a connection;
-            don&apos;t sign out until it has.
+            Saved on this phone. Don&apos;t sign out yet.
           </PageNotice>
         )}
         {sending === 'sent' && (
@@ -84,10 +95,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           </PageNotice>
         )}
         {sending !== null && typeof sending === 'object' && (
-          <PageNotice variant="danger">
-            <b>The store refused this sale.</b> {sending.refused} It stays on this phone and the
-            Owner has been told.
-          </PageNotice>
+          <>
+            <PageNotice variant="danger">The store refused this sale</PageNotice>
+            <p className="m-0 text-[14px] text-neutral-700">
+              {sending.refused} It stays on this phone and the Owner has been told.
+            </p>
+          </>
         )}
 
         <button
@@ -104,10 +117,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
             aria-hidden
           />
         </button>
-        <Button
-          className="order-last min-h-[56px] w-full text-[18px] md:order-none"
-          onClick={onNewSale}
-        >
+        <Button className="-order-1 min-h-[56px] w-full text-[18px]" onClick={onNewSale}>
           New sale
         </Button>
       </div>
@@ -115,7 +125,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
       <article
         aria-label={`Slip ${slip.receiptNo}`}
         className={cn(
-          'flex-col gap-[10px] rounded-[12px] border border-divider bg-surface px-[20px] pt-[20px] pb-[16px] [font-variant-numeric:tabular-nums] md:flex',
+          'flex-col gap-[10px] rounded-[12px] border border-divider bg-surface px-[16px] md:px-[20px] pt-[20px] pb-[16px] [font-variant-numeric:tabular-nums] md:flex',
           showSlip ? 'flex' : 'hidden',
         )}
       >
@@ -141,7 +151,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           {slip.lines.map((line, index) => (
             <li key={index} className="flex items-baseline gap-[12px] text-[13.5px]">
               <span className="min-w-0 flex-1">
-                {line.name}
+                <Whole>{line.name}</Whole>
                 <br />
                 <span className="text-[12px] text-neutral-700">
                   {formatQty(line.qty)}
@@ -167,6 +177,12 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           {slip.payments.map((payment, index) =>
             payment.method === 'cash' ? (
               <Row key={index} label="Cash" value={formatPeso(slip.tendered ?? payment.amount)} />
+            ) : payment.method === 'credit' ? (
+              <Row
+                key={index}
+                label={`Utang${slip.customer ? ` · ${slip.customer}` : ''}`}
+                value={formatPeso(payment.amount)}
+              />
             ) : (
               <Row
                 key={index}

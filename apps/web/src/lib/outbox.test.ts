@@ -335,6 +335,19 @@ describe('a sale on its way (A5)', () => {
     expect(await held('s1')).toBeNull();
   });
 
+  it('utang never waits on the phone: no answer says so, and nothing is kept or sent later', async () => {
+    goOnline();
+    const background = vi.fn(async (): Promise<SendResult> => ({ sent: true }));
+    stop = registerSender('sale', background);
+    await expect(
+      sendFirst(sale('s1'), () => Promise.reject(new TypeError('Failed to fetch')), {
+        onPhone: false,
+      }),
+    ).rejects.toBeInstanceOf(NotKept);
+    expect(await held('s1')).toBeNull();
+    expect(background).not.toHaveBeenCalled();
+  });
+
   it('a phone that cannot keep anything still sells online, but says when it is unsure', async () => {
     goOnline();
     const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {

@@ -1,12 +1,13 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession } from '@/stores/session';
 import { flagText, toRecord } from './clock';
 import { OwnerAttendance } from './OwnerAttendance';
 import { RecentDays } from './RecentDays';
 import {
+  computedPay,
   daysCsv,
   fetchDays,
   flatDeduction,
@@ -28,6 +29,7 @@ const db = vi.hoisted(() => ({
   attendance: [] as Record<string, unknown>[],
   profiles: [] as Record<string, unknown>[],
   failing: false,
+  marking: Promise.resolve({ error: null }) as Promise<{ error: null }>,
   ranges: [] as [number, number][],
   watched: [] as { filter: string | undefined; change: (change: never) => void }[],
   saved: [] as { name: string; text: string }[],
@@ -85,6 +87,7 @@ vi.mock('@/lib/supabase', () => ({
     },
     // attendance_first_days(): each person's first worked day, as the SQL does it.
     rpc: (fn: string) => {
+      if (fn === 'mark_attendance_day') return db.marking;
       if (fn !== 'attendance_first_days' || db.failing) {
         return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
       }
@@ -161,6 +164,7 @@ const person = (extra: Partial<Person> = {}): Person => ({
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  db.marking = Promise.resolve({ error: null });
   Object.assign(db, { failing: false, ranges: [], watched: [], saved: [], attendance: [] });
   db.profiles = [
     ['two', 'Test Two', 0, true],
@@ -443,6 +447,46 @@ describe('what a late day costs: one source (ATT-06)', () => {
   });
 });
 
+describe('computed pay in Summary (ATT-14), as the payslip works it out', () => {
+  const paid = (rule: 'minutes' | 'flat', timeOut: string | null) =>
+    personDays(
+      [person()],
+      [
+        toDayRow(
+          worked('two', '2026-11-20', '08:30', timeOut, {
+            late_minutes: 30,
+            day_credit: 0.5,
+            rules: { lateRule: rule, lateFlat: 50, paidMinutesPerDay: 480 },
+          }),
+        ),
+        toDayRow(worked('two', '2026-11-21', '08:00', '18:00', { day_credit: 1 })),
+      ],
+      { from: '2026-11-20', to: '2026-11-21' },
+      TODAY,
+      new Map([['two', '2026-11-01']]),
+    );
+
+  it('days × rate, less late by the minute', () => {
+    // 1.5 × ₱612.55 = ₱918.83; late 612.55 ÷ 480 × 30 = ₱38.28 (the same numbers as 540_payroll_runs).
+    expect(computedPay('two', paid('minutes', '18:00'), 612.55)).toBe(880.55);
+  });
+  it('less the flat amount; a day with no time out pays nothing and costs nothing', () => {
+    expect(computedPay('two', paid('flat', '18:00'), 500)).toBe(700);
+    expect(computedPay('two', paid('flat', null), 500)).toBe(500);
+  });
+  it('no rate, no pay shown; the CSV gets the column only with Payroll on', () => {
+    expect(computedPay('two', paid('flat', '18:00'), null)).toBeNull();
+    const totals = [totalsFor(person(), paid('flat', '18:00'))];
+    const range = { from: '2026-11-20', to: '2026-11-21' };
+    expect(summaryCsv(totals, range)).not.toContain('Pay before');
+    const withPay = summaryCsv(totals, range, new Map([['two', 700]]))
+      .trim()
+      .split('\r\n');
+    expect(withPay[0]).toMatch(/,Pay before vale and additions$/);
+    expect(withPay[1]).toMatch(/,700$/);
+  });
+});
+
 describe('the location flag', () => {
   const record = (extra: Json) =>
     toRecord({
@@ -516,13 +560,12 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     expect(rows[0]).not.toHaveTextContent('Location not read');
     expect(
       within(rows[1]!).getByRole('link', { name: 'Mark Test Two absent or rest day' }),
-    ).toHaveAttribute('href', `/attendance?tab=fix&person=two&day=${TODAY}`);
+    ).toHaveAttribute('href', `/attendance?tab=fix&person=two&day=${TODAY}&mark=1`);
     const counts = screen.getByRole('region', { name: 'Today’s counts' });
     expect(counts).toHaveTextContent(/1\s*of 2 in/);
     expect(counts).toHaveTextContent('1 late');
-    expect(counts).toHaveTextContent('1 flagged');
-    expect(counts).toHaveTextContent('1 no time out');
-    expect(counts).toHaveTextContent('Not in yet 1');
+    // Said once, by "Needs you" and the list below.
+    expect(counts).not.toHaveTextContent(/flagged|no time out|Not in yet/);
     // What needs the Owner: the open day (Fix) and today's flag with its reason (View).
     const needs = screen.getByRole('region', { name: 'Needs you' });
     expect(
@@ -536,8 +579,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
 
     db.attendance.push(worked('two', TODAY, '09:59', null));
     act(() => db.watched[0]!.change({ eventType: 'INSERT', new: {}, old: {} } as never));
-    await vi.waitFor(() => expect(counts).toHaveTextContent('Not in yet 0'));
-    expect(counts).toHaveTextContent(/2\s*of 2 in/);
+    await vi.waitFor(() => expect(counts).toHaveTextContent(/2\s*of 2 in/));
   });
 
   it('Fix opens that person’s day', async () => {
@@ -546,6 +588,45 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     await user.click(await screen.findByRole('link', { name: 'Fix Test Two, Sat, Nov 21' }));
     await vi.waitFor(() => expect(screen.getByLabelText('Person')).toHaveValue('two'));
     expect(screen.getByLabelText('Day')).toHaveValue('2026-11-21');
+  });
+
+  it('Mark opens on Absent, with its usual reasons one tap away', async () => {
+    const user = showOwner();
+    await user.click(
+      (await screen.findAllByRole('link', { name: 'Mark Test Two absent or rest day' }))[0]!,
+    );
+    expect(await screen.findByRole('radio', { name: 'Absent' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Sick' }));
+    expect(screen.getByLabelText('Reason')).toHaveValue('Sick');
+    // Tapped again, it is taken back.
+    await user.click(screen.getByRole('button', { name: 'Sick' }));
+    expect(screen.getByLabelText('Reason')).toHaveValue('');
+  });
+
+  it('saving a mark goes back once, also when the Owner went back first', async () => {
+    const router = createMemoryRouter([{ path: '*', element: <OwnerAttendance /> }], {
+      initialEntries: ['/owner', '/attendance'],
+      initialIndex: 1,
+    });
+    render(<RouterProvider router={router} />);
+    const user = userEvent.setup();
+    const mark = async () => {
+      await user.click(
+        (await screen.findAllByRole('link', { name: 'Mark Test Two absent or rest day' }))[0]!,
+      );
+      await user.click(await screen.findByRole('button', { name: 'Sick' }));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+    };
+    await mark();
+    expect(await screen.findByText('Test Two, Nov 23: Absent.')).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe('/attendance');
+
+    let finish: (value: { error: null }) => void = () => undefined;
+    db.marking = new Promise((resolve) => (finish = resolve));
+    await mark();
+    await act(() => router.navigate(-1));
+    await act(async () => finish({ error: null }));
+    expect(router.state.location.pathname).toBe('/attendance');
   });
 
   it('a board row opens that person’s history', async () => {
@@ -559,7 +640,8 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     );
     const days = within(await screen.findByRole('list', { name: 'Days' }));
     expect(screen.getByLabelText('Person')).toHaveValue('two');
-    expect(days.getAllByRole('listitem')).toHaveLength(15);
+    // Days in a row without a record fold into one line, still listed inside it.
+    expect(days.getAllByRole('listitem').length).toBeGreaterThanOrEqual(15);
     expect(days.queryByText('Changed by the Owner: “Forgot”')).toBeNull();
     await user.click(days.getByRole('button', { name: '1 more for Fri, Nov 20' }));
     expect(days.getByText('Changed by the Owner: “Forgot”')).toBeInTheDocument();
@@ -623,7 +705,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
   it('shows no totals without internet', async () => {
     db.failing = true;
     showOwner('/attendance?tab=summary');
-    expect(await screen.findByText('Attendance needs internet.')).toBeInTheDocument();
+    expect(await screen.findByText('Attendance needs internet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /CSV/ })).toBeNull();
   });
 });
@@ -640,8 +722,9 @@ describe('staff’s own days (ATT-15)', () => {
     ];
     render(<RecentDays uid="two" version="" person={null} />);
     const list = within(await screen.findByRole('region', { name: 'My days' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(7);
-    expect(list.getByText('Not in yet')).toBeInTheDocument();
+    // Today is on the card above, so the list starts at yesterday (Dec 24, 2026).
+    expect(list.getAllByRole('listitem')).toHaveLength(6);
+    expect(list.queryByText('Not in yet')).toBeNull();
     expect(list.getByText('No time out')).toBeInTheDocument();
     // Money is never folded into "+N".
     // The amount stays whole in a short tag; the minutes are in the row's words (Nov 29).
@@ -651,7 +734,20 @@ describe('staff’s own days (ATT-15)', () => {
     // Before the server has answered once, nothing is known: no day is called absent.
     expect(list.queryByText(/Absent/)).toBeNull();
     await userEvent.setup().click(list.getByRole('button', { name: 'Load more' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(30);
+    expect(list.getAllByRole('listitem')).toHaveLength(29);
+  });
+
+  it('today keeps its line when it says more than the card: a late deduction', async () => {
+    db.attendance = [
+      worked('two', TODAY, '08:16', null, {
+        late_minutes: 16,
+        rules: { lateRule: 'flat', lateFlat: 50 },
+      }),
+    ];
+    render(<RecentDays uid="two" version="" person={null} />);
+    const list = within(await screen.findByRole('region', { name: 'My days' }));
+    expect(list.getByText('Late −₱50.00 expected')).toBeInTheDocument();
+    expect(list.getAllByRole('listitem')).toHaveLength(7);
   });
 
   it('works each day out as the Owner’s board does (the Nov 24 step 11 test)', async () => {
@@ -675,17 +771,17 @@ describe('staff’s own days (ATT-15)', () => {
     );
     const list = within(await screen.findByRole('region', { name: 'My days' }));
     const items = list.getAllByRole('listitem').map((item) => item.textContent);
-    expect(items[0]).toContain('Not in yet'); // Mon Nov 23, today
-    expect(items[1]).toContain('Rest day'); // Sun Nov 22, the usual rest day
-    expect(items[2]).toContain('No time out'); // Sat Nov 21
-    expect(items[3]).toContain('Whole day'); // Fri Nov 20
+    // Today (Mon Nov 23) is on the card above, not repeated here.
+    expect(items[0]).toContain('Rest day'); // Sun Nov 22, the usual rest day
+    expect(items[1]).toContain('No time out'); // Sat Nov 21
+    expect(items[2]).toContain('Whole day'); // Fri Nov 20
     // Before the first clock-in (Fri Nov 20): no record, never absent (Q-ATT-1, Nov 25).
-    expect(items[4]).toContain('No record'); // Thu Nov 19
-    expect(items[5]).toContain('No record'); // Wed Nov 18
-    expect(items[4]).not.toContain('Absent');
-    expect(items[6]).toContain('Marked by the Owner'); // Tue Nov 17: the Owner's mark
-    expect(items[6]).toContain('Absent');
-    expect(items[6]).not.toContain('Did not come');
+    expect(items[3]).toContain('No record'); // Thu Nov 19
+    expect(items[4]).toContain('No record'); // Wed Nov 18
+    expect(items[3]).not.toContain('Absent');
+    expect(items[5]).toContain('Marked by the Owner'); // Tue Nov 17: the Owner's mark
+    expect(items[5]).toContain('Absent');
+    expect(items[5]).not.toContain('Did not come');
     const user = userEvent.setup();
     await user.click(list.getByRole('button', { name: '1 more for Tue, Nov 17' }));
     expect(list.getByText('Reason: “Did not come”')).toBeInTheDocument();

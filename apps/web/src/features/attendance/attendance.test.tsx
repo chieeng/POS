@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -217,7 +217,7 @@ describe('My attendance (ATT-01)', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
     expect(
-      await screen.findByText('You’re 340 m from the store. Move closer and try again.'),
+      await screen.findByText('You’re 340 m from the store. Move closer.'),
     ).toBeInTheDocument();
     // The red line stays, and the button says what to do next (Round 3, set 4).
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
@@ -228,11 +228,7 @@ describe('My attendance (ATT-01)', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
     expect(calls('clock_in')[0]?.args).toMatchObject({ p: { lat: null, lng: null } });
-    expect(
-      await screen.findByText(
-        'Time in recorded. Your location couldn’t be read, so the Owner will check it.',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time in recorded. Location not checked.')).toBeInTheDocument();
   });
 
   it('offline: the time in waits on this phone', async () => {
@@ -242,9 +238,7 @@ describe('My attendance (ATT-01)', () => {
     expect(calls('clock_in')).toEqual([]);
     expect(server.queued[0]).toMatchObject({ kind: 'clock_in', uid: 'u2' });
     expect((server.queued[0]?.payload as Json).deviceAt).toEqual(expect.any(String));
-    expect(
-      await screen.findByText('Time in saved on this phone. It’s sent when you’re back online.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time in saved. Sent when you’re online.')).toBeInTheDocument();
   });
 
   it('offline: waits up to 30 s for the location, one tap only (the owner, Nov 29)', async () => {
@@ -275,9 +269,7 @@ describe('My attendance (ATT-01)', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.options).toMatchObject({ timeout: 30_000, maximumAge: 60_000 });
     asked[0]?.ok();
-    expect(
-      await screen.findByText('Time in saved on this phone. It’s sent when you’re back online.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time in saved. Sent when you’re online.')).toBeInTheDocument();
     expect(server.queued).toHaveLength(1);
     expect(server.queued[0]?.payload).toMatchObject({ lat: 14.5862, accuracy: 20 });
   });
@@ -322,15 +314,14 @@ describe('My attendance (ATT-01)', () => {
     await user.click(dialog.getByRole('button', { name: 'Clock out' }));
     expect(calls('clock_out')).toHaveLength(1);
     expect(await screen.findByText('Whole day')).toBeInTheDocument();
+    // One tag, then "+N" with the rest behind it (QA row 31).
+    expect(screen.getByText('Late 16 min')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1 more for today' }));
     expect(screen.getByText('Early out 30 min')).toBeInTheDocument();
     // "Done for today" is behind the card's (i) (Round 3, set 5).
     expect(screen.queryByRole('button', { name: 'Clock out' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'How days count' }));
-    expect(
-      within(screen.getByRole('note')).getByText(
-        'Done for today. If a time is wrong, tap Fix on that day to ask the Owner.',
-      ),
-    ).toBeInTheDocument();
+    expect(within(screen.getByRole('note')).getByText('Done for today.')).toBeInTheDocument();
   });
 
   it('the Owner doesn’t clock in unless turned on, and fixes days instead', async () => {
@@ -382,18 +373,14 @@ describe('the owner’s decisions of Nov 23 (D, E, H)', () => {
       },
     ];
     renderPage();
-    expect(
-      await screen.findByText(/Your time out of .*6:04.*, saved on this phone, wasn’t counted./),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/more than 24 hours after the tap, so it wasn’t counted/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Time out .*6:04.* wasn’t counted/)).toBeInTheDocument();
+    // Why sits behind the notice's (i).
+    fireEvent.click(screen.getByRole('button', { name: 'Why it wasn’t counted' }));
+    expect(screen.getByText(/more than 24 hours after the tap/)).toBeInTheDocument();
   });
 
   it('says a fix time hasn’t happened yet (E)', () => {
-    expect(describeFixError({ message: 'future_time' })).toBe(
-      'That time hasn’t happened yet. Give the real time in and time out.',
-    );
+    expect(describeFixError({ message: 'future_time' })).toBe('That time hasn’t happened yet.');
     expect(refusalText('something new')).toBe('something new');
   });
 });
@@ -420,14 +407,12 @@ describe('a time out saved offline, then sent (the Nov 27 test)', () => {
     const view = render(<ClockPanel state={base} compact />);
     await user.click(screen.getByRole('button', { name: 'Clock out' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clock out' }));
-    expect(
-      await screen.findByText('Time out saved on this phone. It’s sent when you’re back online.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Time out saved. Sent when you’re online.')).toBeInTheDocument();
     // Waiting on the phone: still "saved".
     view.rerender(
       <ClockPanel state={{ ...base, waitingOut: new Date(), clockedOut: true }} compact />,
     );
-    expect(screen.getByText(/saved on this phone/)).toBeInTheDocument();
+    expect(screen.getByText(/Time out saved/)).toBeInTheDocument();
     // Sent: the server's record has the time out, nothing waits.
     view.rerender(
       <ClockPanel
@@ -456,7 +441,7 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
     const asks = await screen.findAllByRole('button', { name: /^Ask to fix / });
     // One red tag says it once (Round 3, set 5); "Fix ›" is the small link at the right.
     expect(screen.getAllByText('Absent · no time in').length).toBeGreaterThan(0);
-    expect(asks[0]).toHaveTextContent('Fix ›');
+    expect(asks[0]).toHaveTextContent('Fix');
     // The first is the newest day before today: yesterday.
     await user.click(asks[0]!);
     expect(
@@ -481,7 +466,7 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
       since: '2026-01-01',
     });
     renderPage();
-    const link = await screen.findByRole('button', { name: 'Fix another day ›' });
+    const link = await screen.findByRole('button', { name: 'Fix another day' });
     const more = screen.getByRole('button', { name: 'Load more' });
     expect(link.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -507,7 +492,7 @@ describe('fixing a day (ATT-11)', () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
     // One way to fix (Round 3): "Fix another day ›" under the list.
-    await user.click(await screen.findByRole('button', { name: 'Fix another day ›' }));
+    await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
     await user.click(screen.getByRole('button', { name: 'Send to the Owner' }));
     expect(screen.getByText('Give the time in, the time out, or both.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Time out'), '18:05');
@@ -526,7 +511,7 @@ describe('fixing a day (ATT-11)', () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
     // One way to fix (Round 3): "Fix another day ›" under the list.
-    await user.click(await screen.findByRole('button', { name: 'Fix another day ›' }));
+    await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
     server.error = { message: 'invalid_input' };
     await user.type(screen.getByLabelText('Time out'), '18:05');
     await user.type(screen.getByLabelText('Reason'), 'Forgot to clock in');
@@ -583,9 +568,7 @@ describe('fixing a day (ATT-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls('fix_attendance')[0]?.args).toMatchObject({ p_in: null, p_out: '18:00' });
     // Says who and which day (the Nov 27 test: a fix was once saved to the wrong person).
-    expect(
-      await screen.findByText(/^Saved for Test Two, .+. Late, early and overtime/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Test Two, \w+ \d+: saved\.$/)).toBeInTheDocument();
   });
 
   it('a poor location reading says how far and how precise', async () => {
@@ -596,8 +579,10 @@ describe('fixing a day (ATT-11)', () => {
       in_accuracy_m: 41.6,
     });
     renderPage();
+    // The reason is behind "+1" on today's card (QA row 31).
+    await userEvent.setup().click(await screen.findByRole('button', { name: '1 more for today' }));
     expect(
-      await screen.findByText('Location not verified: 230 m away, accuracy 42 m'),
+      screen.getByText('Location not verified: 230 m away, accuracy 42 m'),
     ).toBeInTheDocument();
   });
 });

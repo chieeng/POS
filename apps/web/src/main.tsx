@@ -2,9 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { startConnectionCheck } from './lib/connection';
-// The design's font, Archivo with its width axis, bundled with the app so it looks the same
-// offline (NFR-03). Only the subsets a page uses are downloaded (₱ is in latin-ext).
-import '@fontsource-variable/archivo/wdth.css';
+// The design's font, Figtree (the owner's pick, Dec 26, 2026), bundled with the app so it looks the same
+// offline (NFR-03). Only the subsets a page uses are downloaded. Its ₱ is in styles/index.css.
+import '@fontsource-variable/figtree';
 import './styles/index.css';
 
 const root = document.getElementById('root');

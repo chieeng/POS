@@ -26,7 +26,10 @@ import { OwnClockIn } from './OwnClockIn';
 import { ResetLinkPanel } from './ResetLinkPanel';
 import { editUserSchema, STAFF_ROLE_OPTIONS, type EditUserValues } from './schemas';
 import { RoleTag, StatusTag } from './UsersPage';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, DoneNotice } from '@/components/page-chrome';
+
+/** The latest few devices show; the rest are one tap away, so the actions stay near. */
+const FEW_DEVICES = 3;
 
 type Pending =
   | { kind: 'role'; role: Role }
@@ -52,7 +55,7 @@ export function UserDetailPage() {
   const user = users.data.find((candidate) => candidate.uid === uid);
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader
         title={user?.displayName ?? 'User'}
         backTo="/settings/users"
@@ -142,6 +145,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
     }
   };
 
+  const [allDevices, setAllDevices] = useState(false);
   const sortedDevices = [...devices].sort(
     (a, b) => (b.lastSeenAt?.getTime() ?? 0) - (a.lastSeenAt?.getTime() ?? 0),
   );
@@ -153,7 +157,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         <Avatar name={user.displayName} className="size-[48px] text-[17px]" />
         <div className="flex min-w-0 flex-col gap-[4px] leading-[1.3]">
           <h2 className="sr-only">{user.displayName}</h2>
-          <div className="truncate text-[14px] text-neutral-800">{user.email}</div>
+          <div className="text-[14px] text-neutral-800 [overflow-wrap:anywhere]">{user.email}</div>
           <div className="flex flex-wrap gap-[6px]">
             <RoleTag role={user.role} />
             <StatusTag active={user.active} />
@@ -162,17 +166,11 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
       </div>
 
       {error && <PageNotice variant="danger">{error}</PageNotice>}
-      {notice && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
-          {notice}
-        </p>
-      )}
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
 
       {!user.active ? (
         <>
-          <p className="text-[14px] text-neutral-700">
-            This account is turned off and cannot sign in. Its sales and history are kept.
-          </p>
+          <p className="text-[14px] text-neutral-700">Turned off. Its sales are kept.</p>
           {!isSelf && (
             <Button
               needsInternet
@@ -253,14 +251,12 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         </>
       )}
 
-      <h3 className="mt-[4px] font-body text-[12px] font-bold tracking-[0.08em] text-neutral-700 uppercase">
-        Devices · {sortedDevices.length}
-      </h3>
+      <h3 className="mt-[4px] font-body text-[15px] font-bold">Devices · {sortedDevices.length}</h3>
       {sortedDevices.length === 0 ? (
         <p className="text-[14px] text-neutral-700">No device has signed in yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
-          {sortedDevices.map((device) => {
+          {(allDevices ? sortedDevices : sortedDevices.slice(0, FEW_DEVICES)).map((device) => {
             const Icon = deviceIcon(device.label);
             return (
               <li
@@ -269,7 +265,9 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               >
                 <Icon size={20} strokeWidth={ICON_STROKE} aria-hidden />
                 <div className="min-w-0 flex-1 leading-[1.3]">
-                  <div className="truncate text-[14.5px] font-semibold">{device.label}</div>
+                  <div className="text-[14.5px] font-semibold [overflow-wrap:anywhere]">
+                    {device.label}
+                  </div>
                   <div className="text-[12.5px] text-neutral-700">
                     {describeLastSeen(device.lastSeenAt, { active: user.active })} · tag{' '}
                     {device.deviceTag}
@@ -279,6 +277,15 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
             );
           })}
         </ul>
+      )}
+      {!allDevices && sortedDevices.length > FEW_DEVICES && (
+        <Button
+          variant="ghost"
+          className="-my-[8px] min-h-[44px] self-start px-0 font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
+          onClick={() => setAllDevices(true)}
+        >
+          Show all {sortedDevices.length}
+        </Button>
       )}
 
       {user.active && (
@@ -328,9 +335,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
             <DialogTitle>
               Change {user.displayName}'s role to {ROLE_LABELS[pending.role]}?
             </DialogTitle>
-            <DialogDescription>
-              {user.displayName} will be signed out of every device and must sign in again.
-            </DialogDescription>
+            <DialogDescription>They must sign in again on every device.</DialogDescription>
             <DialogActions>
               <DialogClose asChild>
                 <Button variant="secondary" size="md" disabled={busy}>
@@ -358,9 +363,8 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
           <DialogContent>
             <DialogTitle>Sign {user.displayName} out of all devices?</DialogTitle>
             <DialogDescription>
-              Use this for a lost phone. The account stays on; {user.displayName} can sign in again
-              with their password. A device that is open right now may keep working for up to an
-              hour.
+              For a lost phone. An open device may keep working for up to an hour. They can sign in
+              again.
             </DialogDescription>
             <DialogActions>
               <DialogClose asChild>
@@ -375,7 +379,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                 onClick={() =>
                   run(
                     () => api.signOutEverywhere({ uid: user.uid }),
-                    `${user.displayName} has been signed out of all devices.`,
+                    `${user.displayName} is signed out everywhere.`,
                   )
                 }
               >
@@ -389,8 +393,8 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
           <DialogContent>
             <DialogTitle>Deactivate {user.displayName}?</DialogTitle>
             <DialogDescription>
-              {user.displayName} will be signed out everywhere and can no longer sign in. Their
-              sales and history are kept. You can reactivate {user.displayName} later.
+              They are signed out and can’t sign in. Their sales are kept. You can reactivate them
+              later.
             </DialogDescription>
             <div>
               <Label htmlFor="deactivate-reason">Reason (optional)</Label>
@@ -420,7 +424,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                         uid: user.uid,
                         ...(reason.trim() ? { reason: reason.trim() } : {}),
                       }),
-                    `${user.displayName} has been deactivated and signed out of all devices.`,
+                    `${user.displayName} is deactivated and signed out.`,
                   )
                 }
               >
@@ -433,10 +437,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
         {pending?.kind === 'reactivate' && (
           <DialogContent>
             <DialogTitle>Reactivate {user.displayName}?</DialogTitle>
-            <DialogDescription>
-              {user.displayName} can sign in again with the same role, user code and password. Their
-              sales and history are as they were.
-            </DialogDescription>
+            <DialogDescription>They can sign in again with the same password.</DialogDescription>
             <DialogActions>
               <DialogClose asChild>
                 <Button variant="secondary" size="md" disabled={busy}>
@@ -450,7 +451,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                 onClick={() =>
                   run(
                     () => api.reactivateUser({ uid: user.uid }),
-                    `${user.displayName} can sign in again with their old password. If they forgot it, use Password reset link below.`,
+                    `${user.displayName} can sign in again.`,
                   )
                 }
               >

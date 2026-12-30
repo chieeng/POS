@@ -24,21 +24,29 @@ export function InfoTip({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
-  const [shift, setShift] = useState(0);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const id = useId();
 
   // Keep the bubble on screen: an (i) near the right edge pushes it left (the #145 test, Nov 29).
   useLayoutEffect(() => {
-    if (!open || !bubble.current) {
-      setShift(0);
+    if (!open || !bubble.current || !ref.current) {
+      setPlace(null);
       return;
     }
+    // Fixed, so a scrolling cart never cuts it; measured from where it lands, because inside a
+    // centred pop-up "fixed" starts at the pop-up's own corner.
     const EDGE = 12;
+    const GAP = 14;
     const box = bubble.current.getBoundingClientRect();
-    const room = document.documentElement.clientWidth || window.innerWidth;
-    if (box.right > room - EDGE) setShift(room - EDGE - box.right);
-    else if (box.left < EDGE) setShift(EDGE - box.left);
-  }, [open]);
+    const at = ref.current.getBoundingClientRect();
+    const width = document.documentElement.clientWidth || window.innerWidth;
+    const wanted = align === 'end' ? at.right + 10 - box.width : at.left - 10;
+    const left = Math.max(EDGE, Math.min(wanted, width - EDGE - box.width));
+    const below = at.bottom + GAP;
+    const above = at.top - GAP - box.height;
+    const up = above >= EDGE && (side === 'top' || below + box.height > window.innerHeight - EDGE);
+    setPlace({ left: left - box.left, top: (up ? above : below) - box.top });
+  }, [open, align, side]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,12 +86,8 @@ export function InfoTip({
           ref={bubble}
           id={id}
           role="note"
-          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
-          className={cn(
-            'absolute z-40 whitespace-normal w-[min(270px,calc(100vw-40px))] rounded-[12px] bg-text px-[14px] py-[12px] text-left font-body text-[13.5px] leading-[1.45] font-normal tracking-normal text-bg normal-case shadow-[var(--shadow-lg)]',
-            align === 'end' ? 'right-[-10px]' : 'left-[-10px]',
-            side === 'top' ? 'bottom-full mb-[8px]' : 'top-full mt-[8px]',
-          )}
+          style={place ?? { left: 0, top: 0 }}
+          className="fixed z-[70] w-[min(270px,calc(100vw-40px))] rounded-[12px] bg-text px-[14px] py-[12px] text-left font-body text-[13.5px] leading-[1.45] font-normal tracking-normal whitespace-normal text-bg normal-case shadow-[var(--shadow-lg)] [font-variation-settings:normal]"
         >
           {children}
         </span>

@@ -43,10 +43,7 @@ export function EmptyState({
   return (
     <div
       role={tone === 'error' ? 'alert' : undefined}
-      className={cn(
-        'flex flex-1 flex-col items-start justify-center gap-3 px-[28px] py-6',
-        className,
-      )}
+      className={cn('flex flex-1 flex-col items-start justify-center gap-3 py-6', className)}
     >
       <div className={circleVariants({ tone, compact })}>
         <Icon size={compact ? 40 : 46} strokeWidth={ICON_STROKE} aria-hidden />

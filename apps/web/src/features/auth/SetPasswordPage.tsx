@@ -45,7 +45,7 @@ function describePasswordError(error: unknown): AuthErrorMessage {
 
 const BREACHED: AuthErrorMessage = {
   kind: 'unknown',
-  title: 'This password has appeared in a data breach.',
+  title: 'This password was leaked.',
   detail: 'Choose another.',
 };
 
@@ -119,10 +119,8 @@ export function SetPasswordPage() {
           </div>
           <h1 className="text-[32px] leading-[1.1]">Set your password</h1>
           <p className="text-[15px] leading-[1.5] text-neutral-800">
-            This one-time link lets you choose the password for your POS account. It works only
-            once, so continue when you are ready to choose it.
+            This link works only once. Continue when you are ready to choose your password.
           </p>
-          <div className="flex-1 md:hidden" />
           <Button needsInternet size="lg" onClick={continueWithLink} disabled={link === 'using'}>
             {link === 'using' ? 'Checking the link…' : 'Continue'}
           </Button>
@@ -140,9 +138,7 @@ export function SetPasswordPage() {
       <AuthLayout>
         <div className="flex flex-1 flex-col gap-[16px]">
           <h1 className="mt-[24px] text-[32px] leading-[1.1] md:mt-0">This link no longer works</h1>
-          <Alert variant="danger">
-            <b>The link has expired or was already used.</b> Ask the Owner to make a new one.
-          </Alert>
+          <Alert variant="danger">Expired or used. Ask the Owner for a new one.</Alert>
           <div className="flex-1 md:hidden" />
           <Button size="lg" asChild>
             <a href="/sign-in">Go to sign in</a>
@@ -181,7 +177,7 @@ export function SetPasswordPage() {
         </div>
         <h1 className="text-[32px] leading-[1.1]">Choose your password</h1>
         <p className="text-[15px] leading-[1.5] text-neutral-800">
-          This is for <b>{user.email}</b>. Only you should know it; the Owner never sees it.
+          This is for <b>{user.email}</b>. Don’t share it.
         </p>
 
         {error && (
@@ -225,7 +221,6 @@ export function SetPasswordPage() {
           )}
         </div>
 
-        <div className="flex-1 md:hidden" />
         <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting ? 'Saving…' : 'Save password'}
         </Button>

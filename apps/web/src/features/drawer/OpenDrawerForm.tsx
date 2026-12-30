@@ -1,9 +1,10 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
-import { Label } from '@/components/ui/label';
 import { formatPeso } from '@/lib/money';
 import { useSession } from '@/stores/session';
 import {
@@ -49,7 +50,7 @@ export function OpenDrawerForm({
   const submit = async () => {
     setError(null);
     if (shown && !reason.trim()) {
-      setError('Say why the count differs from the last count.');
+      setError('Say why the count differs.');
       return;
     }
     setBusy(true);
@@ -76,21 +77,33 @@ export function OpenDrawerForm({
       {drawer.staleOpen &&
         (drawer.stale && canCount ? (
           // The owner's decision of Nov 13, 2026: count it first, before today's opens.
-          <Alert variant="warn">
-            <b>{shortDay(drawer.stale.businessDate)}’s drawer was never closed.</b> Count and close
-            it first, before any of today’s cash goes in. If you open today’s drawer now instead, it
-            is closed as “not counted”.
-            <Button asChild variant="secondary" size="md" className="mt-[8px]">
-              <Link to="/drawer/count">
-                Count and close {shortDay(drawer.stale.businessDate)}’s drawer
-              </Link>
-            </Button>
-          </Alert>
+          <>
+            <Alert
+              variant="warn"
+              action={
+                <AlertAction asChild>
+                  <Link
+                    to="/drawer/count"
+                    aria-label={`Count and close ${shortDay(drawer.stale.businessDate)}’s drawer`}
+                  >
+                    Count
+                  </Link>
+                </AlertAction>
+              }
+            >
+              {shortDay(drawer.stale.businessDate)}’s drawer not counted
+            </Alert>
+            <p className="m-0 text-[14px] text-neutral-700">
+              Count it first, or it closes as “not counted”.
+            </p>
+          </>
         ) : (
-          <Alert variant="info">
-            An earlier drawer was never counted. Ask the Owner or Special Sales to count it first;
-            opening today’s closes it as “not counted”, and the Owner sees it on the drawer report.
-          </Alert>
+          <>
+            <Alert variant="warn">An earlier drawer is not counted</Alert>
+            <p className="m-0 text-[14px] text-neutral-700">
+              Ask the Owner or Special Sales to count it first, or it closes as “not counted”.
+            </p>
+          </>
         ))}
 
       {/* Round 3 (pop-up set 2): one raised card; the count, its total and Open drawer. */}
@@ -116,28 +129,23 @@ export function OpenDrawerForm({
         {shown && (
           <>
             <Alert variant="warn">
-              <b>
-                {formatPeso(Math.abs(shown.difference))} {shown.difference < 0 ? 'less' : 'more'}{' '}
-                than {lastCountText(shown.lastCount, drawer.today)}.
-              </b>{' '}
-              Count again, or say why.
-              <InfoTip label="About the difference" className="ml-[6px]">
-                The Owner will see this on the drawer report.
-              </InfoTip>
+              {formatPeso(Math.abs(shown.difference))} {shown.difference < 0 ? 'less' : 'more'} than
+              the last count
             </Alert>
-            <div className="flex flex-col gap-[6px]">
-              <Label htmlFor="opening-reason" className="text-[13px]">
-                Reason · required when it differs
-              </Label>
-              <textarea
-                id="opening-reason"
-                value={reason}
-                maxLength={200}
-                rows={3}
-                onChange={(event) => setReason(event.target.value)}
-                className="min-h-[80px] rounded-[12px] border-2 border-transparent bg-neutral-200 px-[14px] py-[12px] text-[14.5px] leading-[1.45] outline-none focus-visible:border-accent"
-              />
-            </div>
+            <p className="m-0 text-[14px] text-neutral-700">
+              Last count {formatPeso(shown.lastCount.amount)}
+              <InfoTip label="About the difference" className="ml-[6px]">
+                Compared with {lastCountText(shown.lastCount, drawer.today)}. The Owner will see
+                this on the drawer report.
+              </InfoTip>
+            </p>
+            <ReasonField
+              id="opening-reason"
+              label="Why is it different?"
+              options={USUAL.openingDifference}
+              value={reason}
+              onChange={setReason}
+            />
           </>
         )}
 

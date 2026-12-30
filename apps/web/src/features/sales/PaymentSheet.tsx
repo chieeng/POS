@@ -3,6 +3,7 @@ import {
   Banknote,
   CircleCheck,
   HandCoins,
+  NotebookPen,
   Plus,
   Smartphone,
   Split,
@@ -15,7 +16,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { useCustomers, utangAllowed } from '@/features/credit/data';
+import { UtangPart } from '@/features/credit/UtangPart';
 import { PROVIDER_LABELS, type PaymentProvider } from '@/features/store/data';
+import { useFeature } from '@/features/switches/data';
 import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -32,15 +36,16 @@ import {
   type Slip,
   type SoldLine,
 } from './checkout';
-import { describeSaleError } from './data';
+import { describeSaleError, reloadIfChanged } from './data';
 import { quickCash, saleTotals, type SalePaymentInput } from './totals';
 
-type Method = 'cash' | PaymentProvider | 'split';
+type Method = 'cash' | PaymentProvider | 'credit' | 'split';
 
 const METHODS: { value: Method; label: string; icon: LucideIcon }[] = [
   { value: 'cash', label: 'Cash', icon: Banknote },
   { value: 'gcash', label: 'GCash', icon: Smartphone },
   { value: 'maya', label: 'Maya', icon: Smartphone },
+  { value: 'credit', label: 'Utang', icon: NotebookPen },
   { value: 'split', label: 'Split', icon: Split },
 ];
 
@@ -49,16 +54,17 @@ const pesoValue = (text: string) => (PESO.test(text.trim()) ? Number(text.trim()
 
 interface Row {
   key: number;
-  method: 'cash' | PaymentProvider;
+  method: 'cash' | 'credit' | PaymentProvider;
   amount: string;
   reference: string;
   accountId: string | null;
 }
 
 /**
- * Payment (POS-04): Cash with change, GCash or Maya with a reference, or a split of these.
- * Utang arrives in build step 12. Staff never type a discount (POS-03). A bottom sheet on
- * phones and a dialog from tablet width up, as the POS Payment design shows.
+ * Payment (POS-04): Cash with change, GCash or Maya with a reference, utang on a customer's
+ * account (behind the "Utang" switch), or a split of these. Staff never type a discount
+ * (POS-03). A bottom sheet on phones and a dialog from tablet width up, as the POS Payment
+ * design shows.
  */
 export function PaymentSheet({
   open,
@@ -83,6 +89,13 @@ export function PaymentSheet({
   const [problem, setProblem] = useState<string | null>(null);
   const [referenceProblem, setReferenceProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const creditOn = useFeature('credit');
+  const shownMethods = METHODS.filter(({ value }) => value !== 'credit' || creditOn);
+  const usesCredit =
+    method === 'credit' || (method === 'split' && rows.some((row) => row.method === 'credit'));
+  const customers = useCustomers(open && creditOn && usesCredit);
+  const [customerId, setCustomerId] = useState('');
+  const customer = customers.data.find((each) => each.id === customerId);
 
   const accountsFor = (provider: PaymentProvider) =>
     settings.accounts.filter((account) => account.provider === provider);
@@ -100,8 +113,8 @@ export function PaymentSheet({
       ? [{ method: 'cash', amount: pesoValue(tendered) ?? 0 }]
       : method === 'split'
         ? rows.map((row) =>
-            row.method === 'cash'
-              ? { method: 'cash', amount: pesoValue(row.amount) ?? 0 }
+            row.method === 'cash' || row.method === 'credit'
+              ? { method: row.method, amount: pesoValue(row.amount) ?? 0 }
               : {
                   method: row.method,
                   amount: pesoValue(row.amount) ?? 0,
@@ -109,7 +122,10 @@ export function PaymentSheet({
                   accountId: row.accountId,
                 },
           )
-        : [{ method, amount: exact, reference, accountId }];
+        : method === 'credit'
+          ? [{ method: 'credit', amount: exact }]
+          : [{ method, amount: exact, reference, accountId }];
+  const creditAmount = payments.find((payment) => payment.method === 'credit')?.amount ?? 0;
 
   const totals = saleTotals(
     totalsLines(lines),
@@ -135,14 +151,14 @@ export function PaymentSheet({
   const checkReference = (provider: PaymentProvider, text: string, account: string | null) => {
     const ref = normalizeReference(text);
     if (!REFERENCE.test(ref)) {
-      return `Enter the ${PROVIDER_LABELS[provider]} reference number from the customer's screen.`;
+      return `Enter the ${PROVIDER_LABELS[provider]} reference number.`;
     }
     const usedOn = referenceUsedOnDevice(provider, ref);
     if (usedOn) {
-      return `This reference was already used on receipt ${usedOn}. Check the customer's ${PROVIDER_LABELS[provider]} screen and type it again.`;
+      return `Used on receipt ${usedOn}.`;
     }
     if (accountsFor(provider).length > 1 && !account) {
-      return `Choose which ${PROVIDER_LABELS[provider]} account the customer paid.`;
+      return `Choose the ${PROVIDER_LABELS[provider]} account paid.`;
     }
     return null;
   };
@@ -151,6 +167,16 @@ export function PaymentSheet({
     if (!user) return;
     setProblem(null);
     setReferenceProblem(null);
+    if (usesCredit) {
+      if (!customer) {
+        setProblem('Choose whose utang this is.');
+        return;
+      }
+      if (!utangAllowed(customer, creditAmount, user.role === 'owner')) {
+        setProblem('Over the limit. Ask the Owner first.');
+        return;
+      }
+    }
     if (method === 'cash') {
       const amount = pesoValue(tendered);
       if (amount === null || amount < totals.cashDue) {
@@ -160,10 +186,10 @@ export function PaymentSheet({
     } else if (method === 'split') {
       for (const row of rows) {
         if (pesoValue(row.amount) === null || Number(row.amount) <= 0) {
-          setProblem('Enter an amount on every line, or remove the line.');
+          setProblem('Every line needs an amount.');
           return;
         }
-        if (row.method !== 'cash') {
+        if (row.method !== 'cash' && row.method !== 'credit') {
           const message = checkReference(row.method, row.reference, row.accountId);
           if (message) {
             setProblem(message);
@@ -175,8 +201,16 @@ export function PaymentSheet({
         setProblem('Put all the cash on one line.');
         return;
       }
+      if (rows.filter((row) => row.method === 'credit').length > 1) {
+        setProblem('Put all the utang on one line.');
+        return;
+      }
       if (totals.problem === 'more_than_total') {
-        setProblem('GCash and Maya add up to more than the total.');
+        setProblem(
+          usesCredit
+            ? 'The lines add up to more than the total.'
+            : 'GCash and Maya are over the total.',
+        );
         return;
       }
       if (totals.problem === 'cash_needed' || totals.problem === 'cash_short') {
@@ -184,10 +218,14 @@ export function PaymentSheet({
         return;
       }
       if (totals.problem === 'cash_not_needed') {
-        setProblem('GCash and Maya already cover the total: remove the cash line.');
+        setProblem(
+          usesCredit
+            ? 'Already covered. Remove the cash line.'
+            : 'Already covered. Remove the cash line.',
+        );
         return;
       }
-    } else {
+    } else if (method !== 'credit') {
       const message = checkReference(method, reference, accountId);
       if (message) {
         setReferenceProblem(message);
@@ -205,20 +243,25 @@ export function PaymentSheet({
         settings,
         lines,
         payments: payments.filter((payment) => payment.amount > 0),
+        ...(usesCredit && customer ? { customer: { id: customer.id, name: customer.name } } : {}),
         online,
       });
       onDone(slip);
     } catch (error) {
       if (error instanceof CheckoutError && error.reason === 'no_user_code') {
-        setProblem(
-          'Connect to the internet once so this device can number receipts, then try again.',
-        );
+        setProblem('Connect once to number receipts.');
       } else if (error instanceof CheckoutError && error.reason === 'storage') {
-        setProblem(
-          "This device couldn't keep the sale. Connect to the internet and try again, or record it on paper.",
-        );
+        setProblem('Not saved. Connect, or write it on paper.');
+      } else if (error instanceof CheckoutError && error.reason === 'unanswered') {
+        setProblem('May be saved. Press Complete again.');
+      } else if (error instanceof CheckoutError && error.reason === 'first_saved') {
+        setProblem(`Already saved: ${String(error.detail)}`);
+      } else if (error instanceof CheckoutError && error.reason === 'connection') {
+        setProblem('Change nothing. Press Complete again.');
       } else {
+        if (usesCredit) void customers.reload();
         const cause = error instanceof CheckoutError ? error.detail : error;
+        reloadIfChanged(cause);
         const { message } = (cause ?? {}) as { message?: unknown };
         const text = describeSaleError(cause);
         if (message === 'duplicate_reference' && method !== 'split') setReferenceProblem(text);
@@ -229,6 +272,11 @@ export function PaymentSheet({
     }
   };
 
+  const remaining = Math.max(
+    totals.cashDue - (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
+    0,
+  );
+  const emptyRow = rows.find((row) => row.amount === '');
   const rowsCovered = method === 'split' && totals.problem === null && rows.length > 0;
 
   return (
@@ -269,9 +317,12 @@ export function PaymentSheet({
         <div
           role="radiogroup"
           aria-label="Payment method"
-          className="grid grid-cols-4 gap-[2px] rounded-[12px] bg-neutral-200 p-[3px]"
+          className={cn(
+            'grid gap-[2px] rounded-[12px] bg-neutral-200 p-[3px]',
+            creditOn ? 'grid-cols-5' : 'grid-cols-4',
+          )}
         >
-          {METHODS.map(({ value, label, icon: Icon }) => (
+          {shownMethods.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
               type="button"
@@ -281,11 +332,17 @@ export function PaymentSheet({
               className={cn(
                 'flex h-[46px] items-center justify-center gap-[6px] rounded-[9px] text-[14.5px]',
                 method === value
-                  ? 'bg-surface font-semibold text-text shadow-[var(--shadow-sm)]'
+                  ? 'bg-accent font-bold text-bg'
                   : 'text-neutral-700 hover:text-text',
               )}
             >
-              <Icon size={17} strokeWidth={ICON_STROKE} aria-hidden />
+              {/* Five words fit a phone only without their icons. */}
+              <Icon
+                size={17}
+                strokeWidth={ICON_STROKE}
+                className={creditOn ? 'hidden md:block' : undefined}
+                aria-hidden
+              />
               {label}
             </button>
           ))}
@@ -297,20 +354,37 @@ export function PaymentSheet({
               <Label htmlFor="pay-cash" className="text-[13px]">
                 Amount received
               </Label>
-              <Input
-                id="pay-cash"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={formatPeso(totals.cashDue)}
-                value={tendered}
-                onChange={(event) => {
-                  setTendered(event.target.value);
-                  setProblem(null);
-                }}
-                className="min-h-[64px] rounded-[12px] border-transparent bg-neutral-200 px-[18px] font-heading text-[30px]"
-              />
+              {/* QA rows 7 and 40 (Dec 21): the box looks empty until cash is typed (a plain
+                  grey hint, not an amount), and a typed amount has its peso sign. */}
+              <div className="relative">
+                {tendered !== '' && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-[18px] -translate-y-1/2 font-heading text-[30px]"
+                  >
+                    ₱
+                  </span>
+                )}
+                <Input
+                  id="pay-cash"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Type the cash, or tap below"
+                  value={tendered}
+                  onChange={(event) => {
+                    setTendered(event.target.value);
+                    setProblem(null);
+                  }}
+                  className={cn(
+                    'min-h-[64px] rounded-[12px] border-transparent bg-neutral-200 px-[18px] font-heading text-[30px]',
+                    'placeholder:font-body placeholder:text-[15px] placeholder:font-normal placeholder:text-neutral-700 placeholder:[font-variation-settings:normal]',
+                    tendered !== '' && 'pl-[44px]',
+                  )}
+                />
+              </div>
             </div>
-            <div className="flex flex-wrap gap-[8px]">
+            {/* One row of quick amounts, ₱1,000 included (QA row 40). */}
+            <div className="flex gap-[6px]">
               {quickCash(totals.cashDue).map((amount, index) => (
                 <button
                   key={amount}
@@ -319,19 +393,20 @@ export function PaymentSheet({
                     setTendered(amount.toFixed(2));
                     setProblem(null);
                   }}
-                  className="flex h-[44px] items-center rounded-[10px] bg-neutral-200 px-[16px] text-[14.5px] font-semibold hover:bg-neutral-300"
+                  className="flex h-[44px] flex-auto items-center justify-center rounded-[10px] bg-neutral-200 px-[5px] text-[14px] font-semibold whitespace-nowrap hover:bg-neutral-300"
                 >
                   {index === 0 ? 'Exact' : formatPeso(amount).replace('.00', '')}
                 </button>
               ))}
             </div>
-            <div className="flex items-center justify-between rounded-[16px] bg-accent-2-100 px-[20px] py-[16px] text-accent-2-800">
+            <div className="flex min-h-[68px] items-center justify-between rounded-[16px] bg-accent-2-100 px-[20px] py-[16px] text-accent-2-800">
               <span className="flex items-center gap-[8px] text-[15px] font-bold">
                 <HandCoins size={20} strokeWidth={ICON_STROKE} aria-hidden />
                 Change
               </span>
+              {/* Nothing until an amount is typed: no "₱0.00" before the cash (QA row 40). */}
               <span className="font-heading text-[36px] leading-none" aria-label="Change">
-                {formatPeso(totals.problem === null ? totals.change : 0)}
+                {tendered === '' ? '' : formatPeso(totals.problem === null ? totals.change : 0)}
               </span>
             </div>
           </>
@@ -339,10 +414,6 @@ export function PaymentSheet({
 
         {(method === 'gcash' || method === 'maya') && (
           <>
-            <div className="flex justify-between rounded-[12px] bg-neutral-200 px-[18px] py-[14px] text-[15px]">
-              <span>{PROVIDER_LABELS[method]} amount</span>
-              <b>{formatPeso(exact)}</b>
-            </div>
             <AccountPicker
               provider={method}
               accounts={accountsFor(method)}
@@ -367,7 +438,7 @@ export function PaymentSheet({
             {rows.map((row, index) => (
               <div
                 key={row.key}
-                className="flex flex-col gap-[10px] rounded-[16px] bg-surface px-[14px] py-[12px] shadow-[var(--shadow-sm)]"
+                className="flex flex-col gap-[10px] rounded-[16px] bg-surface px-[16px] py-[12px] shadow-[var(--shadow-sm)]"
               >
                 <div className="flex items-center gap-[10px]">
                   <select
@@ -381,7 +452,10 @@ export function PaymentSheet({
                             ? {
                                 ...r,
                                 method: next,
-                                accountId: next === 'cash' ? null : defaultAccount(next),
+                                accountId:
+                                  next === 'cash' || next === 'credit'
+                                    ? null
+                                    : defaultAccount(next),
                               }
                             : r,
                         ),
@@ -393,6 +467,7 @@ export function PaymentSheet({
                     <option value="cash">Cash</option>
                     <option value="gcash">GCash</option>
                     <option value="maya">Maya</option>
+                    {creditOn && <option value="credit">Utang</option>}
                   </select>
                   <Input
                     aria-label={`Amount, line ${index + 1}`}
@@ -420,7 +495,7 @@ export function PaymentSheet({
                     <X size={17} strokeWidth={ICON_STROKE} aria-hidden />
                   </Button>
                 </div>
-                {row.method !== 'cash' && (
+                {row.method !== 'cash' && row.method !== 'credit' && (
                   <>
                     <AccountPicker
                       provider={row.method}
@@ -490,38 +565,57 @@ export function PaymentSheet({
                 </>
               ) : (
                 <>
-                  <span>Remaining</span>
-                  <span>
-                    {formatPeso(
-                      Math.max(
-                        totals.cashDue -
-                          (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
-                        0,
-                      ),
-                    )}
-                  </span>
+                  <span>Remaining {formatPeso(remaining)}</span>
+                  {emptyRow && remaining > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRows((current) =>
+                          current.map((r) =>
+                            r.key === emptyRow.key ? { ...r, amount: remaining.toFixed(2) } : r,
+                          ),
+                        );
+                        setProblem(null);
+                      }}
+                      className="-my-[6px] min-h-[44px] rounded-[10px] bg-accent px-[14px] text-[14px] text-bg"
+                    >
+                      Put on {METHODS.find((m) => m.value === emptyRow.method)?.label}
+                    </button>
+                  )}
                 </>
               )}
             </div>
             {totals.rounding !== 0 && (
-              <p className="text-[13px] text-neutral-700">
-                The cash part is rounded to the peso: rounding {totals.rounding > 0 ? '+' : '−'}
-                {formatPeso(Math.abs(totals.rounding))}.
-              </p>
+              <p className="text-[13px] text-neutral-700">Cash is rounded to the peso.</p>
             )}
           </div>
         )}
 
+        {usesCredit && online && (
+          <UtangPart
+            customers={customers.data}
+            loading={customers.loading}
+            failed={customers.error}
+            customerId={customerId}
+            onCustomer={(id) => {
+              setCustomerId(id);
+              setProblem(null);
+            }}
+            amount={creditAmount}
+            total={totals.total}
+            reload={customers.reload}
+          />
+        )}
         {problem && <Alert variant="danger">{problem}</Alert>}
         {!online && (
           <Alert variant="offline">
-            Offline: the sale is kept on this phone and sent when the connection is back.
+            {usesCredit ? 'Utang needs the internet.' : 'Offline: kept here, sent when online.'}
           </Alert>
         )}
         <Button
           variant="money"
           className="min-h-[58px] w-full text-[20px]"
-          disabled={busy || lines.length === 0}
+          disabled={busy || lines.length === 0 || (usesCredit && !online)}
           onClick={() => void complete()}
         >
           {busy ? 'Saving…' : 'Complete sale'}
@@ -531,7 +625,7 @@ export function PaymentSheet({
   );
 }
 
-function AccountPicker({
+export function AccountPicker({
   provider,
   accounts,
   value,
@@ -545,7 +639,7 @@ function AccountPicker({
   if (accounts.length === 0) return null;
   if (accounts.length === 1) {
     return (
-      <p className="px-[6px] text-[13.5px] text-neutral-700">
+      <p className="text-[13.5px] text-neutral-700">
         To {accounts[0]!.label} · {accounts[0]!.number}
       </p>
     );
@@ -578,7 +672,7 @@ function AccountPicker({
   );
 }
 
-function ReferenceField({
+export function ReferenceField({
   id,
   provider,
   value,
@@ -613,7 +707,7 @@ function ReferenceField({
         )}
       />
       {problem && (
-        <p id={`${id}-error`} className="mt-[8px] px-[6px] text-[14px] text-danger-fg">
+        <p id={`${id}-error`} className="mt-[8px] text-[14px] text-danger-fg">
           {problem}
         </p>
       )}

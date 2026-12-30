@@ -53,8 +53,8 @@ describe('drawer entries in the audit log (SHIFT-01..03)', () => {
         'x',
       ),
     ).toMatchObject({
-      what: "opened today's drawer; the drawer for Oct 31 was never counted",
-      change: 'Expected ₱2,000.00, not counted',
+      what: "opened today's drawer; the drawer for Oct 31 was closed without a count",
+      change: 'Expected ₱2,000.00',
     });
     expect(
       describeAudit(

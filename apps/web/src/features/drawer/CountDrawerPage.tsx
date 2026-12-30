@@ -28,7 +28,7 @@ import {
 } from './data';
 import { BillChip, DenominationList } from './DenominationList';
 import { shortDay, timeLabel } from './format';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * Cash Drawer.dc.html 8c/8d (SHIFT-03): the Owner or Special Sales counts the drawer by
@@ -68,8 +68,8 @@ export function CountDrawerPage() {
         message !== 'drawer_not_open'
           ? describeDrawerError(caught)
           : stale
-            ? `Today’s drawer was opened meanwhile, so ${shortDay(stale.businessDate)}’s was closed as not counted.`
-            : 'No drawer is open any more: someone may have closed it already.',
+            ? `${shortDay(stale.businessDate)}’s drawer closed as not counted.`
+            : 'The drawer is already closed.',
       );
       setConfirming(false);
       drawer.reload();
@@ -79,7 +79,7 @@ export function CountDrawerPage() {
   };
 
   return (
-    <div className="flex w-full max-w-[1040px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[1040px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {/* After closing, the page says what happened (the Tester, Nov 29, 2026). */}
       <PageHeader
         title={result ? 'Drawer closed' : 'Count the drawer'}
@@ -88,9 +88,7 @@ export function CountDrawerPage() {
       />
 
       {drawer.error ? (
-        <PageNotice variant="danger">
-          <b>The drawer needs internet.</b> Connect and try again.
-        </PageNotice>
+        <ReloadNotice>The drawer needs internet</ReloadNotice>
       ) : drawer.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -100,18 +98,20 @@ export function CountDrawerPage() {
       ) : !target ? (
         <>
           {error && <Alert variant="danger">{error}</Alert>}
-          <p className="px-[4px] text-neutral-700">
+          <p className="text-neutral-700">
             There is no open drawer to count. <Link to="/drawer">Back to the drawer</Link>
           </p>
         </>
       ) : (
-        <div className="grid gap-[18px] md:grid-cols-[1fr_300px] xl:grid-cols-[1fr_340px]">
-          <DenominationList counts={counts} onChange={setCounts} />
-
-          <div className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] md:self-start md:p-[20px]">
-            <h2 className="hidden text-[20px] md:block first-letter:uppercase">
-              {target.day} drawer
+        <div>
+          <div className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]">
+            <h2 className="flex items-center gap-[6px] font-body text-[16px] font-semibold">
+              Count {target.day} cash
+              <InfoTip label="About the blind count">
+                Expected cash and any difference show after you close the drawer.
+              </InfoTip>
             </h2>
+            <DenominationList counts={counts} onChange={setCounts} />
             {target.opened ? (
               <p className="hidden text-[14px] text-neutral-700 md:block">
                 Opened at {timeLabel(target.opened.openedAt)} by {target.opened.openedByName}, with{' '}
@@ -119,23 +119,15 @@ export function CountDrawerPage() {
               </p>
             ) : (
               stale && (
-                <Alert variant="info">
-                  {target.day} drawer was never closed (opened by {stale.openedByName} with{' '}
-                  {formatPeso(stale.openingCash)}). Count it before today’s drawer opens. Sales made
-                  today before this count wait for today’s drawer, so keep their cash apart.
-                </Alert>
+                <>
+                  <p className="m-0 text-[14px] text-neutral-700">Keep today’s cash apart.</p>
+                </>
               )
             )}
             <div className="flex items-baseline justify-between md:border-t md:border-divider md:pt-[8px]">
               <span className="text-[16px] font-semibold">Counted</span>
               <span className="font-heading text-[28px] tabular-nums">{formatPeso(counted)}</span>
             </div>
-            <p className="flex items-center gap-[6px] text-[13px] text-neutral-700">
-              Blind count
-              <InfoTip label="About the blind count">
-                Expected cash and any difference show after you close the drawer.
-              </InfoTip>
-            </p>
             <div className="flex flex-col gap-[6px]">
               <Label htmlFor="closing-note" className="text-[13px]">
                 Note for the Owner (optional)
@@ -166,9 +158,13 @@ export function CountDrawerPage() {
 
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
         <DialogContent>
-          <DialogTitle>
-            Close {target?.day} drawer with {formatPeso(counted)} counted?
-          </DialogTitle>
+          <DialogTitle>Close {target?.day} drawer?</DialogTitle>
+          <div className="flex items-baseline justify-between">
+            <span className="text-[16px] font-semibold">Counted</span>
+            <span className="font-heading text-[30px] leading-none tabular-nums">
+              {formatPeso(counted)}
+            </span>
+          </div>
           {/* Pop-up set 2: the count by bill under the amount. */}
           <ul aria-label="Counted bills and coins" className="flex flex-col">
             {DENOMINATIONS.filter((bill) => counts[bill] > 0).map((bill) => (
@@ -183,13 +179,13 @@ export function CountDrawerPage() {
           </ul>
           <DialogDescription>
             {target?.opened
-              ? 'The count can’t be changed after closing. Later sales go to tomorrow’s drawer.'
-              : 'The count can’t be changed after closing. Then open today’s drawer as usual.'}
+              ? 'You can’t change it after. Later sales go to tomorrow.'
+              : 'You can’t change it after. Next: open today’s drawer.'}
           </DialogDescription>
           <DialogActions>
             <DialogClose asChild>
               <Button variant="secondary" className="min-h-[46px] px-[18px]" disabled={busy}>
-                Keep counting
+                Go back
               </Button>
             </DialogClose>
             <Button
@@ -213,15 +209,18 @@ function Revealed({ result }: { result: CloseResult }) {
   const { expected, counted, overShort, late, waitingCash } = result;
   const short = overShort < 0;
   const Icon = overShort === 0 ? CircleCheck : short ? CircleMinus : CirclePlus;
+  const [doneShown, setDoneShown] = useState(true);
   return (
     <div className="flex max-w-[480px] flex-col gap-[12px] text-[15px]">
-      <p role="status" className="px-[4px] text-neutral-800">
-        {late ? 'The earlier drawer is closed. Open today’s drawer next.' : 'The drawer is closed.'}
-      </p>
+      {doneShown && (
+        <DoneNotice onGone={() => setDoneShown(false)}>
+          {late ? 'Earlier drawer closed. Open today’s next.' : 'The drawer is closed.'}
+        </DoneNotice>
+      )}
       {/* Round 3: the result is the main thing; the difference is the colour that matters. */}
       <section
         aria-label="Count result"
-        className="flex flex-col gap-[8px] rounded-[16px] bg-surface px-[18px] py-[16px] shadow-[var(--shadow-md)]"
+        className="flex flex-col gap-[8px] rounded-[16px] bg-surface px-[16px] md:px-[18px] py-[16px] shadow-[var(--shadow-md)]"
       >
         {/* The difference is the one big figure, at the right; counted and expected sit under it
             on the same grid as every other page (the owner, Dec 6, 2026). */}
@@ -249,10 +248,7 @@ function Revealed({ result }: { result: CloseResult }) {
         </dl>
       </section>
       {late && waitingCash > 0 && (
-        <Alert variant="info">
-          {formatPeso(waitingCash)} in cash sales were made today before this count. If that cash is
-          in the drawer, it explains an overage.
-        </Alert>
+        <Alert variant="info">{formatPeso(waitingCash)} of today’s cash may be in it</Alert>
       )}
       {/* The next step is clear (Round 3): open today's drawer after a late count, else sell. */}
       <Button asChild size="lg" className="mt-[4px]">

@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { ReceiptText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
+import { DateInput } from '@/components/ui/date-input';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useUsers } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
@@ -64,6 +63,12 @@ function toLocalSale(item: OutboxItem): LocalSale {
   };
 }
 
+/** "2026-12-24", and a day that exists: Feb 31 typed in the address is not one. */
+const isRealDay = (day: string) => {
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day;
+};
+
 /**
  * Sales history (SRS 6.1, the owner's decisions of Nov 13, 2026). Staff: "My sales", their own
  * sales of the last 30 days, with one picker for Today, Yesterday, This week and All 30 days, and
@@ -74,9 +79,23 @@ export function SalesHistoryPage() {
   const user = useSession((s) => s.user);
   const isOwner = user?.role === 'owner';
   const today = manilaDay(new Date());
-  const [range, setRange] = useState<RangeKey>('today');
-  const [ownerDay, setOwnerDay] = useState(today);
-  const [salesperson, setSalesperson] = useState<string | null>(null);
+  // In the address (?days=, or ?day=&by= for the Owner), so Back from a sale keeps them.
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const pick = (name: string, value: string | null) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  const range = RANGES.find((each) => each.key === params.get('days'))?.key ?? 'today';
+  const askedDay = params.get('day') ?? '';
+  const ownerDay = isRealDay(askedDay) && askedDay <= today ? askedDay : today;
+  const salesperson = params.get('by');
 
   const { from, to } = isOwner ? { from: ownerDay, to: ownerDay } : rangeFor(range, today);
   const history = useSalesHistory(from, to, isOwner ? salesperson : null);
@@ -118,9 +137,9 @@ export function SalesHistoryPage() {
         <OwnerFilters
           day={ownerDay}
           today={today}
-          onDay={setOwnerDay}
+          onDay={(day) => pick('day', day === today ? null : day)}
           salesperson={salesperson}
-          onSalesperson={setSalesperson}
+          onSalesperson={(uid) => pick('by', uid)}
         />
       )}
 
@@ -138,7 +157,9 @@ export function SalesHistoryPage() {
             <select
               aria-label="Days"
               value={range}
-              onChange={(event) => setRange(event.target.value as RangeKey)}
+              onChange={(event) =>
+                pick('days', event.target.value === 'today' ? null : event.target.value)
+              }
               className={`${PICKER} justify-self-start`}
             >
               {RANGES.map((each) => (
@@ -169,7 +190,7 @@ export function SalesHistoryPage() {
               <li key={sale.id} className={ROW}>
                 <SaleText
                   title={time(sale.madeAt)}
-                  sub={`${sale.receiptNo} · ${methodsText(sale.methods)}`}
+                  sub={`No. ${sale.receiptNo.split('-').slice(-2).join('-')} · ${methodsText(sale.methods)}`}
                 />
                 <Amount value={sale.total} />
                 <span className="col-start-1">
@@ -192,31 +213,35 @@ export function SalesHistoryPage() {
           variant="danger"
           action={<AlertAction onClick={history.reload}>Try again</AlertAction>}
         >
-          <b>Sales history needs internet.</b> Connect and try again.
+          Sales history needs internet
         </PageNotice>
       ) : history.loading && history.sales.length === 0 ? (
         <p role="status" className="py-[16px] text-neutral-700">
           Loading…
         </p>
-      ) : empty ? (
-        <EmptyState icon={ReceiptText} title="No sales" compact>
-          {isOwner ? 'No sales on this day.' : 'No sales of yours in this range.'}
-        </EmptyState>
-      ) : (
+      ) : empty ? null : ( // The card above says "0 sales".
         groups.map(([day, sales]) => {
           const totals = dayTotals.get(day);
           return (
             <section key={day} aria-label={dayHeading(day, today)} className="flex flex-col">
               {/* The same bar for every day (the owner, Dec 6, 2026): the date at the left, the
                   day's total at the right, ₱0.00 when every sale of the day was voided. */}
-              <h2 className="flex items-baseline justify-between gap-[12px] rounded-[8px] bg-neutral-200 px-[10px] py-[6px] text-[13.5px] font-semibold">
-                <span>{dayHeading(day, today)}</span>
-                <span className="font-bold tabular-nums">{formatPeso(totals?.total ?? 0)}</span>
-              </h2>
+              {/* With one day shown, the card above already says the day and its total, so the
+                  bar would only repeat it ("Today" twice, QA row 25). */}
+              {groups.length > 1 && (
+                <h2 className="flex items-baseline justify-between gap-[12px] rounded-[8px] bg-neutral-200 px-[10px] py-[6px] text-[13.5px] font-semibold">
+                  <span>{dayHeading(day, today)}</span>
+                  <span className="font-bold tabular-nums">{formatPeso(totals?.total ?? 0)}</span>
+                </h2>
+              )}
               <ul className="flex flex-col">
                 {sales.map((sale) => (
                   <li key={sale.id}>
-                    <Link to={`/sales/${sale.id}`} className={`${ROW} text-text hover:bg-text/4`}>
+                    <Link
+                      to={`/sales/${sale.id}`}
+                      state={{ listSearch: location.search }}
+                      className={`${ROW} text-text hover:bg-text/4`}
+                    >
                       <SaleText
                         title={`${time(sale.madeAt)} · ${itemsText(sale.items)}`}
                         who={isOwner ? sale.salesperson : null}
@@ -224,11 +249,14 @@ export function SalesHistoryPage() {
                           sale.status === 'voided' ? (
                             <span className="text-danger-fg">Voided · not counted</span>
                           ) : (
-                            `${sale.receiptNo} · ${methodsText(sale.methods)}`
+                            `No. ${sale.receiptNo.split('-').slice(-2).join('-')} · ${methodsText(sale.methods)}`
                           )
                         }
                       />
-                      <Amount value={sale.total} struck={sale.status === 'voided'} />
+                      <Amount
+                        value={sale.total}
+                        struck={sale.status === 'voided' || sale.status === 'corrected'}
+                      />
                       <SaleBadge sale={sale} />
                     </Link>
                   </li>
@@ -243,7 +271,7 @@ export function SalesHistoryPage() {
         <Button
           variant="secondary"
           size="md"
-          className="mt-[4px] self-center"
+          className="mt-[4px] self-start"
           disabled={history.loadingMore}
           onClick={history.loadMore}
         >
@@ -305,6 +333,8 @@ function SaleBadge({ sale }: { sale: HistorySale }) {
       <StatusBadge tone="pending">Returned</StatusBadge>
     ) : sale.returned === 'some' ? (
       <StatusBadge tone="pending">Part returned</StatusBadge>
+    ) : sale.correction ? (
+      <StatusBadge tone="pending">After correction</StatusBadge>
     ) : null;
   return badge && <span className="col-start-1">{badge}</span>;
 }
@@ -332,8 +362,7 @@ function OwnerFilters({
   // Round 3, set 6: the day and the person on one line.
   return (
     <div className="grid grid-cols-2 gap-[8px]">
-      <input
-        type="date"
+      <DateInput
         aria-label="Day"
         value={day}
         max={today}

@@ -1,6 +1,11 @@
+import { REASONS as USUAL } from '@/lib/reasons';
+import { ReasonField } from '@/components/ui/reason-field';
+import { OpenMore } from '@/components/ui/open-more';
+import { DoneNotice } from '@/components/page-chrome';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DialogActions } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -53,12 +58,15 @@ export function FixRequestForm({
   initialDay,
   initiallyOpen = false,
   trigger = true,
+  missing = 'in',
   onCancel,
 }: {
   initialDay?: string;
   initiallyOpen?: boolean;
   /** False: no button of its own; the page opens it ("Fix ›", "Fix another day ›"). */
   trigger?: boolean;
+  /** The time that is missing on that day: its box is ready to type. */
+  missing?: 'in' | 'out';
   /** Cancel closes the form; the page may take it off the screen. */
   onCancel?: () => void;
 } = {}) {
@@ -67,8 +75,8 @@ export function FixRequestForm({
   useEffect(() => {
     if (!initiallyOpen) return;
     document.getElementById('fix-heading')?.scrollIntoView?.({ block: 'start' });
-    document.getElementById('fix-in')?.focus({ preventScroll: true });
-  }, [initiallyOpen]);
+    document.getElementById(`fix-${missing}`)?.focus({ preventScroll: true });
+  }, [initiallyOpen, missing]);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
   const [reason, setReason] = useState('');
@@ -80,11 +88,7 @@ export function FixRequestForm({
     if (!trigger && !notice) return null;
     return (
       <div className="flex flex-col gap-[6px]">
-        {notice && (
-          <p role="status" className="m-0 text-[14px] text-neutral-800">
-            {notice}
-          </p>
-        )}
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
         {trigger && (
           <Button
             variant="secondary"
@@ -112,7 +116,7 @@ export function FixRequestForm({
     setBusy(true);
     try {
       await requestFix(day, timeIn, timeOut, reason);
-      setNotice('Request sent. The Owner will decide; you can follow it in My requests.');
+      setNotice('Request sent. The Owner will decide.');
       setOpen(false);
       setTimeIn('');
       setTimeOut('');
@@ -179,26 +183,11 @@ export function FixRequestForm({
           />
         </div>
       </div>
-      <div className={fieldClass}>
-        <Label htmlFor="fix-reason" className="text-[13px]">
-          Reason
-        </Label>
-        <Input
-          id="fix-reason"
-          value={reason}
-          maxLength={200}
-          autoComplete="off"
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </div>
+      <ReasonField id="fix-reason" options={USUAL.ownTimes} value={reason} onChange={setReason} />
       {error && <Alert variant="danger">{error}</Alert>}
-      <div className="flex flex-wrap gap-[10px]">
-        <Button needsInternet size="md" disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Sending…' : 'Send to the Owner'}
-        </Button>
+      <DialogActions>
         <Button
           variant="secondary"
-          size="md"
           disabled={busy}
           onClick={() => {
             setOpen(false);
@@ -207,7 +196,10 @@ export function FixRequestForm({
         >
           Cancel
         </Button>
-      </div>
+        <Button needsInternet disabled={busy} onClick={() => void submit()}>
+          {busy ? 'Sending…' : 'Send to the Owner'}
+        </Button>
+      </DialogActions>
     </section>
   );
 }
@@ -215,8 +207,8 @@ export function FixRequestForm({
 const ACTIONS = [
   { value: 'times', label: 'Times' },
   { value: 'absent', label: 'Absent' },
-  { value: 'rest', label: 'Rest day' },
-  { value: 'clear', label: 'Clear mark' },
+  { value: 'rest', label: 'Rest' },
+  { value: 'clear', label: 'Clear' },
 ] as const;
 type Action = (typeof ACTIONS)[number]['value'];
 
@@ -227,10 +219,16 @@ type Action = (typeof ACTIONS)[number]['value'];
 export function OwnerFixPanel({
   initialPerson = '',
   initialDay = '',
+  initialAction = 'times',
+  onSaved,
 }: {
   /** From the board's Fix button. */
   initialPerson?: string;
   initialDay?: string;
+  /** "Mark" on someone who is not in opens on Absent. */
+  initialAction?: Action;
+  /** Opened from a row: the page goes back to it and shows the result. */
+  onSaved?: (message: string) => void;
 }) {
   const [reloads, setReloads] = useState(0);
   const staff = useStaff(reloads);
@@ -238,7 +236,7 @@ export function OwnerFixPanel({
   const [day, setDay] = useState(initialDay || daysAgo(0));
   // A deactivated person's last days may still need a fix: shown when the board points at one.
   const members = staff.data.filter((member) => member.active || member.id === initialPerson);
-  const [action, setAction] = useState<Action>('times');
+  const [action, setAction] = useState<Action>(initialAction);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
   const [reason, setReason] = useState('');
@@ -309,17 +307,14 @@ export function OwnerFixPanel({
       else await markDay(chosen, day, action as DayMark, reason);
       setSaves((n) => n + 1);
       // Who and which day, so a fix saved to the wrong person is seen at once (the Nov 27 test).
-      const whom = `${members.find((member) => member.id === chosen)?.name ?? 'this person'}, ${dayName(day)}`;
-      setNotice(
-        action === 'times'
-          ? `Saved for ${whom}. Late, early and overtime are worked out again.`
-          : action === 'absent'
-            ? `Saved for ${whom}: marked Absent.`
-            : action === 'rest'
-              ? `Saved for ${whom}: marked Rest day.`
-              : `Saved for ${whom}: the mark is cleared.`,
-      );
+      // One line at 375 px: "Test Staff, Dec 26: Absent."
+      const whom = `${members.find((member) => member.id === chosen)?.name ?? 'This person'}, ${dayName(day).replace(/^\w+, /, '')}`;
+      const message = `${whom}: ${
+        { times: 'saved', absent: 'Absent', rest: 'Rest day', clear: 'mark cleared' }[action]
+      }.`;
       setReason('');
+      if (onSaved) onSaved(message);
+      else setNotice(message);
     } catch (caught) {
       setError(describeFixError(caught));
     } finally {
@@ -343,7 +338,7 @@ export function OwnerFixPanel({
         <h2 id="owner-fix-heading" className="font-body text-[16px] font-bold">
           Fix a day
         </h2>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-[10px] sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-[10px]">
           <div className={fieldClass}>
             <Label htmlFor="owner-fix-person" className="text-[13px]">
               Person
@@ -406,42 +401,20 @@ export function OwnerFixPanel({
             {recorded.text}
           </p>
         )}
-        <div className={fieldClass}>
-          <Label htmlFor="owner-fix-reason" className="text-[13px]">
-            Reason
-          </Label>
-          <Input
-            id="owner-fix-reason"
-            value={reason}
-            maxLength={200}
-            autoComplete="off"
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </div>
+        <ReasonField
+          id="owner-fix-reason"
+          options={USUAL[action]}
+          value={reason}
+          onChange={setReason}
+        />
         {error && <Alert variant="danger">{error}</Alert>}
-        {notice && (
-          <p role="status" className="m-0 text-[14px] text-neutral-800">
-            {notice}
-          </p>
-        )}
-        <Button
-          needsInternet
-          size="md"
-          className="self-start"
-          disabled={busy || !chosen}
-          onClick={() => void submit()}
-        >
+        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+        <Button needsInternet size="lg" disabled={busy || !chosen} onClick={() => void submit()}>
           {busy ? 'Saving…' : 'Save'}
         </Button>
       </section>
 
-      <section aria-labelledby="rest-heading" className={panelClass}>
-        <h2 id="rest-heading" className="font-body text-[16px] font-bold">
-          Usual rest day
-        </h2>
-        <p className="m-0 text-[13.5px] text-neutral-700">
-          Shown as “Rest day” instead of “not in yet” on that day each week.
-        </p>
+      <OpenMore title="Usual rest days" className="border-t">
         {members.map((member) => (
           <div key={member.id} className="flex items-center justify-between gap-[10px] text-[15px]">
             <label htmlFor={`rest-${member.id}`} className="min-w-0 [overflow-wrap:anywhere]">
@@ -451,7 +424,7 @@ export function OwnerFixPanel({
               id={`rest-${member.id}`}
               value={member.restWeekday === null ? '' : String(member.restWeekday)}
               onChange={(event) => void changeRestDay(member.id, event.target.value)}
-              className="min-h-[44px] flex-none rounded-[12px] border border-divider bg-bg px-[10px] text-[15px]"
+              className="min-h-[48px] flex-none rounded-[12px] border border-divider bg-bg px-[10px] text-[15px]"
             >
               <option value="">None</option>
               {WEEKDAYS.map((name, index) => (
@@ -462,7 +435,7 @@ export function OwnerFixPanel({
             </select>
           </div>
         ))}
-      </section>
+      </OpenMore>
     </div>
   );
 }

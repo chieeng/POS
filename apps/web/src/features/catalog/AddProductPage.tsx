@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/features/settings/PageHeader';
-import { createProduct, describeCatalogError, useCategories } from './data';
+import { createProduct, describeCatalogError, useCategories, type Unit } from './data';
 import { toFields } from './helpers';
 import { replaceProductPhoto } from './photos';
 import { PhotoPicker } from './PhotoPicker';
@@ -15,6 +15,8 @@ import { ProductForm } from './ProductForm';
  */
 export function AddProductPage() {
   const navigate = useNavigate();
+  // "Add another" keeps the category and the unit of the one just added.
+  const like = (useLocation().state as { like?: { categoryId: string; unit: Unit } } | null)?.like;
   const categories = useCategories();
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -32,8 +34,10 @@ export function AddProductPage() {
           defaultValues={{
             sku: '',
             name: '',
-            categoryId: '',
-            unit: 'pc',
+            categoryId: categories.data.some((each) => each.active && each.id === like?.categoryId)
+              ? (like?.categoryId ?? '')
+              : '',
+            unit: like?.unit ?? 'pc',
             sellPrice: '',
             reorderLevel: '0',
           }}

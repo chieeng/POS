@@ -1,13 +1,14 @@
-import { Download, Search, SlidersHorizontal } from 'lucide-react';
+import { Download, Search, SlidersHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Whole } from '@/components/ui/whole';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
 import { Tag } from '@/components/ui/tag';
 import { formatPeso } from '@/lib/money';
-import { formatQty } from '@/lib/quantity';
+import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { isLowStock } from '@/features/stock/data';
@@ -16,7 +17,7 @@ import { useCategories, useProducts } from './data';
 import { exportProducts } from './export';
 import { matchesSearch, selectClass } from './helpers';
 import { ProductPhoto } from './ProductPhoto';
-import { PageNotice } from '@/components/page-chrome';
+import { PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 // Rows drawn at a time; the search still covers every product (NFR-01: 10,000 products).
 export const PRODUCTS_PAGE = 100;
@@ -39,7 +40,7 @@ export function ProductsPage() {
     try {
       await exportProducts(products.data, categories.data);
     } catch {
-      setExportError('The export didn’t finish. Check your connection and try again.');
+      setExportError('The export didn’t finish. Try again.');
     } finally {
       setExporting(false);
     }
@@ -100,29 +101,29 @@ export function ProductsPage() {
             placeholder="Name or SKU"
             value={search}
             onChange={(event) => setParam('q', event.target.value)}
-            className="min-h-[46px] bg-surface pl-[40px] text-[15px]"
+            className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
           />
         </div>
         <Button
           variant="secondary"
           aria-expanded={filtersOpen}
           aria-controls="product-filters"
-          className="min-h-[46px] flex-none border-transparent bg-neutral-200 px-[14px]"
+          className="relative size-[48px] flex-none border-transparent bg-neutral-200 p-0"
           onClick={() => setFiltersOpen((open) => !open)}
         >
           <SlidersHorizontal size={17} strokeWidth={ICON_STROKE} aria-hidden />
-          Filter{activeFilters > 0 ? ` · ${activeFilters}` : ''}
+          <span className="sr-only">Filter</span>
+          {activeFilters > 0 && (
+            <span className="absolute -top-[5px] -right-[5px] grid size-[20px] place-items-center rounded-full bg-accent text-[12px] font-bold text-bg">
+              {activeFilters}
+            </span>
+          )}
         </Button>
-        {role === 'owner' && (
-          <Button
-            variant="secondary"
-            aria-label={exporting ? 'Exporting…' : 'Export CSV'}
-            className="min-h-[46px] flex-none border-transparent bg-neutral-200 px-[12px]"
-            disabled={exporting || products.loading || products.data.length === 0}
-            onClick={() => void runExport()}
-          >
-            <Download size={17} strokeWidth={ICON_STROKE} aria-hidden />
-            CSV
+        {(role === 'owner' || role === 'special_sales') && (
+          <Button needsInternet asChild className="size-[48px] flex-none p-0">
+            <Link to="/products/new" aria-label="Add product">
+              <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
+            </Link>
           </Button>
         )}
       </div>
@@ -164,6 +165,17 @@ export function ProductsPage() {
             />
             Show inactive
           </label>
+          {role === 'owner' && (
+            <Button
+              variant="secondary"
+              size="md"
+              disabled={exporting || products.loading || products.data.length === 0}
+              onClick={() => void runExport()}
+            >
+              <Download size={17} strokeWidth={ICON_STROKE} aria-hidden />
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+          )}
         </div>
       )}
       {exportError && <Alert variant="danger">{exportError}</Alert>}
@@ -178,22 +190,18 @@ export function ProductsPage() {
       )}
 
       {products.savedAt && (
-        <PageNotice variant="offline">
-          Offline. Showing the product list saved on this device, last updated{' '}
-          {formatWhen(products.savedAt)}.
-        </PageNotice>
+        <PageNotice variant="offline">Offline. List of {formatWhen(products.savedAt)}</PageNotice>
       )}
       {products.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the products.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the products</ReloadNotice>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : products.data.length === 0 ? (
         <p className="text-neutral-700">
-          No products yet.{canAdd ? ' Add the first one with “Add”.' : ''}
+          {/* The add button is the "+" at the top right (QA row 3). */}
+          No products yet.{canAdd ? ' Add the first one with “+” at the top.' : ''}
         </p>
       ) : matching.length === 0 ? (
         <p className="text-neutral-700">No products match.</p>
@@ -229,13 +237,13 @@ export function ProductsPage() {
                         !product.active && 'opacity-55',
                       )}
                     >
-                      <span className="block truncate text-[15px] font-semibold">
-                        {product.name}
+                      <span className="block text-[15px] font-semibold [overflow-wrap:anywhere]">
+                        <Whole>{product.name}</Whole>
                       </span>
                       {/* The stock is the line that needs a look: red when out, amber when low. */}
                       <span
                         className={cn(
-                          'block truncate text-[13px]',
+                          'block text-[13px]',
                           out
                             ? 'font-bold text-danger-fg'
                             : low
@@ -245,12 +253,15 @@ export function ProductsPage() {
                       >
                         {out
                           ? 'Out of stock'
-                          : `${formatQty(product.stockQty)} ${product.unit} left${low ? ' · low' : ''}`}
+                          : `${qtyWithUnit(product.stockQty, product.unit)} left${low ? ' · low' : ''}`}
                       </span>
                     </span>
                     {!product.active && <Tag variant="muted">Inactive</Tag>}
                     <span className="flex-none font-heading text-[16px] tabular-nums">
                       {formatPeso(product.sellPrice)}
+                      {isSoldByMeasure(product.unit) && (
+                        <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>
+                      )}
                     </span>
                   </Link>
                 </li>

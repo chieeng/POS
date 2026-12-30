@@ -45,9 +45,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
       await saveOwnClockIn(user.uid, time);
       setMessage({
         ok: true,
-        text: time
-          ? `${user.displayName}'s latest time in is now ${clockText(time)}, from their next clock-in.`
-          : `${user.displayName} uses the store's time again, from their next clock-in.`,
+        text: time ? `Latest time in is now ${clockText(time)}.` : `Uses the store's time again.`,
       });
       if (!time) setValue('');
     } catch (error) {
@@ -57,7 +55,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
         text:
           code === 'invalid_input'
             ? `Choose a morning time before ${clockText(branch.afternoonLine)}.`
-            : 'That didn’t save. Check your connection and try again.',
+            : 'That didn’t save. Try again.',
       });
     } finally {
       setBusy(false);
@@ -73,7 +71,6 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
       <Label htmlFor="own-clock-in">Own latest time in</Label>
       <p id="own-clock-in-hint" className="m-0 text-[12.5px] text-neutral-700">
         Replaces the store&apos;s {clockText(branch.morningClockIn)} for {user.displayName} only.
-        Leave it empty to use the store&apos;s time.
       </p>
       <div className="flex items-center gap-[10px]">
         <Input
@@ -101,7 +98,7 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
           </Button>
         )}
       </div>
-      {message && <Alert variant={message.ok ? 'info' : 'danger'}>{message.text}</Alert>}
+      {message && <Alert variant={message.ok ? 'done' : 'danger'}>{message.text}</Alert>}
     </form>
   );
 }

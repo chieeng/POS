@@ -212,15 +212,15 @@ export function describeDrawerError(error: unknown): string {
     case 'already_open':
       return 'Someone already opened today’s drawer.';
     case 'already_closed':
-      return 'Today’s drawer was already counted and closed. Later sales go to tomorrow’s drawer.';
+      return 'Today’s drawer is already closed.';
     case 'reason_required':
-      return 'Say why the count differs from the last count.';
+      return 'Say why the count differs.';
     case 'drawer_not_open':
-      return 'Today’s drawer isn’t open. Open it first.';
+      return 'Open today’s drawer first.';
     case 'invalid_input':
       return 'Check the amount and the note.';
     default:
-      return 'That didn’t go through. Check your connection and try again.';
+      return 'It didn’t go through. Try again.';
   }
 }
 

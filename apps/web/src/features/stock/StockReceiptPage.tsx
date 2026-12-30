@@ -1,17 +1,9 @@
 import { History, PencilLine, Trash2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { useProducts, useSuppliers } from '@/features/catalog/data';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
@@ -20,13 +12,14 @@ import { useSession } from '@/stores/session';
 import { CorrectionPanel } from './CorrectionPanel';
 import { useStockReceipt } from './data';
 import { formatWhen, receiptTotal } from './format';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 /**
  * One stock-in: who, when, supplier, reference and its lines with their costs. A corrected
  * stock-in links to its correction, and a correction to what it corrects (INV-04).
  */
 export function StockReceiptPage() {
+  const [doneShown, setDoneShown] = useState(true);
   const { receiptId = '' } = useParams();
   const location = useLocation();
   const isOwner = useSession((s) => s.user?.role === 'owner');
@@ -42,7 +35,7 @@ export function StockReceiptPage() {
   const state = location.state as { saved?: boolean; corrected?: boolean } | null;
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Stock-in" backTo="/stock-in" backLabel="Back to stock-ins" alwaysBack>
         {found?.isDeletion && (
           <StatusBadge tone="pending" icon={Trash2}>
@@ -60,17 +53,15 @@ export function StockReceiptPage() {
           </StatusBadge>
         )}
       </PageHeader>
-      {(state?.saved || state?.corrected) && (
-        <p role="status" className="px-[4px] text-[14px] text-neutral-800">
+      {doneShown && (state?.saved || state?.corrected) && (
+        <DoneNotice onGone={() => setDoneShown(false)}>
           {state.corrected
-            ? 'Correction saved. Stock and cost are updated.'
+            ? 'Correction saved. Stock is updated.'
             : 'Stock-in saved. The stock is updated.'}
-        </p>
+        </DoneNotice>
       )}
       {receipts.error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load this stock-in.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load this stock-in</ReloadNotice>
       ) : receipts.loading || products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -95,7 +86,6 @@ export function StockReceiptPage() {
               }
             >
               {found.isDeletion ? 'Deletes' : 'Corrects'} an earlier stock-in
-              {found.correctedByName && `, by ${found.correctedByName}`}.
             </PageNotice>
           )}
           {correction && (
@@ -113,13 +103,7 @@ export function StockReceiptPage() {
                 </AlertAction>
               }
             >
-              <b>
-                {correction.isDeletion ? 'Deleted' : 'Corrected'} on{' '}
-                {formatWhen(correction.createdAt)}
-                {correction.correctedByName && ` by ${correction.correctedByName}`}.
-              </b>{' '}
-              This is how it was first recorded; stock and cost follow the{' '}
-              {correction.isDeletion ? 'deletion' : 'correction'}.
+              {correction.isDeletion ? 'Deleted' : 'Corrected'} {formatWhen(correction.createdAt)}
             </PageNotice>
           )}
           <Card
@@ -128,15 +112,21 @@ export function StockReceiptPage() {
             className="grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[8px] py-[16px] text-[15px]"
           >
             <dl>
-              <dt className="text-neutral-700">Reference</dt>
-              <dd className="font-semibold">{found.reference ?? '—'}</dd>
-              <dt className="text-neutral-700">Supplier</dt>
-              <dd className="font-semibold">
-                {found.supplierId
-                  ? (suppliers.data.find((supplier) => supplier.id === found.supplierId)?.name ??
-                    '—')
-                  : '—'}
-              </dd>
+              {found.reference && (
+                <>
+                  <dt className="text-neutral-700">Reference</dt>
+                  <dd className="font-semibold">{found.reference}</dd>
+                </>
+              )}
+              {found.supplierId && (
+                <>
+                  <dt className="text-neutral-700">Supplier</dt>
+                  <dd className="font-semibold">
+                    {suppliers.data.find((supplier) => supplier.id === found.supplierId)?.name ??
+                      '—'}
+                  </dd>
+                </>
+              )}
               <dt className="text-neutral-700">Received</dt>
               <dd className="font-semibold">
                 {formatWhen(found.createdAt)} · {found.receivedByName}
@@ -144,56 +134,48 @@ export function StockReceiptPage() {
             </dl>
           </Card>
           {found.isDeletion ? (
-            <p className="px-[4px] text-[14px] text-neutral-700">
-              No lines: this deletion took every quantity of the earlier stock-in back out of stock.
+            <p className="text-[14px] text-neutral-700">
+              The earlier stock-in was taken back out of stock.
             </p>
           ) : (
-            <Card size="panel">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead numeric>Qty</TableHead>
-                    <TableHead numeric>Unit cost</TableHead>
-                    <TableHead numeric>Line total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {found.lines.map((line) => {
-                    const product = productById.get(line.productId);
-                    return (
-                      <TableRow key={line.lineNo}>
-                        <TableCell className="text-neutral-700">{line.lineNo}</TableCell>
-                        <TableCell className="min-w-[160px]">
-                          <Link to={`/products/${line.productId}`}>
-                            {product?.name ?? 'Product'}
-                          </Link>
-                          <span className="block text-[12px] text-neutral-700">{product?.sku}</span>
-                        </TableCell>
-                        <TableCell numeric>
-                          {formatQty(line.qty)} {product?.unit}
-                        </TableCell>
-                        <TableCell numeric>{formatPeso(line.unitCost)}</TableCell>
-                        <TableCell numeric className="font-semibold">
-                          {formatPeso(line.qty * line.unitCost)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-                <tfoot>
-                  <tr>
-                    <TableCell colSpan={4} numeric className="border-b-0 font-semibold">
-                      Total
-                    </TableCell>
-                    <TableCell numeric className="border-b-0 text-[16px] font-bold">
-                      {formatPeso(receiptTotal(found))}
-                    </TableCell>
-                  </tr>
-                </tfoot>
-              </Table>
-            </Card>
+            <section aria-label="Lines">
+              <ul className="border-t border-divider">
+                {found.lines.map((line) => {
+                  const product = productById.get(line.productId);
+                  return (
+                    <li
+                      key={line.lineNo}
+                      className="flex items-baseline gap-[12px] border-b border-divider py-[10px]"
+                    >
+                      <span className="min-w-0 flex-1 leading-[1.35]">
+                        <Link
+                          to={`/products/${line.productId}`}
+                          className="text-[15px] font-semibold [overflow-wrap:anywhere]"
+                        >
+                          {product?.name ?? 'Product'}
+                        </Link>
+                        <span className="block text-[13px] text-neutral-700 tabular-nums">
+                          <span>
+                            {formatQty(line.qty)} {product?.unit}
+                          </span>{' '}
+                          × {formatPeso(line.unitCost)}
+                          {product?.sku && ` · ${product.sku}`}
+                        </span>
+                      </span>
+                      <span className="flex-none text-[15px] font-semibold tabular-nums">
+                        {formatPeso(line.qty * line.unitCost)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="m-0 flex items-baseline justify-between gap-[12px] py-[12px] text-[15px] font-bold">
+                Total
+                <span className="font-heading text-[20px] tabular-nums">
+                  {formatPeso(receiptTotal(found))}
+                </span>
+              </p>
+            </section>
           )}
           {!correction && !found.isDeletion && (
             <CorrectionPanel

@@ -167,7 +167,7 @@ describe('My sales (staff)', () => {
     expect(card).toHaveTextContent('₱213.75');
     const rows = screen.getAllByRole('link');
     expect(rows[1]).toHaveTextContent('9:00 AM · 3 items');
-    expect(rows[1]).toHaveTextContent('TT-20261114-KY96-1 · Cash');
+    expect(rows[1]).toHaveTextContent('No. KY96-1 · Cash');
     expect(rows[1]).toHaveTextContent('₱213.75');
     expect(rows[1]).toHaveAttribute('href', '/sales/s1');
     expect(within(rows[0]!).getByText('Voided · not counted')).toBeInTheDocument();
@@ -196,7 +196,7 @@ describe('My sales (staff)', () => {
   it('the one picker asks for yesterday, the week or 30 days (Round 3, set 6)', async () => {
     renderAt('/sales');
     const user = userEvent.setup();
-    await screen.findByText('No sales');
+    await screen.findByText('0 sales');
     await user.selectOptions(screen.getByLabelText('Days'), 'Yesterday');
     await user.selectOptions(screen.getByLabelText('Days'), 'All 30 days');
     expect(historyCalls().map((call) => [call.args.p_from, call.args.p_to])).toEqual([
@@ -214,7 +214,7 @@ describe('My sales (staff)', () => {
     renderAt('/sales');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
-    expect(await screen.findByText('TT-20261114-KY96-1 · Cash')).toBeInTheDocument();
+    expect(await screen.findByText('No. KY96-1 · Cash')).toBeInTheDocument();
     expect(historyCalls()[1]?.args).toMatchObject({ p_before_id: 's2' });
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
@@ -247,7 +247,7 @@ describe('My sales (staff)', () => {
   it('says history needs internet when it can’t load', async () => {
     server.historyError = true;
     renderAt('/sales');
-    expect(await screen.findByText('Sales history needs internet.')).toBeInTheDocument();
+    expect(await screen.findByText('Sales history needs internet')).toBeInTheDocument();
   });
 });
 
@@ -269,6 +269,30 @@ describe('Sales history (the Owner)', () => {
     expect(await screen.findByText(/· Test Two/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Salesperson'), 'u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_salesperson: 'u5' });
+  });
+
+  it('Back from a sale returns to the day and the person that were picked', async () => {
+    signInAs('owner');
+    const before = daysBefore(today, 1);
+    const page = {
+      sales: [sale(1, before, 50)],
+      days: [{ day: before, count: 1, total: 50 }],
+      hasMore: false,
+    };
+    server.history = [page, page];
+    server.detailError = 'not_found';
+    const user = renderAt(`/sales?day=${before}&by=u5`);
+    await user.click(await screen.findByRole('link', { name: /Test Two/ }));
+    await user.click(await screen.findByRole('link', { name: 'Back to sales history' }));
+    expect(await screen.findByLabelText('Salesperson')).toHaveValue('u5');
+    expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: before, p_salesperson: 'u5' });
+  });
+
+  it('a day that doesn’t exist in the address opens today', async () => {
+    signInAs('owner');
+    renderAt('/sales?day=2026-02-31');
+    await screen.findByLabelText('Salesperson');
+    expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: today });
   });
 });
 
@@ -334,6 +358,6 @@ describe('one sale', () => {
   it('a sale not in your history', async () => {
     server.detailError = 'not_found';
     renderAt('/sales/s9');
-    expect(await screen.findByText(/This sale isn’t in your history/)).toBeInTheDocument();
+    expect(await screen.findByText(/Not in your sales/)).toBeInTheDocument();
   });
 });

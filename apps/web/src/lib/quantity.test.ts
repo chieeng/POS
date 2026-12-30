@@ -52,6 +52,15 @@ describe('quantities (PROD-01)', () => {
     expect(signedQty(3)).toBe('+3');
   });
 
+  test('a count reads as people say it; pc, kg and L never change', () => {
+    expect(qtyWithUnit(1, 'pack')).toBe('1 pack');
+    expect(qtyWithUnit(38, 'pack')).toBe('38 packs');
+    expect(qtyWithUnit(0, 'can')).toBe('0 cans');
+    expect(qtyWithUnit(2, 'box')).toBe('2 boxes');
+    expect(qtyWithUnit(12, 'pc')).toBe('12 pc');
+    expect(qtyWithUnit(3, 'L')).toBe('3 L');
+  });
+
   test('the rule says what to type', () => {
     expect(qtyRule('pc')).toBe('enter a whole quantity of at least 1.');
     expect(qtyRule('pc', { zeroAllowed: true })).toBe('enter a whole quantity (0 takes it off).');

@@ -49,6 +49,13 @@ describe('ConnectionPill', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Offline$/);
   });
 
+  it('takes no room while online: only screen readers hear it', () => {
+    const { rerender } = render(<ConnectionPill variant="topbar" />);
+    expect(screen.getByRole('status')).toHaveClass('sr-only');
+    rerender(<ConnectionPill variant="topbar" pending={2} />);
+    expect(screen.getByRole('status')).not.toHaveClass('sr-only');
+  });
+
   it('shows the changes waiting to sync, short in the top bar and long in the sidebar', () => {
     const { rerender } = render(<ConnectionPill variant="topbar" pending={3} />);
     expect(screen.getByRole('status')).toHaveTextContent('3 to sync');
@@ -113,6 +120,18 @@ describe('Sheet', () => {
     const dialog = screen.getByRole('dialog', { name: 'Adjust stock' });
     expect(dialog.className).toContain('rounded-t-[20px]');
     expect(dialog.className).toContain('bg-bg');
+  });
+
+  // Dec 22, 2026: #241 raised the pop-ups' dimmed layer to z-[60], and the sheet used the same
+  // layer under its z-50 content, so every tap on a sheet hit the dimmed layer and closed it.
+  it('keeps its dimmed layer under the sheet, so the sheet can be tapped', () => {
+    setWide(false);
+    render(<Demo />);
+    const dialog = screen.getByRole('dialog', { name: 'Adjust stock' });
+    const scrim = dialog.previousElementSibling as HTMLElement;
+    expect(scrim.className).toContain('bg-scrim');
+    expect(scrim.className).toContain('z-40');
+    expect(dialog.className).toContain('z-50');
   });
 
   it('is a centered dialog from tablet width up', () => {
@@ -241,10 +260,9 @@ describe('LoadMore', () => {
     expect(onLoadMore).toHaveBeenCalledOnce();
   });
 
-  it('hides the button once everything is shown', () => {
-    render(<LoadMore shown={42} total={42} onLoadMore={() => {}} />);
-    expect(screen.getByText('Showing 42 of 42')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  it('says nothing once everything is shown', () => {
+    const { container } = render(<LoadMore shown={42} total={42} onLoadMore={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

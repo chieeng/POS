@@ -1,11 +1,11 @@
-import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { useApprovalRequests } from '@/features/approvals/data';
 import { BackupReminder } from '@/features/backups/BackupReminder';
+import { OwedCard } from '@/features/credit/OwedCard';
 import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
-import { TopItemsCard } from '@/features/reports/TopItemsCard';
+import { SalesTodayCard, TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
-import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { NEEDS_ROW } from './needsRow';
 import { PageTitle } from '@/components/page-chrome';
@@ -20,9 +20,8 @@ const today = () =>
 
 /**
  * The Owner's home (Round 3, the dashboard board): "Today", then ONE raised card with what needs
- * the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then low stock and
- * today's top items as flat lists. The full dashboard and reports are build step 13. Staff
- * start on Sell instead.
+ * the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then today's sales
+ * and top items, low stock and utang as flat lists. Staff start on Sell instead.
  */
 export function HomePage() {
   const user = useSession((s) => s.user);
@@ -32,12 +31,13 @@ export function HomePage() {
   const waiting = requests.data.filter((request) => request.status === 'pending').length;
 
   return (
-    <main className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle detail={today()}>Today</PageTitle>
+      <SalesTodayCard />
 
       <section
         aria-labelledby="needs-you"
-        className="flex flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px] shadow-[var(--shadow-md)]"
+        className="flex flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px]"
       >
         <h2 id="needs-you" className="font-body text-[16px] font-bold">
           Needs you
@@ -48,7 +48,7 @@ export function HomePage() {
               <span className="flex-1">
                 {waiting} {waiting === 1 ? 'request' : 'requests'} waiting
               </span>
-              <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <RowArrow />
             </Link>
           )}
           <BackupReminder />
@@ -60,8 +60,9 @@ export function HomePage() {
         </div>
       </section>
 
-      <LowStockCard />
       <TopItemsCard />
-    </main>
+      <LowStockCard />
+      <OwedCard />
+    </div>
   );
 }

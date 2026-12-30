@@ -13,6 +13,7 @@ import {
   type Movement,
   type StockReceipt,
 } from './data';
+import { formatWhen } from './format';
 import { LowStockCard } from './LowStockCard';
 import { NewStockInPage } from './NewStockInPage';
 import { StockHistory } from './StockHistory';
@@ -40,6 +41,7 @@ vi.mock('@/features/approvals/data', async (importOriginal) => ({
 }));
 vi.mock('./data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data')>()),
+  useStockReceipts: () => ({ data: state.receipts, loading: false, error: false }),
   useStockReceipt: () => ({ data: state.receipts, loading: false, error: false }),
   useStockHistory: () => ({ data: state.history, loading: false, error: false }),
   recordStockIn: vi.fn(),
@@ -110,13 +112,13 @@ beforeEach(() => {
   signInAs('special_sales');
 });
 
-function renderNew() {
+function renderNew(search = '') {
   const router = createMemoryRouter(
     [
       { path: '/stock-in/new', element: <NewStockInPage /> },
       { path: '/stock-in/:receiptId', element: <p>saved page</p> },
     ],
-    { initialEntries: ['/stock-in/new'] },
+    { initialEntries: [`/stock-in/new${search}`] },
   );
   render(<RouterProvider router={router} />);
   return { router, user: userEvent.setup() };
@@ -147,6 +149,20 @@ describe('New stock-in (INV-02)', () => {
       { product_id: 'p2', qty: 24, unit_cost: 8.5 },
     ]);
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/stock-in/r9'));
+  });
+
+  test('opened from a low product, it is on the page; Enter goes on to the cost', async () => {
+    const { user } = renderNew('?product=p1');
+    expect(screen.getAllByRole('listitem', { name: /^Line / })).toHaveLength(1);
+    const qty = screen.getByLabelText('Quantity of Chips Classic');
+    expect(qty).toHaveFocus();
+    await user.type(qty, '12{Enter}');
+    expect(screen.getByLabelText('Unit cost of Chips Classic')).toHaveFocus();
+    await user.keyboard('34{Enter}');
+    expect(screen.getByLabelText('Find a product by name or SKU')).toHaveFocus();
+    // Taken off, it stays off.
+    await user.click(screen.getByRole('button', { name: 'Remove Chips Classic' }));
+    expect(screen.queryByRole('listitem', { name: /^Line / })).toBeNull();
   });
 
   test('the opening-stock shortcut fills the reference and clears the supplier', async () => {
@@ -183,8 +199,7 @@ describe('New stock-in (INV-02)', () => {
 
   test('every line needs a whole quantity and a unit cost of at least ₱0.01', async () => {
     const { user } = renderNew();
-    await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
-    expect(screen.getByText('Add at least one product.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save stock-in' })).toBeDisabled();
     await addLine(user, 'chips', 'Chips Classic');
     await user.type(screen.getByLabelText('Quantity of Chips Classic'), '2.5');
     await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
@@ -245,10 +260,10 @@ describe('server messages', () => {
       ),
     ).toBe('Chips Classic is already on line 3.');
     expect(describeStockError({ message: 'product_inactive', details: 'p2' }, name)).toBe(
-      'Water 500 ml is inactive and cannot be stocked in.',
+      'Water 500 ml is inactive.',
     );
     expect(describeStockError({ message: 'supplier_inactive' }, name)).toBe(
-      'This supplier is inactive. Choose another.',
+      'Inactive supplier. Choose another.',
     );
   });
 
@@ -421,9 +436,8 @@ describe('Stock history (INV-06)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('+30 pack')).toBeInTheDocument();
-    expect(screen.getByText('→ 40 left')).toBeInTheDocument();
-    // The cost on its own line, never split (the owner's look of Dec 3).
-    expect(screen.getByText('₱34.00 / pack')).toBeInTheDocument();
+    expect(screen.getByText('40 left')).toBeInTheDocument();
+    expect(screen.getByText(/cost ₱34\.00/)).toHaveClass('whitespace-nowrap');
     expect(screen.getByRole('link', { name: 'Open the stock-in' })).toHaveAttribute(
       'href',
       '/stock-in/r1',
@@ -522,5 +536,14 @@ describe('audit log', () => {
         'x',
       ).what,
     ).toBe('changed product “Chips Classic” (approved request)');
+  });
+});
+
+describe('formatWhen', () => {
+  test('leaves the year out in the same year, and shows it for an older date', () => {
+    const today = new Date(2026, 11, 25);
+    expect(formatWhen(new Date(2026, 11, 14, 7, 10), today)).not.toContain('2026');
+    expect(formatWhen(new Date(2026, 11, 14, 7, 10), today)).toContain('Dec 14');
+    expect(formatWhen(new Date(2025, 11, 14, 7, 10), today)).toContain('2025');
   });
 });

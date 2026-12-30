@@ -104,14 +104,14 @@ describe('opening the drawer (SHIFT-01)', () => {
   it('says the drawer needs internet when it can’t load, without calling it closed', async () => {
     server.offline = true;
     renderPage();
-    expect(await screen.findByText('The drawer needs internet.')).toBeInTheDocument();
+    expect(await screen.findByText('The drawer needs internet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cash drawer');
     expect(screen.queryByText(/Open today/)).toBeNull();
   });
 
   it('starts empty and opens with the count by denomination when there is no earlier count', async () => {
     const user = renderPage();
-    expect(await screen.findByText('Sunday, Nov 1, 2026')).toBeInTheDocument();
+    expect(await screen.findByText('Nov 1')).toBeInTheDocument();
     expect(screen.getByLabelText('Opening cash')).toHaveTextContent('₱0.00');
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱1,000' }), '2');
     expect(screen.getByLabelText('Opening cash')).toHaveTextContent('₱2,000.00');
@@ -132,6 +132,17 @@ describe('opening the drawer (SHIFT-01)', () => {
       p_device_tag: 'A1B2',
     });
     expect(await screen.findByRole('status')).toHaveTextContent('Today’s drawer is open.');
+  });
+
+  it('Enter goes to the next bill, and never opens a drawer half counted', async () => {
+    const user = renderPage();
+    await user.type(
+      await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }),
+      '2{Enter}',
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Number of ₱500' })).toHaveFocus();
+    await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱1' }), '3{Enter}');
+    expect(called('open_drawer')).toHaveLength(0);
   });
 
   it('is blind: nothing about the last count shows before the count, the Owner included', async () => {
@@ -161,14 +172,16 @@ describe('opening the drawer (SHIFT-01)', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱500' }), '1');
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱100' }), '3');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '₱200.00 less than yesterday’s closing count (₱2,000.00, Maricel, 8:14 PM). Count again, or say why.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('₱200.00 less than the last count');
+    await user.click(await screen.findByRole('button', { name: 'About the difference' }));
+    expect(
+      screen.getByText(/yesterday’s closing count \(₱2,000.00, Maricel, 8:14 PM\)\./),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
-    expect(screen.getByText('Say why the count differs from the last count.')).toBeInTheDocument();
+    expect(screen.getByText('Say why the count differs.')).toBeInTheDocument();
     expect(called('open_drawer')).toHaveLength(1);
 
-    await user.type(screen.getByLabelText(/Reason/), 'Ice delivery before opening');
+    await user.type(screen.getByLabelText('Why is it different?'), 'Ice delivery before opening');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(called('open_drawer')[1]?.args).toMatchObject({
       p_counts: { '1000': 1, '500': 1, '100': 3 },
@@ -209,9 +222,10 @@ describe('opening the drawer (SHIFT-01)', () => {
     const user = renderPage();
     await user.type(await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }), '1');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
+    await user.click(await screen.findByRole('button', { name: 'About the difference' }));
     expect(
       await screen.findByText(
-        '₱140.00 less than the count taken before the drawer was reopened (₱1,140.00, Test Special 5, Oct 31 7:33 PM).',
+        /the count taken before the drawer was reopened \(₱1,140.00, Test Special 5, Oct 31 7:33 PM\)/,
       ),
     ).toBeInTheDocument();
   });
@@ -227,9 +241,10 @@ describe('opening the drawer (SHIFT-01)', () => {
     const user = renderPage();
     await user.type(await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }), '1');
     await user.click(screen.getByRole('button', { name: 'Open drawer' }));
+    await user.click(await screen.findByRole('button', { name: 'About the difference' }));
     expect(
       await screen.findByText(
-        '₱648.00 less than Oct 31’s count (₱1,648.00, counted later, today 7:05 AM, by Test Special 5).',
+        /Oct 31’s count \(₱1,648.00, counted later, today 7:05 AM, by Test Special 5\)/,
       ),
     ).toBeInTheDocument();
   });
@@ -237,7 +252,7 @@ describe('opening the drawer (SHIFT-01)', () => {
   it('says an earlier drawer was never counted', async () => {
     server.today.staleOpen = true;
     renderPage();
-    expect(await screen.findByText(/An earlier drawer was never counted/)).toBeInTheDocument();
+    expect(await screen.findByText(/An earlier drawer is not counted/)).toBeInTheDocument();
   });
 
   it('explains when someone else opened it first', async () => {

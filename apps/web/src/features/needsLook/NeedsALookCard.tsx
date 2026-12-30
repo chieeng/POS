@@ -1,15 +1,32 @@
-import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { NEEDS_ROW } from '@/features/home/needsRow';
-import { ICON_STROKE } from '@/lib/utils';
-import { needsALookText, useNeedsALook, whenText } from './data';
+import { formatPeso } from '@/lib/money';
+import { needsALookText, useNeedsALook, whenText, type NeedsALook } from './data';
+
+/** POS-14: the sale itself, or that person's sales of the day. */
+const salesLink = (item: Extract<NeedsALook, { kind: 'salePrice' }>) =>
+  item.saleId ? `/sales/${item.saleId}` : `/sales?day=${item.day}&by=${item.userId}`;
+
+/** New devices of one person are one line, newest first. */
+function grouped(items: NeedsALook[]): { item: NeedsALook; times: number }[] {
+  const out: { item: NeedsALook; times: number }[] = [];
+  for (const item of items) {
+    const same =
+      item.kind === 'newDevice' &&
+      out.find((each) => each.item.kind === 'newDevice' && each.item.name === item.name);
+    if (same) same.times += 1;
+    else out.push({ item, times: 1 });
+  }
+  return out;
+}
 
 /**
  * SEC-14 (the owner's decision of Nov 29, 2026): on the Owner's home, what needs a look from
- * the last 7 days: a role change, an Owner's new device, or 3 or more void or return requests
- * by one person in a day. One row, "N security alerts ›", opens the list (the owner, Dec 6,
+ * the last 7 days: a role change, an Owner's new device, 3 or more void or return requests by
+ * one person in a day, or offline sales at another price than the store's (POS-14). One row, "N security alerts ›", opens the list (the owner, Dec 6,
  * 2026). Shows nothing when there is nothing, while loading, or offline.
  */
 export function NeedsALookCard() {
@@ -30,7 +47,7 @@ export function NeedsALookCard() {
         <span className="flex-1">
           {count} security {count === 1 ? 'alert' : 'alerts'}
         </span>
-        <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+        <RowArrow />
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent aria-describedby={undefined}>
@@ -39,24 +56,53 @@ export function NeedsALookCard() {
               Needs a look · {count}
             </SheetTitle>
             <ul className="mt-[6px] flex flex-col">
-              {items.data.map((item, index) => (
+              {grouped(items.data).map(({ item, times }) => (
                 <li
-                  key={`${item.kind}-${item.at}-${index}`}
+                  key={`${item.kind}-${item.name}-${item.at}`}
                   className="flex flex-col gap-[2px] border-b border-divider py-[10px] text-[14.5px]"
                 >
-                  <span>{needsALookText(item)}</span>
-                  <span className="text-[12.5px] text-neutral-700">{whenText(item.at)}</span>
+                  {item.kind === 'salePrice' ? (
+                    <Link
+                      to={salesLink(item)}
+                      className="flex min-h-[44px] items-center gap-[10px] text-text no-underline"
+                    >
+                      <span className="flex flex-1 flex-col gap-[2px]">
+                        <span>{needsALookText(item)}</span>
+                        <span className="text-[12.5px] text-neutral-700">
+                          {item.less > 0 && `${formatPeso(item.less)} less · `}
+                          {whenText(item.at)}
+                        </span>
+                      </span>
+                      <RowArrow />
+                    </Link>
+                  ) : (
+                    <>
+                      <span>
+                        {times > 1 ? (
+                          <>
+                            <b>{item.name}</b> signed in on {times} new devices
+                          </>
+                        ) : (
+                          needsALookText(item)
+                        )}
+                      </span>
+                      <span className="text-[12.5px] text-neutral-700">
+                        {times > 1 && 'Last: '}
+                        {whenText(item.at)}
+                      </span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
             <Link to="/settings/audit-log" className={NEEDS_ROW}>
               <span className="flex-1">Open the audit log</span>
-              <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <RowArrow />
             </Link>
             {requests && (
               <Link to="/approvals" className={NEEDS_ROW}>
                 <span className="flex-1">Open Approvals</span>
-                <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+                <RowArrow />
               </Link>
             )}
           </section>

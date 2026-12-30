@@ -44,9 +44,7 @@ describe('new version bar', () => {
     pwa.needRefresh = true;
     outbox.waiting = 1;
     render(<UpdateBanner />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'New version ready · after your sales are sent',
-    );
+    expect(screen.getByRole('status')).toHaveTextContent('New version after your sales are sent');
     expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
     expect(pwa.update).not.toHaveBeenCalled();
   });

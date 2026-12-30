@@ -46,6 +46,9 @@ describe('design tokens', () => {
       .sort();
     expect(users).toEqual([
       'components/ui/button.tsx',
+      // The approved Customers board draws "Record a payment" in lime: the store takes money.
+      'features/credit/CustomerPage.tsx',
+      'features/credit/PaySheet.tsx',
       'features/drawer/CountDrawerPage.tsx',
       // Round 3: Close drawer sits inside the open drawer's card.
       'features/drawer/DrawerPage.tsx',
@@ -59,5 +62,12 @@ describe('design tokens', () => {
     const css = readFileSync(join(SRC, 'styles', 'index.css'), 'utf8');
     expect(css).toMatch(/--color-scrim: rgb\(0 0 0 \/ 0\.55\);/);
     expect(css.match(/--color-overlay-edge: rgba\(/g)).toHaveLength(2);
+  });
+
+  it('the ₱ font stays a file: public/_headers allows fonts from the app only, not inline ones', () => {
+    const css = readFileSync(join(SRC, 'styles', 'index.css'), 'utf8');
+    expect(css).toContain("url('../assets/fonts/peso.woff2?no-inline')");
+    expect(css).toMatch(/--font-body: 'POS Peso', 'Figtree Variable'/);
+    expect(css).toMatch(/--font-heading: 'POS Peso', 'Figtree Variable'/);
   });
 });

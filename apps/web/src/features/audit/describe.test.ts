@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_LABELS, describeAudit } from './describe';
+import { ACTION_GROUPS, ACTION_LABELS, describeAudit } from './describe';
 
 const entry = {
   id: 'a1',
@@ -12,6 +12,13 @@ const entry = {
   reason: 'The drawer is closed.',
   createdAt: new Date('2026-10-31T06:05:00Z'),
 };
+
+describe('the action filter', () => {
+  it('has every action once, under a heading', () => {
+    const grouped = ACTION_GROUPS.flatMap((group) => group.actions.map(([action]) => action));
+    expect([...grouped].sort()).toEqual(Object.keys(ACTION_LABELS).sort());
+  });
+});
 
 describe('offline entries the server refused (NFR-02)', () => {
   it('reads as a sale or clock-in that was not saved, with why and where it is kept', () => {
@@ -42,8 +49,23 @@ describe('a time in on a marked day (decision F, Nov 23)', () => {
         'x',
       ),
     ).toMatchObject({
-      what: 'clocked in on 2026-11-24, replacing the Absent mark',
+      what: 'clocked in on Nov 24, replacing the Absent mark',
       change: 'The mark’s reason: Did not show up',
     });
+  });
+});
+
+describe('an asked attendance fix', () => {
+  it('reads with clock times, not the way the database writes them', () => {
+    const line = describeAudit(
+      {
+        ...entry,
+        action: 'approval.request',
+        after: { type: 'attendance_fix', changes: { in: '08:00:00', out: '18:00:00' } },
+      },
+      'x',
+    );
+    expect(line.change).toContain('in 8:00 AM, out 6:00 PM');
+    expect(line.change).not.toMatch(/\d{2}:\d{2}:\d{2}/);
   });
 });

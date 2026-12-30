@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ExternalLink, LocateFixed } from 'lucide-react';
+import { ChevronDown, ExternalLink, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
@@ -31,7 +31,7 @@ import {
   type StoreDetailsValues,
   type StoreLocationValues,
 } from './schemas';
-import { PageNotice } from '@/components/page-chrome';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
@@ -57,8 +57,8 @@ function Field({
   return (
     <div>
       {/* Round 3: the help sits behind (i) by the label; errors stay on screen. */}
-      <span className="flex items-center gap-[4px]">
-        <Label htmlFor={id} className="text-[13px]">
+      <span className="mb-[5px] flex items-center gap-[6px]">
+        <Label htmlFor={id} className="mb-0 text-[13px]">
           {label}
         </Label>
         {hint && (
@@ -115,27 +115,66 @@ export function StoreSettingsPage() {
   const { branch, loading, error } = useBranch();
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] py-[14px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Store" backTo="/settings" backLabel="Back to settings" />
       {error ? (
-        <PageNotice variant="danger">
-          <b>Couldn&apos;t load the store settings.</b> Check your connection and reload.
-        </PageNotice>
+        <ReloadNotice>Couldn&apos;t load the store settings</ReloadNotice>
       ) : loading || !branch ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : (
         <>
-          <StoreDetailsForm branch={branch} />
-          <CheckoutForm branch={branch} />
-          <PaymentAccountsSection />
-          <DiscountsSection />
-          <DealsSection />
-          <StoreLocationForm branch={branch} />
+          <div className="flex flex-col border-t border-divider">
+            <Fold title="Store details" sub={branch.name}>
+              <StoreDetailsForm branch={branch} />
+            </Fold>
+            <Fold
+              title="VAT and cash rounding"
+              sub={`${branch.vatRegistered ? `VAT ${branch.vatRate}%` : 'No VAT'} · ${branch.roundCash ? 'cash rounded to the peso' : 'no rounding'}`}
+            >
+              <CheckoutForm branch={branch} />
+            </Fold>
+            <Fold title="GCash and Maya accounts" sub="Where customers pay">
+              <PaymentAccountsSection />
+            </Fold>
+            <Fold title="Discounts" sub="What staff can pick">
+              <DiscountsSection />
+            </Fold>
+            <Fold title="Package deals" sub="3 for ₱60, bundles">
+              <DealsSection />
+            </Fold>
+            <Fold
+              title="Store location"
+              sub={branch.storeLat === null ? 'Not set' : `Set · within ${branch.radiusM} m`}
+            >
+              <StoreLocationForm branch={branch} />
+            </Fold>
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+/** One setting group: a row that says what it is set to, and opens in place. */
+function Fold({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return (
+    <details className="group border-b border-divider">
+      <summary className="flex min-h-[64px] cursor-pointer list-none items-center gap-[10px] [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+          <span className="text-[15.5px] font-bold">{title}</span>
+          <span className="text-[13px] text-neutral-700">{sub}</span>
+        </span>
+        <ChevronDown
+          size={18}
+          strokeWidth={ICON_STROKE}
+          aria-hidden
+          className="-mr-[3.5px] flex-none text-neutral-700 group-open:rotate-180"
+        />
+      </summary>
+      <div className="pb-[16px]">{children}</div>
+    </details>
   );
 }
 
@@ -290,16 +329,12 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save details'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );
@@ -422,16 +457,12 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save checkout settings'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );
@@ -451,8 +482,8 @@ function SwitchRow({
 }) {
   return (
     <div className="flex items-start gap-[14px]">
-      <div className="flex flex-1 items-center gap-[4px]">
-        <Label htmlFor={id} className="text-[15px] font-semibold">
+      <div className="flex flex-1 items-center gap-[6px]">
+        <Label htmlFor={id} className="mb-0 text-[15px] font-semibold">
           {label}
         </Label>
         <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
@@ -536,22 +567,18 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
       aria-labelledby="location-heading"
     >
       <h2 id="location-heading" className={headingClass}>
-        Store location for clock-in
+        Store location for clock-in{' '}
+        <InfoTip label="About the store location">
+          Set this from a phone standing inside the store, with GPS on: a phone’s GPS is much more
+          precise than a laptop, which guesses from Wi-Fi and can be hundreds of metres off.
+        </InfoTip>
       </h2>
       {!isSet && (
-        <PageNotice variant="warn">
-          <span>
-            <b>Store location not set.</b> The location check at clock-in is off until you set it.
-            Use your current location while you are inside the store, or type the coordinates.
-          </span>
-        </PageNotice>
+        <PageNotice variant="warn">Location not set: clock-in doesn’t check it</PageNotice>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <p className="m-0 text-[13.5px] text-neutral-700">
-        Set this from a phone standing inside the store, with GPS on: a phone’s GPS is much more
-        precise than a laptop, which guesses from Wi-Fi and can be hundreds of metres off.
-      </p>
+      <p className="m-0 text-[13.5px] text-neutral-700">Set it with a phone, inside the store.</p>
       <Button
         type="button"
         variant="secondary"
@@ -626,16 +653,12 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[46px] px-[22px]"
+          className="min-h-[52px] w-full"
           disabled={isSubmitting || !isDirty}
         >
           {isSubmitting ? 'Saving…' : 'Save location'}
         </Button>
-        {saved && !isDirty && (
-          <span role="status" className="text-[13.5px] text-neutral-700">
-            Saved.
-          </span>
-        )}
+        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
     </form>
   );

@@ -79,6 +79,27 @@ describe('Needs a look on the Owner home (SEC-14)', () => {
     );
   });
 
+  it('lists offline sales at another price, each opening the sales (POS-14)', async () => {
+    const day = { kind: 'salePrice', userId: 'u3', day: '2026-12-26' };
+    server.rows = [
+      { ...day, at: '2026-12-26T09:40:00Z', name: 'Test Two', count: 2, saleId: null, less: 10 },
+      { ...day, at: '2026-12-26T08:10:00Z', name: 'Test One', count: 1, saleId: 's9', less: 0 },
+    ];
+    renderCard();
+    await userEvent.setup().click(await screen.findByRole('button', { name: '2 security alerts' }));
+    const card = within(await screen.findByRole('region', { name: 'Needs a look · 2' }));
+    expect(
+      card.getByRole('link', {
+        name: /^Test Two: 2 offline sales, changed price ?₱10.00 less · Sat, Dec 26, 5:40 PM$/,
+      }),
+    ).toHaveAttribute('href', '/sales?day=2026-12-26&by=u3');
+    expect(
+      card.getByRole('link', {
+        name: /^Test One: 1 offline sale, changed price ?Sat, Dec 26, 4:10 PM$/,
+      }),
+    ).toHaveAttribute('href', '/sales/s9');
+  });
+
   it('stays quiet when it cannot load (offline)', async () => {
     server.error = new Error('offline');
     const { container } = renderCard();
