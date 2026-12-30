@@ -84,7 +84,7 @@ export function UtangPart({
   const ask = async () => {
     if (!customer) return;
     if (!reason.trim()) {
-      setError('Say why the Owner should allow it.');
+      setError('Say why the Admin should allow it.');
       return;
     }
     setError(null);
@@ -154,13 +154,13 @@ export function UtangPart({
           variant="warn"
           action={<AlertAction onClick={() => void reload()}>Check again</AlertAction>}
         >
-          Waiting for the Owner
+          Waiting for the Admin
         </Alert>
       )}
       {over > 0 && !allowed && !customer?.pending && (
         <div className="flex flex-col gap-[10px] rounded-[14px] bg-neutral-200 px-[14px] py-[12px]">
           <p className="m-0 text-[14px] font-semibold">
-            {formatPeso(over)} over the limit. Only the Owner can allow it.
+            {formatPeso(over)} over the limit. Only the Admin can allow it.
           </p>
           <ReasonField
             id="over-reason"
@@ -171,7 +171,7 @@ export function UtangPart({
             inputClassName="bg-surface"
           />
           <Button size="md" needsInternet disabled={busy} onClick={() => void ask()}>
-            {busy ? 'Sending…' : `Ask the Owner for ${formatPeso(amount)}`}
+            {busy ? 'Sending…' : `Ask the Admin for ${formatPeso(amount)}`}
           </Button>
         </div>
       )}

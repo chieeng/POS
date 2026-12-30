@@ -96,7 +96,7 @@ export function FixRequestForm({
             className="self-start"
             onClick={() => setOpen(true)}
           >
-            Ask the Owner to fix a day
+            Ask the Admin to fix a day
           </Button>
         )}
       </div>
@@ -116,7 +116,7 @@ export function FixRequestForm({
     setBusy(true);
     try {
       await requestFix(day, timeIn, timeOut, reason);
-      setNotice('Request sent. The Owner will decide.');
+      setNotice('Request sent. The Admin will decide.');
       setOpen(false);
       setTimeIn('');
       setTimeOut('');
@@ -139,7 +139,7 @@ export function FixRequestForm({
     <section aria-labelledby="fix-heading" className={panelClass}>
       <div className="flex items-center gap-[6px]">
         <h2 id="fix-heading" className="font-body text-[16px] font-bold">
-          Ask the Owner to fix a day
+          Ask the Admin to fix a day
         </h2>
         {/* Help behind (i) (the #145 test, Nov 29). */}
         <InfoTip label="About fixing a day">
@@ -197,7 +197,7 @@ export function FixRequestForm({
           Cancel
         </Button>
         <Button needsInternet disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Sending…' : 'Send to the Owner'}
+          {busy ? 'Sending…' : 'Send to the Admin'}
         </Button>
       </DialogActions>
     </section>

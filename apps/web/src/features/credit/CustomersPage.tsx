@@ -33,7 +33,7 @@ export function CustomersPage() {
       <div className="flex flex-col gap-[12px] p-[16px]">
         <PageTitle>Customers</PageTitle>
         <p className="text-neutral-700">
-          Utang is off. The Owner turns it on in Settings &gt; Features.
+          Utang is off. The Admin turns it on in Settings &gt; Features.
         </p>
       </div>
     );

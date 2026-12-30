@@ -2,7 +2,7 @@ export const ROLES = ['owner', 'special_sales', 'sales'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Owner',
+  owner: 'Admin',
   special_sales: 'Special Sales',
   sales: 'Sales',
 };

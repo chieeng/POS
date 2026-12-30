@@ -34,7 +34,7 @@ const renderCard = () =>
     </MemoryRouter>,
   );
 
-describe('Needs a look on the Owner home (SEC-14)', () => {
+describe('Needs a look on the Admin home (SEC-14)', () => {
   it('shows nothing when there is nothing to look at', async () => {
     const { container } = renderCard();
     await vi.waitFor(() => expect(server.calls).toEqual(['owner_needs_a_look']));
@@ -50,14 +50,14 @@ describe('Needs a look on the Owner home (SEC-14)', () => {
         day: '2026-11-29',
         count: 3,
       },
-      { kind: 'newDevice', at: '2026-11-29T08:10:00Z', name: 'Owner', deviceTag: 'Z9Z9' },
+      { kind: 'newDevice', at: '2026-11-29T08:10:00Z', name: 'Admin', deviceTag: 'Z9Z9' },
       {
         kind: 'roleChange',
         at: '2026-11-28T02:05:00Z',
         name: 'Test Two',
         before: 'sales',
         after: 'special_sales',
-        by: 'Owner',
+        by: 'Admin',
       },
     ];
     renderCard();
@@ -66,8 +66,8 @@ describe('Needs a look on the Owner home (SEC-14)', () => {
     const card = within(await screen.findByRole('region', { name: 'Needs a look · 3' }));
     expect(card.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Test Two asked for 3 voids or returns on Sun, Nov 29.Sun, Nov 29, 5:40 PM',
-      'Owner signed in on a new device (Z9Z9).Sun, Nov 29, 4:10 PM',
-      "Test Two's role changed from Sales to Special Sales (by Owner).Sat, Nov 28, 10:05 AM",
+      'Admin signed in on a new device (Z9Z9).Sun, Nov 29, 4:10 PM',
+      "Test Two's role changed from Sales to Special Sales (by Admin).Sat, Nov 28, 10:05 AM",
     ]);
     expect(card.getByRole('link', { name: 'Open the audit log' })).toHaveAttribute(
       'href',

@@ -168,7 +168,7 @@ export function describeSaleError(error: unknown): string {
   if (message === 'discount_changed') return 'Discount changed. Check the new total.';
   if (message === 'deal_changed') return 'Deal changed. Check the new total.';
   if (message === 'over_limit') {
-    return 'Over the limit. Ask the Owner first.';
+    return 'Over the limit. Ask the Admin first.';
   }
   if (message === 'customer_inactive') return 'This customer is switched off for new utang.';
   if (message === 'customer_not_found') return 'Customer is gone. Choose another.';

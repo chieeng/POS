@@ -147,7 +147,7 @@ export const FLAG_LABELS: Record<string, string> = {
   store_location_not_set: 'Store location not set',
   sent_late: 'Sent from this phone later',
   clock_ahead: 'Phone clock was ahead',
-  edited: 'Changed by the Owner',
+  edited: 'Changed by the Admin',
 };
 
 /**
@@ -206,7 +206,7 @@ export function refusalText(code: string): string {
     case 'outside_radius':
       return 'The phone was too far from the store.';
     case 'payroll_locked':
-      return 'The pay for that day was already finished. Tell the Owner.';
+      return 'The pay for that day was already finished. Tell the Admin.';
   }
   return code;
 }

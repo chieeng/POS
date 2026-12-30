@@ -194,7 +194,7 @@ describe('Settings > Store (SYS-01)', () => {
     expect(await screen.findByText('Some details are not valid. Check them.')).toBeInTheDocument();
   });
 
-  test('reminds the Owner while the store location is not set (ATT-02)', () => {
+  test('reminds the Admin while the store location is not set (ATT-02)', () => {
     renderPage();
     expect(screen.getByText('Location not set: clock-in doesn’t check it')).toBeInTheDocument();
     expect(screen.getByLabelText('Allowed distance (metres)')).toHaveValue('100');
@@ -317,7 +317,7 @@ describe('GCash and Maya accounts (POS-04)', () => {
     active: true,
   };
 
-  test('with none, it says GCash and Maya still work; the Owner adds one', async () => {
+  test('with none, it says GCash and Maya still work; the Admin adds one', async () => {
     const user = renderPage();
     expect(screen.getByText(/No account yet. GCash and Maya still work/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add account' }));

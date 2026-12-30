@@ -77,7 +77,7 @@ export function CorrectSalePage() {
       ) : sale.correctable !== 'ok' || sale.pendingCorrection ? (
         <PageNotice variant="warn">
           {sale.pendingCorrection
-            ? 'A correction already waits for the Owner.'
+            ? 'A correction already waits for the Admin.'
             : describeCorrectionError({ message: sale.correctable })}
         </PageNotice>
       ) : (
@@ -219,7 +219,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
         <InfoTip label="About corrections">
           The items already on the sale keep the price they were sold at. An item you add takes
           today’s price. The original sale is kept.
-          {isOwner ? '' : ' Nothing changes until the Owner approves.'}
+          {isOwner ? '' : ' Nothing changes until the Admin approves.'}
         </InfoTip>
       </p>
 
@@ -520,7 +520,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
                   void navigate(`/sales/${sale.id}`, {
                     replace: true,
                     state: {
-                      done: 'Request sent. The Owner will decide.',
+                      done: 'Request sent. The Admin will decide.',
                     },
                   });
                 }
@@ -581,7 +581,7 @@ function SendForm({
       <CorrectionMoney moves={moneyMoves(plan, methodFixed)} />
       {!isOwner && plan.cashChange !== 0 && !methodFixed && (
         <p className="m-0 text-[13px] text-neutral-700">
-          Wait for the Owner’s answer before you {plan.cashChange > 0 ? 'take' : 'give back'} the
+          Wait for the Admin’s answer before you {plan.cashChange > 0 ? 'take' : 'give back'} the
           cash.
         </p>
       )}
@@ -619,7 +619,7 @@ function SendForm({
           Cancel
         </Button>
         <Button type="submit" size="lg" className="w-full" needsInternet disabled={busy}>
-          {busy ? 'Sending…' : isOwner ? 'Correct the sale' : 'Send to the Owner'}
+          {busy ? 'Sending…' : isOwner ? 'Correct the sale' : 'Send to the Admin'}
         </Button>
       </SheetActions>
     </form>

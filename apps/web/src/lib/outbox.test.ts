@@ -100,7 +100,7 @@ describe('the device outbox (NFR-02)', () => {
     expect(await countWaiting('u2')).toBe(1);
   });
 
-  it('never drops an item the server refuses: it needs attention, and the Owner is told', async () => {
+  it('never drops an item the server refuses: it needs attention, and the Admin is told', async () => {
     await addToOutbox(sale('s1'));
     stop = registerSender('sale', async () => ({ rejected: 'The drawer is closed.' }));
     goOnline();
@@ -264,7 +264,7 @@ describe('a way out for what the server refused (A4)', () => {
     expect(await countWaiting('u1')).toBe(0);
   });
 
-  it('what the Owner marked resolved leaves the phone and is never sent again', async () => {
+  it('what the Admin marked resolved leaves the phone and is never sent again', async () => {
     await refuse('s1');
     const [item] = await refused();
     const send = vi.fn(async (): Promise<SendResult> => ({ sent: true }));

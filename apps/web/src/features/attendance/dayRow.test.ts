@@ -90,11 +90,11 @@ describe('one tag and "+N" (cleanup round 1, SRS 7.2)', () => {
     ]);
   });
 
-  it('keeps the Owner’s change and the reason as one detail', () => {
+  it('keeps the Admin’s change and the reason as one detail', () => {
     const row = day({ flags: ['edited'], note: 'Forgot to clock in' });
     expect(dayParts({ state: 'done', row })).toEqual({
       tags: [],
-      more: ['Changed by the Owner: “Forgot to clock in”'],
+      more: ['Changed by the Admin: “Forgot to clock in”'],
     });
   });
 
@@ -102,7 +102,7 @@ describe('one tag and "+N" (cleanup round 1, SRS 7.2)', () => {
     const marked = day({ kind: 'absent', in_at: null, out_at: null, note: 'Did not come' });
     expect(dayText({ state: 'absent', row: marked })).toEqual({
       title: 'Absent',
-      sub: 'Marked by the Owner',
+      sub: 'Marked by the Admin',
     });
     expect(dayParts({ state: 'absent', row: marked })).toEqual({
       tags: [{ text: 'Absent', tone: 'danger' }],

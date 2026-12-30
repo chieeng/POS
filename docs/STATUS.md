@@ -12,7 +12,7 @@ Last updated: Dec 12, 2026.
 - **The owner** (of this repository) decides, merges into `main`, creates release tags and
   approves production deploys. They test each step on staging with a separate reviewer,
   who can't see the repository or the chat (see the hand-off rules in CLAUDE.md).
-- **The store owner** runs the store and uses the app as the Owner role. The owner demos the
+- **The store owner** runs the store and uses the app as the Admin role (called "Owner" until Dec 30, 2026). The owner demos the
   app to them; dates after the demo may move.
 - **Claude** builds in small pull requests into `dev` and, since Nov 23, 2026, merges its own
   and Dependabot's into `dev` (CLAUDE.md, "Autonomous mode"). Never `main`, tags or releases.
@@ -62,17 +62,17 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 
 ## Open pull requests (Dec 14, 2026)
 
-| PR   | What                                                                                     | When to merge                                           |
-| ---- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| #205 | Live updates missed after a 2-step sign-in                                               | On the owner's OK, before the release                   |
-| #206 | A waiting cash return shows the cash really given back                                   | On the owner's OK, before the release                   |
-| #276 | View-only Owner, part A (AUTH-06): the role, its refusals and three reads; no screen yet | After the test and the owner's own OK                   |
-| #256 | Utang wording: what the store owes                                                       | When green and tested                                   |
-| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)                                        | After the switch, then check sign-in and settings forms |
-| #200 | Dependabot: dev-tooling group (tests and lint only)                                      | After the release                                       |
-| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)                                     | After the release                                       |
-| #116 | Dependabot: runtime group (supabase-js, router, icons)                                   | After the switch                                        |
-| #120 | Dependabot: Supabase CLI 3.2.0                                                           | HOLD until backup and deploy are tested with it         |
+| PR   | What                                                                          | When to merge                                           |
+| ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| #205 | Live updates missed after a 2-step sign-in                                    | On the owner's OK, before the release                   |
+| #206 | A waiting cash return shows the cash really given back                        | On the owner's OK, before the release                   |
+| #277 | View-only Owner, part B: the full-access role is called "Admin" in every text | After the test and the owner's own OK                   |
+| #256 | Utang wording: what the store owes                                            | When green and tested                                   |
+| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)                             | After the switch, then check sign-in and settings forms |
+| #200 | Dependabot: dev-tooling group (tests and lint only)                           | After the release                                       |
+| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)                          | After the release                                       |
+| #116 | Dependabot: runtime group (supabase-js, router, icons)                        | After the switch                                        |
+| #120 | Dependabot: Supabase CLI 3.2.0                                                | HOLD until backup and deploy are tested with it         |
 
 **Design polish round (Dec 19, 2026), look and wording only:** #211 drawer report, #212 Reports,
 #213 whole names, #215 stock-in pages and #216 small fixes go into `dev`. #217 (payroll) waits for

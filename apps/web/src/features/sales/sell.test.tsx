@@ -336,7 +336,7 @@ describe('the drawer banner (POS-14)', () => {
     expect(screen.getByRole('list', { name: 'Products' })).toBeInTheDocument();
   });
 
-  test('an earlier drawer never counted: Owner and Special Sales are asked to count it first', () => {
+  test('an earlier drawer never counted: Admin and Special Sales are asked to count it first', () => {
     state.drawer = {
       ...OPEN,
       session: null,

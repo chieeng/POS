@@ -183,7 +183,7 @@ beforeEach(() => {
     user: {
       uid: 'boss',
       email: 'o@x.co',
-      displayName: 'Owner',
+      displayName: 'Admin',
       role: 'owner',
       branchId: 'main',
       secondFactor: true,
@@ -542,7 +542,7 @@ function showOwner(url = '/attendance') {
   return userEvent.setup();
 }
 
-describe('the Owner’s board, history and summary (ATT-14)', () => {
+describe('the Admin’s board, history and summary (ATT-14)', () => {
   it('counts today and follows changes', async () => {
     db.attendance = [
       worked('two', '2026-11-21', '08:00', null),
@@ -603,7 +603,7 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     expect(screen.getByLabelText('Reason')).toHaveValue('');
   });
 
-  it('saving a mark goes back once, also when the Owner went back first', async () => {
+  it('saving a mark goes back once, also when the Admin went back first', async () => {
     const router = createMemoryRouter([{ path: '*', element: <OwnerAttendance /> }], {
       initialEntries: ['/owner', '/attendance'],
       initialIndex: 1,
@@ -642,9 +642,9 @@ describe('the Owner’s board, history and summary (ATT-14)', () => {
     expect(screen.getByLabelText('Person')).toHaveValue('two');
     // Days in a row without a record fold into one line, still listed inside it.
     expect(days.getAllByRole('listitem').length).toBeGreaterThanOrEqual(15);
-    expect(days.queryByText('Changed by the Owner: “Forgot”')).toBeNull();
+    expect(days.queryByText('Changed by the Admin: “Forgot”')).toBeNull();
     await user.click(days.getByRole('button', { name: '1 more for Fri, Nov 20' }));
-    expect(days.getByText('Changed by the Owner: “Forgot”')).toBeInTheDocument();
+    expect(days.getByText('Changed by the Admin: “Forgot”')).toBeInTheDocument();
     expect(days.getAllByText('Whole day')).toHaveLength(1);
     // Sat Nov 21: one red tag says it once, and "Fix ›" opens the fix (Round 3, set 5).
     expect(days.getByText('Absent · no time in')).toBeInTheDocument();
@@ -750,7 +750,7 @@ describe('staff’s own days (ATT-15)', () => {
     expect(list.getAllByRole('listitem')).toHaveLength(7);
   });
 
-  it('works each day out as the Owner’s board does (the Nov 24 step 11 test)', async () => {
+  it('works each day out as the Admin’s board does (the Nov 24 step 11 test)', async () => {
     db.attendance = [
       worked('two', '2026-11-21', '08:00', null),
       worked('two', '2026-11-20', '08:00', '18:00'),
@@ -779,7 +779,7 @@ describe('staff’s own days (ATT-15)', () => {
     expect(items[3]).toContain('No record'); // Thu Nov 19
     expect(items[4]).toContain('No record'); // Wed Nov 18
     expect(items[3]).not.toContain('Absent');
-    expect(items[5]).toContain('Marked by the Owner'); // Tue Nov 17: the Owner's mark
+    expect(items[5]).toContain('Marked by the Admin'); // Tue Nov 17: the Owner's mark
     expect(items[5]).toContain('Absent');
     expect(items[5]).not.toContain('Did not come');
     const user = userEvent.setup();

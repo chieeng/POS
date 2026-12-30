@@ -279,7 +279,7 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     vi.useRealTimers();
   });
 
-  it('lists today’s top items on the Owner home when the switch is on', async () => {
+  it('lists today’s top items on the Admin home when the switch is on', async () => {
     render(
       withBranch(
         { reports: true },

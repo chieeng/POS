@@ -122,7 +122,7 @@ const panel = (isOwner: boolean) => {
 };
 
 describe('Adjust stock (INV-04)', () => {
-  test('the Owner writes off damaged stock directly', async () => {
+  test('the Admin writes off damaged stock directly', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     await user.click(screen.getByRole('radio', { name: 'Damage' }));
@@ -193,7 +193,7 @@ describe('Adjust stock (INV-04)', () => {
     const user = panel(false);
     await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
     expect(screen.getByRole('dialog', { name: 'Ask to adjust stock' })).toBeInTheDocument();
-    expect(screen.getByText(/Nothing changes until the Owner approves/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing changes until the Admin approves/)).toBeInTheDocument();
   });
 
   // Hand-off's test of #237, Dec 22, 2026: the request's live row replaced the panel with the
@@ -239,7 +239,7 @@ describe('Adjust stock (INV-04)', () => {
         </MemoryRouter>,
       );
       expect(
-        screen.getByText(/Your adjustment request is waiting for the Owner/),
+        screen.getByText(/Your adjustment request is waiting for the Admin/),
       ).toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(3000));
       expect(screen.getByText(/Request sent/)).toBeInTheDocument();
@@ -366,7 +366,7 @@ describe('Adjust stock (INV-04)', () => {
     ];
     panel(false);
     expect(
-      screen.getByText(/Your adjustment request is waiting for the Owner/),
+      screen.getByText(/Your adjustment request is waiting for the Admin/),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument();
   });
@@ -382,7 +382,7 @@ function renderReceipt(id = 'r1', state?: object) {
 }
 
 describe('Correct a stock-in (INV-04)', () => {
-  test('the Owner corrects the cost; the correction opens', async () => {
+  test('the Admin corrects the cost; the correction opens', async () => {
     const { router, user } = renderReceipt();
     await user.click(screen.getByRole('button', { name: 'Correct this stock-in' }));
     const cost = screen.getByLabelText('Unit cost of Chips Classic');
@@ -400,7 +400,7 @@ describe('Correct a stock-in (INV-04)', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/stock-in/r2'));
   });
 
-  test('the Owner deletes a stock-in', async () => {
+  test('the Admin deletes a stock-in', async () => {
     const { user } = renderReceipt();
     await user.click(screen.getByRole('button', { name: 'Correct this stock-in' }));
     await user.click(screen.getByRole('button', { name: 'Delete this stock-in instead' }));
@@ -416,7 +416,7 @@ describe('Correct a stock-in (INV-04)', () => {
     await user.clear(qty);
     await user.type(qty, '12');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(screen.getByText('Give a reason for the Owner.')).toBeInTheDocument();
+    expect(screen.getByText('Give a reason for the Admin.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Reason'), 'Two more packs');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestStockInCorrection).toHaveBeenCalledWith(

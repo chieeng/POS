@@ -118,7 +118,7 @@ export function RefundSheet({
             <SheetTitle>Give money back to {customer.name}</SheetTitle>
             <p className="m-0 text-[13.5px] text-neutral-700">
               {balanceWords(customer.balance)}.{' '}
-              {isOwner ? 'All of it is given back now.' : 'The Owner approves it first.'}
+              {isOwner ? 'All of it is given back now.' : 'The Admin approves it first.'}
             </p>
             <Segmented
               label="Give it back by"
@@ -174,7 +174,7 @@ export function RefundSheet({
                 size="lg"
                 className="w-full"
               >
-                {busy ? 'Saving…' : isOwner ? 'Give money back' : 'Ask the Owner'}
+                {busy ? 'Saving…' : isOwner ? 'Give money back' : 'Ask the Admin'}
               </Button>
             </SheetActions>
           </form>

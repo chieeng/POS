@@ -66,10 +66,10 @@ export async function requireOwner(request: Request, admin: SupabaseClient): Pro
   const bannedUntil = (user as { banned_until?: unknown }).banned_until;
   const banned = typeof bannedUntil === 'string' && Date.parse(bannedUntil) > Date.now();
   if (!profile || profile.active !== true || profile.role !== 'owner' || banned) {
-    throw new HttpError('permission-denied', 'Only the Owner can do this.');
+    throw new HttpError('permission-denied', 'Only the Admin can do this.');
   }
   if (claimOf(token, 'aal') !== 'aal2') {
-    throw new HttpError('permission-denied', 'Two-step sign-in is required for the Owner.');
+    throw new HttpError('permission-denied', 'Two-step sign-in is required for the Admin.');
   }
 
   return { uid: user.id, branchId: String(profile.branch_id) };

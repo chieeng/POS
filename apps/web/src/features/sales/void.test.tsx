@@ -98,7 +98,7 @@ function signInAs(role: SessionUser['role']) {
     user: {
       uid: role === 'owner' ? 'u1' : 'u2',
       email: 'u@x.co',
-      displayName: role === 'owner' ? 'Owner' : 'Test Two',
+      displayName: role === 'owner' ? 'Admin' : 'Test Two',
       role,
       branchId: 'main',
       secondFactor: role === 'owner',
@@ -127,7 +127,7 @@ beforeEach(() => {
 });
 
 describe('voiding a sale (POS-10)', () => {
-  it('what a void gives back: cash from the drawer, GCash/Maya sent by the Owner', () => {
+  it('what a void gives back: cash from the drawer, GCash/Maya sent by the Admin', () => {
     expect(
       voidAmounts({
         payments: [
@@ -138,7 +138,7 @@ describe('voiding a sale (POS-10)', () => {
     ).toEqual({ cash: 100, ewallet: 45.5 });
   });
 
-  it('Sales asks the Owner, with a reason, and then sees the request waiting', async () => {
+  it('Sales asks the Admin, with a reason, and then sees the request waiting', async () => {
     server.details = [
       detail(),
       detail({ pendingVoid: { id: 'r1', mine: true, reason: 'Wrong item' } }),
@@ -152,14 +152,14 @@ describe('voiding a sale (POS-10)', () => {
       sheet.getByText('Cash back to the customer, from today’s drawer').nextSibling,
     ).toHaveTextContent('₱214.00');
 
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByText('Say why the sale should be voided.')).toBeInTheDocument();
     expect(calls('request_sale_void')).toEqual([]);
 
     // One tap; the box shows what will be saved.
     await user.click(sheet.getByRole('button', { name: 'Wrong item' }));
     expect(sheet.getByLabelText('Reason')).toHaveValue('Wrong item');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(calls('request_sale_void')[0]?.args).toMatchObject({
       p_sale_id: 's1',
       p_reason: 'Wrong item',
@@ -186,7 +186,7 @@ describe('voiding a sale (POS-10)', () => {
     );
   });
 
-  it('the Owner voids directly; a GCash part needs the refund’s reference', async () => {
+  it('the Admin voids directly; a GCash part needs the refund’s reference', async () => {
     signInAs('owner');
     server.details = [
       detail({
@@ -200,7 +200,7 @@ describe('voiding a sale (POS-10)', () => {
         voidable: 'sale_not_completed',
         void: {
           at: `${today}T15:00:00+08:00`,
-          by: 'Owner',
+          by: 'Admin',
           reason: 'Customer returned at once',
           refundReference: 'GC555',
         },
@@ -220,12 +220,12 @@ describe('voiding a sale (POS-10)', () => {
       p_reason: 'Customer returned at once',
       p_refund_reference: 'GC555',
     });
-    expect(await screen.findByText(/Voided .* by Owner/)).toBeInTheDocument();
+    expect(await screen.findByText(/Voided .* by Admin/)).toBeInTheDocument();
     expect(screen.getByText(/GCash\/Maya refund ref GC555/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
   });
 
-  it('the Owner sees a staff request waiting, and where to decide', async () => {
+  it('the Admin sees a staff request waiting, and where to decide', async () => {
     signInAs('owner');
     server.details = [detail({ pendingVoid: { id: 'r1', mine: false, reason: 'Wrong item' } })];
     renderSale();
@@ -239,7 +239,7 @@ describe('voiding a sale (POS-10)', () => {
     await user.click(await screen.findByRole('button', { name: /Void the sale/ }));
     const sheet = within(screen.getByRole('dialog'));
     await user.type(sheet.getByLabelText('Reason'), 'Wrong item');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(
       await sheet.findByText(/Its drawer was closed, so it can no longer be voided/),
     ).toBeInTheDocument();

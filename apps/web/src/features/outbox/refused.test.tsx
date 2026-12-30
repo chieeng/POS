@@ -72,7 +72,7 @@ describe('refused entries on this phone (NFR-02, A4)', () => {
   });
 });
 
-describe('the Owner marks one resolved (A4)', () => {
+describe('the Admin marks one resolved (A4)', () => {
   const entry: AuditRecord = {
     id: 'a1',
     action: 'outbox.rejected',

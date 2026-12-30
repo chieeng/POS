@@ -208,11 +208,11 @@ describe('Switch and Checkbox', () => {
     const user = userEvent.setup();
     render(
       <>
-        <Switch aria-label="Owner clocks in too" />
+        <Switch aria-label="Admin clocks in too" />
         <CheckboxField label="Mark location as verified" />
       </>,
     );
-    const toggle = screen.getByRole('switch', { name: 'Owner clocks in too' });
+    const toggle = screen.getByRole('switch', { name: 'Admin clocks in too' });
     await user.click(toggle);
     expect(toggle).toBeChecked();
     const box = screen.getByRole('checkbox', { name: 'Mark location as verified' });
@@ -294,10 +294,10 @@ describe('Status and empty states', () => {
   it('Alert info is a status with an optional action', () => {
     render(
       <Alert variant="info" action={<AlertAction>Retry</AlertAction>}>
-        This will be sent to the Owner for approval.
+        This will be sent to the Admin for approval.
       </Alert>,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('This will be sent to the Owner');
+    expect(screen.getByRole('status')).toHaveTextContent('This will be sent to the Admin');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

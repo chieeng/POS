@@ -318,7 +318,7 @@ export function describeCatalogError(
   if (message === 'stock_fractional') return STOCK_FRACTIONAL;
   if (message === 'invalid_input') return 'Some details are not valid. Check them.';
   if (message === 'not_found') return `This ${what} is gone. Reload the page.`;
-  if (code === '42501') return `Only the Owner can change a ${what}.`;
+  if (code === '42501') return `Only the Admin can change a ${what}.`;
   if (typeof message === 'string' && /failed to fetch|networkerror|load failed/i.test(message)) {
     return 'No internet. Connect and try again.';
   }

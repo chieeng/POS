@@ -98,7 +98,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
         setNotice(`Stock adjusted: ${signedQty(signed)} ${product.unit}.`);
       } else {
         await requestStockAdjustment(product.id, type, signed, why);
-        setNotice('Request sent. The Owner will decide.');
+        setNotice('Request sent. The Admin will decide.');
       }
       setOpen(false);
       reset();
@@ -129,7 +129,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
           className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[16px] py-[14px] md:px-[22px]"
         >
           <p className="text-[15px]">
-            <b>Your adjustment request is waiting for the Owner:</b>{' '}
+            <b>Your adjustment request is waiting for the Admin:</b>{' '}
             {ADJUSTMENT_LABELS[pending.after.type as AdjustmentType] ?? String(pending.after.type)}{' '}
             {signedQty(signed)} {product.unit}.
           </p>
@@ -197,7 +197,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
               <SheetTitle>{isOwner ? 'Adjust stock' : 'Ask to adjust stock'}</SheetTitle>
               <p className="text-[13.5px] text-neutral-700">
                 Now {qtyWithUnit(product.stockQty, product.unit)} in stock.
-                {!isOwner && ' Nothing changes until the Owner approves.'}
+                {!isOwner && ' Nothing changes until the Admin approves.'}
               </p>
               <Segmented
                 label="Direction"

@@ -48,7 +48,7 @@ export function RefusedSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetTitle>Not saved</SheetTitle>
-        <SheetDescription>The store refused these. Try again, or tell the Owner.</SheetDescription>
+        <SheetDescription>The store refused these. Try again, or tell the Admin.</SheetDescription>
         {items.length === 0 ? (
           <p role="status" className="text-[15px] text-neutral-700">
             Nothing left here.

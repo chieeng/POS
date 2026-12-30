@@ -51,7 +51,7 @@ describe('own latest time in (ATT-08, behind its switch)', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows nothing for the Owner, even with the switch on', () => {
+  it('shows nothing for the Admin, even with the switch on', () => {
     const { container } = renderBox({ ...JUN, role: 'owner' }, { ownClockIn: true });
     expect(container).toBeEmptyDOMElement();
   });

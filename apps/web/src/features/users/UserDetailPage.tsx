@@ -192,7 +192,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               <p className="text-[13.5px] text-neutral-700">
                 {isSelf
                   ? 'You cannot change your own role.'
-                  : 'The Owner role cannot be changed here.'}
+                  : 'The Admin role cannot be changed here.'}
               </p>
             ) : (
               <Segmented

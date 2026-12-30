@@ -170,7 +170,7 @@ describe('opening the drawer (SHIFT-01)', () => {
     expect(called('open_drawer')).toHaveLength(0);
   });
 
-  it('is blind: nothing about the last count shows before the count, the Owner included', async () => {
+  it('is blind: nothing about the last count shows before the count, the Admin included', async () => {
     signInAs('owner');
     server.lastCount = {
       amount: 2000,
@@ -342,7 +342,7 @@ describe('cash in and out (SHIFT-02)', () => {
     expect(screen.queryByText(/Expected cash/)).toBeNull();
   });
 
-  it('gives the Owner the expected cash after the entry only while Show is on', async () => {
+  it('gives the Admin the expected cash after the entry only while Show is on', async () => {
     signInAs('owner');
     // Only today's drawer takes cash in and out.
     server.today.session = { ...OPEN_SESSION, business_date: manilaDay(new Date()) };
@@ -389,7 +389,7 @@ describe('parsePeso', () => {
   });
 });
 
-describe('staff and the Owner’s report', () => {
+describe('staff and the Admin’s report', () => {
   it.each(['sales', 'special_sales'] as const)('%s keep the plain drawer', async (role) => {
     signInAs(role);
     server.today.session = OPEN_SESSION;

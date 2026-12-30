@@ -35,7 +35,7 @@ export function CountPage() {
   if (!on) {
     return (
       <p className="text-neutral-700">
-        Physical count is off. The Owner turns it on in Settings &gt; Features.
+        Physical count is off. The Admin turns it on in Settings &gt; Features.
       </p>
     );
   }
@@ -78,7 +78,7 @@ function Counting() {
               See Approvals
             </Link>
           ) : (
-            'The Owner decides.'
+            'The Admin decides.'
           )}
         </>
       ),
@@ -94,7 +94,7 @@ function Counting() {
       <p className="m-0 flex items-center gap-[6px] text-[14px] text-neutral-700">
         Type what is on the shelf.
         <InfoTip label="About the count">
-          Leave out what you didn’t count. The app doesn’t show the stock on record here. The Owner
+          Leave out what you didn’t count. The app doesn’t show the stock on record here. The Admin
           sees what is different and decides. Products sold by kg or L are not on this list: use
           Adjust stock on the product.
         </InfoTip>
@@ -243,7 +243,7 @@ function SendForm({
     >
       <SheetTitle>Send this count?</SheetTitle>
       <p className="m-0 text-[13.5px] text-neutral-700">
-        {total === 1 ? '1 product' : `${total} products`}. Stock changes only when the Owner
+        {total === 1 ? '1 product' : `${total} products`}. Stock changes only when the Admin
         approves.
       </p>
       <div className="flex flex-col gap-[6px]">
@@ -271,7 +271,7 @@ function SendForm({
           Cancel
         </Button>
         <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-          {busy ? 'Sending…' : 'Send to the Owner'}
+          {busy ? 'Sending…' : 'Send to the Admin'}
         </Button>
       </SheetActions>
     </form>

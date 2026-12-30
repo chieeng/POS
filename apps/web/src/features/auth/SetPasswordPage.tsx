@@ -138,7 +138,7 @@ export function SetPasswordPage() {
       <AuthLayout>
         <div className="flex flex-1 flex-col gap-[16px]">
           <h1 className="mt-[24px] text-[32px] leading-[1.1] md:mt-0">This link no longer works</h1>
-          <Alert variant="danger">Expired or used. Ask the Owner for a new one.</Alert>
+          <Alert variant="danger">Expired or used. Ask the Admin for a new one.</Alert>
           <div className="flex-1 md:hidden" />
           <Button size="lg" asChild>
             <a href="/sign-in">Go to sign in</a>

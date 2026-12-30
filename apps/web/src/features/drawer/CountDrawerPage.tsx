@@ -130,7 +130,7 @@ export function CountDrawerPage() {
             </div>
             <div className="flex flex-col gap-[6px]">
               <Label htmlFor="closing-note" className="text-[13px]">
-                Note for the Owner (optional)
+                Note for the Admin (optional)
               </Label>
               <textarea
                 id="closing-note"

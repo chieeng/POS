@@ -65,7 +65,7 @@ describe('backupStatus (SYS-04)', () => {
   });
 });
 
-describe('the Owner home row', () => {
+describe('the Admin home row', () => {
   const renderRow = () =>
     render(
       <MemoryRouter>
