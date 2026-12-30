@@ -22,7 +22,7 @@ import { useTurnstile } from './useTurnstile';
 const NOTICES: Record<Exclude<SignInNotice, null>, { variant: 'danger' | 'warn'; text: string }> = {
   'no-access': {
     variant: 'danger',
-    text: 'No access to POS. Ask the Owner.',
+    text: 'No access to POS. Ask the Admin.',
   },
   // SEC-13: the server ended it after 7 days without use.
   unused: {
@@ -180,7 +180,7 @@ export function SignInPage() {
         <p className="m-0 flex items-center justify-center gap-[4px] text-[13.5px] text-neutral-700">
           Forgot your password?
           <InfoTip label="If you forgot your password" align="end" side="top">
-            Ask the Owner to reset it in Settings › Users. You then set a new one.
+            Ask the Admin to reset it in Settings › Users. You then set a new one.
           </InfoTip>
         </p>
       </form>

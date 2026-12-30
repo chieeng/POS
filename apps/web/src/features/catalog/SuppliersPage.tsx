@@ -162,7 +162,7 @@ export function SuppliersPage() {
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {!isOwner && (
         <p className="text-[13px] text-neutral-700">
-          To change or deactivate a supplier, ask the Owner.
+          To change or deactivate a supplier, ask the Admin.
         </p>
       )}
 

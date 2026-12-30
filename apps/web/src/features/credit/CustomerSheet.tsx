@@ -113,7 +113,7 @@ export function CustomerSheet({
             </Field>
           ) : (
             <p className="m-0 text-[13px] text-neutral-700">
-              The limit starts at ₱0.00. The Owner sets it.
+              The limit starts at ₱0.00. The Admin sets it.
             </p>
           )}
           {customer && (

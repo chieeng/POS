@@ -150,7 +150,7 @@ describe('outdated (decision 3)', () => {
   });
 });
 
-describe('Approvals (Owner)', () => {
+describe('Approvals (Admin)', () => {
   test('offline with nothing loaded yet says it needs the internet, not "Loading…"', () => {
     state.loading = true;
     state.online = false;
@@ -228,7 +228,7 @@ describe('Approvals (Owner)', () => {
     expect(screen.getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
     // The answer and the note show; the rest opens with one tap.
-    expect(screen.getByText('Owner: Still selling')).toBeInTheDocument();
+    expect(screen.getByText('Admin: Still selling')).toBeInTheDocument();
     expect(screen.queryByText('Reason', { selector: 'dt' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Details:/ }));
     expect(screen.getByText('Reason', { selector: 'dt' })).toBeInTheDocument();
@@ -239,13 +239,13 @@ describe('Approvals (Owner)', () => {
 describe('My requests (APPR-05)', () => {
   beforeEach(() => signInAs('special_sales'));
 
-  test('shows the status and the Owner’s note', () => {
+  test('shows the status and the Admin’s note', () => {
     state.requests = [
       request({ status: 'approved', decidedBy: 'o1', decidedAt: new Date(), ownerNote: 'OK' }),
     ];
     renderPage(<MyRequestsPage />);
     expect(screen.getByText('Approved')).toBeInTheDocument();
-    expect(screen.getByText('Owner: OK')).toBeInTheDocument();
+    expect(screen.getByText('Admin: OK')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   });
 
@@ -280,7 +280,7 @@ describe('Request a change (PROD-04)', () => {
     const price = screen.getByLabelText('Price (₱)');
     await user.clear(price);
     await user.type(price, '48.50');
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'Supplier raised the price');
+    await user.type(screen.getByLabelText('Reason for the Admin'), 'Supplier raised the price');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestProductChange).toHaveBeenCalledWith(
       'p1',
@@ -300,7 +300,7 @@ describe('Request a change (PROD-04)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByLabelText('Deactivate this product'));
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'Discontinued');
+    await user.type(screen.getByLabelText('Reason for the Admin'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText(/Request sent/)).toBeInTheDocument();
 
@@ -320,7 +320,7 @@ describe('Request a change (PROD-04)', () => {
     const user = panel();
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByLabelText('Deactivate this product'));
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'Discontinued');
+    await user.type(screen.getByLabelText('Reason for the Admin'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestProductChange).toHaveBeenCalledWith('p1', { active: false }, 'Discontinued');
   });
@@ -328,20 +328,20 @@ describe('Request a change (PROD-04)', () => {
   test('needs a change and a reason', async () => {
     const user = panel();
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'x');
+    await user.type(screen.getByLabelText('Reason for the Admin'), 'x');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText('Change at least one thing first.')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Reason for the Owner'));
+    await user.clear(screen.getByLabelText('Reason for the Admin'));
     await user.click(screen.getByLabelText('Deactivate this product'));
     await user.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(await screen.findByText('Give a reason for the Owner.')).toBeInTheDocument();
+    expect(await screen.findByText('Give a reason for the Admin.')).toBeInTheDocument();
     expect(requestProductChange).not.toHaveBeenCalled();
   });
 
   test('with a pending request, shows it with Withdraw instead (decision 5)', async () => {
     state.requests = [request()];
     const user = panel();
-    expect(screen.getByText('Your request is waiting for the Owner.')).toBeInTheDocument();
+    expect(screen.getByText('Your request is waiting for the Admin.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ask to change' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(withdrawRequest).toHaveBeenCalledWith('r1');
@@ -462,7 +462,7 @@ describe('void requests (POS-10)', () => {
     requestedBy: 's1',
   });
 
-  test('the Owner sees what comes back, and types the GCash refund reference to approve', async () => {
+  test('the Admin sees what comes back, and types the GCash refund reference to approve', async () => {
     signInAs('owner');
     state.requests = [VOID];
     const user = renderPage(<ApprovalsPage />);
@@ -506,7 +506,7 @@ describe('void requests (POS-10)', () => {
         id: 'a1',
         action: 'sale.void',
         actorId: 'o1',
-        actorName: 'Owner',
+        actorName: 'Admin',
         deviceTag: 'OWN1',
         targetType: 'sale',
         targetId: 'sale1',
@@ -552,7 +552,7 @@ describe('return requests (POS-10)', () => {
     requestedBy: 's1',
   });
 
-  test('the Owner sees the items, the refund, and types the GCash reference to approve', async () => {
+  test('the Admin sees the items, the refund, and types the GCash reference to approve', async () => {
     signInAs('owner');
     state.requests = [RETURN];
     const user = renderPage(<ApprovalsPage />);
@@ -624,7 +624,7 @@ describe('return requests (POS-10)', () => {
 });
 
 describe('attendance fix requests (ATT-11)', () => {
-  test('the Owner sees the recorded and asked times', () => {
+  test('the Admin sees the recorded and asked times', () => {
     signInAs('owner');
     state.requests = [
       request({

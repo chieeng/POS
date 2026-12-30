@@ -234,7 +234,7 @@ const FIXED: DrawerSales = {
       customer: null,
       refundReference: 'GCREF01',
       at: new Date('2026-11-08T10:05:00+08:00'),
-      by: 'Owner',
+      by: 'Admin',
       reason: 'Rang up twice',
     },
   ],
@@ -244,7 +244,7 @@ const FIXED: DrawerSales = {
       receiptNo: 'TT-20261108-KY96-4',
       salesperson: 'Test Two',
       at: new Date('2026-11-08T11:00:00+08:00'),
-      by: 'Owner',
+      by: 'Admin',
       reason: 'Spoiled',
       refund: 90,
       method: 'cash',
@@ -267,7 +267,7 @@ const FIXED: DrawerSales = {
       receiptNo: 'TT-20261108-KY96-5',
       salesperson: 'Test Two',
       at: new Date('2026-11-08T12:00:00+08:00'),
-      by: 'Owner',
+      by: 'Admin',
       reason: 'Wrong item',
       refund: 45,
       method: 'gcash',
@@ -430,7 +430,7 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
           receiptNo: 'TT-20261107-KY96-2',
           salesperson: 'Test Two',
           at: new Date('2026-11-08T11:00:00+08:00'),
-          by: 'Owner',
+          by: 'Admin',
           reason: 'Paid by GCash',
           totalBefore: 135,
           totalAfter: 90,
@@ -443,7 +443,7 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
           receiptNo: 'TT-20261107-KY96-3',
           salesperson: 'Test Two',
           at: new Date('2026-11-08T12:00:00+08:00'),
-          by: 'Owner',
+          by: 'Admin',
           reason: 'One more',
           totalBefore: 20,
           totalAfter: 40,
@@ -485,7 +485,7 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     const csv = drawerCsv(OPEN, [], [], FIXED);
     expect(csv).toContain('2026-11-08,,Cash sales,In the drawer; voided sales not counted,,318.00');
     expect(csv).toContain(
-      '2026-11-08,,GCash refunds,Sent back by the Owner; GCash kept ₱45.00,,-45.00',
+      '2026-11-08,,GCash refunds,Sent back by the Admin; GCash kept ₱45.00,,-45.00',
     );
     expect(csv).not.toContain('Maya refunds');
   });
@@ -496,7 +496,7 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
       receiptNo: 'TT-20261107-KY96-2',
       salesperson: 'Test Two',
       at: new Date('2026-11-08T11:00:00+08:00'),
-      by: 'Owner',
+      by: 'Admin',
       reason: 'Paid by GCash',
       totalBefore: 90,
       totalAfter: 105,
@@ -527,10 +527,10 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
   it('puts them in the CSV', () => {
     const csv = drawerCsv(OPEN, [], [], FIXED);
     expect(csv).toContain(
-      '2026-11-08,,Voided TS-20261108-KY96-3,"Test Special 5 · by Owner · ₱45.00 cash back · ₱45.00 GCash/Maya sent back, ref GCREF01 · Reason: Rang up twice · already left out of the sales above",,-90.00',
+      '2026-11-08,,Voided TS-20261108-KY96-3,"Test Special 5 · by Admin · ₱45.00 cash back · ₱45.00 GCash/Maya sent back, ref GCREF01 · Reason: Rang up twice · already left out of the sales above",,-90.00',
     );
     expect(csv).toContain(
-      '2026-11-08,,Return TT-20261108-KY96-4,Test Chips × 2 damaged · ₱90.00 cash from the drawer · by Owner · Reason: Spoiled,,-90.00',
+      '2026-11-08,,Return TT-20261108-KY96-4,Test Chips × 2 damaged · ₱90.00 cash from the drawer · by Admin · Reason: Spoiled,,-90.00',
     );
     expect(csv).toContain('2026-11-08,,Cash refunds,Out of the drawer,,-90.00');
     expect(csv).toContain(
@@ -873,7 +873,7 @@ describe('utang on the drawer report (CRED-03)', () => {
           receiptNo: 'TT-20261107-KY96-2',
           salesperson: 'Test Two',
           at: new Date('2026-11-08T11:00:00+08:00'),
-          by: 'Owner',
+          by: 'Admin',
           reason: 'One more',
           totalBefore: 20,
           totalAfter: 40,
@@ -911,7 +911,7 @@ const row = (over: Partial<SaleListRow>): SaleListRow => ({
   ...over,
 });
 
-describe('the Owner’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
+describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
   // The report became this screen: every amount the old page showed for the same drawer is still
   // on it, over its three tabs. One that goes missing or changes fails here.
   it('shows every amount the report showed', async () => {

@@ -338,13 +338,13 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           />
         </div>
         <div>
-          <Label className="text-[13px]">The Owner clocks in too</Label>
+          <Label className="text-[13px]">The Admin clocks in too</Label>
           <Controller
             control={control}
             name="ownerClocksIn"
             render={({ field }) => (
               <Segmented
-                label="The Owner clocks in too"
+                label="The Admin clocks in too"
                 options={[
                   { value: 'no', label: 'No, staff only' },
                   { value: 'yes', label: 'Yes' },

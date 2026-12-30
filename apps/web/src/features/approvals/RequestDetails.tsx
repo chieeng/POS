@@ -61,7 +61,7 @@ function MoneyRow({
         {formatPeso(amount)}
       </InfoRow>
     ) : (
-      <InfoRow label="Refund" big note={`${METHODS[method]}, sent back by the Owner`}>
+      <InfoRow label="Refund" big note={`${METHODS[method]}, sent back by the Admin`}>
         {formatPeso(amount)}
       </InfoRow>
     );
@@ -245,7 +245,7 @@ export function RequestDetails({
         {cash > 0 && <MoneyRow request={request} amount={cash} method="cash" />}
         {ewallet > 0 &&
           (request.status === 'pending' ? (
-            <InfoRow label="Refund" big={cash === 0} note="GCash/Maya, sent back by the Owner">
+            <InfoRow label="Refund" big={cash === 0} note="GCash/Maya, sent back by the Admin">
               {formatPeso(ewallet)}
             </InfoRow>
           ) : (

@@ -367,7 +367,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     expect(within(dialog).getByRole('button', { name: 'Finalize, net below zero' })).toBeEnabled();
   });
 
-  it("adds a deduction with a note, and removes one of the Owner's lines", async () => {
+  it("adds a deduction with a note, and removes one of the Admin's lines", async () => {
     db.runs = [...db.runs, PAST];
     db.slips = [
       {

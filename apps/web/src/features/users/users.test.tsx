@@ -229,7 +229,7 @@ describe('UserDetailPage', () => {
     });
   });
 
-  test('the Owner cannot change their own role or deactivate themselves', () => {
+  test('the Admin cannot change their own role or deactivate themselves', () => {
     renderAt('/settings/users/o1');
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByRole('button', { name: /Deactivate/ })).toBeNull();
@@ -267,13 +267,13 @@ describe('UserDetailPage', () => {
   });
 
   test('a failed reactivation shows the error and keeps the account off', async () => {
-    mocked.reactivateUser.mockRejectedValue(new Error('Only the Owner can do this.'));
+    mocked.reactivateUser.mockRejectedValue(new Error('Only the Admin can do this.'));
     const user = renderAt('/settings/users/s2');
     await user.click(screen.getByRole('button', { name: 'Reactivate Ricky Flores' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }),
     );
-    expect(await screen.findByText('Only the Owner can do this.')).toBeInTheDocument();
+    expect(await screen.findByText('Only the Admin can do this.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reactivate Ricky Flores' })).toBeInTheDocument();
   });
 
@@ -313,7 +313,7 @@ describe('helpers', () => {
     expect(latestSeen([])).toBeNull();
   });
 
-  test('sortUsers puts active users first, the Owner on top', () => {
+  test('sortUsers puts active users first, the Admin on top', () => {
     expect(sortUsers([USERS[2]!, USERS[1]!, USERS[0]!]).map((user) => user.uid)).toEqual([
       'o1',
       's1',

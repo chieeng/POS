@@ -67,7 +67,7 @@ export function dayParts({ state, row }: Day): DayParts {
     details.push(`Overtime ${minutesText(worked.overtimeMinutes)}`);
   if (worked) for (const flag of flags) details.push(flagText(flag, worked));
   if (worked?.flags.includes('edited')) {
-    details.push(row?.note ? `Changed by the Owner: “${row.note}”` : 'Changed by the Owner');
+    details.push(row?.note ? `Changed by the Admin: “${row.note}”` : 'Changed by the Admin');
   } else if (row?.note) {
     details.push(`Reason: “${row.note}”`);
   }
@@ -114,7 +114,7 @@ function dayWords({ state, row }: Day): { title: string; sub: string | null } {
     case 'absent':
       return {
         title: 'Absent',
-        sub: row?.kind === 'absent' ? 'Marked by the Owner' : 'No time in',
+        sub: row?.kind === 'absent' ? 'Marked by the Admin' : 'No time in',
       };
     case 'rest':
       return { title: 'Rest day', sub: null };

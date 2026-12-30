@@ -392,7 +392,7 @@ export function describeCreditError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'feature_off':
-      return 'Utang is off. Ask the Owner.';
+      return 'Utang is off. Ask the Admin.';
     case 'name_taken':
       return 'Name is taken. Add a last name.';
     case 'whole_pesos':
@@ -404,7 +404,7 @@ export function describeCreditError(error: unknown): string {
     case 'duplicate_reference':
       return 'Reference already used. Check it again.';
     case 'request_pending':
-      return 'Already asked. Wait for the Owner.';
+      return 'Already asked. Wait for the Admin.';
     case 'nothing_owed':
       return 'The store owes this customer nothing now.';
     case 'balance_changed':

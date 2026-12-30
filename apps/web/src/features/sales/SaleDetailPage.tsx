@@ -435,7 +435,7 @@ function FixSection({
               <InfoTip label="About voids and returns">
                 {isOwner
                   ? 'Done at once, with a reason, and kept in the audit log.'
-                  : 'Nothing changes until the Owner approves.'}
+                  : 'Nothing changes until the Admin approves.'}
               </InfoTip>
             )}
           </h2>
@@ -460,7 +460,7 @@ function FixSection({
               label="Return items"
               hint={
                 late
-                  ? `Past the ${days}-day return window: defective items only, with the Owner’s approval`
+                  ? `Past the ${days}-day return window: defective items only, with the Admin’s approval`
                   : `Some or all, up to ${days} days after the sale`
               }
               disabled={false}
@@ -691,7 +691,7 @@ function ReturnSheet({
           <SheetTitle className="flex-1 text-[19px]">Return items</SheetTitle>
           <InfoTip label="About returns" align="end">
             How many of each come back, and whether they go back to stock or are damaged.
-            {isOwner ? '' : ' Nothing changes until the Owner approves.'}
+            {isOwner ? '' : ' Nothing changes until the Admin approves.'}
           </InfoTip>
         </div>
         <SheetDescription
@@ -699,7 +699,7 @@ function ReturnSheet({
         >
           {isOwner
             ? 'Done now; the items and the refund are recorded.'
-            : 'The Owner approves first.'}
+            : 'The Admin approves first.'}
         </SheetDescription>
         <ul aria-label="Items to return" className="m-0 flex list-none flex-col p-0">
           {lines.map((line) => {
@@ -792,7 +792,7 @@ function ReturnSheet({
                     : 'no cash moves'
                   : isOwner
                     ? 'you send it back'
-                    : 'the Owner sends it back'}
+                    : 'the Admin sends it back'}
             </span>
           </span>
           <span className="font-heading text-[28px] leading-none whitespace-nowrap">
@@ -845,7 +845,7 @@ function ReturnSheet({
             onClick={() => void submit()}
             className="w-full"
           >
-            {busy ? 'Sending…' : isOwner ? 'Return items' : 'Send to the Owner'}
+            {busy ? 'Sending…' : isOwner ? 'Return items' : 'Send to the Admin'}
           </Button>
         </div>
       </SheetContent>
@@ -924,7 +924,7 @@ function VoidSheet({
         <SheetDescription>
           {isOwner
             ? 'The sale is voided now and its items go back to stock.'
-            : 'If the Owner approves, the sale is voided and its items go back to stock.'}
+            : 'If the Admin approves, the sale is voided and its items go back to stock.'}
         </SheetDescription>
         <div className="flex flex-col rounded-[14px] bg-neutral-200 px-[16px] py-[12px] [font-variant-numeric:tabular-nums]">
           {cash > 0 && (
@@ -939,7 +939,7 @@ function VoidSheet({
               label={
                 isOwner
                   ? `${ewalletName}: you send it back`
-                  : `${ewalletName}: the Owner sends it back`
+                  : `${ewalletName}: the Admin sends it back`
               }
               value={formatPeso(ewallet)}
               big
@@ -985,7 +985,7 @@ function VoidSheet({
             </Button>
           </SheetClose>
           <Button needsInternet size="md" disabled={busy} onClick={() => void submit()}>
-            {busy ? 'Sending…' : isOwner ? 'Void the sale' : 'Send to the Owner'}
+            {busy ? 'Sending…' : isOwner ? 'Void the sale' : 'Send to the Admin'}
           </Button>
         </SheetActions>
       </SheetContent>

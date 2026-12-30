@@ -102,22 +102,22 @@ for (const [action, input] of ACTIONS) {
     for (const session of [salesSession, specialSession, viewerSession]) {
       const result = await call(session.token, { action, input: input() });
       assertEquals([result.status, result.code], [403, 'permission-denied']);
-      assertEquals(result.message, 'Only the Owner can do this.');
+      assertEquals(result.message, 'Only the Admin can do this.');
     }
   });
 
   Deno.test(
-    `${action}: refuses an Owner who skipped the second step (SEC-05)`,
+    `${action}: refuses an Admin who skipped the second step (SEC-05)`,
     options,
     async () => {
       const result = await call(ownerWithoutSecondStep.token, { action, input: input() });
       assertEquals([result.status, result.code], [403, 'permission-denied']);
-      assertEquals(result.message, 'Two-step sign-in is required for the Owner.');
+      assertEquals(result.message, 'Two-step sign-in is required for the Admin.');
     },
   );
 
   Deno.test(
-    `${action}: refuses an Owner token issued before the account was turned off`,
+    `${action}: refuses an Admin token issued before the account was turned off`,
     options,
     async () => {
       const result = await call(turnedOffSession.token, { action, input: input() });
@@ -126,7 +126,7 @@ for (const [action, input] of ACTIONS) {
   );
 
   Deno.test(
-    `${action}: refuses an Owner token issued before "sign out everywhere"`,
+    `${action}: refuses an Admin token issued before "sign out everywhere"`,
     options,
     async () => {
       const result = await call(signedOutSession.token, { action, input: input() });

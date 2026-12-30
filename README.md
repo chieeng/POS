@@ -7,7 +7,7 @@ comments and commit messages refer to it.
 **Status: Phase 0 (foundation).** Sign-in, user management, device tags, the audit log,
 backups, store settings (details and the store's location for clock-in) and attendance
 rules (shift times, grace, late deduction), the product catalog (categories, suppliers,
-products with price history and photos, CSV export), Owner approval requests (product changes by Special Sales),
+products with price history and photos, CSV export), Admin approval requests (product changes by Special Sales),
 and stock (stock-in, adjustments and stock-in corrections, with weighted-average cost, stock
 history and low stock) are built on Supabase. Clock-in, selling and the other screens are not
 built yet.
@@ -16,20 +16,20 @@ built yet.
 
 ```
 apps/web/                 React 18 + TypeScript + Vite PWA
-  src/features/auth/      sign-in, Owner two-step, set password, idle lock
-  src/features/users/     Owner user management and device list
+  src/features/auth/      sign-in, Admin two-step, set password, idle lock
+  src/features/users/     Admin user management and device list
   src/features/audit/     audit log viewer
-  src/features/approvals/ Owner approvals, change requests, My requests
+  src/features/approvals/ Admin approvals, change requests, My requests
   src/features/stock/     stock-in, adjustments, corrections, history, low stock, cost
   src/features/catalog/   products, photos, CSV export, categories, suppliers, price history
   src/features/store/     store settings (details, idle lock, location) and attendance rules
-  src/features/backups/   last backup date and overdue note for the Owner
+  src/features/backups/   last backup date and overdue note for the Admin
   src/lib/supabase.ts     Supabase client and validated config
   src/styles/             design tokens (CSS variables + Tailwind theme), light and dark
 supabase/
   config.toml             local stack: sign-up off, TOTP, Turnstile, 10-character passwords
   migrations/             tables, Row Level Security, database functions (SQL)
-  functions/admin-users/  Owner-only Edge Function (Deno) and its tests
+  functions/admin-users/  Admin-only Edge Function (Deno) and its tests
   tests/                  pgTAP tests for every table, role and function
   seed.sql                local development accounts only
 scripts/                  local helpers
@@ -64,7 +64,7 @@ seed; `npm run db:stop` stops the stack.
 
 | Email              | Role               |
 | ------------------ | ------------------ |
-| `owner@pos.test`   | Owner              |
+| `owner@pos.test`   | Admin              |
 | `special@pos.test` | Special Sales      |
 | `sales@pos.test`   | Sales              |
 | `off@pos.test`     | Sales, deactivated |
@@ -73,7 +73,7 @@ These accounts are **local only**. `seed.sql` is loaded by `supabase start` and
 `supabase db reset` on a developer machine and in CI; `supabase db push` never runs it, so
 staging and production have no default accounts (SEC-11).
 
-The local stack does real two-step sign-in: the first time you sign in as the Owner the app
+The local stack does real two-step sign-in: the first time you sign in as the Admin the app
 asks you to add the account to an authenticator app. Turnstile uses Cloudflare's published
 always-pass test keys locally, so no challenge appears.
 
@@ -102,23 +102,23 @@ are never hard-deleted); run `npm run db:reset` to clear them.
 The Supabase URL and anon key are public, so the app itself is never trusted (SRS 6.3).
 
 - **No sign-up.** Sign-up is off in Supabase Auth and there is no sign-up page or route.
-  Accounts are created only by the Owner through the `admin-users` Edge Function, which
+  Accounts are created only by the Admin through the `admin-users` Edge Function, which
   returns a one-time link for the new user to set their own password (SEC-01, AUTH-02).
 - **Profiles, read live.** Role, branch and active flag live in `profiles`. Policies read
   them on every request through `private.current_role()`, `private.is_active()` and
   `private.is_aal2()`, so a role change or deactivation applies to the very next request
   (SEC-02, SEC-04). A token whose session was ended is refused too, so "sign out everywhere"
   is immediate (SEC-13).
-- **Owner two-step.** Owner-only data and the Edge Function need a session that passed the
-  authenticator-app step (`aal2`, SEC-05). The app walks a new Owner through setting it up.
+- **Admin two-step.** Admin-only data and the Edge Function need a session that passed the
+  authenticator-app step (`aal2`, SEC-05). The app walks a new Admin through setting it up.
 - **Row Level Security.** On every table, default deny, nothing for `anon`. A user reads only
-  their own profile row; the Owner reads their branch. A user writes only their own `devices`
+  their own profile row; the Admin reads their branch. A user writes only their own `devices`
   rows, column by column (SYS-02). `audit_logs` is append-only for every API role. New tables
   and functions start with no API access.
 - **Edge Function `admin-users`.** Actions `create`, `update`, `setRole`, `deactivate`,
-  `reactivate`, `signOutEverywhere`, `passwordResetLink`. Each checks the token, the live profile (Owner,
+  `reactivate`, `signOutEverywhere`, `passwordResetLink`. Each checks the token, the live profile (Admin,
   active) and `aal2`, validates input with strict Zod schemas and writes `audit_logs` with
-  the device tag (SEC-08). The Owner cannot demote or turn off their own account. This is the
+  the device tag (SEC-08). The Admin cannot demote or turn off their own account. This is the
   only place the service role key is used.
 - **Sign-in log.** After sign-in the app calls `record_sign_in`, which writes the audit
   entry on the server (SYS-03).
@@ -131,7 +131,7 @@ Known limits, to be aware of:
 - The device tag in audit logs is reported by the client, so it is a label, not proof.
   Devices cannot be signed out one at a time.
 - The idle time is fixed at 15 minutes until the settings screen (SYS-01) exists.
-- There is no self-service "forgot password": the Owner makes a reset link.
+- There is no self-service "forgot password": the Admin makes a reset link.
 - A device that is offline learns about a deactivation when it is back online; the server
   refuses it at once either way.
 
@@ -171,13 +171,13 @@ Do this for `pos-staging` first, then `pos-prod`.
    Pages; the secret key goes only into that project's Supabase CAPTCHA setting.
 6. **Deploy** the database and function (see below).
 7. **Cloudflare Pages:** set up the site as described under "Hosting" below.
-8. **The first Owner** (SEC-03) was made once per project by a one-time script,
+8. **The first Admin** (SEC-03) was made once per project by a one-time script,
    `scripts/bootstrap-owner.ts`, run from the developer's machine with the service role key
    read only from that terminal. The script and its npm script were deleted from the repo on
-   Dec 6, 2026, as SEC-03 requires. Production in fact had no Owner (found Dec 22, 2026, after
-   v1.4.0), so its first Owner is made by running the script once more from git history
+   Dec 6, 2026, as SEC-03 requires. Production in fact had no Admin (found Dec 22, 2026, after
+   v1.4.0), so its first Admin is made by running the script once more from git history
    (`git show afd5db2^:scripts/bootstrap-owner.ts`) in an uncommitted local folder, with
-   `npx tsx`; the copy is deleted right after. More Owners are added by an Owner
+   `npx tsx`; the copy is deleted right after. More Owners are added by an Admin
    in Settings > Users. A brand-new project that must start empty would take the script back
    from git history for that one run and delete it again; a project restored from a backup
    ([docs/RESTORE.md](docs/RESTORE.md)) already has its users.
@@ -227,7 +227,7 @@ by design and end up in the browser bundle anyway, SRS 6.3):
 
 `VITE_STORE_NAME` and `VITE_STORE_ADDRESS` are shown only on the sign-in screen, before
 anyone is signed in. Inside the app, the store's name and details come from Settings > Store,
-which the Owner edits.
+which the Admin edits.
 
 Never add the service role key, the database password or a Turnstile secret key to
 Cloudflare Pages. Variables apply to the next build: after changing one, retry the latest
@@ -268,7 +268,7 @@ branch.
 
 ## Backups
 
-The **developer who maintains the system makes and keeps the backups.** The store's Owner
+The **developer who maintains the system makes and keeps the backups.** The store's Admin
 uses the app but has no GitHub access: they see only the last backup date (Settings >
 Backups) and, when one is overdue, a calm note on their home screen saying the system
 administrator has been notified.
@@ -318,7 +318,7 @@ rehearsal: [docs/RESTORE.md](docs/RESTORE.md).
 4. **Alerts:** github.com/settings/notifications > **Actions**: email on, "only notify for
    failed workflows". GitHub sends scheduled-run failures to whoever last changed the
    schedule, which is you.
-5. **At go-live** (when the production Owner exists): make a manual production backup, then
+5. **At go-live** (when the production Admin exists): make a manual production backup, then
    set the repository variable `GO_LIVE` = `true`, so an overdue backup fails the Heartbeat.
 
 ## This repository is public

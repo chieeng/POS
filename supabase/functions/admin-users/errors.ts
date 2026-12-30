@@ -40,7 +40,7 @@ export class HttpError extends Error {
 export function fromDatabase(error: { message: string }, self = 'change'): HttpError {
   switch (error.message) {
     case 'not_owner':
-      return new HttpError('permission-denied', 'Only the Owner can do this.');
+      return new HttpError('permission-denied', 'Only the Admin can do this.');
     case 'user_not_found':
       return new HttpError('not-found', 'User not found.');
     case 'account_off':

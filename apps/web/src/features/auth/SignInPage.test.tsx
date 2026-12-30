@@ -98,7 +98,7 @@ describe('SignInPage', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('asks the Owner for the authenticator code and verifies it on the sixth digit', async () => {
+  test('asks the Admin for the authenticator code and verifies it on the sixth digit', async () => {
     const challenge = { factorId: 'factor-1' };
     signInMock.mockResolvedValue({ kind: 'totpRequired', challenge });
     verifyTotpMock.mockResolvedValue();

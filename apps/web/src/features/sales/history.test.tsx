@@ -97,7 +97,7 @@ function signInAs(role: SessionUser['role']) {
     user: {
       uid: role === 'owner' ? 'u1' : 'u2',
       email: 'u@x.co',
-      displayName: role === 'owner' ? 'Owner' : 'Test Two',
+      displayName: role === 'owner' ? 'Admin' : 'Test Two',
       role,
       branchId: 'main',
       secondFactor: role === 'owner',
@@ -251,7 +251,7 @@ describe('My sales (staff)', () => {
   });
 });
 
-describe('Sales history (the Owner)', () => {
+describe('Sales history (the Admin)', () => {
   it('shows everyone, one day at a time, and one salesperson on request', async () => {
     signInAs('owner');
     server.history = [
@@ -288,7 +288,7 @@ describe('Sales history (the Owner)', () => {
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: before, p_salesperson: 'u5' });
   });
 
-  it('Back from a sale opened on the Cash drawer returns to that drawer, for the Owner only', async () => {
+  it('Back from a sale opened on the Cash drawer returns to that drawer, for the Admin only', async () => {
     server.detailError = 'not_found';
     const entry = { pathname: '/sales/s1', state: { drawerDay: '2026-12-29' } };
     signInAs('owner');

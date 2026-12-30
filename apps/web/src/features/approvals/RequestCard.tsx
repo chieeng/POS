@@ -120,7 +120,7 @@ export function RequestCard({
       )}
       {notice && <div className="mt-[6px]">{notice}</div>}
       {!waiting && request.ownerNote && (
-        <span className="text-[13.5px] [overflow-wrap:anywhere]">Owner: {request.ownerNote}</span>
+        <span className="text-[13.5px] [overflow-wrap:anywhere]">Admin: {request.ownerNote}</span>
       )}
       {(waiting || open) && (
         <InfoList
@@ -134,7 +134,7 @@ export function RequestCard({
             request.type === 'stock_adjustment' &&
             request.reason === ADJUSTMENT_LABELS[request.after.type as AdjustmentType]
           ) && <InfoRow label="Reason">{request.reason}</InfoRow>}
-          {waiting && request.ownerNote && <InfoRow label="Owner">{request.ownerNote}</InfoRow>}
+          {waiting && request.ownerNote && <InfoRow label="Admin">{request.ownerNote}</InfoRow>}
           {answered && <InfoRow label="Answered">{answered}</InfoRow>}
         </InfoList>
       )}

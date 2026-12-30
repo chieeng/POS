@@ -120,7 +120,7 @@ export function describeReturnError(error: unknown): string {
     case 'refund_reference_required':
       return 'Type the refund’s GCash/Maya reference.';
     case 'request_pending':
-      return 'Already asked. Wait for the Owner.';
+      return 'Already asked. Wait for the Admin.';
     case 'sale_not_completed':
       return 'Already voided or corrected.';
     case 'invalid_input':

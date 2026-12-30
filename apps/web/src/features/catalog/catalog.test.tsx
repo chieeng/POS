@@ -129,17 +129,17 @@ describe('Products > Categories (PROD-03)', () => {
     ).toBeInTheDocument();
   });
 
-  test('Special Sales cannot rename or deactivate, and is told to ask the Owner', () => {
+  test('Special Sales cannot rename or deactivate, and is told to ask the Admin', () => {
     signInAs('special_sales');
     renderPage(<CategoriesPage />);
     expect(
-      screen.getByText('To rename or deactivate a category, ask the Owner.'),
+      screen.getByText('To rename or deactivate a category, ask the Admin.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Rename/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Deactivate/ })).toBeNull();
   });
 
-  test('the Owner renames a category', async () => {
+  test('the Admin renames a category', async () => {
     const user = renderPage(<CategoriesPage />);
     await user.click(screen.getByRole('button', { name: 'Edit Drinks' }));
     const field = screen.getByLabelText('Name');
@@ -150,7 +150,7 @@ describe('Products > Categories (PROD-03)', () => {
     expect(await screen.findByText('Renamed to “Beverages”.')).toBeInTheDocument();
   });
 
-  test('the Owner deactivates and reactivates after confirming', async () => {
+  test('the Admin deactivates and reactivates after confirming', async () => {
     const user = renderPage(<CategoriesPage />);
     await user.click(screen.getByRole('button', { name: 'Edit Drinks' }));
     await user.click(screen.getByRole('button', { name: 'Deactivate this category' }));
@@ -203,11 +203,11 @@ describe('Products > Suppliers (PROD-03)', () => {
     renderPage(<SuppliersPage />);
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
     expect(
-      screen.getByText('To change or deactivate a supplier, ask the Owner.'),
+      screen.getByText('To change or deactivate a supplier, ask the Admin.'),
     ).toBeInTheDocument();
   });
 
-  test('the Owner edits and deactivates a supplier', async () => {
+  test('the Admin edits and deactivates a supplier', async () => {
     const user = renderPage(<SuppliersPage />);
     await user.click(screen.getByRole('button', { name: 'Edit ABC Trading' }));
     const phone = screen.getByLabelText(/Phone/);

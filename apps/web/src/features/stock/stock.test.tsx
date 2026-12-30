@@ -189,7 +189,7 @@ describe('New stock-in (INV-02)', () => {
     ).toBeNull();
     await user.type(screen.getByLabelText('Find a product by name or SKU'), 'old');
     expect(
-      screen.getByText('Old candy (OLD-1) is inactive. Ask the Owner to reactivate it.'),
+      screen.getByText('Old candy (OLD-1) is inactive. Ask the Admin to reactivate it.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Old candy/ })).toBeNull();
     await user.clear(screen.getByLabelText('Find a product by name or SKU'));
@@ -429,7 +429,7 @@ describe('Stock history (INV-06)', () => {
     expect(screen.getByText('Crushed in delivery')).toBeInTheDocument();
   });
 
-  test('the Owner sees the cost; the change links to its stock-in', () => {
+  test('the Admin sees the cost; the change links to its stock-in', () => {
     render(
       <MemoryRouter>
         <StockHistory productId="p1" unit="pack" showCost />
@@ -477,7 +477,7 @@ describe('Low stock (INV-05)', () => {
     expect(isLowStock(product({ stockQty: 0, reorderLevel: 5, active: false }))).toBe(false);
   });
 
-  test('the Owner home card lists them, out of stock first, then lowest', () => {
+  test('the Admin home card lists them, out of stock first, then lowest', () => {
     state.products = [
       product({ id: 'a', name: 'A', stockQty: 9, reorderLevel: 10 }),
       product({ id: 'b', name: 'B', stockQty: 0, reorderLevel: 10 }),

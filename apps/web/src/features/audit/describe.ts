@@ -180,7 +180,7 @@ export const FIELD_LABELS: Record<string, string> = {
   late_penalty: 'Flat amount',
   paid_minutes_per_day: 'Paid minutes per day',
   afternoon_day_credit: 'Afternoon-start day',
-  owner_clocks_in: 'Owner clocks in',
+  owner_clocks_in: 'Admin clocks in',
   earliest_out: 'Earliest time out',
   afternoon_line: 'Afternoon half day if in at or after',
   morning_out_line: 'Morning half day if out before',
@@ -731,7 +731,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         change: [
           after.dayType ? String(after.dayType).replace('_', ' ') : 'no time out yet',
           Number(after.lateMinutes) > 0 ? `${text(after.lateMinutes)} min late` : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)
@@ -768,7 +768,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           returnItemsText(after.items),
           refundText(after),
           after.defective === true ? 'defective' : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)
@@ -844,7 +844,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
               `${signed(Number(each.amount ?? 0))} ${providerText(each.method)}${each.reference ? `, ref ${text(each.reference)}` : ''}`,
           ),
           after.credit ? creditText(asObject(after.credit)) : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)
@@ -880,7 +880,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           Number(after.credit ?? 0) > 0
             ? `${formatPeso(Number(after.credit))} off what ${text(after.customer)} owes`
             : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)

@@ -983,7 +983,7 @@ export function drawerSummary(
           ? [
               {
                 type: 'GCash refunds',
-                note: `Sent back by the Owner; GCash kept ${formatPeso(keptBy(sales, 'gcash'))}`,
+                note: `Sent back by the Admin; GCash kept ${formatPeso(keptBy(sales, 'gcash'))}`,
                 amount: -refundedBy(sales, 'gcash'),
               },
             ]
@@ -993,7 +993,7 @@ export function drawerSummary(
           ? [
               {
                 type: 'Maya refunds',
-                note: `Sent back by the Owner; Maya kept ${formatPeso(keptBy(sales, 'maya'))}`,
+                note: `Sent back by the Admin; Maya kept ${formatPeso(keptBy(sales, 'maya'))}`,
                 amount: -refundedBy(sales, 'maya'),
               },
             ]

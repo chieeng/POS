@@ -98,7 +98,7 @@ export function SaleSlip({ slip, onNewSale }: { slip: Slip; onNewSale: () => voi
           <>
             <PageNotice variant="danger">The store refused this sale</PageNotice>
             <p className="m-0 text-[14px] text-neutral-700">
-              {sending.refused} It stays on this phone and the Owner has been told.
+              {sending.refused} It stays on this phone and the Admin has been told.
             </p>
           </>
         )}

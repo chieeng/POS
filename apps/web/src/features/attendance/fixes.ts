@@ -75,7 +75,7 @@ export function describeFixError(error: unknown): string {
     case 'future_time':
       return 'That time hasn’t happened yet.';
     case 'too_old':
-      return 'Over 30 days ago. Ask the Owner.';
+      return 'Over 30 days ago. Ask the Admin.';
     case 'request_pending':
       return 'You already asked to fix this day.';
     case 'has_times':

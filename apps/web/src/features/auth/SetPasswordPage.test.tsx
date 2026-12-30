@@ -135,7 +135,7 @@ test('an expired or used link says so', () => {
   useSession.setState({ status: 'signedOut', user: null, passwordSetup: false });
   renderPage();
   expect(screen.getByRole('heading', { name: 'This link no longer works' })).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('Ask the Owner for a new one.');
+  expect(screen.getByRole('alert')).toHaveTextContent('Ask the Admin for a new one.');
 });
 
 test('"Sign out" leaves without changing the password', async () => {

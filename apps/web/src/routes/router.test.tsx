@@ -152,19 +152,19 @@ test.each([
   expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
 });
 
-test('the Owner can sell too', async () => {
+test('the Admin can sell too', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/sell');
   expect(await screen.findByRole('heading', { name: 'Cart' })).toBeInTheDocument();
 });
 
-test('a Sales user cannot open the Owner home', async () => {
+test('a Sales user cannot open the Admin home', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/owner');
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
 });
 
-test('an Owner without the authenticator step can only set it up (SEC-05)', async () => {
+test('an Admin without the authenticator step can only set it up (SEC-05)', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner', false) });
   const router = renderAt('/owner');
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/set-up-two-step'));
@@ -184,13 +184,13 @@ test.each(['sales', 'special_sales'] as const)('%s cannot open Settings', async 
   await vi.waitFor(() => expect(router.state.location.pathname).not.toContain('/settings'));
 });
 
-test('the Owner opens Settings > Users', async () => {
+test('the Admin opens Settings > Users', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/settings/users');
   expect(await screen.findByRole('button', { name: 'Add user' })).toBeInTheDocument();
 });
 
-test('the Owner opens Settings > Backups (SYS-04)', async () => {
+test('the Admin opens Settings > Backups (SYS-04)', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/settings/backups');
   expect(await screen.findByRole('heading', { name: 'Backups' })).toBeInTheDocument();
@@ -205,7 +205,7 @@ test.each(['sales', 'special_sales'] as const)(
   },
 );
 
-test('the Owner opens Settings > Store (SYS-01)', async () => {
+test('the Admin opens Settings > Store (SYS-01)', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/settings/store');
   expect(await screen.findByRole('heading', { name: 'Store' })).toBeInTheDocument();
@@ -217,7 +217,7 @@ test.each(['sales', 'special_sales'] as const)('%s cannot open Settings > Store'
   await vi.waitFor(() => expect(router.state.location.pathname).not.toContain('/settings'));
 });
 
-test('the Owner opens Settings > Attendance (ATT-07)', async () => {
+test('the Admin opens Settings > Attendance (ATT-07)', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/settings/attendance');
   expect(await screen.findByRole('heading', { name: 'Attendance' })).toBeInTheDocument();
@@ -253,7 +253,7 @@ test.each(['/products/new', '/products/categories', '/products/suppliers'])(
   },
 );
 
-test('the Owner opens Approvals; others cannot', async () => {
+test('the Admin opens Approvals; others cannot', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   renderAt('/approvals');
   expect(await screen.findByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
@@ -277,7 +277,7 @@ test('Sales opens My requests (their void requests, step 10)', async () => {
   expect(await screen.findByRole('heading', { name: 'My requests' })).toBeInTheDocument();
 });
 
-test('the Owner cannot open My requests', async () => {
+test('the Admin cannot open My requests', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   const router = renderAt('/requests');
   await vi.waitFor(() => expect(router.state.location.pathname).not.toBe('/requests'));
@@ -304,7 +304,7 @@ test('Sales cannot open Stock-in', async () => {
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
 });
 
-test('the old drawer report address opens the Cash drawer on the same day, for the Owner only', async () => {
+test('the old drawer report address opens the Cash drawer on the same day, for the Admin only', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner') });
   const router = renderAt('/drawer/report?date=2026-12-29');
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/drawer'), 20_000);

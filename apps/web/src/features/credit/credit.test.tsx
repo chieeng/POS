@@ -243,7 +243,7 @@ describe('the sums', () => {
     expect(limitWords({ balance: 620, creditLimit: 500 })).toBe('₱120.00 over the ₱500.00 limit');
   });
 
-  it('who may go over: the Owner, or staff with an approval big enough', () => {
+  it('who may go over: the Admin, or staff with an approval big enough', () => {
     const approved = { ...toCustomer(BEN), approved: 90 };
     expect(utangAllowed(toCustomer(BEN), 20, false)).toBe(true);
     expect(utangAllowed(toCustomer(BEN), 90, false)).toBe(false);
@@ -313,7 +313,7 @@ describe('customers', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('only the Owner sets a limit', async () => {
+  it('only the Admin sets a limit', async () => {
     signIn('sales');
     const { unmount } = render(wrap(true, '/customers', null));
     await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }));
@@ -441,7 +441,7 @@ describe('paying by utang', () => {
     expect(screen.queryByText(/left of the/)).toBeNull();
   });
 
-  it('over the limit: staff ask the Owner, the Owner may go on', async () => {
+  it('over the limit: staff ask the Admin, the Admin may go on', async () => {
     signIn('sales');
     const { unmount } = sheet(true);
     await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
@@ -452,8 +452,8 @@ describe('paying by utang', () => {
     expect(db.rpc.mock.calls.some(([name]) => name === 'complete_sale')).toBe(false);
     await userEvent.type(screen.getByLabelText('Why should they allow it?'), 'Pays on Friday');
     people = [NENA, { ...BEN, pending: true }];
-    await userEvent.click(screen.getByRole('button', { name: 'Ask the Owner for ₱90.00' }));
-    expect(await screen.findByText(/Waiting for the Owner/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask the Admin for ₱90.00' }));
+    expect(await screen.findByText(/Waiting for the Admin/)).toBeTruthy();
     expect(db.rpc).toHaveBeenCalledWith(
       'request_credit_over_limit',
       expect.objectContaining({ p_customer_id: 'ben', p_amount: 90, p_total: 90 }),
@@ -604,7 +604,7 @@ describe('utang with no answer, then another way to pay', () => {
 });
 
 describe('around it', () => {
-  it('the Owner’s home shows what is owed', async () => {
+  it('the Admin’s home shows what is owed', async () => {
     render(wrap(true, '/', <OwedCard />));
     expect(await screen.findByText('2 customers owe the store')).toBeTruthy();
     expect(screen.getByText('₱80.00 is over 90 days old')).toBeTruthy();
@@ -633,7 +633,7 @@ describe('around it', () => {
   });
 });
 
-describe('the Owner decides on what is owed now, not when staff asked', () => {
+describe('the Admin decides on what is owed now, not when staff asked', () => {
   const asked = (status: string) =>
     ({
       id: 'r1',

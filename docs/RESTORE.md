@@ -6,7 +6,7 @@ into one encrypted file (SYS-04, SEC-15). These files are the only way back afte
 or a lost project.
 
 **The developer who maintains the system makes, keeps and restores the backups.** The
-store's Owner uses the app but has no GitHub access and nothing to do here: the app shows
+store's Admin uses the app but has no GitHub access and nothing to do here: the app shows
 them the last backup date (Settings > Backups) and, when a backup is overdue, a calm note on
 their home screen saying the system administrator has been notified.
 
@@ -155,12 +155,12 @@ docker run --rm -it -v D:\restore:/restore postgres:17 psql "postgresql://postgr
 
 ### 7. Check the app
 
-1. Open the app and sign in as an Owner, with the authenticator app (on staging, your own
-   staging Owner; on production, ask the store's Owner to check with you).
+1. Open the app and sign in as an Admin, with the authenticator app (on staging, your own
+   staging Admin; on production, ask the store's Admin to check with you).
 2. **Settings > Users:** the people and their roles are as they were on the backup's date.
 3. **Settings > Audit log:** the newest entries are from just before the backup time.
 4. **Settings > Backups** also goes back to that moment, so the backup you just restored may
-   not be listed, and the Owner may see the "overdue" note. Make a fresh manual backup once
+   not be listed, and the Admin may see the "overdue" note. Make a fresh manual backup once
    everything looks right.
 5. Anyone who signed in after the backup time is signed out and signs in again with their
    usual password.
@@ -217,7 +217,7 @@ moment, so any test data made after the backup is lost.
    audit log.
 4. **Restore** the backup from step 2 into **staging**, following steps 1 to 8 above, with
    the `pos-staging` project's reference id, pooler host and database password.
-5. **Check**, then sign out and back in as the Owner (with your authenticator app):
+5. **Check**, then sign out and back in as the Admin (with your authenticator app):
    - `Restore Test` is gone from Users, and the "added Restore Test" entry is gone from the
      audit log (the account itself is gone too: that proves sign-in data was restored);
    - every user's name and status matches your notes from step 1;

@@ -69,7 +69,7 @@ test('two tabs of the same browser share one stamp per interval', () => {
   expect(registerDevice).toHaveBeenCalledTimes(3);
 });
 
-test('nothing is stamped when not signed in or the Owner has not passed two-step', () => {
+test('nothing is stamped when not signed in or the Admin has not passed two-step', () => {
   renderHook(() => useDeviceHeartbeat('u1', false, false));
   vi.advanceTimersByTime(3 * HEARTBEAT_MS);
   expect(registerDevice).not.toHaveBeenCalled();

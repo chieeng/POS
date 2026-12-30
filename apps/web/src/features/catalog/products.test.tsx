@@ -399,7 +399,7 @@ describe('Product page', () => {
     expect(rows[1]).toContain('first price');
   });
 
-  test('the Owner edits the product', async () => {
+  test('the Admin edits the product', async () => {
     const { user } = renderAt('/products/p1');
     await user.click(screen.getByRole('button', { name: 'Edit product' }));
     const price = screen.getByLabelText('Price (₱)');
@@ -436,7 +436,7 @@ describe('Product page', () => {
     ).toBeInTheDocument();
   });
 
-  test('the Owner deactivates after confirming', async () => {
+  test('the Admin deactivates after confirming', async () => {
     const { user } = renderAt('/products/p1');
     // A quiet link at the bottom of the page (the owner's look, Dec 3).
     await user.click(screen.getByRole('button', { name: 'Deactivate this product' }));
@@ -530,7 +530,7 @@ describe('Product page', () => {
     expect(adjust.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('the Owner sees the average cost and the stock history', async () => {
+  test('the Admin sees the average cost and the stock history', async () => {
     const { user } = renderAt('/products/p1');
     expect(screen.getByText('₱33.00 / pack')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /History/ }));

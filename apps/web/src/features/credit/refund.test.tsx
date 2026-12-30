@@ -120,7 +120,7 @@ const page = () =>
   );
 
 describe('giving utang money back', () => {
-  it('the Owner gives it back in cash, rounded to the peso, and sees the note', async () => {
+  it('the Admin gives it back in cash, rounded to the peso, and sees the note', async () => {
     signIn('owner');
     page();
     await userEvent.click(await screen.findByRole('button', { name: 'Give money back · ₱150.50' }));
@@ -156,23 +156,23 @@ describe('giving utang money back', () => {
     expect(db.rpc).not.toHaveBeenCalledWith('give_credit_refund', expect.anything());
   });
 
-  it('staff ask the Owner, with a reason, and the green line says so', async () => {
+  it('staff ask the Admin, with a reason, and the green line says so', async () => {
     signIn('sales');
     page();
     await userEvent.click(await screen.findByRole('button', { name: 'Give money back · ₱150.50' }));
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('radio', { name: 'Maya' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Owner' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Admin' }));
     expect(dialog.getByText('Enter the reason.')).toBeInTheDocument();
     await userEvent.type(dialog.getByLabelText('Reason'), 'The sale was voided');
-    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Owner' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Admin' }));
     expect(db.rpc).toHaveBeenCalledWith('request_credit_refund', {
       p_customer_id: 'joy',
       p_method: 'maya',
       p_reason: 'The sale was voided',
       p_device_tag: expect.any(String),
     });
-    const line = (await screen.findByText(/Request sent\. The Owner will decide/)).closest(
+    const line = (await screen.findByText(/Request sent\. The Admin will decide/)).closest(
       '[role="status"]',
     );
     expect(line).not.toBeNull();
@@ -191,7 +191,7 @@ describe('giving utang money back', () => {
     signIn('sales');
     page();
     expect(
-      await screen.findByText('Waiting for the Owner to give ₱150.50 back by GCash.'),
+      await screen.findByText('Waiting for the Admin to give ₱150.50 back by GCash.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Give money back/ })).toBeNull();
   });
@@ -205,7 +205,7 @@ describe('giving utang money back', () => {
   });
 });
 
-describe('the Owner decides, and the audit log says it', () => {
+describe('the Admin decides, and the audit log says it', () => {
   it('the request shows what is given back and how', () => {
     render(
       <RequestDetails

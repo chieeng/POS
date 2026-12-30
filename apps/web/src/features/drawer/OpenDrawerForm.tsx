@@ -103,7 +103,7 @@ export function OpenDrawerForm({
             <>
               <NoticeLine variant="warn">An earlier drawer is not counted</NoticeLine>
               <p className="m-0 px-[16px] text-[14px] text-neutral-700">
-                Ask the Owner or Special Sales to count it first, or it closes as “not counted”.
+                Ask the Admin or Special Sales to count it first, or it closes as “not counted”.
               </p>
             </>
           )}
@@ -139,7 +139,7 @@ export function OpenDrawerForm({
             <p className="m-0 text-[14px] text-neutral-700">
               Last count {formatPeso(shown.lastCount.amount)}
               <InfoTip label="About the difference" className="ml-[6px]">
-                Compared with {lastCountText(shown.lastCount, drawer.today)}. The Owner will see
+                Compared with {lastCountText(shown.lastCount, drawer.today)}. The Admin will see
                 this.
               </InfoTip>
             </p>

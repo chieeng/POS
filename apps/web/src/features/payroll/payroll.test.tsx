@@ -119,7 +119,7 @@ describe('Payroll switch (PAY-01 to PAY-09)', () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
-  it('puts Payroll in the menus only when it is on: Payroll for the Owner, My payslips for staff', () => {
+  it('puts Payroll in the menus only when it is on: Payroll for the Admin, My payslips for staff', () => {
     expect(navItems('owner', 0).map((i) => i.key)).not.toContain('payroll');
     expect(navItems('owner', 0, { payroll: true }).map((i) => i.key)).toContain('payroll');
     expect(navItems('sales', 0).map((i) => i.key)).not.toContain('payroll');
@@ -131,7 +131,7 @@ describe('Payroll switch (PAY-01 to PAY-09)', () => {
 });
 
 describe('daily rates (ATT-10)', () => {
-  it('lists active Sales and Special Sales with their rate, never the Owner; former staff apart', async () => {
+  it('lists active Sales and Special Sales with their rate, never the Admin; former staff apart', async () => {
     render(withBranch(true));
     const rates = await screen.findByRole('region', { name: 'Daily rates' });
     expect(within(rates).getByText('Test Two')).toBeInTheDocument();

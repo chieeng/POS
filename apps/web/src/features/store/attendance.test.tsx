@@ -197,7 +197,7 @@ describe('branch row and audit log', () => {
     });
   });
 
-  test('an attendance rule change reads the way the Owner would say it', () => {
+  test('an attendance rule change reads the way the Admin would say it', () => {
     const entry: AuditRecord = {
       id: '1',
       action: 'branch.update',
@@ -221,7 +221,7 @@ describe('branch row and audit log', () => {
     };
     expect(describeAudit(entry, 'x').change).toBe(
       'Morning clock-in: 6:00 AM → 1:30 PM · Late deduction: None → Minutes late · ' +
-        'Afternoon-start day: Half day → Full day · Owner clocks in: No → Yes',
+        'Afternoon-start day: Half day → Full day · Admin clocks in: No → Yes',
     );
   });
 

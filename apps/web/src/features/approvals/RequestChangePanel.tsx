@@ -94,7 +94,7 @@ export function RequestChangePanel({
     return (
       <Card asChild size="panel" className="gap-[10px] py-[16px]">
         <section aria-label="Your request">
-          <p className="text-[15px] font-semibold">Your request is waiting for the Owner.</p>
+          <p className="text-[15px] font-semibold">Your request is waiting for the Admin.</p>
           {outdated && <Alert variant="warn">Product changed since. Withdraw and ask again.</Alert>}
           <RequestChanges
             request={pending}
@@ -136,7 +136,7 @@ export function RequestChangePanel({
               setNotice(null);
             }}
           >
-            {showSent ? 'Request sent. The Owner will decide.' : notice}
+            {showSent ? 'Request sent. The Admin will decide.' : notice}
           </DoneNotice>
         )}
         <div className="flex">
@@ -165,7 +165,7 @@ export function RequestChangePanel({
   return (
     <div className="flex flex-col gap-[10px]">
       <h2 className="text-[18px]">Ask to change</h2>
-      <p className="text-[13.5px] text-neutral-700">Nothing changes until the Owner approves.</p>
+      <p className="text-[13.5px] text-neutral-700">Nothing changes until the Admin approves.</p>
       {error && <Alert variant="danger">{error}</Alert>}
       <ProductForm
         defaultValues={{
@@ -201,7 +201,7 @@ export function RequestChangePanel({
             return;
           }
           if (!reason.trim()) {
-            setError('Give a reason for the Owner.');
+            setError('Give a reason for the Admin.');
             return;
           }
           setBusy(true);
@@ -254,7 +254,7 @@ export function RequestChangePanel({
         )}
         <ReasonField
           id="request-reason"
-          label="Reason for the Owner"
+          label="Reason for the Admin"
           options={USUAL.productChange}
           value={reason}
           onChange={setReason}

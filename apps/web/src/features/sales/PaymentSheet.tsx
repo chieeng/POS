@@ -173,7 +173,7 @@ export function PaymentSheet({
         return;
       }
       if (!utangAllowed(customer, creditAmount, user.role === 'owner')) {
-        setProblem('Over the limit. Ask the Owner first.');
+        setProblem('Over the limit. Ask the Admin first.');
         return;
       }
     }

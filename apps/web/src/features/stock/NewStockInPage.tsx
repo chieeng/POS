@@ -215,7 +215,7 @@ export function NewStockInPage() {
           <ul aria-label="Matching products" className="rounded-[12px] bg-surface p-[6px]">
             {inactiveMatches.map((product) => (
               <li key={product.id} className="px-[10px] py-[8px] text-[14px] text-warn-fg">
-                {product.name} ({product.sku}) is inactive. Ask the Owner to reactivate it.
+                {product.name} ({product.sku}) is inactive. Ask the Admin to reactivate it.
               </li>
             ))}
             {matches.length === 0 && inactiveMatches.length === 0 ? (

@@ -223,7 +223,7 @@ describe('My attendance (ATT-01)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('no location: still clocks in, and says the Owner will check', async () => {
+  it('no location: still clocks in, and says the Admin will check', async () => {
     geo = 'denied';
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
@@ -324,7 +324,7 @@ describe('My attendance (ATT-01)', () => {
     expect(within(screen.getByRole('note')).getByText('Done for today.')).toBeInTheDocument();
   });
 
-  it('the Owner doesn’t clock in unless turned on, and fixes days instead', async () => {
+  it('the Admin doesn’t clock in unless turned on, and fixes days instead', async () => {
     signInAs('owner');
     server.today = todayWith(null, { canClock: false });
     const user = renderPage();
@@ -445,18 +445,18 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
     // The first is the newest day before today: yesterday.
     await user.click(asks[0]!);
     expect(
-      await screen.findByRole('heading', { name: 'Ask the Owner to fix a day' }),
+      await screen.findByRole('heading', { name: 'Ask the Admin to fix a day' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Day')).toHaveValue(yesterday);
     // The form opens under the row tapped, not at the top (the #145 test, Nov 29).
-    const form = screen.getByRole('region', { name: 'Ask the Owner to fix a day' });
+    const form = screen.getByRole('region', { name: 'Ask the Admin to fix a day' });
     expect(form.closest('li')?.previousElementSibling).toHaveTextContent('Absent · no time in');
     // Its help line is behind (i).
     expect(screen.queryByText(/Leave a time empty/)).toBeNull();
     await user.click(within(form).getByRole('button', { name: 'About fixing a day' }));
     expect(screen.getByText(/Leave a time empty to keep what is recorded/)).toBeInTheDocument();
     await user.click(within(form).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('region', { name: 'Ask the Owner to fix a day' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Ask the Admin to fix a day' })).toBeNull();
   });
 
   it('“Fix another day ›” sits right under the list, before Load more', async () => {
@@ -488,23 +488,23 @@ describe('clock in before selling (ATT-16)', () => {
 });
 
 describe('fixing a day (ATT-11)', () => {
-  it('staff ask the Owner with the real time and a reason', async () => {
+  it('staff ask the Admin with the real time and a reason', async () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
     // One way to fix (Round 3): "Fix another day ›" under the list.
     await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
-    await user.click(screen.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
     expect(screen.getByText('Give the time in, the time out, or both.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Time out'), '18:05');
     await user.type(screen.getByLabelText('Reason'), 'Forgot to clock out');
-    await user.click(screen.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
     expect(calls('request_attendance_fix')[0]?.args).toMatchObject({
       p_day: day,
       p_in: null,
       p_out: '18:05',
       p_reason: 'Forgot to clock out',
     });
-    expect(await screen.findByText(/Request sent. The Owner will decide/)).toBeInTheDocument();
+    expect(await screen.findByText(/Request sent. The Admin will decide/)).toBeInTheDocument();
   });
 
   it('a day with no time in says only that (the owner’s note, Nov 24)', async () => {
@@ -515,12 +515,12 @@ describe('fixing a day (ATT-11)', () => {
     server.error = { message: 'invalid_input' };
     await user.type(screen.getByLabelText('Time out'), '18:05');
     await user.type(screen.getByLabelText('Reason'), 'Forgot to clock in');
-    await user.click(screen.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
     expect(await screen.findByText('This day has no time in. Add one.')).toBeInTheDocument();
     expect(screen.queryByText(/the times in order/)).toBeNull();
   });
 
-  it('the Owner marks a day absent, and sets a usual rest day', async () => {
+  it('the Admin marks a day absent, and sets a usual rest day', async () => {
     signInAs('owner');
     server.today = todayWith(null, { canClock: false });
     const user = renderPage();
@@ -539,7 +539,7 @@ describe('fixing a day (ATT-11)', () => {
     expect(calls('set_rest_weekday')[0]?.args).toMatchObject({ p_user: 'u2', p_weekday: 6 });
   });
 
-  it('the Owner’s fix shows the recorded time in, and sends only the time out added', async () => {
+  it('the Admin’s fix shows the recorded time in, and sends only the time out added', async () => {
     // The Nov 24 step 11 test: from "No time out", the time in was empty.
     signInAs('owner');
     server.today = todayWith(null, { canClock: false });

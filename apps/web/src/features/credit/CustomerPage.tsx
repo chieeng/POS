@@ -46,7 +46,7 @@ export function CustomerPage() {
     <div className="flex flex-col gap-[12px] p-[16px]">
       <PageTitle>Customers</PageTitle>
       <p className="text-neutral-700">
-        Utang is off. The Owner turns it on in Settings &gt; Features.
+        Utang is off. The Admin turns it on in Settings &gt; Features.
       </p>
     </div>
   );
@@ -185,7 +185,7 @@ function Detail({ id }: { id: string }) {
           {customer.balance < 0 &&
             (refundPending ? (
               <p role="status" className="m-0 text-[14px] text-neutral-700">
-                Waiting for the Owner to give {formatPeso(refundPending.amount)} back by{' '}
+                Waiting for the Admin to give {formatPeso(refundPending.amount)} back by{' '}
                 {METHODS[refundPending.method]}.
               </p>
             ) : (
@@ -240,7 +240,7 @@ function Detail({ id }: { id: string }) {
               onGiven={() => void load()}
               onAsked={() => {
                 setSheet(null);
-                setNotice('Request sent. The Owner will decide.');
+                setNotice('Request sent. The Admin will decide.');
                 void load();
               }}
             />

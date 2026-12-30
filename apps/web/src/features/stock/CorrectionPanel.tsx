@@ -115,7 +115,7 @@ export function CorrectionPanel({
       }
     }
     if (!isOwner && !reason.trim()) {
-      setError('Give a reason for the Owner.');
+      setError('Give a reason for the Admin.');
       return;
     }
     const correction = {
@@ -137,7 +137,7 @@ export function CorrectionPanel({
       } else {
         await requestStockInCorrection(receipt.id, correction);
         setOpen(false);
-        setNotice('Request sent. The Owner will decide.');
+        setNotice('Request sent. The Admin will decide.');
       }
     } catch (caught) {
       const { message } = (caught ?? {}) as { message?: unknown };
@@ -160,7 +160,7 @@ export function CorrectionPanel({
             {pending.after.delete === true
               ? 'request to delete this stock-in'
               : 'correction request'}{' '}
-            is waiting for the Owner.
+            is waiting for the Admin.
           </p>
           {error && <Alert variant="danger">{error}</Alert>}
           <div className="flex flex-wrap items-center gap-[12px]">
@@ -214,7 +214,7 @@ export function CorrectionPanel({
         </h2>
         <p className="text-[13.5px] text-neutral-700">
           Saved as a new, linked stock-in. Stock and cost follow it.
-          {!isOwner && ' Nothing changes until the Owner approves.'}
+          {!isOwner && ' Nothing changes until the Admin approves.'}
         </p>
         {deleting && <Alert variant="warn">Every quantity on it comes back out of stock</Alert>}
         {!deleting && (

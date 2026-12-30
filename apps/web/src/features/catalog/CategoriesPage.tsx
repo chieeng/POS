@@ -121,7 +121,7 @@ export function CategoriesPage() {
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {!isOwner && (
         <p className="text-[13px] text-neutral-700">
-          To rename or deactivate a category, ask the Owner.
+          To rename or deactivate a category, ask the Admin.
         </p>
       )}
 
