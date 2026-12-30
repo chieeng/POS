@@ -2,7 +2,7 @@ import { REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, AlertAction } from '@/components/ui/alert';
+import { Alert, AlertAction, NoticeLine } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { formatPeso } from '@/lib/money';
@@ -25,7 +25,7 @@ import { dayBefore, manilaDay, shortDay, timeLabel } from './format';
  * Cash Drawer.dc.html 8a (SHIFT-01; the owner's decisions of Nov 27, 2026): the first staff
  * member of the day counts the drawer by denomination, from empty. The count is blind, for the
  * Owner too: the last count shows only when the opening count differs from it, and then a
- * reason is needed; the Owner sees the difference on the drawer report.
+ * reason is needed; the Owner sees the difference on the Cash drawer screen.
  */
 export function OpenDrawerForm({
   drawer,
@@ -74,37 +74,41 @@ export function OpenDrawerForm({
         void submit();
       }}
     >
-      {drawer.staleOpen &&
-        (drawer.stale && canCount ? (
-          // The owner's decision of Nov 13, 2026: count it first, before today's opens.
-          <>
-            <Alert
-              variant="warn"
-              action={
-                <AlertAction asChild>
-                  <Link
-                    to="/drawer/count"
-                    aria-label={`Count and close ${shortDay(drawer.stale.businessDate)}’s drawer`}
-                  >
-                    Count
-                  </Link>
-                </AlertAction>
-              }
-            >
-              {shortDay(drawer.stale.businessDate)}’s drawer not counted
-            </Alert>
-            <p className="m-0 text-[14px] text-neutral-700">
-              Count it first, or it closes as “not counted”.
-            </p>
-          </>
-        ) : (
-          <>
-            <Alert variant="warn">An earlier drawer is not counted</Alert>
-            <p className="m-0 text-[14px] text-neutral-700">
-              Ask the Owner or Special Sales to count it first, or it closes as “not counted”.
-            </p>
-          </>
-        ))}
+      {/* The notice stays with its words: at the top of the screen other notices came between. */}
+      {drawer.staleOpen && (
+        <div className="flex flex-col gap-[8px]">
+          {drawer.stale && canCount ? (
+            // The owner's decision of Nov 13, 2026: count it first, before today's opens.
+            <>
+              <NoticeLine
+                variant="warn"
+                action={
+                  <AlertAction asChild>
+                    <Link
+                      to="/drawer/count"
+                      aria-label={`Count and close ${shortDay(drawer.stale.businessDate)}’s drawer`}
+                    >
+                      Count
+                    </Link>
+                  </AlertAction>
+                }
+              >
+                {shortDay(drawer.stale.businessDate)}’s drawer not counted
+              </NoticeLine>
+              <p className="m-0 px-[16px] text-[14px] text-neutral-700">
+                Count it first, or it closes as “not counted”.
+              </p>
+            </>
+          ) : (
+            <>
+              <NoticeLine variant="warn">An earlier drawer is not counted</NoticeLine>
+              <p className="m-0 px-[16px] text-[14px] text-neutral-700">
+                Ask the Owner or Special Sales to count it first, or it closes as “not counted”.
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Round 3 (pop-up set 2): one raised card; the count, its total and Open drawer. */}
       <section
@@ -136,7 +140,7 @@ export function OpenDrawerForm({
               Last count {formatPeso(shown.lastCount.amount)}
               <InfoTip label="About the difference" className="ml-[6px]">
                 Compared with {lastCountText(shown.lastCount, drawer.today)}. The Owner will see
-                this on the drawer report.
+                this.
               </InfoTip>
             </p>
             <ReasonField

@@ -64,12 +64,12 @@ done, and the store owner's answers from the demo.
 
 ## 4. Cash drawer (SHIFT)
 
-| ID       | Name                                         | P   | Status     | Where to test                                                                                                                                    |
-| -------- | -------------------------------------------- | --- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SHIFT-01 | Opening count: blind, by denomination, empty | M   | Not tested | Drawer > Open; Special. Changed in #140 (Nov 27): starts empty, the difference shows only after the count                                        |
-| SHIFT-02 | Cash in and cash out with a reason           | M   | Tested     | Drawer > Cash in / Cash out; Sales                                                                                                               |
-| SHIFT-03 | Closing blind count by denomination          | M   | Tested     | Drawer > Count; Special (expected, over or short only after the count)                                                                           |
-| SHIFT-04 | Daily drawer report                          | M   | Partly     | Drawer > Report; Owner. Deals and Discount apart: built (#154 data, #156 screen), not tested yet; corrections and utang lines come after go-live |
+| ID       | Name                                         | P   | Status     | Where to test                                                                                                                                |
+| -------- | -------------------------------------------- | --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| SHIFT-01 | Opening count: blind, by denomination, empty | M   | Not tested | Drawer > Open; Special. Changed in #140 (Nov 27): starts empty, the difference shows only after the count                                    |
+| SHIFT-02 | Cash in and cash out with a reason           | M   | Tested     | Drawer > Cash in / Cash out; Sales                                                                                                           |
+| SHIFT-03 | Closing blind count by denomination          | M   | Tested     | Drawer > Count; Special (expected, over or short only after the count)                                                                       |
+| SHIFT-04 | Daily drawer report                          | M   | Partly     | Cash drawer; Owner. Deals and Discount apart: built (#154 data, #156 screen), not tested yet; corrections and utang lines come after go-live |
 
 ## 5. Stock (INV)
 

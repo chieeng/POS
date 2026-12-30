@@ -17,7 +17,13 @@ import { SaleDetailPage } from '@/features/sales/SaleDetailPage';
 import { SalesHistoryPage } from '@/features/sales/SalesHistoryPage';
 import { AttendancePage } from '@/features/attendance/AttendancePage';
 import { SellPage } from '@/features/sales/SellPage';
-import { RequireRole, RoleRedirect, SettingsIndex, SignInRoute } from './guards';
+import {
+  DrawerReportRedirect,
+  RequireRole,
+  RoleRedirect,
+  SettingsIndex,
+  SignInRoute,
+} from './guards';
 import { PageLoading, PageProblem } from './PageProblem';
 import { ProtectedLayout } from './ProtectedLayout';
 import { SET_PASSWORD_PATH, TWO_STEP_SETUP_PATH } from './paths';
@@ -61,8 +67,8 @@ const pages: RouteObject[] = [
                   { path: '/payroll', lazy: ownerPage('PayrollPage') },
                   { path: '/payroll/runs/:runId', lazy: ownerPage('PayRunPage') },
                   { path: '/payroll/history', lazy: ownerPage('PayHistoryPage') },
-                  // SHIFT-04: the Owner's daily drawer report.
-                  { path: '/drawer/report', lazy: ownerPage('DrawerReportPage') },
+                  // SHIFT-04: the report is on the Cash drawer screen now; old links still work.
+                  { path: '/drawer/report', element: <DrawerReportRedirect /> },
                   {
                     path: '/settings',
                     lazy: ownerPage('SettingsLayout'),

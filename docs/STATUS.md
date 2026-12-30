@@ -62,17 +62,17 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 
 ## Open pull requests (Dec 14, 2026)
 
-| PR   | What                                                         | When to merge                                           |
-| ---- | ------------------------------------------------------------ | ------------------------------------------------------- |
-| #205 | Live updates missed after a 2-step sign-in                   | On the owner's OK, before the release                   |
-| #206 | A waiting cash return shows the cash really given back       | On the owner's OK, before the release                   |
-| #273 | Cash drawer in one screen, part 1: the sales list (database) | When green and tested; then part 2, the screen          |
-| #256 | Utang wording: what the store owes                           | When green and tested                                   |
-| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)            | After the switch, then check sign-in and settings forms |
-| #200 | Dependabot: dev-tooling group (tests and lint only)          | After the release                                       |
-| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)         | After the release                                       |
-| #116 | Dependabot: runtime group (supabase-js, router, icons)       | After the switch                                        |
-| #120 | Dependabot: Supabase CLI 3.2.0                               | HOLD until backup and deploy are tested with it         |
+| PR   | What                                                                              | When to merge                                           |
+| ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| #205 | Live updates missed after a 2-step sign-in                                        | On the owner's OK, before the release                   |
+| #206 | A waiting cash return shows the cash really given back                            | On the owner's OK, before the release                   |
+| #274 | Cash drawer in one screen, part 2: the Owner's screen (the database part is #273) | When green and tested                                   |
+| #256 | Utang wording: what the store owes                                                | When green and tested                                   |
+| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)                                 | After the switch, then check sign-in and settings forms |
+| #200 | Dependabot: dev-tooling group (tests and lint only)                               | After the release                                       |
+| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)                              | After the release                                       |
+| #116 | Dependabot: runtime group (supabase-js, router, icons)                            | After the switch                                        |
+| #120 | Dependabot: Supabase CLI 3.2.0                                                    | HOLD until backup and deploy are tested with it         |
 
 **Design polish round (Dec 19, 2026), look and wording only:** #211 drawer report, #212 Reports,
 #213 whole names, #215 stock-in pages and #216 small fixes go into `dev`. #217 (payroll) waits for

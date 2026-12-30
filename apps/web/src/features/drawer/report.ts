@@ -1,7 +1,9 @@
 import { BOM, csvCell } from '@/features/catalog/export';
+import { useEffect, useState } from 'react';
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
 import { formatPeso } from '@/lib/money';
+import { reloadTable } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { REASON_LABELS, type EntryReason, type EntryType } from './data';
 import { shortDay, timeLabel } from './format';
@@ -223,6 +225,8 @@ export interface FlaggedSale {
   total: number;
   flags: SaleFlag[];
   madeOffline: boolean;
+  /** Pesos below the store's price (below zero: above it); null when the price wasn't flagged. */
+  less: number | null;
 }
 
 /** POS-10: a sale of this drawer that was voided. */
@@ -432,6 +436,7 @@ const toDrawerSales = (row: Row): DrawerSales => ({
     total: Number(f.total ?? 0),
     flags: (f.flags ?? []) as SaleFlag[],
     madeOffline: f.madeOffline === true,
+    less: money(f.less),
   })),
 });
 
@@ -450,6 +455,12 @@ export const correctedBy = (sales: DrawerSales | null, method: 'gcash' | 'maya')
       .flatMap((fix) => fix.ewallet)
       .filter((each) => each.method === method)
       .reduce((sum, each) => sum + each.amount, 0) * 100,
+  ) / 100;
+
+/** What stayed in GCash or Maya: paid, less refunds, with corrections. */
+export const keptBy = (sales: DrawerSales | null, method: 'gcash' | 'maya') =>
+  Math.round(
+    (paidBy(sales, method) - refundedBy(sales, method) + correctedBy(sales, method)) * 100,
   ) / 100;
 
 const signedPeso = (amount: number) => `${amount < 0 ? '−' : '+'}${formatPeso(Math.abs(amount))}`;
@@ -475,6 +486,29 @@ export const correctionWords = (fix: DrawerCorrection) => ({
       .join(' · ') || 'No money moved',
 });
 
+/** The same flags in a few words, for the one line on the Cash drawer screen. */
+const FLAG_WORDS: Record<SaleFlag, string> = {
+  late: 'made on an earlier day',
+  price_changed: 'old price',
+  settings_changed: 'rounding or VAT differed',
+  product_inactive: 'product turned off',
+  discount_changed: 'old discount',
+  deal_changed: 'old deal',
+  stock_negative: 'stock below zero',
+  duplicate_reference: 'reference used twice',
+  clock_ahead: 'phone clock ahead',
+};
+
+/** "old price, ₱3.00 less, stock below zero". */
+export const flagWords = (sale: FlaggedSale) =>
+  sale.flags
+    .map((flag) =>
+      flag === 'price_changed' && sale.less
+        ? `${FLAG_WORDS[flag]}, ${formatPeso(Math.abs(sale.less))} ${sale.less > 0 ? 'less' : 'more'}`
+        : FLAG_WORDS[flag],
+    )
+    .join(', ');
+
 /** The amount paid by one method, 0 when none. */
 export const paidBy = (
   sales: DrawerSales | null,
@@ -498,6 +532,150 @@ export function useDrawerSales(sessionId: string | undefined) {
     map: toDrawerSales,
     filter: sessionId ? `session_id=eq.${sessionId}` : undefined,
   });
+}
+
+export interface SaleListRow {
+  kind: 'sale' | 'return';
+  id: string;
+  /** The sale the row opens; for a return, the sale it came from. */
+  saleId: string;
+  /** As the server sent it: the next page starts after it, to the microsecond. */
+  at: string;
+  salesperson: string;
+  /** What was sold, or what went back for a return. */
+  total: number;
+  status: 'completed' | 'voided' | 'corrected' | 'returned';
+  methods: DrawerSales['methods'][number]['method'][];
+  /** The first products; `lines` is how many there are. */
+  items: { name: string; unit: string; qty: number }[];
+  lines: number;
+}
+
+export interface SaleListPage {
+  rows: SaleListRow[];
+  hasMore: boolean;
+}
+
+const toSaleListPage = (row: Row): SaleListPage => ({
+  hasMore: row.hasMore === true,
+  rows: ((row.rows ?? []) as Row[]).map((sale) => ({
+    kind: sale.kind === 'return' ? ('return' as const) : ('sale' as const),
+    id: String(sale.id),
+    saleId: String(sale.saleId),
+    at: String(sale.at),
+    salesperson: String(sale.salesperson ?? ''),
+    total: Number(sale.total ?? 0),
+    status: sale.status as SaleListRow['status'],
+    methods: (sale.methods ?? []) as SaleListRow['methods'],
+    items: ((sale.items ?? []) as Row[]).map((item) => ({
+      name: String(item.name ?? ''),
+      unit: String(item.unit ?? ''),
+      qty: Number(item.qty ?? 0),
+    })),
+    lines: Number(sale.lines ?? 0),
+  })),
+});
+
+/**
+ * The first page loaded again, with the older pages already on screen kept under it. They are
+ * dropped when the new page no longer reaches them, so a gap is never hidden.
+ */
+export function withFirstPage(shown: SaleListPage | null, first: SaleListPage): SaleListPage {
+  const last = first.rows[first.rows.length - 1];
+  if (!shown || !last || !first.hasMore) return first;
+  const at = shown.rows.findIndex((row) => row.id === last.id);
+  const older = at < 0 ? [] : shown.rows.slice(at + 1);
+  return older.length === 0 ? first : { rows: [...first.rows, ...older], hasMore: shown.hasMore };
+}
+
+/**
+ * One drawer's sales and returns, newest first, 50 at a time. Only the first page loads again
+ * when a sale arrives (Free plan egress); `loadMore` adds the next one.
+ */
+export function useDrawerSaleList(sessionId: string) {
+  const first = useLiveRows({
+    table: 'sales',
+    queryKey: `list:${sessionId}`,
+    load: () =>
+      supabase
+        .rpc('drawer_sale_list', { p_session_id: sessionId })
+        .then(({ data, error }) => ({ data: data ? [data as Row] : null, error })),
+    map: toSaleListPage,
+    filter: `session_id=eq.${sessionId}`,
+  });
+  const page = first.data[0] ?? null;
+  const [seen, setSeen] = useState<SaleListPage | null>(null);
+  const [shown, setShown] = useState<SaleListPage | null>(null);
+  const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
+  if (page && page !== seen) {
+    setSeen(page);
+    setShown(withFirstPage(shown, page));
+  }
+
+  const loadMore = async () => {
+    const last = shown?.rows[shown.rows.length - 1];
+    if (!last) return;
+    setMore('loading');
+    const { data, error } = await supabase.rpc('drawer_sale_list', {
+      p_session_id: sessionId,
+      p_before: last.at,
+      p_before_id: last.id,
+    });
+    if (error || !data) return setMore('failed');
+    const next = toSaleListPage(data as Row);
+    setShown((now) =>
+      // The list was cut back meanwhile: this page would leave a gap.
+      now && now.rows[now.rows.length - 1]?.id === last.id
+        ? { rows: [...now.rows, ...next.rows], hasMore: next.hasMore }
+        : now,
+    );
+    setMore('idle');
+  };
+
+  return { list: shown, loading: first.loading, error: first.error, more, loadMore };
+}
+
+/** Returns and utang payments don't change a sale, so the figures also load again this often. */
+export const SLOW_RELOAD_MS = 2 * 60_000;
+
+/** Keeps an open drawer's figures right while its screen stays open. */
+export function useSlowReload(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') reloadTable('sales');
+    }, SLOW_RELOAD_MS);
+    return () => clearInterval(timer);
+  }, [on]);
+}
+
+/** POS-14: how many sales wait for the next drawer to open. Never their pesos. */
+export function useWaitingSales(on: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let current = true;
+    const load = () => {
+      if (document.visibilityState !== 'visible') return;
+      void supabase
+        .from('sales')
+        .select('id', { count: 'exact', head: true })
+        .is('session_id', null)
+        .eq('status', 'completed')
+        .then(({ count: waiting }) => {
+          if (current && waiting !== null) setCount(waiting);
+        });
+    };
+    load();
+    const timer = setInterval(load, SLOW_RELOAD_MS);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [on]);
+  return on ? count : 0;
 }
 
 /**
@@ -805,7 +983,7 @@ export function drawerSummary(
           ? [
               {
                 type: 'GCash refunds',
-                note: `Sent back by the Owner; GCash kept ${formatPeso(paidBy(sales, 'gcash') - refundedBy(sales, 'gcash'))}`,
+                note: `Sent back by the Owner; GCash kept ${formatPeso(keptBy(sales, 'gcash'))}`,
                 amount: -refundedBy(sales, 'gcash'),
               },
             ]
@@ -815,7 +993,7 @@ export function drawerSummary(
           ? [
               {
                 type: 'Maya refunds',
-                note: `Sent back by the Owner; Maya kept ${formatPeso(paidBy(sales, 'maya') - refundedBy(sales, 'maya'))}`,
+                note: `Sent back by the Owner; Maya kept ${formatPeso(keptBy(sales, 'maya'))}`,
                 amount: -refundedBy(sales, 'maya'),
               },
             ]

@@ -75,6 +75,7 @@ vi.mock('@/features/drawer/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/drawer/data')>()),
   useDrawerToday: () => ({ data: null, loading: false, error: false, reload: () => undefined }),
 }));
+vi.mock('@/features/drawer/DrawerPage', () => ({ DrawerPage: () => <h1>Cash drawer</h1> }));
 vi.mock('@/features/backups/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/backups/data')>()),
   useBackups: () => ({ data: [], loading: false, error: false }),
@@ -301,4 +302,17 @@ test('Sales cannot open Stock-in', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/stock-in/new');
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
+});
+
+test('the old drawer report address opens the Cash drawer on the same day, for the Owner only', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('owner') });
+  const router = renderAt('/drawer/report?date=2026-12-29');
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/drawer'), 20_000);
+  expect(router.state.location.search).toBe('?date=2026-12-29');
+});
+
+test('staff are sent to their own start from the old drawer report address', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('special_sales') });
+  const router = renderAt('/drawer/report?date=2026-12-29');
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'), 20_000);
 });

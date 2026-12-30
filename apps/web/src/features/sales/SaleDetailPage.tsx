@@ -80,7 +80,10 @@ export function SaleDetailPage() {
   const location = useLocation();
   const brought = (location.state as { done?: string } | null)?.done ?? null;
   // Back goes to the list as it was left: its day and its salesperson.
-  const listSearch = (location.state as { listSearch?: string } | null)?.listSearch;
+  const from = location.state as { listSearch?: string; drawerDay?: string } | null;
+  const listSearch = from?.listSearch;
+  // Opened from the Owner's Cash drawer: back to that drawer's day.
+  const drawerDay = isOwner ? from?.drawerDay : undefined;
   const [shownFor, setShownFor] = useState<string | null>(null);
   if (brought && shownFor !== location.key) {
     setShownFor(location.key);
@@ -106,8 +109,14 @@ export function SaleDetailPage() {
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
       {/* "Sale" with its date and time small beside it, so the date always fits (Dec 6). */}
       <PageTitle
-        backTo={`/sales${listSearch?.startsWith('?') ? listSearch : ''}`}
-        backLabel={isOwner ? 'Back to sales history' : 'Back to my sales'}
+        backTo={
+          drawerDay
+            ? `/drawer?date=${drawerDay}`
+            : `/sales${listSearch?.startsWith('?') ? listSearch : ''}`
+        }
+        backLabel={
+          drawerDay ? 'Back to the drawer' : isOwner ? 'Back to sales history' : 'Back to my sales'
+        }
         detail={state.kind === 'ready' ? when(state.sale.madeAt) : undefined}
       >
         Sale

@@ -1,13 +1,6 @@
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  Calculator,
-  ClipboardList,
-  LockOpen,
-} from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDownToLine, ArrowUpFromLine, Calculator, LockOpen } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RowArrow } from '@/components/ui/row-arrow';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
@@ -18,14 +11,34 @@ import { shortDay, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
 import { DoneNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
-/**
- * Cash drawer (SRS 3.4): open today's drawer and record cash in and out (every role); the
- * Owner and Special Sales also count and close it (SHIFT-03).
- */
+// Its own file, so opening the drawer on a staff phone never runs the Owner's screen.
+const OwnerDrawer = lazy(() =>
+  import('./OwnerDrawer').then((module) => ({ default: module.OwnerDrawer })),
+);
+
+/** Cash drawer (SRS 3.4): the Owner's has the day's report in it, staff never see one. */
 export function DrawerPage() {
-  const role = useSession((s) => s.user?.role);
-  const isOwner = role === 'owner';
-  const canClose = isOwner || role === 'special_sales';
+  const isOwner = useSession((s) => s.user?.role === 'owner');
+  if (!isOwner) return <StaffDrawer />;
+  return (
+    <Suspense
+      fallback={
+        <p className="px-[16px] text-neutral-700" role="status">
+          Loading…
+        </p>
+      }
+    >
+      <OwnerDrawer />
+    </Suspense>
+  );
+}
+
+/**
+ * Staff open today's drawer and record cash in and out; Special Sales also count and close it
+ * (SHIFT-03). Expected cash is never here.
+ */
+function StaffDrawer() {
+  const canClose = useSession((s) => s.user?.role === 'special_sales');
   const drawer = useDrawerToday();
   const [sheet, setSheet] = useState<EntryType | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -132,17 +145,6 @@ export function DrawerPage() {
             <Link to="/sell">Back to Sell</Link>
           </Button>
         </section>
-      )}
-
-      {isOwner && (
-        <Link
-          to="report"
-          className="flex min-h-[48px] items-center gap-[10px] border-t border-divider text-[15px] font-semibold text-text no-underline"
-        >
-          <ClipboardList size={18} strokeWidth={ICON_STROKE} aria-hidden />
-          Drawer report
-          <RowArrow className="ml-auto text-neutral-700" />
-        </Link>
       )}
 
       <CashMoveSheet
