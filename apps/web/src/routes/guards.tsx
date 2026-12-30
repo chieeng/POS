@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ROLE_HOME, type Role } from '@/features/auth/roles';
 import { SignInPage } from '@/features/auth/SignInPage';
 import { WIDE_QUERY } from '@/components/ui/sheet';
@@ -31,4 +31,10 @@ export function SignInRoute() {
 export function SettingsIndex() {
   const wide = useMediaQuery(WIDE_QUERY);
   return wide ? <Navigate to="store" replace /> : null;
+}
+
+/** The old address of the Owner's drawer report, with its day (?date=) kept. */
+export function DrawerReportRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: '/drawer', search }} replace />;
 }

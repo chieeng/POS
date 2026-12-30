@@ -2,7 +2,6 @@
 export { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
 export { AuditLogPage } from '@/features/audit/AuditLogPage';
 export { BackupsPage } from '@/features/backups/BackupsPage';
-export { DrawerReportPage } from '@/features/drawer/DrawerReportPage';
 export { HomePage } from '@/features/home/HomePage';
 export { PayHistoryPage } from '@/features/payroll/PayHistoryPage';
 export { PayrollPage } from '@/features/payroll/PayrollPage';

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession, type SessionUser } from '@/stores/session';
 import { parsePeso } from './data';
 import { DrawerPage } from './DrawerPage';
+import { manilaDay } from './format';
 
 type Json = Record<string, unknown>;
 
@@ -55,6 +56,25 @@ vi.mock('@/lib/supabase', () => ({
     },
   },
 }));
+
+// What the Owner's screen reads on its own (Row Level Security: the Owner only).
+vi.mock('./report', async (importOriginal) => {
+  const { toDrawerToday } = await import('./data');
+  const none = { data: [], loading: false, error: false };
+  return {
+    ...(await importOriginal<typeof import('./report')>()),
+    useDrawerDay: () => {
+      const session = toDrawerToday(server.today).session;
+      return { ...none, data: session ? [{ ...session, prefillDifference: null }] : [] };
+    },
+    useDrawerEntries: () => none,
+    useDrawerEvents: () => none,
+    useDrawerSales: () => none,
+    useLatestDrawer: () => none,
+    useWaitingSales: () => 0,
+    useDrawerSaleList: () => ({ list: null, loading: true, error: false, more: 'idle' }),
+  };
+});
 
 const called = (fn: string) => server.calls.filter((call) => call.fn === fn);
 
@@ -319,6 +339,8 @@ describe('cash in and out (SHIFT-02)', () => {
 
   it('shows the Owner the expected cash after the entry', async () => {
     signInAs('owner');
+    // Only today's drawer takes cash in and out.
+    server.today.session = { ...OPEN_SESSION, business_date: manilaDay(new Date()) };
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Cash out' }));
     const sheet = within(screen.getByRole('dialog'));
@@ -346,16 +368,14 @@ describe('parsePeso', () => {
   });
 });
 
-describe('the Owner’s drawer report link', () => {
-  it('shows for the Owner only', async () => {
-    signInAs('owner');
+describe('staff and the Owner’s report', () => {
+  it.each(['sales', 'special_sales'] as const)('%s keep the plain drawer', async (role) => {
+    signInAs(role);
+    server.today.session = OPEN_SESSION;
     renderPage();
-    expect(await screen.findByRole('link', { name: 'Drawer report' })).toBeInTheDocument();
-  });
-
-  it('is not there for staff', async () => {
-    renderPage();
-    await screen.findByLabelText('Opening cash');
-    expect(screen.queryByRole('link', { name: 'Drawer report' })).toBeNull();
+    expect(await screen.findByText(/since 7:52 AM/)).toBeInTheDocument();
+    expect(screen.queryByText(/should be here/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Sold' })).toBeNull();
+    expect(server.calls.map((call) => call.fn)).toEqual(['drawer_today']);
   });
 });

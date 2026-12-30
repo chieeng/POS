@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OutboxItem } from '@/lib/outbox';
 import { useSession, type SessionUser } from '@/stores/session';
@@ -105,7 +105,7 @@ function signInAs(role: SessionUser['role']) {
   });
 }
 
-function renderAt(path: string) {
+function renderAt(path: InitialEntry) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -286,6 +286,21 @@ describe('Sales history (the Owner)', () => {
     await user.click(await screen.findByRole('link', { name: 'Back to sales history' }));
     expect(await screen.findByLabelText('Salesperson')).toHaveValue('u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: before, p_salesperson: 'u5' });
+  });
+
+  it('Back from a sale opened on the Cash drawer returns to that drawer, for the Owner only', async () => {
+    server.detailError = 'not_found';
+    const entry = { pathname: '/sales/s1', state: { drawerDay: '2026-12-29' } };
+    signInAs('owner');
+    renderAt(entry);
+    expect(await screen.findByRole('link', { name: 'Back to the drawer' })).toHaveAttribute(
+      'href',
+      '/drawer?date=2026-12-29',
+    );
+    cleanup();
+    signInAs('sales');
+    renderAt(entry);
+    expect(await screen.findByRole('link', { name: 'Back to my sales' })).toBeInTheDocument();
   });
 
   it('a day that doesn’t exist in the address opens today', async () => {
