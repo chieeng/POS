@@ -5,6 +5,7 @@ import { BackupReminder } from '@/features/backups/BackupReminder';
 import { OwedCard } from '@/features/credit/OwedCard';
 import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
 import { SalesTodayCard, TopItemsCard } from '@/features/reports/TopItemsCard';
+import { SheetReminder } from '@/features/sheet/SheetReminder';
 import { LowStockCard } from '@/features/stock/LowStockCard';
 import { useFeature } from '@/features/switches/data';
 import { useSession } from '@/stores/session';
@@ -22,7 +23,8 @@ const today = () =>
 
 /**
  * The Owner's home (Round 3, the dashboard board): "Today", today's sales as the one raised card,
- * what needs the Owner (requests waiting, an overdue backup, what needs a look: SEC-14), then what
+ * what needs the Owner (requests waiting, an overdue backup, a stopped Google Sheet, what
+ * needs a look: SEC-14), then what
  * may need doing (low stock, utang) and last what is only to read (top items). Every part is a card, so all the text starts on one line (the owner,
  * Dec 30, 2026). Staff start on Sell instead.
  */
@@ -68,6 +70,7 @@ export function HomePage() {
               </Link>
             )}
             <BackupReminder />
+            <SheetReminder />
             <NeedsALookCard />
             {/* Shows only when none of the above has anything to say. */}
             <p className="m-0 hidden py-[12px] text-[14px] text-neutral-700 only:block">
