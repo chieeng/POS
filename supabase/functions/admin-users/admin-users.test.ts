@@ -7,6 +7,7 @@ import {
   auditOf,
   call,
   createBranch,
+  PASSWORD,
   profileOf,
   rowsWithToken,
   RUN,
@@ -354,6 +355,49 @@ Deno.test('viewer: nobody is changed into it or out of it', options, async () =>
     assertEquals([out.status, out.code], [412, 'failed-precondition']);
   }
   assertEquals((await profileOf(viewer.id))?.role, 'viewer');
+});
+
+// ---- The Attendance role (AUTH-07) --------------------------------------------------------
+Deno.test('attendance: created without a user code, in the store picked', options, async () => {
+  const made = await ownerSession.client.rpc('save_work_place', {
+    p_id: null,
+    p_changes: { name: 'Second store' },
+  });
+  assertEquals(made.error, null);
+  const person = { email: newUser().email, displayName: 'Ana Lim', role: 'attendance' };
+  const result = await asOwner('create', { ...person, placeId: made.data });
+  assertEquals(result.status, 200);
+  const profile = await profileOf(String(result.body.uid));
+  assertEquals(
+    [profile?.role, profile?.user_code, profile?.place_id],
+    ['attendance', null, made.data],
+  );
+  assert(String(result.body.resetLink).includes('#token_hash='));
+
+  const elsewhere = await asOwner('create', {
+    ...person,
+    email: newUser().email,
+    placeId: crypto.randomUUID(),
+  });
+  assertEquals([elsewhere.status, elsewhere.code], [400, 'invalid-argument']);
+});
+
+Deno.test('attendance: nobody is changed into it, and it manages nobody', options, async () => {
+  const into = await asOwner('setRole', { uid: target.id, role: 'attendance' });
+  assertEquals([into.status, into.code], [400, 'invalid-argument']);
+  const email = newUser().email;
+  const made = await asOwner('create', { email, displayName: 'Ben Torres', role: 'attendance' });
+  const uid = String(made.body.uid);
+  const out = await asOwner('setRole', { uid, role: 'sales' });
+  assertEquals([out.status, out.code], [412, 'failed-precondition']);
+  await admin.auth.admin.updateUserById(uid, { password: PASSWORD });
+  const session = await signIn({ id: uid, email });
+  assert(session);
+  const refused = await call(session.token, {
+    action: 'signOutEverywhere',
+    input: { uid: target.id },
+  });
+  assertEquals([refused.status, refused.code], [403, 'permission-denied']);
 });
 
 // ---- deactivate (SEC-04) ------------------------------------------------------------------

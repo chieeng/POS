@@ -10,6 +10,7 @@
 --   owner_aal1    the Owner, signed in without the authenticator-app step (SEC-05)
 --   viewer        the view-only role people see as "Owner" (AUTH-06): refused like no access,
 --                 except its own three reads (610_viewer_role.sql)
+--   clerk, clerk2, clerk3   the Attendance role (AUTH-07), made by 620_attendance_role.sql
 --   sales, special, owner (aal2): "owner" is the role people see as "Admin"
 --   other_owner   a real Owner with the second step, but of a different branch
 --   service       the service role, as used by the Edge Function
@@ -129,6 +130,7 @@ begin
     when 'special' then v_user := 'special';
     when 'sales9' then v_user := 'sales9';
     when 'viewer' then v_user := 'viewer';
+    when 'clerk', 'clerk2', 'clerk3' then v_user := p_caller;
     else raise exception 'unknown test caller %', p_caller;
   end case;
 

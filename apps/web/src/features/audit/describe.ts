@@ -53,6 +53,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.signOutEverywhere': 'Sign-outs of all devices',
   'user.passwordResetLink': 'Password reset links',
   'branch.update': 'Store settings changes',
+  'place.create': 'Second store added',
+  'place.update': 'Second store changes',
   'branch.setFeature': 'Features turned on or off',
   'category.create': 'Categories added',
   'category.update': 'Category changes',
@@ -116,7 +118,7 @@ const GROUPS: [string, string[]][] = [
   ['Attendance', ['attendance']],
   ['Payroll', ['payroll']],
   ['Users and sign-ins', ['auth', 'user']],
-  ['Settings', ['branch']],
+  ['Settings', ['branch', 'place']],
 ];
 
 /** The actions of the filter under short headings, so one is found without reading them all. */
@@ -486,6 +488,20 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         icon: Store,
         what: 'changed store settings',
         change: Object.keys(after)
+          .map(
+            (key) =>
+              `${FIELD_LABELS[key] ?? key}: ${settingText(key, before[key])} → ${settingText(key, after[key])}`,
+          )
+          .join(' · '),
+      };
+    case 'place.create':
+      return { icon: Store, what: `added the store ${text(after.store)}`, change: '' };
+    case 'place.update':
+      return {
+        icon: Store,
+        what: `changed the settings of ${text(after.store)}`,
+        change: Object.keys(after)
+          .filter((key) => key !== 'store')
           .map(
             (key) =>
               `${FIELD_LABELS[key] ?? key}: ${settingText(key, before[key])} → ${settingText(key, after[key])}`,
