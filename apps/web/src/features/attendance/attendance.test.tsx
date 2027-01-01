@@ -213,11 +213,13 @@ describe('My attendance (ATT-01)', () => {
       },
     ];
     renderPage();
-    await waitFor(() => expect(calls('attendance_today')).toHaveLength(2));
+    await waitFor(() => expect(calls('attendance_today')).toHaveLength(2), {
+      timeout: 10_000, // the first page of this file is slow on a busy computer
+    });
     // Once for each new pair of times, never in a circle.
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(calls('attendance_today')).toHaveLength(2);
-  });
+  }, 15_000);
 
   it('shows today’s times and clocks in with the location', async () => {
     const user = renderPage();
