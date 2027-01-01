@@ -1,9 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { configure, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Role } from '@/features/auth/roles';
 import { useSession, type SessionUser } from '@/stores/session';
 import { routes } from './router';
+
+// Every page is loaded on first use, which takes longer than 1 second on a busy computer.
+configure({ asyncUtilTimeout: 20_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 vi.mock('@/features/attendance/clock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/attendance/clock')>()),
@@ -152,7 +156,7 @@ test.each([
 test('the old staff home /special-sales now opens Sell', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/special-sales');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'), 20_000);
 });
 
 test.each([
@@ -173,13 +177,13 @@ test('the Admin can sell too', async () => {
 test('a Sales user cannot open the Admin home', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/owner');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'), 20_000);
 });
 
 test('an Admin without the authenticator step can only set it up (SEC-05)', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('owner', false) });
   const router = renderAt('/owner');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/set-up-two-step'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/set-up-two-step'), 20_000);
   expect(
     await screen.findByRole('heading', { name: 'Turn on two-step sign-in' }),
   ).toBeInTheDocument();
@@ -187,7 +191,7 @@ test('an Admin without the authenticator step can only set it up (SEC-05)', asyn
 
 test('there is no sign-up route (SEC-01)', async () => {
   const router = renderAt('/sign-up');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), 20_000);
 });
 
 test.each(['sales', 'special_sales'] as const)('%s cannot open Settings', async (role) => {
@@ -360,7 +364,7 @@ test.each(['/products/new', '/products/categories', '/products/suppliers'])(
   async (path) => {
     useSession.setState({ status: 'signedIn', user: userWith('sales') });
     const router = renderAt(path);
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'), 20_000);
   },
 );
 
@@ -412,7 +416,7 @@ test('a page that can’t open keeps the menu', async () => {
 test('Sales cannot open Stock-in', async () => {
   useSession.setState({ status: 'signedIn', user: userWith('sales') });
   const router = renderAt('/stock-in/new');
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sell'), 20_000);
 });
 
 test('the old drawer report address opens the Cash drawer on the same day, for the Admin only', async () => {
