@@ -135,6 +135,46 @@ Deno.test('the first time it makes the tabs and fills them', async () => {
   assertEquals([db.ready, db.reports], [true, [null]]);
 });
 
+const looks = (google: FakeGoogle) =>
+  google.tabs.map((t) => [t.title, t.widths.length, t.sides.join(' ')]);
+const LOOKS = [
+  ['Sales', 3, 'LEFT RIGHT RIGHT'],
+  ['Products', 2, 'LEFT LEFT'],
+];
+
+Deno.test(
+  'every column gets a width, and its heading stands on the side of its cells',
+  async () => {
+    const { google } = await filled();
+    assertEquals(looks(google), LOOKS);
+    assert(google.tabs.every((t) => t.widths.every((w) => w >= 80)));
+  },
+);
+
+Deno.test('a file from before gets its looks once, also with nothing new to write', async () => {
+  const { db, google } = await filled();
+  google.notes = [];
+  for (const tab of google.tabs) [tab.widths, tab.sides] = [[], []];
+  assertEquals((await run(db, google)).last, null);
+  assertEquals(looks(google), LOOKS);
+  // A width somebody changed by hand stays.
+  google.tab('Sales').widths[0] = 300;
+  await run(db, google);
+  assertEquals([google.tab('Sales').widths[0], google.notes.length], [300, 1]);
+});
+
+Deno.test('the rows go first: looks that Google refuses hold none back', async () => {
+  const { db, google } = await filled();
+  google.notes = [];
+  db.put(6, 4, ['R-3', 46388, 20]);
+  google.fail = { match: /[^s]:batchUpdate$/, status: 503 };
+  assertEquals((await run(db, google)).last, 'google_down');
+  assertEquals(google.row('Sales', 4), ['R-3', 46388, 20, 4]);
+  google.fail = null;
+  assertEquals((await run(db, google)).last, null);
+  assertEquals(google.notes.length, 1);
+});
+
 Deno.test('a name like a formula stays that text', async () => {
   const { db, google } = await filled();
   db.put(8, 3, ['S2', '=1+1']);

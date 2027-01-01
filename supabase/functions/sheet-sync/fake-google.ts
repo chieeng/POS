@@ -8,6 +8,8 @@ interface Tab {
   rowCount: number;
   columnCount: number;
   cells: Map<string, Cell>;
+  widths: number[];
+  sides: string[];
 }
 
 /** The changes to tabs that the function asks for, as far as the fake follows them. */
@@ -25,14 +27,33 @@ interface Change {
     rows: { values: { userEnteredValue: { stringValue: string } }[] }[];
   };
   appendDimension?: { sheetId: number; length: number };
+  updateDimensionProperties?: {
+    range: { sheetId: number; startIndex: number };
+    properties: { pixelSize?: number };
+  };
+  repeatCell?: {
+    range: { sheetId: number; startColumnIndex: number };
+    cell: { userEnteredFormat: { horizontalAlignment?: string } };
+  };
+  createDeveloperMetadata?: { developerMetadata: { metadataKey: string } };
 }
 
 const column = (letters: string) => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
 
 export class FakeGoogle {
   tabs: Tab[] = [
-    { sheetId: 0, title: 'Sheet1', rowCount: 1000, columnCount: 26, cells: new Map() },
+    {
+      sheetId: 0,
+      title: 'Sheet1',
+      rowCount: 1000,
+      columnCount: 26,
+      cells: new Map(),
+      widths: [],
+      sides: [],
+    },
   ];
+  /** Notes an app leaves on a file; people do not see them. */
+  notes: string[] = [];
   calls: string[] = [];
   /** What the next calls that match answer instead. */
   fail: { match: RegExp; status: number; body?: unknown; after?: boolean } | null = null;
@@ -70,6 +91,8 @@ export class FakeGoogle {
           rowCount: p.gridProperties.rowCount,
           columnCount: p.gridProperties.columnCount,
           cells: new Map(),
+          widths: [],
+          sides: [],
         });
       } else if (request.deleteSheet) {
         const { sheetId } = request.deleteSheet;
@@ -83,6 +106,17 @@ export class FakeGoogle {
       } else if (request.appendDimension) {
         const { sheetId, length } = request.appendDimension;
         this.tabs.find((t) => t.sheetId === sheetId)!.rowCount += length;
+      } else if (request.updateDimensionProperties) {
+        const { range, properties } = request.updateDimensionProperties;
+        const tab = this.tabs.find((t) => t.sheetId === range.sheetId)!;
+        if (properties.pixelSize) tab.widths[range.startIndex] = properties.pixelSize;
+      } else if (request.repeatCell) {
+        const { range, cell } = request.repeatCell;
+        const tab = this.tabs.find((t) => t.sheetId === range.sheetId)!;
+        const side = cell.userEnteredFormat.horizontalAlignment;
+        if (side) tab.sides[range.startColumnIndex] = side;
+      } else if (request.createDeveloperMetadata) {
+        this.notes.push(request.createDeveloperMetadata.developerMetadata.metadataKey);
       }
     }
     return true;
@@ -144,6 +178,10 @@ export class FakeGoogle {
       return this.#batchUpdate(body.requests) ? Response.json({}) : bad();
     }
     return Response.json({
+      // Google leaves an empty list out.
+      ...(this.notes.length && {
+        developerMetadata: this.notes.map((metadataKey) => ({ metadataKey })),
+      }),
       sheets: this.tabs.map((t) => ({
         properties: {
           sheetId: t.sheetId,
