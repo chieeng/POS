@@ -36,7 +36,8 @@ Use the **laptop** for all of it. One step at a time.
    folder from **Settings**, **Google Sheet**. The link stays the same every year.
 2. In the folder: **New**, **Google Sheets**, **Blank spreadsheet**. Name it `Store 2027`.
    On staging, name it `TEST Store 2027`, so it is never mixed up with the real one.
-3. Make a second one. Name it `Private 2027` (staging: `TEST Private 2027`). It gets utang, payroll and costs.
+3. Make a second one. Name it `Private 2027` (staging: `TEST Private 2027`). It gets profit, costs, the
+   drawer's details, utang and pay.
 4. Type nothing in them. The app makes the tabs, and it refuses a file that is not empty.
 5. Open `Store 2027`. Click **Share**. Paste the robot's email. Choose **Editor**. Turn off **Notify
    people**. Click **Share**.
@@ -70,9 +71,30 @@ Use the **laptop** for all of it. One step at a time.
    select private.sheet_folder('main', 'LINK OF THE FOLDER');
    ```
 
-5. Wait 6 minutes. Open `Store 2027`: it has 10 tabs. The days of this year come in two weeks at a time.
+5. Wait 6 minutes. Open `Store 2027`: it has 12 tabs, and `Private 2027` has 8. The days of this year come in two weeks at a time.
    A full year takes about 2 hours and 15 minutes. In the app, **Settings** now has the row
    **Google Sheet** with the time of the last update.
+
+## New files in the middle of a year
+
+An update of the app can add tabs or columns. The files of before then stop: nothing is written in them,
+and the app says **Google Sheet stopped updating**. This is right, and nothing is lost. The first time is
+the update that brings everything of the CSV files (20 tabs in all). On staging:
+
+1. Laptop: open `drive.google.com` and the folder of the files. Rename the two old files: put `OLD` in
+   front of their names.
+2. Do Part 2, steps 2 to 6: two new empty files, `TEST Store 2027` and `TEST Private 2027`, both shared
+   with the robot's email as **Editor**.
+3. In Supabase, open the **staging** project, then **SQL Editor**. Paste this line, put each new file's link
+   between its quotes, **store file first**, and click **Run**:
+
+   ```sql
+   select private.sheet_connect('main', 2027, 'LINK OF THE STORE FILE', 'LINK OF THE PRIVATE FILE');
+   ```
+
+4. Wait 6 minutes. The store file has 12 tabs and the private file has 8. The app writes the whole year
+   again by itself. The timer and the folder stay as they are: no Part 3, steps 3 and 4.
+5. When the new files are right, move the two old files to the trash.
 
 ## Looking at it
 
@@ -98,7 +120,7 @@ select f.year, h.kind, h.good_at, h.problem from private.sheet_health h join pri
 | (empty)       | The last try was fine                             | Nothing. If `good_at` is over an hour old, the timer is not running: do Part 3, step 3 |
 | `lines_moved` | The tab was sorted, or a line or column was moved | In the file: **File**, **Version history**, go back to before the change               |
 | `tab_renamed` | A tab has another name                            | Give it its old name                                                                   |
-| `tab_missing` | A tab was deleted                                 | **Version history**, go back to before                                                 |
+| `tab_missing` | A tab was deleted, or the app has new tabs        | **Version history**, go back to before. After an update: **New files**, above          |
 | `no_access`   | The robot was removed from the file               | Share the file with the robot's email again, as **Editor**                             |
 | `not_found`   | The file was deleted for good                     | Make a new empty file for both, then Part 2 and Part 3, step 2                         |
 | `not_empty`   | A new file had something in it                    | Empty it, with one tab only                                                            |

@@ -49,9 +49,15 @@ update public.customers set balance = 104 where id = '00000000-0000-4000-8000-00
 insert into public.credit_ledger (branch_id, customer_id, type, amount, balance_after, sale_id, user_id, user_name, device_tag)
 values ('tmain', '00000000-0000-4000-8000-0000000000d1', 'charge', 104, 104, '00000000-0000-4000-8000-0000000f0002', tests.uid('special'), 'Special', 'S1S1');
 
-insert into public.attendance (branch_id, user_id, user_name, work_date, kind, in_at, out_at, start_type, late_minutes, day_type, day_credit)
+insert into public.pay_rates (user_id, branch_id, daily_rate, updated_by) values (tests.uid('sales'), 'tmain', 543.21, tests.uid('owner'));
+update public.branches set features = features || '{"payroll": true}' where id = 'tmain';
+insert into public.attendance (branch_id, user_id, user_name, work_date, kind, in_at, out_at, start_type, late_minutes, day_type, day_credit,
+  overtime_minutes, flags, rules, note, in_location, in_distance_m, in_accuracy_m)
 select 'tmain', tests.uid(w), initcap(w), today, 'worked', pg_temp.at(0, '07:52'), case when w = 'sales' then pg_temp.at(0, '18:02') end,
-  'morning', case when w = 'sales' then 20 else 0 end, case when w = 'sales' then 'whole' end, case when w = 'sales' then 1 end
+  'morning', case when w = 'sales' then 20 else 0 end, case when w = 'sales' then 'whole' end, case when w = 'sales' then 1 end,
+  case when w = 'sales' then 2 else 0 end, case when w = 'sales' then array['edited', 'location_not_read'] else array['location_not_verified'] end,
+  case when w = 'sales' then '{"lateRule": "minutes", "paidMinutesPerDay": 480}'::jsonb else '{"lateRule": "flat", "lateFlat": 50}' end,
+  case when w = 'sales' then 'Forgot his phone' end, case when w = 'clerk' then 'not_verified' end, case when w = 'clerk' then 1230 end, case when w = 'clerk' then 40.4 end
 from t, unnest(array['sales', 'clerk']) as w;
 insert into public.payroll_runs (id, branch_id, period_start, period_end, status, created_by, finalized_at, finalized_by, place_id)
 select '00000000-0000-4000-8000-0000000000aa', 'tmain', today, today, 'finalized', tests.uid('owner'), now(), tests.uid('owner'),
@@ -81,6 +87,13 @@ begin
 end $$;
 create function pg_temp.day(p_day date) returns int language sql as $$ select p_day - date '1899-12-30' $$;
 
+create function pg_temp.drawer() returns table (line text) language sql as $$
+  select concat_ws(' | ', c ->> 2, c ->> 3, c ->> 4, c ->> 5) from jsonb_array_elements((
+    select jsonb_agg(r.cells) from private.sheet_rows r join private.sheet_files f on f.id = r.file_id, t
+    where f.year = t.year and f.branch_id = 'tmain' and r.day = t.today and r.cells is not null
+      and r.tab = (select l.tab from private.sheet_layout() l where l.name = 'Drawer details'))) c;
+$$;
+
 -- ---- Nothing happens until the files are connected -----------------------------------------------------
 select private.sheet_refresh();
 select is((select count(*) from private.sheet_rows), 0::bigint, 'no files: no rows, no space used');
@@ -102,10 +115,10 @@ select is(pg_temp.try(format($$select private.sheet_connect('tother', %s, 'PRIVA
 select pg_temp.fill();
 
 -- ---- The store file ------------------------------------------------------------------------------------
-select is((select jsonb_agg(name order by tab) from private.sheet_layout() where kind = 'store'),
-  '["Summary", "By day", "By week", "By month", "Items sold", "Sales", "Cash drawer", "Products", "Attendance", "Days worked"]'::jsonb, 'ten tabs in the store file');
-select is((select jsonb_agg(name order by tab) from private.sheet_layout() where kind = 'private'),
-  '["Utang", "Payroll", "Costs"]'::jsonb, 'three in the private one');
+select is((select jsonb_agg(name order by place) from private.sheet_layout() with ordinality as l (tab, kind, name, span, columns, place) where kind = 'store'),
+  '["Summary", "By day", "By week", "By month", "By seller", "By payment", "Items sold", "Sales", "Cash drawer", "Products", "Attendance", "Days worked"]'::jsonb, 'twelve tabs in the store file');
+select is((select jsonb_agg(name order by place) from private.sheet_layout() with ordinality as l (tab, kind, name, span, columns, place) where kind = 'private'),
+  '["Profit", "Items cost", "Drawer details", "Utang", "Payroll", "Month pay", "Attendance pay", "Costs"]'::jsonb, 'eight in the private one');
 
 select is(pg_temp.lines('By day') -> -1, jsonb_build_array(pg_temp.day(today), 3, 329.00, 0, 329.00), 'By day: sales, amount, refunds, net') from t;
 select is(pg_temp.lines('Items sold') @> jsonb_build_array(
@@ -120,11 +133,16 @@ select is(pg_temp.lines('Cash drawer') -> -1, jsonb_build_array(pg_temp.day(toda
 select is(pg_temp.lines('Products'), '[["CH-1", "=Chips", "Drinks", "pack", 26.00, 5.000, 12.000, "Yes"], ["00123", "Cola", "Drinks", "bottle", 75.00, 43.000, 10.000, "Yes"]]'::jsonb,
   'Products: no cost');
 select is(pg_temp.lines('Attendance') @> jsonb_build_array(
-    jsonb_build_array(pg_temp.day(today), 'Test Store', 'Sales', '7:52 AM', '6:02 PM', 'Whole day', 20),
-    jsonb_build_array(pg_temp.day(today), 'Market branch', 'Clerk', '7:52 AM', '', 'In', 0)), true, 'Attendance: each with their own store') from t;
+    jsonb_build_array(pg_temp.day(today), 'Test Store', 'Sales', '7:52 AM', '6:02 PM', 'Whole day', 1.0, 20, 0, 2),
+    jsonb_build_array(pg_temp.day(today), 'Market branch', 'Clerk', '7:52 AM', '', 'In', '', 0, '', '')), true, 'Attendance: each with their own store') from t;
 select is(pg_temp.lines('Days worked') @> jsonb_build_array(
-    jsonb_build_array(pg_temp.day(month), 'Test Store', 'Sales', 1.0, 1, 0),
-    jsonb_build_array(pg_temp.day(month), 'Market branch', 'Clerk', 0, 0, 0)), true, 'Days worked: an open day counts once it is closed') from t;
+    jsonb_build_array(pg_temp.day(month), 'Test Store', 'Sales', 1.0, 1, 0, 0, 1, 20, 0, 0, 0, 2, 0, 0, 0),
+    jsonb_build_array(pg_temp.day(month), 'Market branch', 'Clerk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), true, 'Days worked: an open day counts once it is closed') from t;
+
+select is(pg_temp.lines('By seller') @> jsonb_build_array(
+    jsonb_build_array(pg_temp.day(today), 'Sales', 2, 225.00), jsonb_build_array(pg_temp.day(today), 'Special', 1, 104.00)), true, 'By seller') from t;
+select is(pg_temp.lines('By payment') @> jsonb_build_array(
+    jsonb_build_array(pg_temp.day(today), 'Cash', 2, 225.00), jsonb_build_array(pg_temp.day(today), 'Utang', 1, 104.00)), true, 'By payment') from t;
 
 -- The same numbers as the Admin's report.
 update public.branches set features = features || '{"reports": true}' where id = 'tmain';
@@ -147,15 +165,47 @@ select is(pg_temp.summary(c.col) - 'Day', jsonb_build_object(
     'Gross profit', r.r #> '{profit,gross}', 'Sale lines without a cost', r.r #> '{profit,linesWithoutCost}'), c.what || ' is what Reports says')
 from t, lateral (values (1, today, 'Today'), (2, month, 'This month')) as c (col, since, what), lateral (select pg_temp.report(c.since, today) as r) r;
 
+-- The days' tabs, next to the same day in Reports.
+create function pg_temp.today_of(p_tab text) returns jsonb language sql as $$
+  select jsonb_agg(x - 0 order by x ->> 1) from t, jsonb_array_elements(pg_temp.lines(p_tab)) x where x -> 0 = to_jsonb(pg_temp.day(today));
+$$;
+select is(pg_temp.today_of('By seller'), (select jsonb_agg(jsonb_build_array(x -> 'name', x -> 'count', x -> 'sales') order by x ->> 'name') from jsonb_array_elements(r -> 'byPerson') x),
+  'By seller is what Reports says') from t, lateral (select pg_temp.report(today, today) as r) r;
+select is(pg_temp.today_of('By payment'), (select jsonb_agg(jsonb_build_array(private.sheet_method(x ->> 'method'), x -> 'count', x -> 'amount') order by private.sheet_method(x ->> 'method'))
+  from jsonb_array_elements(r -> 'byMethod') x), 'By payment is what Reports says') from t, lateral (select pg_temp.report(today, today) as r) r;
+select is(pg_temp.today_of('Items cost'), (select jsonb_agg(jsonb_build_array(x -> 'name', x -> 'unit', x -> 'qty', x -> 'amount', coalesce(nullif(x -> 'cost', 'null'), '""')) order by x ->> 'name')
+  from jsonb_array_elements(r -> 'items') x), 'Items cost is what Reports says') from t, lateral (select pg_temp.report(today, today) as r) r;
+
 -- ---- The private file ----------------------------------------------------------------------------------
-select is(pg_temp.lines('Utang'), '[["Aling Secret", 1000.00, 104.00, 104.00, 0, 0, 0]]'::jsonb, 'Utang: who owes now, by age');
+create function pg_temp.profit() returns jsonb language sql as $$
+  select jsonb_build_array(pg_temp.day(today), p -> 'goods', p -> 'cost', p -> 'returnedRefunds', p -> 'returnedCost', p -> 'gross', p -> 'linesWithoutCost')
+  from t, lateral (select pg_temp.report(today, today) -> 'profit' as p) r;
+$$;
+select is(pg_temp.lines('Profit') -> -1, pg_temp.profit(), 'Profit: every part, as in Reports');
+select is(pg_temp.profit(), jsonb_build_array(pg_temp.day(today), 329, 180, 0, 0, 149, 1), 'which are these') from t;
+select is(pg_temp.lines('Items cost') @> jsonb_build_array(
+    jsonb_build_array(pg_temp.day(today), 'Cola', 'bottle', 3, 225, 180), jsonb_build_array(pg_temp.day(today), '=Chips', 'pack', 4, 104, '')), true,
+  'Items cost: empty when one of its lines has no cost') from t;
+select is(pg_temp.lines('Attendance pay') @> jsonb_build_array(
+    jsonb_build_array(pg_temp.day(today), 'Test Store', 'Sales', 'Minutes (priced in payroll)', 0, 'Changed by the Admin; Location not read', 'Forgot his phone'),
+    jsonb_build_array(pg_temp.day(today), 'Market branch', 'Clerk', 'Flat amount', '', 'Location not verified: 1,230 m away, accuracy 40 m', '')), true,
+  'Attendance pay: rule, flags and reason; no deduction until the day is closed') from t;
+-- 543.21 less 543.21 / 480 x 20 = 22.63.
+select is(pg_temp.lines('Month pay') @> jsonb_build_array(
+    jsonb_build_array(pg_temp.day(month), 'Test Store', 'Sales', 1, 0, 20, 520.58),
+    jsonb_build_array(pg_temp.day(month), 'Market branch', 'Clerk', 1, 0, 0, '')), true, 'Month pay: empty without a daily rate, never 0') from t;
+select is(pg_temp.lines('Drawer details') @> jsonb_build_array(jsonb_build_array(pg_temp.day(today), private.sheet_time(now()), 'Opened', '', 'Sales', 1000)), true, 'Drawer details: the opening') from t;
+select is(pg_temp.lines('Utang'), '[["Aling Secret", "09170000000", 1000.00, 104.00, 104.00, 0, 0, 0]]'::jsonb, 'Utang: who owes now, by age');
 select is(pg_temp.lines('Payroll'), jsonb_build_array(jsonb_build_array('Market branch', pg_temp.day(today), pg_temp.day(today), 'Clerk', 612.55, 2.0,
-  1225.10, 0.00, 0.00, 200.00, 1025.10, '', '', 'Finished')), 'Payroll: with the store') from t;
+  1225.10, 0.00, 0.00, 200.00, 1025.10, '', '', '', 'Finished')), 'Payroll: with the store') from t;
 select is(pg_temp.lines('Costs'), '[["00123", "Cola", 75.00, 61.1234]]'::jsonb, 'Costs');
 
 -- ---- What must never be in the store file --------------------------------------------------------------
 select is((select count(*) from private.sheet_rows r join private.sheet_layout() l using (tab)
-  where l.kind = 'store' and r.cells::text ~ 'Aling|0917|61\.12|612\.55|1025\.10'), 0::bigint, 'no customer, phone, cost, rate or pay in the store file');
+  where l.kind = 'store' and r.cells::text ~ 'Aling|0917|61\.12|612\.55|1025\.10|543\.21|520\.58|22\.63|180\.00|Forgot|verified|Flat|Minutes'), 0::bigint,
+  'no customer, phone, cost, rate, pay, late deduction or reason in the store file');
+select is((select count(*) from private.sheet_layout() l, jsonb_array_elements(l.columns) c where l.kind = 'store'
+  and c ->> 0 ~* 'cost|customer|phone|rate|deduct|pay before|gross|flag|reason|reference'), 0::bigint, 'nor a column for one');
 select is((select count(*) from private.sheet_rows r, jsonb_array_elements(r.cells) c where jsonb_typeof(c) not in ('string', 'number')), 0::bigint,
   'every cell is text or a number: Google skips an empty null and would keep the old value');
 select is((select count(*) from private.sheet_rows r join private.sheet_layout() l using (tab) where jsonb_array_length(r.cells) <> jsonb_array_length(l.columns)), 0::bigint,
@@ -180,19 +230,25 @@ select private.sheet_refresh();
 select is(pg_temp.lines('Sales'), jsonb_build_array(jsonb_build_array('S1-20270101-S1S1-3', pg_temp.day(today), '10:31 AM', 'Sales', 'Cash', 75.00, 0, 'Voided')),
   'only that sale goes again, with its status') from t;
 select is(pg_temp.lines('By day'), jsonb_build_array(jsonb_build_array(pg_temp.day(today), 2, 254.00, 0, 254.00)), 'and its day') from t;
+select is((select line from pg_temp.drawer() where line like 'Voided%'), 'Voided S1-20270101-S1S1-3 | Sales · ₱75.00 cash back · Reason: Wrong | Owner | -75.00', 'and the drawer');
 select is((select count(*) from private.sheet_rows r join first_lines o using (file_id, tab, day, row_key) where o.row_no <> r.row_no), 0::bigint, 'no row ever changes its line');
 
 -- The answer comes late: the row changed again meanwhile, so it still waits.
 create temp table slow as select jsonb_agg(x - 'cells') as rows from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x;
 select is((select bool_or((x ->> 'new')::boolean) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x), false, 'a line Google has is not new');
 insert into public.returns (branch_id, sale_id, items, refund_amount, refund_method, cash_refund, session_id, reason, device_tag, created_by, created_by_name)
-values ('tmain', '00000000-0000-4000-8000-0000000f0001', '[{"lineNo": 1, "refund": 75, "qty": 1, "unitCost": 60, "condition": "stock"}]', 75, 'cash', 75,
+values ('tmain', '00000000-0000-4000-8000-0000000f0001', '[{"lineNo": 1, "name": "Cola", "unit": "bottle", "refund": 75, "qty": 1, "unitCost": 60, "condition": "stock"}]', 75, 'cash', 75,
   '00000000-0000-4000-8000-0000000000e1', 'Changed mind', 'S1S1', tests.uid('sales'), 'Sales');
 select private.sheet_refresh();
 select public.sheet_sent(pg_temp.file(), (select rows from slow));
 select is(pg_temp.lines('By day'), jsonb_build_array(jsonb_build_array(pg_temp.day(today), 2, 254.00, 75.00, 179.00)), 'a row that changed while it was sent waits again') from t;
 select is(pg_temp.lines('Sales') -> 0 -> 7, '"Part returned"'::jsonb, 'a sale partly returned');
+select is((select line from pg_temp.drawer() where line like 'Return%'),
+  'Return S1-20270101-S1S1-1 | Cola × 1 back to stock · ₱75.00 cash from the drawer · Reason: Changed mind | Sales | -75.00', 'the drawer says what came back');
+select is((select line from pg_temp.drawer() where line like 'Cash refunds%'), 'Cash refunds | Out of the drawer |  | -75.00', 'and how much cash went out');
 select is(pg_temp.summary(1) -> 'Net sales', '179.00'::jsonb, 'the refund is off the net sales');
+select is(pg_temp.lines('Profit') -> 0, pg_temp.profit(), 'Profit after a return, as in Reports');
+select is(pg_temp.profit(), jsonb_build_array(pg_temp.day(today), 254, 120, 75, 60, 119, 1), 'which are these') from t;
 select pg_temp.send();
 
 -- The drawer: the amounts come with the count and go with a reopen.
@@ -205,12 +261,62 @@ select private.sheet_refresh();
 select is(pg_temp.lines('Cash drawer') -> 0, jsonb_build_array(pg_temp.day(today), 1000.00, '', '', '', 'Open'), 'a reopened one is empty again') from t;
 select pg_temp.send();
 
+-- Every line of the drawer's own report, by what it is called.
+insert into public.drawer_entries (branch_id, session_id, type, amount, reason, note, user_id, user_name) values
+  ('tmain', '00000000-0000-4000-8000-0000000000e1', 'cash_out', 120.5, 'expense', 'Ice', tests.uid('sales'), 'Sales'),
+  ('tmain', '00000000-0000-4000-8000-0000000000e1', 'cash_in', 200, 'change_fund', null, tests.uid('sales'), 'Sales');
+update public.drawer_sessions set opening_counts = '{"500": 1, "100": 5, "20": 0}', opening_reason = 'New float';
+update public.sales set flags = array['late', 'stock_negative'] where id = '00000000-0000-4000-8000-0000000f0001';
+insert into public.credit_ledger (branch_id, customer_id, type, amount, balance_after, method, reference, cash_amount, session_id, user_id, user_name, device_tag) values
+  ('tmain', '00000000-0000-4000-8000-0000000000d1', 'payment', -50, 54, 'cash', null, 50, '00000000-0000-4000-8000-0000000000e1', tests.uid('sales'), 'Sales', 'S1S1'),
+  ('tmain', '00000000-0000-4000-8000-0000000000d1', 'payment', -60, -6, 'gcash', 'GC777', null, null, tests.uid('owner'), 'Owner', 'S1S1'),
+  ('tmain', '00000000-0000-4000-8000-0000000000d1', 'refund', 6, 0, 'cash', null, 6, '00000000-0000-4000-8000-0000000000e1', tests.uid('owner'), 'Owner', 'S1S1');
+insert into public.returns (branch_id, sale_id, items, refund_amount, refund_method, refund_reference, defective, reason, device_tag, created_by, created_by_name)
+values ('tmain', '00000000-0000-4000-8000-0000000f0002', '[{"lineNo": 1, "name": "Rice", "unit": "kg", "refund": 26, "qty": 1.250, "unitCost": 20.01, "condition": "damaged"}]', 26, 'gcash', 'GC888', true,
+  'Torn bag', 'S1S1', tests.uid('owner'), 'Owner');
+insert into public.sale_corrections (branch_id, sale_id, new_sale_id, session_id, total_before, total_after, cash_change, ewallet_changes, items, reason, created_by, created_by_name, credit_change, customer_after)
+values ('tmain', '00000000-0000-4000-8000-0000000f0001', '00000000-0000-4000-8000-0000000f0004', '00000000-0000-4000-8000-0000000000e1', 150, 225, 45, '[{"method": "gcash", "amount": -20, "reference": "GC999"}]',
+  '[{"name": "Cola", "unit": "bottle", "from": 2, "to": 3}]', 'Wrong count', tests.uid('owner'), 'Owner', 50, 'Aling Secret');
+insert into public.audit_logs (branch_id, action, actor_id, target_type, target_id, after, reason, created_at) values
+  ('tmain', 'drawer.close', tests.uid('sales'), 'drawer', '00000000-0000-4000-8000-0000000000e1', '{"counted": 1055, "overShort": -20, "waitingCash": 0}', 'Tired', now() - interval '1 second'),
+  ('tmain', 'drawer.reopen', tests.uid('owner'), 'drawer', '00000000-0000-4000-8000-0000000000e1', null, 'Count again', now());
+select private.sheet_refresh();
+select results_eq('select line from pg_temp.drawer() order by line collate "C"', $$select line from (values
+  ('Opened | Counted ₱500 × 1, ₱100 × 5 · New float | Sales | 1000.00'),
+  ('Cash out | Expense · Ice | Sales | -120.50'),
+  ('Cash in | Change fund | Sales | 200.00'),
+  ('Closed | Tired | Sales | '),
+  ('Reopened | Reason: Count again | Owner | '),
+  ('Check S1-20270101-S1S1-1 | Sales · Late: made on an earlier day, Stock went below zero |  | 150.00'),
+  ('Utang paid by Aling Secret | cash, into the drawer | Sales | 50.00'),
+  ('Utang paid by Aling Secret | GCash · ref GC777 | Owner | 60.00'),
+  ('Utang money given back to Aling Secret | cash, out of the drawer | Owner | -6.00'),
+  ('Return S1-20270101-S1S1-2 | Rice × 1.25 kg damaged · ₱26.00 GCash, ref GC888 · defective · Reason: Torn bag | Owner | -26.00'),
+  ('Damaged Rice | 1.25 kg from S1-20270101-S1S1-2, written off at cost |  | -25.01'),
+  ('GCash refunds | Sent back by the Admin; GCash kept −₱46.00 |  | -26.00'),
+  ('Cash from corrections | Into the drawer |  | 45.00'),
+  ('Corrected S1-20270101-S1S1-1 | Sales · ₱150.00 → ₱225.00 · Cola 2 → 3 · +₱45.00 cash · −₱20.00 GCash, ref GC999 · +₱50.00 utang (Aling Secret) · Reason: Wrong count | Owner | 75.00')
+  ) x (line) order by line collate "C"$$, 'Drawer details: every line; while the drawer is open no count and no result');
+select pg_temp.send();
+update public.drawer_sessions set status = 'closed', closed_at = now(), closed_by = tests.uid('sales'), closed_by_name = 'Sales', counted_cash = 1055, expected_cash = 1075, over_short = -20;
+select private.sheet_refresh();
+select results_eq('select line from pg_temp.drawer()', $$values ('Closed | Short ₱20.00 · Tired | Sales | 1055')$$, 'counted: the amount and the result come with it');
+delete from public.audit_logs where action = 'drawer.reopen' or action = 'drawer.close';
+update public.drawer_sessions set status = 'not_counted', closed_by_name = 'Special', counted_cash = null, expected_cash = null, over_short = null;
+select private.sheet_refresh();
+select is((select count(*) from pg_temp.drawer() where line like 'Not counted | Closed when Special opened % drawer |%'), 1::bigint, 'a drawer nobody counted');
+update public.drawer_sessions set status = 'open', closed_at = null, closed_by = null, closed_by_name = null;
+update public.branches set features = features || '{"payroll": false}' where id = 'tmain';
+select private.sheet_refresh();
+select is((select x -> 6 from jsonb_array_elements(pg_temp.lines('Month pay')) x where x ->> 2 = 'Sales'), '""'::jsonb, 'with Payroll off the pay is empty');
+select pg_temp.send();
+
 -- A reopened pay run says so; the lists of now lose what is gone.
 update public.payroll_runs set status = 'draft', finalized_at = null, finalized_by = null, reopened_at = now();
 update public.customers set balance = 0;
 select private.sheet_refresh();
-select is(pg_temp.lines('Payroll') -> 0 -> 13, '"Reopened"'::jsonb, 'a reopened pay run updates its row');
-select is(pg_temp.lines('Utang'), '[["", "", "", "", "", "", ""]]'::jsonb, 'who owes nothing is gone from Utang');
+select is(pg_temp.lines('Payroll') -> 0 -> 14, '"Reopened"'::jsonb, 'a reopened pay run updates its row');
+select is(pg_temp.lines('Utang'), '[["", "", "", "", "", "", "", ""]]'::jsonb, 'who owes nothing is gone from Utang');
 select pg_temp.send();
 delete from public.payroll_runs;
 select private.sheet_refresh();
@@ -265,7 +371,7 @@ select is((select encode(ticket, 'hex') = body ->> 'ticket' from private.sheet_t
 select is(public.sheet_claim('wrong'), null, 'a wrong ticket is refused');
 create temp table claimed as select public.sheet_claim(body ->> 'ticket') as j from call;
 select is((select jsonb_agg(x ->> 'kind') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file()), '["store", "private"]'::jsonb, 'the ticket says what to do');
-select is((select jsonb_array_length(x -> 'tabs') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file() and x ->> 'kind' = 'private'), 3, 'with the tabs of that file');
+select is((select jsonb_array_length(x -> 'tabs') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file() and x ->> 'kind' = 'private'), 8, 'with the tabs of that file');
 select is((select public.sheet_claim(body ->> 'ticket') from call), null, 'and works once');
 select private.sheet_tick();
 update private.sheet_timer set ticket_until = now() - interval '1 second';
@@ -280,6 +386,10 @@ select is((select good_at = now() - interval '2 hours' and problem = 'tab_rename
 select is((select problem from private.sheet_health where file_id = pg_temp.file() and kind = 'private'), null, 'and is of one file only');
 select private.sheet_stop();
 select is((select count(*) from cron.job where jobname = 'sheet'), 0::bigint, 'stopped by hand');
+
+-- Google shows the tabs in this order.
+select is((select jsonb_agg(z ->> 'name') from claimed, jsonb_array_elements(j) x, jsonb_array_elements(x -> 'tabs') z where (x ->> 'file')::int = pg_temp.file() and x ->> 'kind' = 'private'),
+  '["Profit", "Items cost", "Drawer details", "Utang", "Payroll", "Month pay", "Attendance pay", "Costs"]'::jsonb, 'the tabs in their order');
 
 -- ---- Who may call it -----------------------------------------------------------------------------------
 select is(tests.run(caller, f), '42501', caller || ' cannot call ' || f)

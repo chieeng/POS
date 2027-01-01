@@ -1,6 +1,6 @@
 import { assert, assertEquals } from '@std/assert';
 import { FakeGoogle } from './fake-google.ts';
-import { handle, type Database, type Job, type Row } from './sync.ts';
+import { handle, type Database, type Job, type Row, widthOf } from './sync.ts';
 
 const TICKET = 'a'.repeat(64);
 const pair = await crypto.subtle.generateKey(
@@ -388,4 +388,10 @@ Deno.test('no key, or one that is not a key, is said and never shown', async () 
     Object.assign(console, { error, log });
   }
   assert(!/SECRET|robot|PRIVATE/.test(lines.join()), lines.join());
+});
+
+Deno.test('a long heading over short numbers still fits', () => {
+  assertEquals(widthOf('Amount', 'money'), 110);
+  assert(widthOf('Pay before vale and additions', 'money') > 220);
+  assertEquals(widthOf('Reason or note', 'text'), 520);
 });

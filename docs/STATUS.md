@@ -147,7 +147,7 @@ A3 Admin screens (#284) merged; then (B) a Google Sheet copy of the store's data
 B1 database (#285) merged, B2 server function (#286) merged (SRS SYS-05; it sleeps until the steps in
 [GOOGLE-SHEET.md](GOOGLE-SHEET.md) are done), B3 the Settings row (#287) merged.
 It works with the real Google on staging since Jan 1, 2027. Column widths and
-headings (#288) merged. Now: "Google Sheet stopped" on the Dashboard (this PR). Next, as one PR:
+headings (#288) merged. "Google Sheet stopped" on the Dashboard (#289) merged. Now (this PR):
 everything the CSV downloads hold goes into the sheet too, with costs, pay and customer details only
 in the private file (the owner's decision of Jan 1, 2027). Each part waits for a test, and the screens for the owner to see them.
 
