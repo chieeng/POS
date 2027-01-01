@@ -1,15 +1,19 @@
 import {
   Clock,
   DatabaseBackup,
+  ExternalLink,
   ScrollText,
+  Sheet,
   ToggleRight,
   Store,
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { Fragment } from 'react';
 import { NavLink, Outlet, useMatch } from 'react-router-dom';
 import { RowArrow } from '@/components/ui/row-arrow';
-import { PageTitle } from '@/components/page-chrome';
+import { PageNotice, PageTitle } from '@/components/page-chrome';
+import { lastUpdated, useSheetStatus, type SheetStatus } from '@/features/sheet/data';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
 interface Section {
@@ -35,12 +39,45 @@ const SECTIONS: Section[] = [
   },
 ];
 
+const ROW =
+  'flex min-h-[60px] items-center gap-[12px] border-b border-divider text-text no-underline last:border-b-0';
+
+function RowText({ icon: Icon, label, sub }: { icon: LucideIcon; label: string; sub: string }) {
+  return (
+    <>
+      <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
+      <div className="flex-1 leading-[1.3]">
+        <div className="text-[15px] font-semibold">{label}</div>
+        <div className="text-[12.5px] text-neutral-700">{sub}</div>
+      </div>
+    </>
+  );
+}
+
+/** The Google Sheet copy (SYS-05) has no page of its own: the row opens its folder at Google. */
+function SheetRow({ sheet }: { sheet: SheetStatus }) {
+  const text = <RowText icon={Sheet} label="Google Sheet" sub={lastUpdated(sheet.goodAt)} />;
+  if (!sheet.folderUrl) return <div className={ROW}>{text}</div>;
+  return (
+    <a href={sheet.folderUrl} target="_blank" rel="noreferrer" className={ROW}>
+      {text}
+      <ExternalLink
+        size={17}
+        strokeWidth={ICON_STROKE}
+        className="-mr-[1.4px] flex-none text-neutral-700"
+        aria-hidden
+      />
+    </a>
+  );
+}
+
 /**
  * Owner settings (design 15). Phones get a list of sections that opens each page; tablets
  * and laptops keep the section list beside the page.
  */
 export function SettingsLayout() {
   const atIndex = useMatch('/settings') !== null;
+  const sheet = useSheetStatus(atIndex);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col md:flex-row">
@@ -51,23 +88,25 @@ export function SettingsLayout() {
         )}
       >
         {atIndex && <PageTitle>Settings</PageTitle>}
+        {atIndex && sheet && (sheet.stopped || sheet.missing !== null) && (
+          <PageNotice variant="warn">
+            {sheet.stopped
+              ? 'Google Sheet stopped updating'
+              : `Google Sheet needs its ${sheet.missing} files`}
+          </PageNotice>
+        )}
 
         {/* Phone: grouped rows */}
         <div className="flex flex-col gap-[12px] px-[16px] md:hidden">
           <div className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[2px] shadow-[var(--shadow-md)]">
-            {SECTIONS.map(({ to, label, sub, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className="flex min-h-[60px] items-center gap-[12px] border-b border-divider text-text no-underline last:border-b-0"
-              >
-                <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
-                <div className="flex-1 leading-[1.3]">
-                  <div className="text-[15px] font-semibold">{label}</div>
-                  <div className="text-[12.5px] text-neutral-700">{sub}</div>
-                </div>
-                <RowArrow className="text-neutral-700" />
-              </NavLink>
+            {SECTIONS.map(({ to, label, sub, icon }) => (
+              <Fragment key={to}>
+                <NavLink to={to} className={ROW}>
+                  <RowText icon={icon} label={label} sub={sub} />
+                  <RowArrow className="text-neutral-700" />
+                </NavLink>
+                {to === 'backups' && sheet && <SheetRow sheet={sheet} />}
+              </Fragment>
             ))}
           </div>
         </div>

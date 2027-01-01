@@ -12,6 +12,7 @@ Use the **laptop** for all of it. One step at a time.
 ## Part 1. The robot account (once per project)
 
 1. Laptop: open `console.cloud.google.com` and sign in with the Google account that will own the files.
+   The first time, Google may ask you to accept its terms. Read them and decide that yourself.
 2. At the top, click the project name, then **New project**. Name it `POS sheet staging`. Click **Create**,
    then choose it at the top.
 3. In the search box at the top, type `Google Sheets API`. Open it. Click **Enable**.
@@ -25,13 +26,17 @@ Use the **laptop** for all of it. One step at a time.
 9. Open the **staging** project in Supabase. Go to **Edge Functions**, then **Secrets**. Name:
    `GOOGLE_SHEETS_KEY`. Click in the value box and press Ctrl+V. Click **Save**.
 10. Close Notepad. Delete the downloaded file, then empty the Recycle Bin. Copy any other word, so the
-    key is no longer in the clipboard.
+    key is no longer in the clipboard. Then press **Windows + V**: if the key is in that list, click
+    **Clear all**.
 
 ## Part 2. The two files (again every January)
 
 1. Laptop: open `drive.google.com`. Make a folder, for example `POS records`. **Never share this folder.**
+   Open the folder and copy its link from the address bar. You need it in Part 3: the app opens this
+   folder from **Settings**, **Google Sheet**. The link stays the same every year.
 2. In the folder: **New**, **Google Sheets**, **Blank spreadsheet**. Name it `Store 2027`.
-3. Make a second one. Name it `Private 2027`. It gets utang, payroll and costs.
+   On staging, name it `TEST Store 2027`, so it is never mixed up with the real one.
+3. Make a second one. Name it `Private 2027` (staging: `TEST Private 2027`). It gets utang, payroll and costs.
 4. Type nothing in them. The app makes the tabs, and it refuses a file that is not empty.
 5. Open `Store 2027`. Click **Share**. Paste the robot's email. Choose **Editor**. Turn off **Notify
    people**. Click **Share**.
@@ -59,8 +64,15 @@ Use the **laptop** for all of it. One step at a time.
    select private.sheet_start('https://PROJECT.supabase.co');
    ```
 
-4. Wait 6 minutes. Open `Store 2027`: it has 10 tabs. The days of this year come in two weeks at a time.
-   A full year takes about 2 hours and 15 minutes.
+4. The first time only, put in the folder's link:
+
+   ```sql
+   select private.sheet_folder('main', 'LINK OF THE FOLDER');
+   ```
+
+5. Wait 6 minutes. Open `Store 2027`: it has 10 tabs. The days of this year come in two weeks at a time.
+   A full year takes about 2 hours and 15 minutes. In the app, **Settings** now has the row
+   **Google Sheet** with the time of the last update.
 
 ## Looking at it
 
@@ -70,6 +82,9 @@ Use the **laptop** for all of it. One step at a time.
 - It is a copy to read, not a backup.
 
 ## When it stopped
+
+**Settings** then shows **Google Sheet stopped updating**: there was no good update for an hour. In
+January it can also say **Google Sheet needs its 2028 files**: do Part 2, then Part 3, step 2.
 
 The app keeps every row until Google takes it, so nothing is lost. See why:
 
