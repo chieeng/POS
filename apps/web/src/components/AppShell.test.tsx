@@ -118,7 +118,7 @@ describe('the outbox on every screen (NFR-02)', () => {
       }),
     );
     expect(
-      await screen.findByText("2 sales haven't been sent yet. Connect to the internet first."),
+      await screen.findByText('2 not sent yet. Connect to the internet first.'),
     ).toBeInTheDocument();
     expect(signOutUser).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('the outbox on every screen (NFR-02)', () => {
     outbox.needsAttention = 1;
     signInAs('sales');
     renderAt('/products');
-    expect(screen.getByRole('alert')).toHaveTextContent("1 sale couldn't be saved");
+    expect(screen.getByRole('alert')).toHaveTextContent('1 not saved');
   });
 });
 

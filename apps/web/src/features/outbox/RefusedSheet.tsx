@@ -16,6 +16,9 @@ const when = (at: Date) =>
     minute: '2-digit',
   });
 
+/** "No. ZNGX-3": lists show the last two parts of a receipt number (SRS 7.2). */
+const shortNo = (receiptNo: string) => `No. ${receiptNo.split('-').slice(-2).join('-')}`;
+
 function title(item: OutboxItem): string {
   if (item.kind === 'clock_in') return 'Clock in';
   if (item.kind === 'clock_out') return 'Clock out';
@@ -48,48 +51,48 @@ export function RefusedSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetTitle>Not saved</SheetTitle>
-        <SheetDescription>The store refused these. Try again, or tell the Admin.</SheetDescription>
         {items.length === 0 ? (
-          <p role="status" className="text-[15px] text-neutral-700">
-            Nothing left here.
-          </p>
+          <SheetDescription role="status">Nothing left here.</SheetDescription>
         ) : (
-          <ul className="flex flex-col">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center gap-[12px] border-b border-divider py-[10px] last:border-b-0"
-              >
-                <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                  <span className="text-[15px] font-bold">{title(item)}</span>
-                  <span className="text-[12.5px] break-words text-neutral-700">
-                    {when(new Date(item.madeAt))}
-                    {typeof item.payload.receipt_no === 'string' && (
-                      <Whole>{` · ${item.payload.receipt_no}`}</Whole>
-                    )}
-                  </span>
-                  <span className="text-[13.5px] text-danger-fg">
-                    {refusalText(item.error ?? 'Refused.')}
-                  </span>
-                  {item.uid !== uid && (
-                    <span className="text-[12.5px] text-neutral-700">
-                      Someone else made this. They can try again when they sign in on this phone.
+          <>
+            <SheetDescription>Try again, or tell the Admin.</SheetDescription>
+            <ul className="flex flex-col rounded-[16px] bg-surface px-[16px]">
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center gap-[12px] border-b border-divider py-[10px] last:border-b-0"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                    <span className="text-[16px] font-bold">{title(item)}</span>
+                    <span className="text-[13.5px] break-words text-neutral-700">
+                      {when(new Date(item.madeAt))}
+                      {typeof item.payload.receipt_no === 'string' && (
+                        <Whole>{` · ${shortNo(item.payload.receipt_no)}`}</Whole>
+                      )}
                     </span>
+                    <span className="text-[13.5px] text-danger-fg">
+                      {refusalText(item.error ?? 'Refused.')}
+                    </span>
+                    {item.uid !== uid && (
+                      <span className="text-[13.5px] text-neutral-700">
+                        Someone else&apos;s. They sign in here to try again.
+                      </span>
+                    )}
+                  </div>
+                  {item.uid === uid && (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      disabled={busy !== null}
+                      onClick={() => void retry(item)}
+                    >
+                      {busy === item.id ? 'Trying…' : 'Try again'}
+                    </Button>
                   )}
-                </div>
-                {item.uid === uid && (
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    disabled={busy !== null}
-                    onClick={() => void retry(item)}
-                  >
-                    {busy === item.id ? 'Trying…' : 'Try again'}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </SheetContent>
     </Sheet>

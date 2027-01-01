@@ -50,12 +50,12 @@ export function ViewerPage<T>({
 }) {
   const { data, failed, online } = view;
   return (
-    <div className="flex w-full flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle detail={data && detail?.(data)} {...(backTo ? { backTo } : {})}>
         {title}
       </PageTitle>
       {!online ? (
-        <PageNotice variant="offline">
+        <PageNotice variant="offline" className="text-[15px]">
           {data ? 'No internet. This may be old.' : 'Connect to the internet to see this.'}
         </PageNotice>
       ) : (
@@ -92,16 +92,19 @@ export function BigAmount({
   );
 }
 
-/** Two or three counts side by side: Enough, Low, Out; Here, Late, Absent. */
+/** Two or three counts in equal parts that fill the card: Enough, Low, Out; Here, Late, Absent. */
 export function Counts({
   items,
 }: {
   items: readonly { count: number; label: string; className?: string }[];
 }) {
   return (
-    <dl className={cn(RAISED, 'm-0 grid grid-cols-3')}>
+    <dl className={cn(RAISED, 'm-0 flex px-0 text-center')}>
       {items.map(({ count, label, className }) => (
-        <div key={label} className="flex flex-col-reverse gap-[4px]">
+        <div
+          key={label}
+          className="flex flex-1 flex-col-reverse gap-[4px] border-l border-divider first:border-l-0"
+        >
           <dt className="text-[16px] text-neutral-700">{label}</dt>
           <dd className={cn('m-0 font-heading text-[36px] leading-none tabular-nums', className)}>
             {count.toLocaleString('en-PH')}
@@ -119,6 +122,12 @@ export function CardTitle({ children }: { children: ReactNode }) {
 /** Late and absent, on their own line. */
 export function Warn({ children }: { children: ReactNode }) {
   return <b className="block text-[15px] text-warn-fg">{children}</b>;
+}
+
+/** "1 late · 2 absent" on one line; nothing when both are zero. */
+export function LateAbsent({ late, absent }: { late: number; absent: number }) {
+  const parts = [late > 0 && `${late} late`, absent > 0 && `${absent} absent`].filter(Boolean);
+  return parts.length > 0 ? <Warn>{parts.join(' · ')}</Warn> : null;
 }
 
 export function Amount({ amount, className }: { amount: number; className?: string }) {

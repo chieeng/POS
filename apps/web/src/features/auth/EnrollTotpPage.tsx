@@ -1,11 +1,12 @@
 import { OpenMore } from '@/components/ui/open-more';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Copy, ShieldCheck } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { ICON_STROKE } from '@/lib/utils';
+import { cn, ICON_STROKE } from '@/lib/utils';
+import { AUTH_CARD } from './authCard';
 import { AuthLayout } from './AuthLayout';
 import { describeAuthError, type AuthErrorMessage } from './authErrors';
 import {
@@ -73,18 +74,17 @@ export function EnrollTotpPage() {
 
   return (
     <AuthLayout>
-      <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col gap-[16px]">
-        <div className="mt-[4px] grid size-[56px] place-items-center rounded-full bg-accent-2-100 text-accent-2-800 md:mt-0">
-          <ShieldCheck size={26} strokeWidth={ICON_STROKE} aria-hidden />
-        </div>
-        <h1 className="text-[32px] leading-[1.1]">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[16px]">
+        <div>
           {/* A hyphenated word never breaks at its hyphen (QA row 1). */}
-          Turn on <span className="whitespace-nowrap">two-step</span>{' '}
-          <span className="whitespace-nowrap">sign-in</span>
-        </h1>
-        <p className="text-[15px] leading-[1.5] text-neutral-800">
-          Sign-in needs a code from an app like Google Authenticator.
-        </p>
+          <h1 className="text-[26px] leading-[1.1]">
+            Turn on <span className="whitespace-nowrap">two-step</span>{' '}
+            <span className="whitespace-nowrap">sign-in</span>
+          </h1>
+          <p className="mt-[4px] text-[15px] text-neutral-800">
+            With an app like Google Authenticator
+          </p>
+        </div>
 
         {error && (
           <Alert variant="danger">
@@ -92,68 +92,76 @@ export function EnrollTotpPage() {
           </Alert>
         )}
 
+        {!enrollment && !error && (
+          <p role="status" className="text-neutral-700">
+            Loading…
+          </p>
+        )}
+
         {enrollment && (
           <>
-            <h2 className="font-body text-[16px] font-semibold">
-              Add POS to your authenticator app
-            </h2>
-            <div className="grid grid-cols-2 gap-[10px]">
-              <Button size="md" className="min-h-[52px] px-[8px]" asChild>
-                <a href={enrollment.otpauthUrl}>Open the app</a>
-              </Button>
-              <Button
-                variant="secondary"
-                size="md"
-                className="min-h-[52px] px-[8px]"
-                onClick={copyKey}
-              >
-                <Copy size={16} strokeWidth={ICON_STROKE} aria-hidden />
-                {copied ? 'Copied' : 'Copy key'}
-              </Button>
-            </div>
-            <OpenMore title="App on another phone? Scan a code" className="-mt-[6px]">
-              {/* Always dark on white, in both themes, so every camera can read it. */}
-              <img
-                src={enrollment.qrCode}
-                alt="QR code to add POS to your authenticator app"
-                width={184}
-                height={184}
-                className="size-[184px] self-center rounded-[16px] bg-[#fff] p-[10px]"
-              />
-              <div className="font-mono text-[16px] font-semibold break-all select-all">
-                {enrollment.secretKey}
+            <section className={cn(AUTH_CARD, 'pb-0')}>
+              <h2 className="font-body text-[17px] font-bold">1. Add POS to the app</h2>
+              <div className="grid grid-cols-2 gap-[10px]">
+                <Button size="md" className="min-h-[52px] px-[8px]" asChild>
+                  <a href={enrollment.otpauthUrl}>Open the app</a>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className="min-h-[52px] px-[8px]"
+                  onClick={copyKey}
+                >
+                  <Copy size={16} strokeWidth={ICON_STROKE} aria-hidden />
+                  {copied ? 'Copied' : 'Copy key'}
+                </Button>
               </div>
-            </OpenMore>
-
-            <h2 className="font-body text-[16px] font-semibold">Type the 6-digit code it shows</h2>
-            <Controller
-              control={control}
-              name="code"
-              render={({ field }) => (
-                <CodeInput
-                  ref={field.ref}
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  name={field.name}
-                  aria-label="6-digit code"
-                  aria-describedby={errors.code ? 'code-error' : undefined}
-                  invalid={!!errors.code || error?.kind === 'wrong-code'}
+              <OpenMore title="App on another phone? Scan" className="-mt-[8px] border-b-0">
+                {/* Always dark on white, in both themes, so every camera can read it. */}
+                <img
+                  src={enrollment.qrCode}
+                  alt="QR code to add POS to your authenticator app"
+                  width={184}
+                  height={184}
+                  className="size-[184px] self-center rounded-[16px] bg-[#fff] p-[10px]"
                 />
+                <div className="font-mono text-[16px] font-semibold break-all select-all">
+                  {enrollment.secretKey}
+                </div>
+              </OpenMore>
+            </section>
+
+            <section className={AUTH_CARD}>
+              <h2 className="font-body text-[17px] font-bold">2. Type the 6-digit code</h2>
+              <Controller
+                control={control}
+                name="code"
+                render={({ field }) => (
+                  <CodeInput
+                    ref={field.ref}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    aria-label="6-digit code"
+                    aria-describedby={errors.code ? 'code-error' : undefined}
+                    invalid={!!errors.code || error?.kind === 'wrong-code'}
+                  />
+                )}
+              />
+              {errors.code && (
+                <p id="code-error" className="text-[13px] text-danger-fg">
+                  {errors.code.message}
+                </p>
               )}
-            />
-            {errors.code && (
-              <p id="code-error" className="text-[13px] text-danger-fg">
-                {errors.code.message}
-              </p>
-            )}
+              <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
+                {isSubmitting ? 'Checking…' : 'Turn on'}
+              </Button>
+            </section>
           </>
         )}
 
-        <Button needsInternet type="submit" size="lg" disabled={!enrollment || isSubmitting}>
-          {isSubmitting ? 'Checking…' : 'Turn on'}
-        </Button>
-        <Button variant="quiet" size="touch" className="self-center" onClick={() => signOutUser()}>
+        <Button variant="secondary" className="min-h-[48px]" onClick={() => signOutUser()}>
           Sign out
         </Button>
       </form>

@@ -129,7 +129,7 @@ describe('physical count (INV-07)', () => {
     expect(localStorage.getItem(STOCK_COUNT_KEY)).toContain('chips');
     await user.click(screen.getByRole('button', { name: 'Send count · 2 products' }));
     await user.type(screen.getByLabelText('Note (optional)'), 'Snack shelf');
-    await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
+    await user.click(screen.getByRole('button', { name: 'Send count' }));
     expect(db.rpc).toHaveBeenCalledWith('submit_stock_count', {
       p_lines: [
         { productId: 'chips', counted: 18, age: expect.any(Number) as number },
@@ -153,7 +153,7 @@ describe('physical count (INV-07)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByLabelText('Counted Chips Classic')).toHaveValue('5');
     await user.click(screen.getByRole('button', { name: 'Send count · 1 product' }));
-    await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
+    await user.click(screen.getByRole('button', { name: 'Send count' }));
     const line = (await screen.findByText(/1 product sent\./)).closest('[role="status"]');
     expect(line).not.toBeNull();
     expect(within(line as HTMLElement).getByRole('button', { name: 'Close' })).toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('physical count (INV-07)', () => {
     show(true);
     await user.type(screen.getByLabelText('Counted Chips Classic'), '18');
     await user.click(screen.getByRole('button', { name: 'Send count · 1 product' }));
-    await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
+    await user.click(screen.getByRole('button', { name: 'Send count' }));
     expect(await screen.findByText(/Chips Classic is in an earlier count/)).toBeInTheDocument();
     expect(countFor(useStockCount.getState(), 'u1')).toHaveProperty('chips');
   });
@@ -209,9 +209,10 @@ describe('the request (INV-07)', () => {
     db.items = rows;
     signIn('owner');
     render(<CountDetails countId="c1" total={2} />);
-    const row = within(await screen.findByRole('row', { name: /Chips Classic/ }));
-    expect(row.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['20', '18', '−2']);
-    expect(screen.queryByRole('row', { name: /Cola/ })).toBeNull();
+    const different = await screen.findAllByRole('listitem');
+    expect(different.map((row) => row.textContent)).toEqual([
+      'Chips ClassicRecord 20 · Counted 18−2',
+    ]);
     expect(screen.getByText('1 product as on record.')).toBeInTheDocument();
   });
 

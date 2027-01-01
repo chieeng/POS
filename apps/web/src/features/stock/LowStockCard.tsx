@@ -1,13 +1,19 @@
 import { Link } from 'react-router-dom';
 import { useProducts } from '@/features/catalog/data';
-import { formatQty, qtyWithUnit } from '@/lib/quantity';
+import { RowArrow } from '@/components/ui/row-arrow';
+import { Whole } from '@/components/ui/whole';
+import { qtyWithUnit } from '@/lib/quantity';
+import { cn } from '@/lib/utils';
 import { isLowStock } from './data';
 
-const SHOWN = 10;
+const SHOWN = 5;
+
+const ROW =
+  'flex min-h-[52px] items-center gap-[10px] py-[6px] text-[14.5px] text-text no-underline';
 
 /**
  * INV-05: on the Owner's home, the products out of stock or at or below their reorder level:
- * out of stock first, then the lowest against their reorder level.
+ * out of stock first, then the lowest against their reorder level. Each row opens its product.
  */
 export function LowStockCard() {
   const products = useProducts();
@@ -32,33 +38,25 @@ export function LowStockCard() {
       </h2>
       <ul className="flex flex-col">
         {low.slice(0, SHOWN).map((product) => (
-          <li
-            key={product.id}
-            className="flex min-h-[48px] items-center gap-[10px] border-b border-divider py-[6px] text-[14.5px] last:border-b-0"
-          >
-            <Link
-              to={`/products/${product.id}`}
-              className="min-w-0 flex-1 [overflow-wrap:anywhere]"
-            >
-              {product.name}
+          <li key={product.id} className="border-b border-divider last:border-b-0">
+            <Link to={`/products/${product.id}`} className={ROW}>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <Whole>{product.name}</Whole>
+              </span>
+              <span className="flex-none font-semibold tabular-nums">
+                {product.stockQty === 0
+                  ? 'Out of stock'
+                  : qtyWithUnit(product.stockQty, product.unit)}
+              </span>
+              <RowArrow />
             </Link>
-            <span className="flex-none font-semibold">
-              {qtyWithUnit(product.stockQty, product.unit)}
-            </span>
-            <span className="flex-none text-[12.5px] text-neutral-700">
-              {product.reorderLevel > 0
-                ? `reorder at ${formatQty(product.reorderLevel)}`
-                : 'out of stock'}
-            </span>
           </li>
         ))}
       </ul>
       {low.length > SHOWN && (
-        <Link
-          to="/products?low=1"
-          className="flex min-h-[44px] items-center border-t border-divider text-[14px]"
-        >
-          All {low.length} low-stock products
+        <Link to="/products?low=1" className={cn(ROW, 'border-t border-divider font-semibold')}>
+          <span className="flex-1">See all {low.length}</span>
+          <RowArrow />
         </Link>
       )}
     </section>

@@ -1,8 +1,8 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { LoadMore } from '@/components/ui/load-more';
-import { LinkArrow } from '@/components/ui/row-arrow';
 import { manilaDay, type ClockState } from './clock';
-import { DayLine, FIX_LINK } from './DayLine';
+import { DayLine } from './DayLine';
 import { addDays, dayName, daysBetween, lateCost, stateOf, useDays, type DayRow } from './report';
 
 const WEEK = 7;
@@ -36,9 +36,8 @@ export function RecentDays({
   version,
   person,
   onAskFix,
-  asking = null,
   asked = [],
-  fixForm = null,
+  onToday,
 }: {
   uid: string;
   version: string;
@@ -46,16 +45,17 @@ export function RecentDays({
   person: ClockState['person'];
   /** Opens the fix request for a day (a day with no time in or no time out, or any day). */
   onAskFix?: (day: string, anyDay?: boolean, missing?: 'in' | 'out') => void;
-  /** The day whose fix form is open: under that row, or under the list for "another day". */
-  asking?: { day: string; anyDay: boolean } | null;
   /** Days ("YYYY-MM-DD") with a fix request still waiting for the Owner. */
   asked?: readonly string[];
-  fixForm?: ReactNode;
+  /** Given, the card above shows today's row whole, so a worked today isn't listed again. */
+  onToday?: (row: DayRow | null) => void;
 }) {
   const today = manilaDay(new Date());
   const from = addDays(today, 1 - MONTH);
   const rows = useDays(from, today, { userId: uid, version, live: true });
   const [shown, setShown] = useState(WEEK);
+  const todayRow = rows.data.find((row) => row.workDate === today) ?? null;
+  useEffect(() => onToday?.(todayRow), [onToday, todayRow]);
 
   if (rows.error) {
     return <p className="m-0 text-[13px] text-neutral-700">Your past days need internet.</p>;
@@ -70,10 +70,21 @@ export function RecentDays({
   const byDay = new Map(rows.data.map((row) => [row.workDate, row]));
   const days = daysBetween(from, today).reverse();
   return (
-    <section aria-label="My days" className="flex flex-col">
-      <h2 className="m-0 pb-[2px] font-body text-[13.5px] font-bold text-neutral-700">
-        {shown === WEEK ? 'Last 7 days' : 'Last 30 days'}
-      </h2>
+    <section
+      aria-label="My days"
+      className="flex flex-col rounded-[16px] bg-surface px-[16px] pt-[10px] pb-[4px]"
+    >
+      <div className="flex min-h-[44px] items-center justify-between gap-[10px]">
+        <h2 className="m-0 font-body text-[16px] font-bold">
+          {shown === WEEK ? 'Last 7 days' : 'Last 30 days'}
+        </h2>
+        {/* "Fix" on a day that needs it, or any other day here. */}
+        {onAskFix && (
+          <Button variant="secondary" size="md" onClick={() => onAskFix(today, true)}>
+            Fix another day
+          </Button>
+        )}
+      </div>
       <ul className="m-0 flex list-none flex-col p-0">
         {days.slice(0, shown).map((day) => {
           const row = byDay.get(day) ?? null;
@@ -94,55 +105,34 @@ export function RecentDays({
           if (
             day === today &&
             state !== 'rest' &&
-            !addsToCard(row) &&
-            asking?.day !== today &&
+            !(onToday ? row && row.kind !== 'worked' : addsToCard(row)) &&
             !asked.includes(day)
           )
             return null;
           return (
-            <Fragment key={day}>
-              <DayLine
-                day={day}
-                state={state}
-                row={row}
-                fix={
-                  asked.includes(day) ? (
-                    <span className="text-right text-[12.5px] leading-[1.2] text-neutral-700">
-                      Fix asked
-                    </span>
-                  ) : onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
-                    <button
-                      type="button"
-                      onClick={() => onAskFix(day, false, state === 'no_out' ? 'out' : 'in')}
-                      aria-label={`Ask to fix ${dayName(day)}`}
-                      className={FIX_LINK}
-                    >
-                      Fix
-                      <LinkArrow />
-                    </button>
-                  ) : undefined
-                }
-              />
-              {asking && !asking.anyDay && asking.day === day && (
-                <li className="border-b border-divider py-[10px]">{fixForm}</li>
-              )}
-            </Fragment>
+            <DayLine
+              key={day}
+              day={day}
+              state={state}
+              row={row}
+              fix={
+                asked.includes(day) ? (
+                  <span className="text-[13px] whitespace-nowrap text-neutral-700">Fix asked</span>
+                ) : onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => onAskFix(day, false, state === 'no_out' ? 'out' : 'in')}
+                    aria-label={`Ask to fix ${dayName(day)}`}
+                  >
+                    Fix
+                  </Button>
+                ) : undefined
+              }
+            />
           );
         })}
       </ul>
-      {asking?.anyDay && <div className="py-[10px]">{fixForm}</div>}
-      {/* One way to fix (the owner, Nov 27, 2026): "Fix ›" on a day, or any other day here,
-          right under the list where it is seen (the #145 test, Nov 29). */}
-      {onAskFix && !asking?.anyDay && (
-        <button
-          type="button"
-          onClick={() => onAskFix(today, true)}
-          className={`${FIX_LINK} self-start`}
-        >
-          Fix another day
-          <LinkArrow />
-        </button>
-      )}
       <LoadMore shown={shown} total={days.length} onLoadMore={() => setShown(MONTH)} />
     </section>
   );

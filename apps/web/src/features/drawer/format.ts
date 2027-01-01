@@ -36,7 +36,7 @@ export function dayBefore(day: string): string {
 export const REASON_LABELS: Record<EntryReason, string> = {
   supplier_payment: 'Supplier payment',
   expense: 'Expense',
-  owner_withdrawal: 'Owner withdrawal',
+  owner_withdrawal: 'Admin withdrawal',
   change_fund: 'Change fund',
   other: 'Other',
 };

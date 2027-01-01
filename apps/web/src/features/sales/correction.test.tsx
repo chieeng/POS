@@ -333,8 +333,11 @@ describe('Correct this sale (POS-11)', () => {
     await user.click(await screen.findByRole('button', { name: 'More chips' }));
     await user.click(screen.getByRole('button', { name: 'Check it' }));
     const sheet = within(await screen.findByRole('dialog'));
-    const total = sheet.getByRole('row', { name: /Total/ });
-    expect(total).toHaveTextContent('₱90.00₱135.00');
+    const changed = within(sheet.getByRole('list', { name: 'What changed' }));
+    // Only what is different: the quantity and the total, not the payment.
+    expect(changed.getAllByRole('listitem')).toHaveLength(2);
+    expect(changed.getByText('Chips').closest('li')).toHaveTextContent('2 → , now 3');
+    expect(changed.getByText('Total').closest('li')).toHaveTextContent('₱90.00 → , now ₱135.00');
     expect(sheet.getByText('Collect').closest('li')).toHaveTextContent('₱45.00');
     await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByRole('alert')).toHaveTextContent('Say what was wrong.');
@@ -457,10 +460,13 @@ describe('Correct this sale (POS-11)', () => {
     });
     const user = show();
     await user.click(await screen.findByRole('button', { name: 'Less chips' }));
+    // Paid one way, so there is nothing to choose: the total card says it.
+    expect(screen.getByText('Give back by GCash').nextSibling).toHaveTextContent('₱45.00');
+    expect(screen.queryByRole('radiogroup', { name: 'Give back by' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Check it' }));
     const sheet = within(await screen.findByRole('dialog'));
     await user.type(sheet.getByLabelText('What was wrong'), 'One only');
-    await user.type(sheet.getByLabelText(/Reference of the ₱45.00/), 'BACK1234');
+    await user.type(sheet.getByLabelText('GCash refund reference'), 'BACK1234');
     await user.click(sheet.getByRole('button', { name: 'Correct the sale' }));
     await waitFor(() => expect(calls('correct_sale')).toHaveLength(1));
     expect(calls('correct_sale')[0]!.args).toMatchObject({
@@ -469,6 +475,19 @@ describe('Correct this sale (POS-11)', () => {
     });
     expect(calls('request_sale_correction')).toHaveLength(0);
     expect(await screen.findByText('Sale corrected.')).toBeVisible();
+  });
+
+  it('the discount list opens only when asked for, and closes once picked', async () => {
+    settings.discounts = [PROMO];
+    const user = show();
+    const link = await screen.findByRole('button', { name: 'Add discount, Chips' });
+    expect(screen.queryByLabelText('Discount on Chips')).toBeNull();
+    await user.click(link);
+    await user.selectOptions(screen.getByLabelText('Discount on Chips'), 'promo');
+    expect(screen.queryByLabelText('Discount on Chips')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change discount, Chips' })).toBeInTheDocument();
+    expect(screen.getByText('Promo 10% −₱9.00')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'New total' })).toHaveTextContent('₱81.00');
   });
 
   it('shows why the server refused, and keeps the work', async () => {

@@ -5,12 +5,12 @@ import { useForm } from 'react-hook-form';
 import { Navigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useOnline } from '@/hooks/useOnline';
 import { ICON_STROKE } from '@/lib/utils';
 import { useSession, type SignInNotice } from '@/stores/session';
+import { AUTH_CARD } from './authCard';
 import { AuthLayout } from './AuthLayout';
 import { describeAuthError, type AuthErrorMessage } from './authErrors';
 import { cancelSecondStep, signIn, type TotpChallenge } from './authService';
@@ -19,7 +19,10 @@ import { signInSchema, type SignInValues } from './schemas';
 import { TotpStep } from './TotpStep';
 import { useTurnstile } from './useTurnstile';
 
-const NOTICES: Record<Exclude<SignInNotice, null>, { variant: 'danger' | 'warn'; text: string }> = {
+const NOTICES: Record<
+  Exclude<SignInNotice, null>,
+  { variant: 'danger' | 'warn' | 'done'; text: string }
+> = {
   'no-access': {
     variant: 'danger',
     text: 'No access to POS. Ask the Admin.',
@@ -30,7 +33,7 @@ const NOTICES: Record<Exclude<SignInNotice, null>, { variant: 'danger' | 'warn';
     text: 'Not used for 7 days. Sign in again.',
   },
   'two-step-ready': {
-    variant: 'warn',
+    variant: 'done',
     text: 'Two-step is on. Sign in again.',
   },
 };
@@ -46,6 +49,7 @@ export function SignInPage() {
   const [challenge, setChallenge] = useState<TotpChallenge | null>(null);
   const [error, setError] = useState<AuthErrorMessage | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   const {
     register,
@@ -86,13 +90,8 @@ export function SignInPage() {
 
   return (
     <AuthLayout phoneBrand>
-      <div className="flex-1 md:hidden" />
       {/* Round 3: the form is the one raised card under the store's name. */}
-      <form
-        onSubmit={onSubmit}
-        noValidate
-        className="mb-[4px] flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
-      >
+      <form onSubmit={onSubmit} noValidate className={AUTH_CARD}>
         <h1 className="hidden text-[34px] md:block">Sign in</h1>
 
         {!online && (
@@ -176,12 +175,17 @@ export function SignInPage() {
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
 
-        {/* The answer is one tap away, behind (i). */}
-        <p className="m-0 flex items-center justify-center gap-[4px] text-[13.5px] text-neutral-700">
-          Forgot your password?
-          <InfoTip label="If you forgot your password" align="end" side="top">
-            Ask the Admin to reset it in Settings › Users. You then set a new one.
-          </InfoTip>
+        <button
+          type="button"
+          aria-expanded={forgot}
+          aria-controls="forgot-help"
+          onClick={() => setForgot((shown) => !shown)}
+          className="-my-[4px] min-h-[44px] self-center px-[8px] text-[15px] font-semibold underline underline-offset-[3px]"
+        >
+          Forgot password?
+        </button>
+        <p id="forgot-help" hidden={!forgot} className="m-0 text-center text-[14.5px]">
+          Ask the Admin for a reset link.
         </p>
       </form>
     </AuthLayout>

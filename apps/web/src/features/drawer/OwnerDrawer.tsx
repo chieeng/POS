@@ -1,26 +1,26 @@
-import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronDown, Download } from 'lucide-react';
+import { useLayoutEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
-import { RowArrow } from '@/components/ui/row-arrow';
 import { download } from '@/features/catalog/export';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
-import { ReopenDialog } from './DrawerDetails';
+import { DrawerOpenMark } from './DrawerOpenMark';
 import { DrawerSold } from './DrawerSold';
-import { manilaDay, shortDay, timeLabel, timeOn } from './format';
+import { DrawerViewPage } from './DrawerViews';
+import { manilaDay, shortDay, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
+import { ReopenDialog } from './ReopenDialog';
 import {
   countedLater,
   drawerCsv,
   earlierCount,
   expectedFrom,
-  flagWords,
   paidBy,
   useDrawerDay,
   useDrawerEntries,
@@ -30,17 +30,17 @@ import {
   useSlowReload,
   useWaitingSales,
   type DrawerRecord,
-  type DrawerSales,
-  type FlaggedSale,
 } from './report';
+import { drawerPath, toView, VIEW_TITLES, type DrawerView } from './views';
 
 const card =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const quiet = 'min-h-[48px] border-transparent bg-neutral-200 px-[8px] text-[15px]';
+const quiet = 'min-h-[48px] px-[8px] text-[15px]';
 
 /**
  * The Owner's Cash drawer (Ritchie's decision of Dec 30, 2026; SHIFT-01 to SHIFT-04): today's
- * drawer and its report in one screen, and any earlier day from the date. What should be in the
+ * drawer and what it sold, and any earlier day from the date. Each part of the day opens on its
+ * own page (`see`). What should be in the
  * drawer is hidden until Show is tapped, each time the screen opens, so the closing count stays
  * blind unless the Owner chooses to look.
  */
@@ -48,43 +48,54 @@ export function OwnerDrawer() {
   const [params, setParams] = useSearchParams();
   const today = manilaDay(new Date());
   const day = params.get('date') ?? today;
+  const view = toView(params.get('see'));
   const [notice, setNotice] = useState<string | null>(null);
+  // Another part starts at its top, wherever the page before it was.
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, [view]);
 
   return (
     <div className="flex w-full flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px]">
-      <PageTitle
-        detail={
-          // Narrow, with its own arrow: the title stays on one line beside "Offline" at 375 px.
-          // Another year's day takes a second line.
-          <span className="relative block">
-            <DateInput
-              aria-label="Day"
-              value={day}
-              max={today}
-              onChange={(event) => {
-                if (!event.target.value) return;
-                setNotice(null);
-                setParams(event.target.value === today ? {} : { date: event.target.value }, {
-                  replace: true,
-                });
-              }}
-              className="relative h-[44px] w-[80px] rounded-[10px] bg-neutral-200 pr-[18px] pl-[8px] text-[14px] leading-[1.2] whitespace-normal text-text [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:opacity-0"
-            />
-            <ChevronDown
-              size={14}
-              strokeWidth={ICON_STROKE}
-              aria-hidden
-              className="pointer-events-none absolute top-[15px] right-[5px] text-text"
-            />
-          </span>
-        }
-      >
-        Cash drawer
-      </PageTitle>
+      {view ? (
+        <PageTitle backTo={drawerPath(day)} backLabel="Back to the drawer" detail={shortDay(day)}>
+          {VIEW_TITLES[view]}
+        </PageTitle>
+      ) : (
+        <PageTitle
+          detail={
+            // Narrow, with its own arrow: the title stays on one line beside "Offline" at 375 px.
+            // Another year's day takes a second line.
+            <span className="relative block">
+              <DateInput
+                aria-label="Day"
+                value={day}
+                max={today}
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  setNotice(null);
+                  setParams(event.target.value === today ? {} : { date: event.target.value }, {
+                    replace: true,
+                  });
+                }}
+                className="relative h-[44px] w-[80px] rounded-[10px] bg-neutral-200 pr-[18px] pl-[8px] text-[14px] leading-[1.2] whitespace-normal text-text [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:opacity-0"
+              />
+              <ChevronDown
+                size={14}
+                strokeWidth={ICON_STROKE}
+                aria-hidden
+                className="pointer-events-none absolute top-[15px] right-[5px] text-text"
+              />
+            </span>
+          }
+        >
+          Cash drawer
+        </PageTitle>
+      )}
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
       {/* A new day starts empty: the day before it never shows under the new date. */}
-      <PickedDay key={day} day={day} today={today} onDone={setNotice} />
+      <PickedDay key={day} day={day} today={today} view={view} onDone={setNotice} />
     </div>
   );
 }
@@ -93,10 +104,12 @@ export function OwnerDrawer() {
 function PickedDay({
   day,
   today,
+  view,
   onDone,
 }: {
   day: string;
   today: string;
+  view: DrawerView | null;
   onDone: (message: string | null) => void;
 }) {
   const drawer = useDrawerDay(day);
@@ -117,7 +130,7 @@ function PickedDay({
           Loading…
         </p>
       ) : record ? (
-        <Day key={record.id} record={record} today={today} onDone={onDone} />
+        <Day key={record.id} record={record} today={today} view={view} onDone={onDone} />
       ) : day === today ? (
         <OpenToday onOpened={() => onDone('Today’s drawer is open.')} />
       ) : (
@@ -143,10 +156,12 @@ function OpenToday({ onOpened }: { onOpened: () => void }) {
 function Day({
   record,
   today,
+  view,
   onDone,
 }: {
   record: DrawerRecord;
   today: string;
+  view: DrawerView | null;
   onDone: (message: string | null) => void;
 }) {
   const entries = useDrawerEntries(record.id);
@@ -191,19 +206,60 @@ function Day({
         )
       }
     >
-      CSV
+      <Download size={17} strokeWidth={ICON_STROKE} aria-hidden />
+      Download CSV
     </Button>
   );
 
+  const failure = failed && (
+    <Alert variant="danger">Couldn’t load the whole drawer. Try again.</Alert>
+  );
+
+  if (view) {
+    return (
+      <>
+        {failure}
+        <DrawerViewPage
+          view={view}
+          record={record}
+          entries={entries.data}
+          events={events.data}
+          sales={salesData}
+          pending={pending}
+          expected={!open || shown ? expected : null}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-      {failed && <Alert variant="danger">Couldn’t load the whole drawer. Try again.</Alert>}
+      {failure}
+      {salesData && salesData.flaggedCount > 0 && (
+        <Alert
+          variant="warn"
+          action={
+            <AlertAction asChild>
+              <Link
+                to={drawerPath(record.businessDate, 'check')}
+                aria-label="See the sales to check"
+              >
+                See
+              </Link>
+            </AlertAction>
+          }
+        >
+          {salesData.flaggedCount === 1
+            ? '1 sale to check'
+            : `${salesData.flaggedCount} sales to check`}
+        </Alert>
+      )}
       {open ? (
         <section aria-label="Cash in the drawer" className={card}>
           <div className="flex flex-col gap-[4px]">
             <div className="flex items-baseline justify-between gap-[12px] text-[14.5px]">
-              <span className="text-neutral-700">Cash that should be here</span>
-              <b className="text-accent-2-800">Open</b>
+              <span className="font-semibold">Cash that should be here</span>
+              <DrawerOpenMark />
             </div>
             <div className="flex items-center justify-between gap-[12px]">
               <span className="min-w-0 font-heading text-[32px] leading-[1.15] tabular-nums">
@@ -218,7 +274,7 @@ function Day({
               </span>
               <Button
                 variant="secondary"
-                className={cn(quiet, 'min-w-[72px] flex-none')}
+                className="min-h-[44px] min-w-[72px] flex-none px-[8px] text-[15px]"
                 aria-label={shown ? 'Hide the cash' : 'Show the cash'}
                 onClick={() => setShown(!shown)}
               >
@@ -227,23 +283,25 @@ function Day({
             </div>
           </div>
           {record.businessDate === today ? (
-            <div className="grid grid-cols-3 gap-[8px]">
-              {(['cash_in', 'cash_out'] as const).map((type) => (
-                <Button
-                  key={type}
-                  needsInternet
-                  variant="secondary"
-                  className={quiet}
-                  onClick={() => {
-                    onDone(null);
-                    setSheet(type);
-                  }}
-                >
-                  {type === 'cash_in' ? 'Cash in' : 'Cash out'}
-                </Button>
-              ))}
+            <>
+              <div className="grid grid-cols-2 gap-[8px]">
+                {(['cash_in', 'cash_out'] as const).map((type) => (
+                  <Button
+                    key={type}
+                    needsInternet
+                    variant="secondary"
+                    className={quiet}
+                    onClick={() => {
+                      onDone(null);
+                      setSheet(type);
+                    }}
+                  >
+                    {type === 'cash_in' ? 'Cash in' : 'Cash out'}
+                  </Button>
+                ))}
+              </div>
               <CloseLink />
-            </div>
+            </>
           ) : (
             // An earlier drawer nobody closed takes no more cash: it can only be counted.
             <CloseLink />
@@ -255,36 +313,22 @@ function Day({
           earlier={earlierCount(record, events.data)}
           expected={expected}
           actions={
-            <div className="grid auto-cols-fr grid-flow-col gap-[8px]">
-              {latest.data[0]?.id === record.id && (
-                <Button
-                  needsInternet
-                  variant="secondary"
-                  className={quiet}
-                  onClick={() => setReopening(true)}
-                >
-                  Reopen
-                </Button>
-              )}
-              {csv}
-            </div>
+            latest.data[0]?.id === record.id && (
+              <Button
+                needsInternet
+                variant="secondary"
+                className={quiet}
+                onClick={() => setReopening(true)}
+              >
+                Reopen drawer
+              </Button>
+            )
           }
         />
       )}
 
-      {salesData && salesData.flaggedCount > 0 && (
-        <CheckSales sales={salesData} businessDate={record.businessDate} />
-      )}
-
-      <DrawerSold
-        record={record}
-        entries={entries.data}
-        events={events.data}
-        sales={salesData}
-        pending={pending}
-        expected={!open || shown ? expected : null}
-        csv={open ? csv : null}
-      />
+      <DrawerSold record={record} sales={salesData} pending={pending} />
+      {csv}
 
       <CashMoveSheet
         open={sheet !== null}
@@ -298,6 +342,7 @@ function Day({
         sessionId={record.id}
         day={record.businessDate}
         onOpenChange={setReopening}
+        onReopened={() => onDone('The drawer is open again.')}
       />
     </>
   );
@@ -305,15 +350,8 @@ function Day({
 
 function CloseLink() {
   return (
-    <Button
-      needsInternet
-      asChild
-      variant="money"
-      className="min-h-[48px] w-full px-[8px] text-[15px]"
-    >
-      <Link to="/drawer/count" aria-label="Close the drawer">
-        Close
-      </Link>
+    <Button needsInternet asChild variant="money" size="lg">
+      <Link to="/drawer/count">Close drawer</Link>
     </Button>
   );
 }
@@ -373,73 +411,5 @@ function ClosedCard({
       </dl>
       {actions}
     </section>
-  );
-}
-
-const checkLine = (sale: FlaggedSale, businessDate: string) =>
-  [
-    sale.salesperson,
-    `${timeOn(sale.madeAt, businessDate)}${
-      manilaDay(sale.syncedAt) !== manilaDay(sale.madeAt)
-        ? `, sent ${shortDay(manilaDay(sale.syncedAt))}`
-        : ''
-    }`,
-    flagWords(sale),
-  ].join(' · ');
-
-/** POS-14: the sales the Owner should look at. One opens at once; more open as a list. */
-function CheckSales({ sales, businessDate }: { sales: DrawerSales; businessDate: string }) {
-  const box = 'rounded-[16px] bg-warn-bg text-[14px] leading-[1.4] text-warn-fg';
-  const [first, second] = sales.flagged;
-  if (!first) return null;
-  if (!second) {
-    return (
-      <Link
-        to={`/sales/${first.id}`}
-        state={{ drawerDay: businessDate }}
-        className={cn(box, 'flex items-center gap-[12px] px-[16px] py-[12px] no-underline')}
-      >
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <b className="block text-[15px]">Check 1 sale</b>
-          {checkLine(first, businessDate)}
-        </span>
-        <RowArrow />
-      </Link>
-    );
-  }
-  return (
-    <details className={cn(box, 'group px-[16px]')}>
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] [&::-webkit-details-marker]:hidden">
-        <b className="text-[15px]">Check {sales.flaggedCount} sales</b>
-        <ChevronDown
-          size={18}
-          strokeWidth={ICON_STROKE}
-          aria-hidden
-          className="-mr-[3.5px] flex-none transition-transform group-open:rotate-180 motion-reduce:transition-none"
-        />
-      </summary>
-      <ul className="flex flex-col divide-y divide-warn-fg/25 border-t border-warn-fg/25 pb-[4px]">
-        {sales.flagged.map((sale) => (
-          <li key={sale.id}>
-            <Link
-              to={`/sales/${sale.id}`}
-              state={{ drawerDay: businessDate }}
-              className="flex min-h-[44px] items-center gap-[12px] py-[10px] text-warn-fg no-underline"
-            >
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                {checkLine(sale, businessDate)}
-              </span>
-              <span className="flex-none font-bold tabular-nums">{formatPeso(sale.total)}</span>
-              <RowArrow />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {sales.flaggedCount > sales.flagged.length && (
-        <p className="m-0 pb-[12px]">
-          Showing {sales.flagged.length} of {sales.flaggedCount}.
-        </p>
-      )}
-    </details>
   );
 }

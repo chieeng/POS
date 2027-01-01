@@ -19,6 +19,7 @@ import { setNoticeSlot } from './notice-slot';
 import { PageNotice } from './page-chrome';
 import { PageChromeContext } from './page-chrome-context';
 import { AlertAction } from './ui/alert';
+import { Button } from './ui/button';
 import { ConnectionPill } from './ui/connection-pill';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 
@@ -56,17 +57,17 @@ function AccountHeader({ name, roleLabel }: { name: string; roleLabel: string })
   );
 }
 
-/** Sign out: a quiet row, last in the phone's sheets. */
+/** Sign out: a button of its own, last in the phone's sheets, apart from the pages. */
 function SignOutButton() {
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
+      className="min-h-[52px] flex-none text-[16px]"
       onClick={() => void requestSignOut()}
-      className="flex min-h-[56px] items-center gap-[12px] text-[16px] text-neutral-700 hover:text-text"
     >
-      <LogOut size={19} strokeWidth={ICON_STROKE} aria-hidden />
+      <LogOut size={18} strokeWidth={ICON_STROKE} aria-hidden />
       Sign out
-    </button>
+    </Button>
   );
 }
 
@@ -96,7 +97,7 @@ function AccountSheet({
   );
 }
 
-/** The phone's More sheet: the items that don't fit the bar as hairline rows, then Sign out. */
+/** The phone's More sheet: the items that don't fit the bar as rows in one card, then Sign out. */
 function MoreSheet({
   items,
   pathname,
@@ -117,7 +118,7 @@ function MoreSheet({
       <SheetContent aria-describedby={undefined}>
         <SheetTitle className="sr-only">More</SheetTitle>
         <AccountHeader name={name} roleLabel={roleLabel} />
-        <nav aria-label="More" className="flex flex-col">
+        <nav aria-label="More" className="flex flex-col rounded-card bg-surface px-[16px]">
           {items.map((item) => {
             const { to, label, icon: Icon, badge } = item;
             return (
@@ -126,7 +127,7 @@ function MoreSheet({
                 to={to}
                 aria-current={isAtItem(pathname, item) ? 'page' : undefined}
                 onClick={() => onOpenChange(false)}
-                className="flex min-h-[56px] items-center gap-[12px] border-b border-divider text-[16px] text-text no-underline aria-[current=page]:font-semibold"
+                className="flex min-h-[56px] items-center gap-[12px] border-b border-divider text-[16px] text-text no-underline last:border-b-0 aria-[current=page]:font-semibold"
               >
                 <Icon size={19} strokeWidth={ICON_STROKE} aria-hidden />
                 <span className="flex-1">{label}</span>
@@ -135,8 +136,8 @@ function MoreSheet({
               </Link>
             );
           })}
-          <SignOutButton />
         </nav>
+        <SignOutButton />
       </SheetContent>
     </Sheet>
   );
@@ -290,9 +291,8 @@ export function AppShell() {
               variant="warn"
               action={<AlertAction onClick={() => setShowRefused(true)}>Show</AlertAction>}
             >
-              {outbox.needsAttention === 1
-                ? "1 sale couldn't be saved"
-                : `${outbox.needsAttention} sales couldn't be saved`}
+              {/* A sale or a clock-in: the list behind Show says which. */}
+              {outbox.needsAttention} not saved
             </PageNotice>
           )}
           <RefusedSheet open={showRefused} onOpenChange={setShowRefused} />

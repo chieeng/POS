@@ -5,7 +5,7 @@ import { DateInput } from './date-input';
 
 const inputVariants = cva(
   [
-    'w-full rounded-[12px] border border-divider bg-surface text-text caret-accent',
+    'w-full rounded-[12px] border border-neutral-600 bg-surface text-text caret-accent',
     'hover:border-text/45 focus-visible:border-accent focus-visible:outline-offset-0',
     'aria-invalid:border-2 aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-45',
   ],

@@ -201,7 +201,7 @@ describe('sending a sale', () => {
 
   test('refusals read in plain words', () => {
     expect(describeSaleError({ message: 'duplicate_reference', details: '1012345678' })).toBe(
-      'Reference 1012345678 is already used. Check it.',
+      'Reference 1012345678 is already used.',
     );
     expect(describeSaleError({ message: 'price_changed', details: 'Chips' })).toBe(
       'Price changed. Check the new total.',

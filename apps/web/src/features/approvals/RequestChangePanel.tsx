@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { InfoList, InfoRow } from '@/components/ui/info-list';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Segmented } from '@/components/ui/segmented';
 import type { Category, Product } from '@/features/catalog/data';
 import { toFields } from '@/features/catalog/helpers';
@@ -94,20 +96,24 @@ export function RequestChangePanel({
     return (
       <Card asChild size="panel" className="gap-[10px] py-[16px]">
         <section aria-label="Your request">
-          <p className="text-[15px] font-semibold">Your request is waiting for the Admin.</p>
+          <div className="flex items-center justify-between gap-[10px]">
+            <h2 className="text-[17px]">Your request</h2>
+            <StatusBadge tone="pending" className="bg-transparent px-0">
+              Waiting for the Admin
+            </StatusBadge>
+          </div>
           {outdated && <Alert variant="warn">Product changed since. Withdraw and ask again.</Alert>}
-          <RequestChanges
-            request={pending}
-            product={product}
-            categories={categories}
-            outdated={outdated}
-          />
-          <p className="text-[14px]">
-            <span className="text-neutral-700">Your reason: </span>
-            {pending.reason}
-          </p>
+          <InfoList>
+            <RequestChanges
+              request={pending}
+              product={product}
+              categories={categories}
+              outdated={outdated}
+            />
+            <InfoRow label="Reason">{pending.reason}</InfoRow>
+          </InfoList>
           {error && <Alert variant="danger">{error}</Alert>}
-          <div className="flex flex-wrap items-center gap-[12px]">
+          <div className="grid grid-cols-2 gap-[8px]">
             <Button
               needsInternet
               variant="secondary"
@@ -117,9 +123,9 @@ export function RequestChangePanel({
             >
               {busy ? 'Withdrawing…' : 'Withdraw'}
             </Button>
-            <Link to="/requests" className="text-[14px]">
-              All my requests
-            </Link>
+            <Button asChild variant="secondary" size="md">
+              <Link to="/requests">My requests</Link>
+            </Button>
           </div>
         </section>
       </Card>
@@ -163,9 +169,11 @@ export function RequestChangePanel({
   }
 
   return (
-    <div className="flex flex-col gap-[10px]">
-      <h2 className="text-[18px]">Ask to change</h2>
-      <p className="text-[13.5px] text-neutral-700">Nothing changes until the Admin approves.</p>
+    <div data-asking className="flex flex-col gap-[12px]">
+      <div className="flex flex-col gap-[4px]">
+        <h2 className="text-[18px]">Ask to change</h2>
+        <p className="text-[13.5px] text-neutral-700">Nothing changes until the Admin approves.</p>
+      </div>
       {error && <Alert variant="danger">{error}</Alert>}
       <ProductForm
         defaultValues={{
@@ -229,7 +237,7 @@ export function RequestChangePanel({
         }}
       >
         <CheckboxField
-          label={product.active ? 'Deactivate this product' : 'Reactivate this product'}
+          label={product.active ? 'Deactivate product' : 'Reactivate product'}
           checked={toggleActive}
           onCheckedChange={(checked) => setToggleActive(checked === true)}
         />
@@ -254,12 +262,11 @@ export function RequestChangePanel({
         )}
         <ReasonField
           id="request-reason"
-          label="Reason for the Admin"
+          label="Reason"
           options={USUAL.productChange}
           value={reason}
           onChange={setReason}
           maxLength={REASON_MAX}
-          inputClassName="min-h-[48px] bg-bg"
         />
       </ProductForm>
     </div>

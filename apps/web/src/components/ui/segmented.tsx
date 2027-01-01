@@ -28,7 +28,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'flex overflow-hidden rounded-[10px] border border-divider',
+        'flex overflow-hidden rounded-[10px] border border-neutral-600 bg-surface',
         disabled && 'opacity-45',
         className,
       )}
@@ -39,7 +39,7 @@ export function Segmented<T extends string>({
           className={cn(
             'flex min-h-[46px] cursor-pointer items-center justify-center px-3 text-[14px]',
             fit ? 'flex-auto px-[10px] whitespace-nowrap' : 'flex-1',
-            'border-l border-divider first:border-l-0',
+            'border-l border-neutral-400 first:border-l-0',
             'has-[:checked]:bg-accent has-[:checked]:text-bg has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-accent',
             !disabled && 'not-has-[:checked]:hover:bg-text/7',
             disabled && 'cursor-not-allowed',

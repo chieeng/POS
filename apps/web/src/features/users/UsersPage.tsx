@@ -7,9 +7,8 @@ import { Tag } from '@/components/ui/tag';
 import { ROLE_LABELS, type Role } from '@/features/auth/roles';
 import { ListHead } from '@/features/catalog/ListParts';
 import { PageHeader } from '@/features/settings/PageHeader';
-import { cn } from '@/lib/utils';
 import { useSession } from '@/stores/session';
-import { describeLastSeen, latestSeen, sortUsers, useDevices, useUsers } from './data';
+import { sortUsers, useUsers } from './data';
 import { ReloadNotice } from '@/components/page-chrome';
 
 const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
@@ -23,38 +22,28 @@ export function RoleTag({ role }: { role: Role }) {
   return <Tag variant={ROLE_TAG[role]}>{ROLE_LABELS[role]}</Tag>;
 }
 
-export function StatusTag({ active }: { active: boolean }) {
-  return active ? (
-    <StatusBadge tone="ok">Active</StatusBadge>
-  ) : (
+export function DeactivatedTag() {
+  return (
     <StatusBadge tone="pending" icon={UserX}>
       Deactivated
     </StatusBadge>
   );
 }
 
-const HEAD = ['Name', 'Role', 'Devices', 'Last active', 'Status'];
-const GRID = 'md:grid md:grid-cols-[1.6fr_1fr_0.8fr_1fr_1fr_28px] md:items-center md:gap-0';
-
 /** Settings > Users (design 15e, AUTH-02). Reads are limited to the Owner by RLS. */
 export function UsersPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const users = useUsers(branchId);
-  const devices = useDevices(branchId);
   const navigate = useNavigate();
   const sorted = sortUsers(users.data);
-  const activeCount = sorted.filter((user) => user.active).length;
+  // Two people may share a name: only then does the list need the e-mail to tell them apart.
+  const shared = (name: string) => sorted.filter((user) => user.displayName === name).length > 1;
+  const failed = users.error && sorted.length === 0;
 
   return (
-    <div className="flex flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
-      <PageHeader title="Users" backTo="/settings" backLabel="Back to settings">
-        {!users.loading && (
-          <span className="hidden h-[42px] items-center rounded-full border border-divider px-[14px] text-[14px] sm:flex">
-            Active · {activeCount}
-          </span>
-        )}
-      </PageHeader>
-      {!users.loading && (
+    <div className="flex flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px]">
+      <PageHeader title="Users" backTo="/settings" backLabel="Back to settings" />
+      {!users.loading && !failed && (
         <ListHead
           count={sorted.length}
           one="user"
@@ -70,77 +59,30 @@ export function UsersPage() {
           Loading users…
         </p>
       ) : (
-        <div className="overflow-hidden">
-          <div className={cn('hidden', GRID)} aria-hidden>
-            {HEAD.map((label) => (
-              <div
-                key={label}
-                className="border-b border-divider px-[8px] py-[12px] text-[11px] tracking-[0.08em] text-neutral-700 uppercase"
-              >
-                {label}
-              </div>
+        sorted.length > 0 && (
+          <ul className="m-0 list-none rounded-card bg-surface p-0 px-[16px]">
+            {sorted.map((user) => (
+              <li key={user.uid} className="border-b border-divider last:border-b-0">
+                <Link
+                  to={user.uid}
+                  className="flex min-h-[64px] items-center gap-[12px] py-[10px] text-text no-underline"
+                >
+                  <Avatar name={user.displayName} className="size-[36px] text-[13px]" />
+                  <span className="min-w-0 flex-1 leading-[1.3] [overflow-wrap:anywhere]">
+                    <span className="block text-[15px] font-semibold">{user.displayName}</span>
+                    <span className="block text-[13px] text-neutral-700">
+                      {ROLE_LABELS[user.role]}
+                      {shared(user.displayName) && ` · ${user.email}`}
+                    </span>
+                  </span>
+                  {/* Active is the normal case: only the other one is said. */}
+                  {!user.active && <DeactivatedTag />}
+                  <RowArrow className="text-neutral-700" />
+                </Link>
+              </li>
             ))}
-            <div className="self-stretch border-b border-divider" />
-          </div>
-          <ul>
-            {sorted.map((user) => {
-              const own = devices.data.filter((device) => device.uid === user.uid);
-              const deviceCount = `${own.length} ${own.length === 1 ? 'device' : 'devices'}`;
-              return (
-                <li key={user.uid} className="border-b border-text/8 last:border-b-0">
-                  <Link
-                    to={user.uid}
-                    className={cn(
-                      'flex items-center gap-[10px] py-[10px] text-[14px] text-text no-underline hover:bg-text/4 md:rounded-none md:px-0',
-                      GRID,
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'flex min-w-0 flex-1 items-center gap-[10px] md:px-[8px]',
-                        !user.active && 'opacity-55',
-                      )}
-                    >
-                      <Avatar name={user.displayName} className="size-[34px] text-[12px]" />
-                      <div className="min-w-0 leading-[1.25]">
-                        <div className="font-semibold [overflow-wrap:anywhere]">
-                          {user.displayName}
-                        </div>
-                        <div className="text-[12.5px] text-neutral-700 [overflow-wrap:anywhere]">
-                          {user.email}
-                        </div>
-                        <div className="mt-[4px] flex flex-wrap gap-[6px] md:hidden">
-                          <RoleTag role={user.role} />
-                          {/* Active is the normal case: only the other one is said. */}
-                          {!user.active && <StatusTag active={false} />}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={cn('hidden md:block md:px-[8px]', !user.active && 'opacity-55')}
-                    >
-                      <RoleTag role={user.role} />
-                    </div>
-                    <div
-                      className={cn('hidden md:block md:px-[8px]', !user.active && 'opacity-55')}
-                    >
-                      {deviceCount}
-                    </div>
-                    <div
-                      className={cn('hidden md:block md:px-[8px]', !user.active && 'opacity-55')}
-                    >
-                      {describeLastSeen(latestSeen(own), { active: user.active })}
-                    </div>
-                    <div className="hidden md:block md:px-[8px]">
-                      <StatusTag active={user.active} />
-                    </div>
-                    <RowArrow className="text-neutral-700" />
-                  </Link>
-                </li>
-              );
-            })}
           </ul>
-        </div>
+        )
       )}
     </div>
   );

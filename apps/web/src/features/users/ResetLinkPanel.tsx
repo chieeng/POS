@@ -22,13 +22,12 @@ export function ResetLinkPanel({ link, name }: { link: string; name: string }) {
   return (
     <div className="flex flex-col gap-[10px]">
       <p className="text-[14.5px] leading-[1.5] text-neutral-800">
-        Send this link to <b>{name}</b> only. Anyone with it can set the password, so never post it
-        in a group chat.
+        Send it to <b>{name}</b> only. Anyone with this link can set the password.
       </p>
-      <div className="max-h-[120px] overflow-auto rounded-[20px] border border-divider bg-bg p-[12px] font-mono text-[12.5px] break-all select-all">
+      <div className="max-h-[64px] overflow-auto rounded-[8px] bg-neutral-200 p-[12px] font-mono text-[12.5px] break-all select-all">
         {link}
       </div>
-      <Button variant="secondary" className="min-h-[46px]" onClick={copy}>
+      <Button className="min-h-[56px] text-[16px]" onClick={copy}>
         {copied ? (
           <Check size={16} strokeWidth={ICON_STROKE} aria-hidden />
         ) : (

@@ -55,14 +55,14 @@ describe('Settings > Attendance (ATT-07)', () => {
     renderPage();
     expect(screen.getByLabelText('Morning start')).toHaveValue('06:00');
     expect(screen.getByLabelText('Afternoon start')).toHaveValue('13:00');
-    expect(screen.getByLabelText('Half day if in from')).toHaveValue('12:00');
-    expect(screen.getByLabelText('Half day if out before')).toHaveValue('15:00');
+    expect(screen.getByLabelText('Half day: in from')).toHaveValue('12:00');
+    expect(screen.getByLabelText('Half day: out before')).toHaveValue('15:00');
     expect(screen.getByLabelText('Earliest time out')).toHaveValue('18:00');
     expect(screen.getByLabelText('Grace (minutes)')).toHaveValue('15');
     expect(screen.getByRole('radio', { name: 'None' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Half day' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'No, staff only' })).toBeChecked();
-    expect(screen.getByText('Lateness is recorded, and nothing is deducted.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'No' })).toBeChecked();
+    expect(screen.queryByText(/Example:/)).toBeNull();
     expect(saveButton()).toBeDisabled();
   });
 
@@ -100,7 +100,7 @@ describe('Settings > Attendance (ATT-07)', () => {
     await user.click(screen.getByRole('radio', { name: 'Minutes late' }));
     // 600 / (8 x 60) x 10 = 12.50
     expect(
-      screen.getByText('Example: with a ₱600.00 daily rate, 10 minutes late deducts ₱12.50.'),
+      screen.getByText('Example: 10 minutes late, ₱600.00 a day: −₱12.50'),
     ).toBeInTheDocument();
   });
 
@@ -109,10 +109,10 @@ describe('Settings > Attendance (ATT-07)', () => {
     expect(screen.queryByText('A flat amount may not be allowed')).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Flat amount' }));
     expect(screen.getByText('A flat amount may not be allowed')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Amount per late day (₱)'));
-    await user.type(screen.getByLabelText('Amount per late day (₱)'), '25.50');
+    await user.clear(screen.getByLabelText('Each late day (₱)'));
+    await user.type(screen.getByLabelText('Each late day (₱)'), '25.50');
     expect(
-      screen.getByText('Each late day deducts ₱25.50, however few minutes late.'),
+      screen.getByText('Deducted once for each late day, however few minutes late.'),
     ).toBeInTheDocument();
     await user.click(saveButton());
     expect(save).toHaveBeenCalledWith(
@@ -133,8 +133,8 @@ describe('Settings > Attendance (ATT-07)', () => {
 
   test('keeps the day’s times in order (step 11)', async () => {
     const user = renderPage();
-    await user.clear(screen.getByLabelText('Half day if out before'));
-    await user.type(screen.getByLabelText('Half day if out before'), '12:30');
+    await user.clear(screen.getByLabelText('Half day: out before'));
+    await user.type(screen.getByLabelText('Half day: out before'), '12:30');
     await user.clear(screen.getByLabelText('Earliest time out'));
     await user.type(screen.getByLabelText('Earliest time out'), '11:00');
     await user.click(saveButton());
@@ -168,7 +168,7 @@ describe('Settings > Attendance (ATT-07)', () => {
       ownerClocksIn: true,
     });
     expect(screen.getByRole('radio', { name: 'Flat amount' })).toBeChecked();
-    expect(screen.getByLabelText('Amount per late day (₱)')).toHaveValue('30');
+    expect(screen.getByLabelText('Each late day (₱)')).toHaveValue('30');
     expect(screen.getByRole('radio', { name: 'Full day' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
   });

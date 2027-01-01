@@ -1,7 +1,14 @@
-import { PauseCircle, Trash2 } from 'lucide-react';
+import { PauseCircle } from 'lucide-react';
 import { useState } from 'react';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Whole } from '@/components/ui/whole';
@@ -30,25 +37,23 @@ const lineText = (line: HeldLine, byId: Map<string, Product>) => {
     : `${formatQty(line.qty)} ${line.name}`;
 };
 
-/** "Hold this sale", under Pay in the cart (POS-05). */
+/** "Hold", beside Pay in the cart (POS-05). With no room left, a tap says so at the top. */
 export function HoldButton({ full, onHold }: { full: boolean; onHold: () => void }) {
+  const [refused, setRefused] = useState(false);
   return (
-    <div className="flex flex-col items-center gap-[2px]">
+    <>
       <Button
-        variant="ghost"
-        size="md"
-        className="underline underline-offset-[3px]"
-        disabled={full}
-        onClick={onHold}
+        variant="secondary"
+        className="min-h-[56px] flex-[2] text-[16px]"
+        aria-label="Hold this sale"
+        onClick={() => (full ? setRefused(true) : onHold())}
       >
-        Hold this sale
+        Hold
       </Button>
-      {full && (
-        <p className="m-0 text-[13px] text-neutral-700">
-          {MAX_HELD} sales are held. Finish or delete one first.
-        </p>
+      {full && refused && (
+        <Alert variant="warn">{MAX_HELD} sales are held. Finish or delete one.</Alert>
       )}
-    </div>
+    </>
   );
 }
 
@@ -84,23 +89,23 @@ export function HeldSales({
         onClick={() => setOpen(true)}
       >
         <PauseCircle size={19} strokeWidth={ICON_STROKE} aria-hidden />
-        {held.length}
+        Held {held.length}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent aria-describedby={undefined}>
           <SheetTitle className="flex items-center gap-[8px]">
             Held sales
             <InfoTip label="About held sales">
-              Kept on this phone only, and deleted when you sign out. Stock is not set aside.
-              Today’s prices and deals apply when you resume.
+              On this phone only, and deleted when you sign out. Stock is not set aside. Today’s
+              prices and deals apply.
             </InfoTip>
           </SheetTitle>
           {!ready && (
             <p role="status" className="m-0 text-[13px] text-neutral-700">
-              You can resume once the products have loaded.
+              Loading products…
             </p>
           )}
-          <ul aria-label="Held sales" className="flex flex-col">
+          <ul aria-label="Held sales" className="flex flex-col gap-[16px]">
             {held.map((sale) => {
               const { lines } = resumeLines(sale, byId);
               const pricing = priceCart(lines, byId, discounts, deals);
@@ -111,7 +116,7 @@ export function HeldSales({
               return (
                 <li
                   key={sale.id}
-                  className="flex flex-col gap-[8px] border-b border-divider py-[12px] last:border-b-0"
+                  className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-sm)]"
                 >
                   <div className="flex items-start gap-[10px]">
                     <div className="min-w-0 flex-1">
@@ -131,10 +136,15 @@ export function HeldSales({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-[8px]">
+                  <DialogActions className="mt-0 [&>*]:min-h-[48px]">
                     <Button
-                      size="md"
-                      className="flex-1"
+                      variant="danger"
+                      aria-label={`Delete the sale held ${when}`}
+                      onClick={() => setDeleting(sale)}
+                    >
+                      Delete
+                    </Button>
+                    <Button
                       disabled={!ready}
                       aria-label={`Resume the sale held ${when}`}
                       onClick={() => {
@@ -144,16 +154,7 @@ export function HeldSales({
                     >
                       Resume
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-neutral-700"
-                      aria-label={`Delete the sale held ${when}`}
-                      onClick={() => setDeleting(sale)}
-                    >
-                      <Trash2 size={18} strokeWidth={ICON_STROKE} aria-hidden />
-                    </Button>
-                  </div>
+                  </DialogActions>
                 </li>
               );
             })}
@@ -165,21 +166,14 @@ export function HeldSales({
           <DialogTitle>Delete this held sale?</DialogTitle>
           <DialogDescription>
             <Whole>{deleting?.lines.map((line) => lineText(line, byId)).join(', ') ?? ''}</Whole>.
-            Nothing was sold, so stock and cash don’t change.
+            Stock and cash don’t change.
           </DialogDescription>
-          <div className="flex gap-[10px]">
-            <Button
-              variant="secondary"
-              size="md"
-              className="flex-1"
-              onClick={() => setDeleting(null)}
-            >
+          <DialogActions>
+            <Button variant="secondary" onClick={() => setDeleting(null)}>
               Keep it
             </Button>
             <Button
               variant="danger"
-              size="md"
-              className="flex-1"
               onClick={() => {
                 if (deleting) onDelete(deleting.id);
                 setDeleting(null);
@@ -187,7 +181,7 @@ export function HeldSales({
             >
               Delete
             </Button>
-          </div>
+          </DialogActions>
         </DialogContent>
       </Dialog>
     </>

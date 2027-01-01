@@ -107,7 +107,7 @@ test('a password the server finds too weak is explained', async () => {
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText('New password'), 'password1234');
   await user.click(screen.getByRole('button', { name: 'Save password' }));
-  expect(await screen.findByText('That password is too easy to guess.')).toBeInTheDocument();
+  expect(await screen.findByText('Too easy to guess.')).toBeInTheDocument();
 });
 
 test('an account with an authenticator app enters its code first', async () => {

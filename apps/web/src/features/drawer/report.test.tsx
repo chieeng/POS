@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnerDrawer } from './OwnerDrawer';
@@ -21,6 +21,7 @@ import {
   type SaleListPage,
   type SaleListRow,
 } from './report';
+import { drawerPath, type DrawerView } from './views';
 
 const state = vi.hoisted(() => ({
   record: null as unknown,
@@ -120,26 +121,44 @@ const ENTRIES: DrawerEntryRecord[] = [
   },
 ];
 
-function renderReport() {
+function renderReport(see?: DrawerView) {
+  const day = (state.record as DrawerRecord | null)?.businessDate ?? '2026-11-01';
   render(
-    <MemoryRouter initialEntries={['/drawer?date=2026-11-01']}>
+    <MemoryRouter initialEntries={[drawerPath(day, see)]}>
       <OwnerDrawer />
     </MemoryRouter>,
   );
   return userEvent.setup();
 }
 
-/** The page with its Cash tab open and, for an open drawer, the expected cash shown. */
-async function renderCash() {
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The main page and, for an open drawer, the expected cash shown. */
+async function renderShown() {
   const user = renderReport();
-  await user.click(screen.getByRole('radio', { name: 'Cash' }));
   const show = screen.queryByRole('button', { name: 'Show the cash' });
   if (show) await user.click(show);
   return user;
 }
 
+/** Opens one part of the day by its row, as the owner does; first goes back from another part. */
+async function see(user: User, part: string) {
+  const back = screen.queryByRole('link', { name: 'Back to the drawer' });
+  if (back) await user.click(back);
+  await user.click(screen.getByRole('link', { name: part }));
+}
+
+/** The Cash in and out page, with the expected cash shown. */
+async function renderCash() {
+  const user = await renderShown();
+  await see(user, 'Cash in and out');
+  return user;
+}
+
+/** A titled card of a part's page. */
+const part = (name: string) => screen.getByRole('region', { name });
 const cashCard = () => screen.getByRole('region', { name: 'Cash in the drawer' });
-/** A row of the Cash tab: its label's whole line. */
+/** A row with an amount: its label's whole line. */
 const line = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement;
 
 beforeEach(() => {
@@ -321,20 +340,25 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = SALES;
-    const user = await renderCash();
+    const user = await renderShown();
     expect(cashCard()).toHaveTextContent('₱1,318.00');
     const sold = screen.getByRole('region', { name: 'Sold' });
     expect(sold).toHaveTextContent('Sold · 6 sales₱428.00');
+    await see(user, 'Cash in and out');
     expect(line('Cash sales')).toHaveTextContent('+₱318.00');
-    expect(line('GCash, not in the drawer')).toHaveTextContent('₱90.00');
-    expect(line('Maya, not in the drawer')).toHaveTextContent('₱20.00');
-    await user.click(screen.getByRole('radio', { name: 'Sellers' }));
+    await see(user, 'GCash and Maya');
+    expect(part('GCash')).toHaveTextContent('GCash₱90.00Not in the drawer');
+    expect(part('Maya')).toHaveTextContent('Maya₱20.00Not in the drawer');
+    await see(user, 'Sellers');
     expect(screen.getByText('Test Two').closest('li')).toHaveTextContent('5 sales₱383.00');
     expect(screen.getByText('Test Special 5').closest('li')).toHaveTextContent('1 sale₱45.00');
-    const check = screen.getByRole('link', { name: /Check 1 sale/ });
+    await user.click(screen.getByRole('link', { name: 'Back to the drawer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('1 sale to check');
+    await user.click(screen.getByRole('link', { name: 'See the sales to check' }));
+    const check = screen.getByRole('link', { name: /made on an earlier day/ });
     expect(check).toHaveAttribute('href', '/sales/s6');
     expect(check).toHaveTextContent(
-      'Test Two · Nov 7, 8:15 PM, sent Nov 8 · made on an earlier day',
+      'made on an earlier dayTest Two · Nov 7, 8:15 PM, sent Nov 8₱45.00',
     );
   });
 
@@ -343,7 +367,7 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.entries = [];
     state.sales = null;
     state.salesError = true;
-    await renderCash();
+    await renderShown();
     expect(screen.getByText('Couldn’t load the whole drawer. Try again.')).toBeInTheDocument();
     // Not the opening cash alone, which would look like a shortage of every cash sale.
     expect(cashCard()).toHaveTextContent('Needs internet');
@@ -360,7 +384,7 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.entries = [];
     const split = { ...SALES, discounts: 13.2, dealDiscounts: 2, presetDiscounts: 11.2 };
     state.sales = split;
-    await renderCash();
+    renderReport('discounts');
     expect(line('Deals given')).toHaveTextContent('₱2.00');
     expect(line('Discounts given')).toHaveTextContent('₱11.20');
     const csv = drawerCsv(OPEN, [], [], split);
@@ -373,7 +397,7 @@ describe('the drawer’s sales (SHIFT-04, POS-14)', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = { ...SALES, discounts: 13.2 };
-    await renderCash();
+    renderReport('discounts');
     expect(line('Discounts given')).toHaveTextContent('₱13.20');
     expect(screen.queryByText('Deals given')).toBeNull();
   });
@@ -397,25 +421,27 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = FIXED;
-    await renderCash();
-    expect(line('Cash refunds')).toHaveTextContent('−₱90.00');
+    const user = await renderShown();
     expect(cashCard()).toHaveTextContent('₱1,228.00');
     // "Sold" stays before returns; what went back has its own line under it.
     expect(screen.getByRole('region', { name: 'Sold' })).toHaveTextContent(
       'Sold · 6 sales₱428.00Returns−₱135.00',
     );
-    const fixes = within(screen.getByRole('region', { name: 'Voids and returns' }));
-    expect(fixes.getByRole('heading', { name: 'Voids · 1' })).toBeInTheDocument();
+    await see(user, 'Cash in and out');
+    expect(line('Cash refunds')).toHaveTextContent('−₱90.00');
+    expect(line('Should be here')).toHaveTextContent('₱1,228.00');
+    await see(user, 'Voids and returns');
+    expect(screen.getByRole('heading', { name: 'Voids · 1' })).toBeInTheDocument();
     expect(
-      fixes.getByText('₱45.00 cash back · ₱45.00 GCash/Maya sent back, ref GCREF01'),
+      screen.getByText('₱45.00 cash back · ₱45.00 GCash/Maya sent back, ref GCREF01'),
     ).toBeInTheDocument();
-    expect(fixes.getByText('Reason: Rang up twice')).toBeInTheDocument();
-    expect(fixes.getByRole('heading', { name: 'Returns · 2' })).toBeInTheDocument();
-    expect(fixes.getByText('Test Chips × 2 damaged')).toBeInTheDocument();
-    expect(fixes.getByText('₱90.00 cash from the drawer')).toBeInTheDocument();
-    expect(fixes.getByText('₱45.00 GCash, ref GCBACK1')).toBeInTheDocument();
-    expect(fixes.getByRole('heading', { name: 'Damaged, at cost · 1' })).toBeInTheDocument();
-    expect(fixes.getByText('Test Chips × 2').nextSibling).toHaveTextContent('₱60.00');
+    expect(screen.getByText('Reason: Rang up twice')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Returns · 2' })).toBeInTheDocument();
+    expect(screen.getByText('Test Chips × 2 damaged')).toBeInTheDocument();
+    expect(screen.getByText('₱90.00 cash from the drawer')).toBeInTheDocument();
+    expect(screen.getByText('₱45.00 GCash, ref GCBACK1')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Damaged, at cost · 1' })).toBeInTheDocument();
+    expect(screen.getByText('Test Chips × 2').nextSibling).toHaveTextContent('₱60.00');
   });
 
   it('a correction names the original sale, and only its difference moves the cash (POS-11)', async () => {
@@ -453,21 +479,22 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
         },
       ],
     };
-    await renderCash();
+    const user = await renderShown();
     // 1,000 + 318 − 45.
     expect(cashCard()).toHaveTextContent('₱1,273.00');
-    expect(line('Sale corrections')).toHaveTextContent('−₱45.00');
     // 135 → 90 and 20 → 40.
     expect(line('Corrections')).toHaveTextContent('−₱25.00');
+    await see(user, 'Cash in and out');
+    expect(line('Sale corrections')).toHaveTextContent('−₱45.00');
+    await see(user, 'Corrections');
     const list = within(screen.getByRole('region', { name: 'Corrections' }));
     expect(list.getByText('TT-20261107-KY96-2')).toBeInTheDocument();
     expect(list.getByText('Test Chips 3 → 2')).toBeInTheDocument();
     expect(list.getByText('−₱45.00 cash')).toBeInTheDocument();
     expect(list.getByText('+₱20.00 GCash, ref GC77')).toBeInTheDocument();
     expect(list.getByText('₱135.00 → ₱90.00')).toBeInTheDocument();
-    expect(line('GCash, not in the drawer')).toHaveTextContent(
-      '₱90.00+₱20.00 from corrections, ₱110.00 kept',
-    );
+    await see(user, 'GCash and Maya');
+    expect(part('GCash')).toHaveTextContent('Sold₱90.00Corrections+₱20.00Kept₱110.00');
     const csv = drawerCsv(OPEN, [], [], state.sales as DrawerSales);
     expect(csv).toContain('Corrected TT-20261107-KY96-2');
     expect(csv).toContain('Cash from corrections');
@@ -477,11 +504,10 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = FIXED;
-    await renderCash();
-    expect(line('GCash, not in the drawer')).toHaveTextContent(
-      '₱90.00₱45.00 refunded, ₱45.00 kept',
-    );
-    expect(screen.getByText('Already left out of the sales.')).toBeInTheDocument();
+    const user = renderReport('wallets');
+    expect(part('GCash')).toHaveTextContent('Sold₱90.00Refunded−₱45.00Kept₱45.00');
+    await see(user, 'Voids and returns');
+    expect(screen.getByText('Already out of the sold total')).toBeInTheDocument();
     const csv = drawerCsv(OPEN, [], [], FIXED);
     expect(csv).toContain('2026-11-08,,Cash sales,In the drawer; voided sales not counted,,318.00');
     expect(csv).toContain(
@@ -515,10 +541,10 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = sales;
-    await renderCash();
+    renderReport('wallets');
     // GCash 90 − 45 + 20; Maya 20 − 10 − 5.
-    expect(line('GCash, not in the drawer')).toHaveTextContent('₱65.00 kept');
-    expect(line('Maya, not in the drawer')).toHaveTextContent('₱5.00 kept');
+    expect(part('GCash')).toHaveTextContent('Kept₱65.00');
+    expect(part('Maya')).toHaveTextContent('Kept₱5.00');
     const csv = drawerCsv(OPEN, [], [], sales);
     expect(csv).toContain('GCash kept ₱65.00');
     expect(csv).toContain('Maya kept ₱5.00');
@@ -543,10 +569,11 @@ describe('voids, returns and damaged items (SHIFT-04, POS-10)', () => {
     state.record = OPEN;
     state.entries = [];
     state.sales = SALES;
-    await renderCash();
-    expect(screen.queryByRole('region', { name: 'Voids and returns' })).toBeNull();
-    expect(screen.queryByText('Cash refunds')).toBeNull();
+    const user = await renderShown();
+    expect(screen.queryByRole('link', { name: 'Voids and returns' })).toBeNull();
     expect(screen.queryByText('Returns')).toBeNull();
+    await see(user, 'Cash in and out');
+    expect(screen.queryByText('Cash refunds')).toBeNull();
   });
 });
 
@@ -757,9 +784,10 @@ describe('a drawer that was reopened (SHIFT-04)', () => {
     state.record = REOPENED;
     state.entries = [];
     state.events = EVENTS;
-    await renderCash();
+    const user = await renderCash();
     expect(screen.getByText('Reason: test reopen')).toBeInTheDocument();
     expect(screen.getByText('₱1,140.00')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Back to the drawer' }));
     // Said once, big on the card: no notice and no empty Counted line.
     const card = screen.getByRole('region', { name: 'Drawer result' });
     expect(within(card).getAllByText(/counted/i)).toHaveLength(1);
@@ -842,15 +870,18 @@ describe('utang on the drawer report (CRED-03)', () => {
       utangBack: BACK.utangBack,
       voids: [{ ...FIXED.voids[0]!, cash: 0, ewallet: 0, credit: 90, customer: 'Aling Nena' }],
     };
-    await renderCash();
+    const user = await renderShown();
     // 1,000 + 318 + 240 − 101.
     expect(cashCard()).toHaveTextContent('₱1,457.00');
+    await see(user, 'Cash in and out');
     expect(line('Utang paid in cash')).toHaveTextContent('+₱240.00');
     expect(line('Utang money given back')).toHaveTextContent('−₱101.00');
-    expect(line('Utang, not in the drawer')).toHaveTextContent('₱50.00');
+    await see(user, 'Voids and returns');
     expect(screen.getByText('₱90.00 off what Aling Nena owes')).toBeInTheDocument();
+    await see(user, 'Utang');
+    expect(part('Sold on utang')).toHaveTextContent('Sold on utang₱50.00Not in the drawer');
     const paid = within(screen.getByRole('region', { name: 'Utang paid' }));
-    // The closed row already tells the total: 240 cash + 100 GCash.
+    // 240 cash + 100 GCash.
     expect(paid.getByRole('heading', { name: 'Utang paid · 2' }).nextSibling).toHaveTextContent(
       '₱340.00',
     );
@@ -883,10 +914,9 @@ describe('utang on the drawer report (CRED-03)', () => {
         },
       ],
     };
-    await renderCash();
-    expect(line('GCash, not in the drawer')).toHaveTextContent(
-      '+₱20.00 from corrections, ₱20.00 kept',
-    );
+    const user = renderReport();
+    await see(user, 'GCash and Maya');
+    expect(part('GCash')).toHaveTextContent('Corrections+₱20.00Kept₱20.00');
   });
 
   it('names the money given back in the CSV, with who approved it', () => {
@@ -913,13 +943,21 @@ const row = (over: Partial<SaleListRow>): SaleListRow => ({
 
 describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
   // The report became this screen: every amount the old page showed for the same drawer is still
-  // on it, over its three tabs. One that goes missing or changes fails here.
+  // on it, over its parts. One that goes missing or changes fails here.
   it('shows every amount the report showed', async () => {
     state.sales = { ...FIXED, discounts: 13.2, dealDiscounts: 2, presetDiscounts: 11.2 };
-    const user = await renderCash();
+    const user = await renderShown();
     let text = document.body.textContent;
-    await user.click(screen.getByRole('radio', { name: 'Sellers' }));
-    text += document.body.textContent;
+    for (const name of [
+      'Sellers',
+      'Discounts',
+      'Cash in and out',
+      'GCash and Maya',
+      'Voids and returns',
+    ]) {
+      await see(user, name);
+      text += document.body.textContent;
+    }
     const shown = new Set(text.match(/₱[\d,]+\.\d\d/g));
     for (const amount of [
       '500.00',
@@ -951,14 +989,24 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
       </MemoryRouter>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole('radio', { name: 'Cash' }));
+    const back = () => user.click(screen.getByRole('link', { name: 'Back to the drawer' }));
     expect(document.body).not.toHaveTextContent('1,318.00');
-    expect(screen.queryByText('Should be here')).toBeNull();
+    for (const name of ['Sales', 'Sellers', 'Cash in and out', 'GCash and Maya']) {
+      await see(user, name);
+      expect(document.body).not.toHaveTextContent('1,318.00');
+      expect(screen.queryByText('Should be here')).toBeNull();
+    }
+    await back();
     await user.click(screen.getByRole('button', { name: 'Show the cash' }));
     expect(cashCard()).toHaveTextContent('₱1,318.00');
+    await see(user, 'Cash in and out');
     expect(line('Should be here')).toHaveTextContent('₱1,318.00');
+    await back();
     await user.click(screen.getByRole('button', { name: 'Hide the cash' }));
     expect(document.body).not.toHaveTextContent('1,318.00');
+    await see(user, 'Cash in and out');
+    expect(document.body).not.toHaveTextContent('1,318.00');
+    await back();
     await user.click(screen.getByRole('button', { name: 'Show the cash' }));
     page.unmount();
     renderReport();
@@ -971,9 +1019,9 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
     expect(result).toHaveTextContent(
       'Closed 8:06 PM by MaricelShort ₱20.00Counted₱1,930.00Should be here₱1,950.00Note: One coin under the tray',
     );
-    expect(within(result).getByRole('button', { name: 'CSV' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Cash in' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Close the drawer' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Close drawer' })).toBeNull();
   });
 
   it('shows the opening difference with its reason, and every cash in and out with who and why', async () => {
@@ -981,8 +1029,8 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
     expect(line('Opening cash')).toHaveTextContent(
       '₱1,800.00₱200.00 less than last count: Ice before opening',
     );
-    expect(line('Cash out')).toHaveTextContent('−₱350.00Expense, Ice, 2 sacks · Jun, 10:30 AM');
-    expect(line('Cash in')).toHaveTextContent('+₱500.00Change fund · Liza, 11:00 AM');
+    expect(line('Cash out')).toHaveTextContent('−₱350.00Expense, Ice, 2 sacksJun · 10:30 AM');
+    expect(line('Cash in')).toHaveTextContent('+₱500.00Change fundLiza · 11:00 AM');
   });
 
   it('lists each sale with its items and how it was paid, and opens it', () => {
@@ -1014,8 +1062,8 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
         }),
       ],
     };
-    renderReport();
-    const links = within(screen.getByRole('region', { name: 'Sold' })).getAllByRole('link');
+    renderReport('sales');
+    const links = within(part('Sales')).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Carla · 1:18 PM1 × Chips Classic₱75.00Voided',
       'Ana · 1:18 PM1 × Chips Classic₱52.00Cash + GCash',
@@ -1030,7 +1078,7 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
   it('marks a sale voided since its page was loaded, and asks for more on tap', async () => {
     state.sales = FIXED;
     state.list = { rows: [row({ id: 'v1', saleId: 'v1' })], hasMore: true };
-    const user = renderReport();
+    const user = renderReport('sales');
     expect(screen.getByText('Voided')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show more' }));
     expect(state.loadMore).toHaveBeenCalledOnce();
@@ -1054,11 +1102,28 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
       ],
     } satisfies DrawerSales;
     const user = renderReport();
-    await user.click(screen.getByText('Check 2 sales'));
-    expect(screen.getByRole('link', { name: /10:20 AM · old price, ₱3.00 less/ })).toHaveAttribute(
+    expect(screen.getByRole('alert')).toHaveTextContent('2 sales to check');
+    await user.click(screen.getByRole('link', { name: 'See the sales to check' }));
+    expect(screen.getByRole('link', { name: /old price, ₱3.00 less.*10:20 AM/ })).toHaveAttribute(
       'href',
       '/sales/s7',
     );
+  });
+
+  it('a sale opened from a part goes back to that part', async () => {
+    state.list = { rows: [row({})], hasMore: false };
+    const Back = () => (useLocation().state as { drawerDay: string }).drawerDay;
+    render(
+      <MemoryRouter initialEntries={[drawerPath('2026-11-01', 'sales')]}>
+        <Routes>
+          <Route path="/drawer" element={<OwnerDrawer />} />
+          <Route path="/sales/:id" element={<Back />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.setup().click(within(part('Sales')).getByRole('link'));
+    // The sale's back arrow goes to `/drawer?date=` and this.
+    expect(document.body).toHaveTextContent('2026-11-01&see=sales');
   });
 
   it('says why a sale needs a look in a few words', () => {
@@ -1073,25 +1138,26 @@ describe('the Admin’s Cash drawer (Ritchie, Dec 30, 2026)', () => {
 
   it('reopens the latest drawer with a reason', async () => {
     const user = renderReport();
-    await user.click(screen.getByRole('button', { name: 'Reopen' }));
+    await user.click(screen.getByRole('button', { name: 'Reopen drawer' }));
     const dialog = within(screen.getByRole('dialog'));
     // Grey until a reason is typed (the Tester, Nov 29, 2026).
     expect(dialog.getByRole('button', { name: 'Reopen drawer' })).toBeDisabled();
     await user.type(dialog.getByLabelText('Reason'), 'A late sale to ring up');
     await user.click(dialog.getByRole('button', { name: 'Reopen drawer' }));
     expect(reopenDrawer).toHaveBeenCalledWith('d1', 'A late sale to ring up');
+    expect(await screen.findByText('The drawer is open again.')).toBeInTheDocument();
   });
 
   it('offers no reopen for an older drawer', () => {
     state.latestId = 'd2';
     renderReport();
-    expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reopen drawer' })).toBeNull();
   });
 
   it('an earlier drawer nobody closed can only be counted', () => {
     state.record = OPEN;
     renderReport();
-    expect(screen.getByRole('link', { name: 'Close the drawer' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Close drawer' })).toHaveAttribute(
       'href',
       '/drawer/count',
     );

@@ -6,7 +6,6 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { DateRange, HISTORY_ROW, StockHistory } from '@/features/stock/StockHistory';
 import { formatWhen } from '@/features/stock/format';
 import { formatPeso } from '@/lib/money';
-import { qtyWithUnit } from '@/lib/quantity';
 import { usePriceChanges, type PriceFilter, type Product } from './data';
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -44,11 +43,17 @@ export function HistorySheet({
         <div className="flex flex-col gap-[2px]">
           <SheetTitle>History</SheetTitle>
           <span className="text-[14px] text-neutral-700 [overflow-wrap:anywhere]">
-            {product.name} · {formatPeso(product.sellPrice)} ·{' '}
-            {qtyWithUnit(product.stockQty, product.unit)} left
+            {product.name}
           </span>
         </div>
-        <Segmented label="History" options={TABS} value={tab} onChange={setTab} />
+        {/* flex-none: a long list must never squeeze the switch. */}
+        <Segmented
+          label="History"
+          options={TABS}
+          value={tab}
+          onChange={setTab}
+          className="flex-none"
+        />
         {tab === 'price' ? (
           <PriceHistory productId={product.id} />
         ) : (

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -165,12 +165,19 @@ describe('New stock-in (INV-02)', () => {
     expect(screen.queryByRole('listitem', { name: /^Line / })).toBeNull();
   });
 
-  test('the opening-stock shortcut fills the reference and clears the supplier', async () => {
+  test('Opening stock is saved with that reference and no supplier', async () => {
     const { user } = renderNew();
     await user.selectOptions(screen.getByLabelText('Supplier (optional)'), 's1');
-    await user.click(screen.getByRole('button', { name: /This is the opening stock/ }));
-    expect(screen.getByLabelText('DR / invoice number (optional)')).toHaveValue('Opening stock');
-    expect(screen.getByLabelText('Supplier (optional)')).toHaveValue('');
+    await user.click(screen.getByRole('radio', { name: 'Opening stock' }));
+    expect(screen.queryByLabelText('DR / invoice number (optional)')).toBeNull();
+    expect(screen.queryByLabelText('Supplier (optional)')).toBeNull();
+    await addLine(user, 'chips', 'Chips Classic');
+    await user.type(screen.getByLabelText('Quantity of Chips Classic'), '6');
+    await user.type(screen.getByLabelText('Unit cost of Chips Classic'), '34');
+    await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
+    expect(recordStockIn).toHaveBeenCalledWith(null, 'Opening stock', [
+      { product_id: 'p1', qty: 6, unit_cost: 34 },
+    ]);
   });
 
   test('a product can be on one line only', async () => {
@@ -178,7 +185,7 @@ describe('New stock-in (INV-02)', () => {
     await addLine(user, 'chips', 'Chips Classic');
     await addLine(user, 'water', 'Water 500 ml');
     await addLine(user, 'ck-12', 'Chips Classic');
-    expect(screen.getByText('Chips Classic is already on line 1.')).toBeInTheDocument();
+    expect(screen.getByText('Already on this stock-in.')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem', { name: /^Line / })).toHaveLength(2);
   });
 
@@ -188,9 +195,9 @@ describe('New stock-in (INV-02)', () => {
       within(screen.getByLabelText('Supplier (optional)')).queryByText('Old Supplier'),
     ).toBeNull();
     await user.type(screen.getByLabelText('Find a product by name or SKU'), 'old');
-    expect(
-      screen.getByText('Old candy (OLD-1) is inactive. Ask the Admin to reactivate it.'),
-    ).toBeInTheDocument();
+    const results = within(screen.getByRole('list', { name: 'Matching products' }));
+    expect(results.getByText('Old candy')).toBeInTheDocument();
+    expect(results.getByText('Inactive. Ask the Admin.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Old candy/ })).toBeNull();
     await user.clear(screen.getByLabelText('Find a product by name or SKU'));
     await user.type(screen.getByLabelText('Find a product by name or SKU'), 'nothing like it');
@@ -210,9 +217,7 @@ describe('New stock-in (INV-02)', () => {
     await user.type(screen.getByLabelText('Quantity of Chips Classic'), '10');
     await user.type(screen.getByLabelText('Unit cost of Chips Classic'), '0');
     await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
-    expect(
-      screen.getByText('Chips Classic: enter the unit cost in pesos, at least ₱0.01.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Chips Classic: enter a cost of ₱0.01 or more.')).toBeInTheDocument();
     expect(recordStockIn).not.toHaveBeenCalled();
   });
 
@@ -230,9 +235,7 @@ describe('New stock-in (INV-02)', () => {
     await user.type(qty, '2.5005');
     await user.type(screen.getByLabelText('Unit cost of Rice'), '48');
     await user.click(screen.getByRole('button', { name: 'Save stock-in' }));
-    expect(
-      screen.getByText('Rice: enter a quantity in kg, up to 3 decimals, for example 1.25.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Rice: use kg, up to 3 decimals.')).toBeInTheDocument();
     await user.clear(qty);
     await user.type(qty, '2.25');
     expect(screen.getAllByText('₱108.00')).not.toHaveLength(0);
@@ -276,11 +279,35 @@ describe('server messages', () => {
         },
         name,
       ),
-    ).toBe('Chips Classic: only 1.25 in stock; this would leave -0.5.');
+    ).toBe('Chips Classic: only 1.25 in stock.');
   });
 });
 
 describe('Stock-in page', () => {
+  test('the line after saving a correction shows, even right after saving the stock-in', async () => {
+    const receipt: StockReceipt = {
+      id: 'r1',
+      supplierId: null,
+      reference: null,
+      receivedByName: 'Maria',
+      createdAt: new Date('2026-10-22T10:00:00+08:00'),
+      correctsReceiptId: null,
+      isDeletion: false,
+      correctedByName: null,
+      lines: [{ lineNo: 1, productId: 'p1', qty: 1, unitCost: 1 }],
+    };
+    state.receipts = [receipt, { ...receipt, id: 'r2', correctsReceiptId: 'r1' }];
+    const router = createMemoryRouter(
+      [{ path: '/stock-in/:receiptId', element: <StockReceiptPage /> }],
+      { initialEntries: [{ pathname: '/stock-in/r1', state: { saved: true } }] },
+    );
+    render(<RouterProvider router={router} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/Stock-in saved/)).toBeNull();
+    await act(() => router.navigate('/stock-in/r2', { state: { corrected: true } }));
+    expect(screen.getByText('Correction saved. Stock is updated.')).toBeInTheDocument();
+  });
+
   test('shows the lines with their costs and the total', () => {
     state.receipts = [
       {
@@ -491,8 +518,11 @@ describe('Low stock (INV-05)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('Low stock · 3')).toBeInTheDocument();
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['B', 'D', 'A']);
-    expect(screen.getByText('out of stock')).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'BOut of stock',
+      'DOut of stock',
+      'A9 packs',
+    ]);
   });
 });
 

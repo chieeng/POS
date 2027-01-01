@@ -240,7 +240,10 @@ export function requestAmount(request: ApprovalRequest): number | null {
       return Math.round((back.cash + back.ewallet + back.credit) * 100) / 100;
     }
     case 'sale_return':
-      return returnRefund(request).refund;
+      // Cash is given in whole pesos: the amount that leaves the drawer.
+      return returnRefund(request).method === 'cash'
+        ? (returnRefund(request).cashRefund ?? returnRefund(request).refund)
+        : returnRefund(request).refund;
     case 'credit_over_limit':
       return overLimitRequest(request).amount;
     case 'credit_refund':
@@ -319,3 +322,16 @@ export const formatWhen = (when: Date) =>
     hour: 'numeric',
     minute: '2-digit',
   });
+
+/** "Dec 22", for a row that only needs the day. */
+export const formatDay = (when: Date) =>
+  when.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+
+/** One line at the top for the requests that can no longer be approved; each card is marked. */
+export function outdatedNotice(outdated: ApprovalRequest[], act: 'Reject' | 'Withdraw') {
+  if (outdated.length === 0) return null;
+  if (outdated.length > 1) return `${outdated.length} requests are outdated. ${act} them.`;
+  return outdated[0]!.type === 'stock_in_correction'
+    ? `The stock-in changed since. ${act} it.`
+    : `The product changed since. ${act} it.`;
+}

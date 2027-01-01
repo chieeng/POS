@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { isStaging } from './staging';
 import { backupStatus, describeDaysAgo, formatBackupTime, useBackups } from './data';
@@ -25,52 +26,50 @@ export function BackupsPage() {
       ) : (
         !backups.error && (
           <>
-            {status.overdue && (
-              <>
-                <PageNotice variant="warn">Data backup is overdue.</PageNotice>
-                {!isStaging() && (
-                  <p className="m-0 text-[14px] text-neutral-700">
-                    Your system administrator has been notified.
-                  </p>
-                )}
-              </>
-            )}
-            {/* Round 3: how long ago is the big figure, at the right; the date at the left. */}
+            {status.overdue && <PageNotice variant="warn">Data backup is overdue.</PageNotice>}
+            {/* How long ago is the page's one big thing; the dates are small, under it. */}
             <section
               aria-label="Last backup"
-              className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+              className="flex flex-col gap-[2px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
             >
-              {/* The label stays whole; when the figure has no room beside it, it moves under (QA row 37). */}
-              <div className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px]">
-                <div className="flex flex-col gap-[2px]">
-                  <h2 className="font-body text-[15px] font-semibold whitespace-nowrap">
-                    Last backup
-                  </h2>
-                  {status.lastManual && (
-                    <span className="text-[13px] text-neutral-700">
-                      {formatBackupTime(status.lastManual.createdAt)}
-                    </span>
-                  )}
-                </div>
-                <span className="inline-block font-heading text-[24px] leading-[1.15] whitespace-nowrap first-letter:uppercase">
-                  {status.lastManual ? describeDaysAgo(status.manualDaysAgo ?? 0) : 'No backup yet'}
-                </span>
-              </div>
-              {status.lastNightly && (
-                <p className="border-t border-divider pt-[8px] text-[13px] text-neutral-700">
-                  Last automatic nightly copy: {formatBackupTime(status.lastNightly.createdAt)}.
-                </p>
-              )}
+              <h2 className="font-body text-[14px] font-normal text-neutral-700">
+                Last backup{' '}
+                <InfoTip label="About backups">
+                  Your system administrator makes the backups.
+                </InfoTip>
+              </h2>
+              <span className="block font-heading text-[30px] leading-[1.15] first-letter:uppercase">
+                {status.lastManual ? describeDaysAgo(status.manualDaysAgo ?? 0) : 'No backup yet'}
+              </span>
+              <dl className="mt-[12px] mb-0 flex flex-col text-[14px]">
+                {status.lastManual && (
+                  <BackupRow label="Made" value={formatBackupTime(status.lastManual.createdAt)} />
+                )}
+                {status.lastNightly && (
+                  <BackupRow
+                    label="Nightly copy"
+                    value={formatBackupTime(status.lastNightly.createdAt)}
+                  />
+                )}
+              </dl>
             </section>
+            {status.overdue && !isStaging() && (
+              <p className="m-0 text-[13.5px] text-neutral-700">
+                Your system administrator has been notified.
+              </p>
+            )}
           </>
         )
       )}
+    </div>
+  );
+}
 
-      {!status.overdue && (
-        <p className="text-[13px] leading-[1.5] text-neutral-700">
-          Your system administrator makes the backups.
-        </p>
-      )}
+function BackupRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-[12px] border-t border-divider py-[10px] last:pb-0">
+      <dt className="text-neutral-700">{label}</dt>
+      <dd className="m-0 text-right tabular-nums">{value}</dd>
     </div>
   );
 }

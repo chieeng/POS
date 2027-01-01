@@ -342,9 +342,8 @@ export function describeStockError(error: unknown, productName: (id: string) => 
       const detail = JSON.parse(String(details)) as {
         product_id?: string;
         stock?: number;
-        result?: number;
       };
-      return `${productName(detail.product_id ?? '')}: only ${formatQty(Number(detail.stock))} in stock; this would leave ${formatQty(Number(detail.result))}.`;
+      return `${productName(detail.product_id ?? '')}: only ${formatQty(Number(detail.stock))} in stock.`;
     } catch {
       return 'This would take stock below zero.';
     }

@@ -28,7 +28,7 @@ export const CodeInput = React.forwardRef<HTMLInputElement, CodeInputProps>(
             key={index}
             aria-hidden
             className={cn(
-              'grid h-[62px] flex-1 place-items-center rounded-[20px] border border-divider bg-surface font-heading text-[28px]',
+              'grid h-[62px] flex-1 place-items-center rounded-[12px] border border-neutral-600 bg-surface font-heading text-[28px]',
               focused && index === activeIndex && 'border-2 border-accent',
               invalid && 'border-2 border-danger',
             )}
@@ -54,7 +54,7 @@ export const CodeInput = React.forwardRef<HTMLInputElement, CodeInputProps>(
           pattern="\d*"
           maxLength={LENGTH}
           aria-invalid={invalid || undefined}
-          className="absolute inset-0 size-full cursor-text rounded-[20px] opacity-0"
+          className="absolute inset-0 size-full cursor-text rounded-[12px] opacity-0"
           {...props}
         />
       </div>

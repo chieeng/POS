@@ -3,8 +3,8 @@ import { Whole } from '@/components/ui/whole';
 import { SheetActions } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
-import { Alert } from '@/components/ui/alert';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
@@ -32,11 +32,21 @@ const PAGE = 60;
  */
 export function CountPage() {
   const on = useFeature('physicalCount');
+  const isOwner = useSession((s) => s.user?.role === 'owner');
   if (!on) {
     return (
-      <p className="text-neutral-700">
-        Physical count is off. The Admin turns it on in Settings &gt; Features.
-      </p>
+      <PageNotice
+        variant="info"
+        action={
+          isOwner && (
+            <AlertAction asChild>
+              <Link to="/settings/features">Turn on</Link>
+            </AlertAction>
+          )
+        }
+      >
+        Physical count is off
+      </PageNotice>
     );
   }
   return <Counting />;
@@ -91,14 +101,6 @@ function Counting() {
   }
   return (
     <div className="flex flex-col gap-[12px] pb-[84px]">
-      <p className="m-0 flex items-center gap-[6px] text-[14px] text-neutral-700">
-        Type what is on the shelf.
-        <InfoTip label="About the count">
-          Leave out what you didn’t count. The app doesn’t show the stock on record here. The Admin
-          sees what is different and decides. Products sold by kg or L are not on this list: use
-          Adjust stock on the product.
-        </InfoTip>
-      </p>
       {doneLine && <DoneNotice onGone={() => setDone(null)}>{doneLine}</DoneNotice>}
       <Input
         type="search"
@@ -132,43 +134,60 @@ function Counting() {
       {matching.length === 0 ? (
         <p className="text-neutral-700">No products match.</p>
       ) : (
-        <ul
-          aria-label="Products to count"
-          onKeyDown={enterNext}
-          className="m-0 flex list-none flex-col p-0"
-        >
-          {shown.map((product) => (
-            <li
-              key={product.id}
-              className="flex min-h-[64px] items-center gap-[12px] border-b border-divider py-[8px] last:border-b-0"
-            >
-              <Label htmlFor={`count-${product.id}`} className="mb-0 min-w-0 flex-1 leading-[1.3]">
-                <span className="block text-[15px] font-semibold text-text [overflow-wrap:anywhere]">
-                  <Whole>{product.name}</Whole>
-                </span>
-                <span className="block text-[13px] font-normal text-neutral-700">
-                  {product.sku} · {product.unit}
-                </span>
-              </Label>
-              <Input
-                id={`count-${product.id}`}
-                inputMode="numeric"
-                enterKeyHint="next"
-                autoComplete="off"
-                aria-label={`Counted ${product.name}`}
-                className="w-[96px] flex-none text-center font-heading text-[18px]"
-                value={typed[product.id]?.counted ?? ''}
-                disabled={full && !typed[product.id]}
-                onChange={(event) => {
-                  if (!user) return;
-                  setDone(null);
-                  const digits = event.target.value.replace(/\D/g, '').slice(0, 5);
-                  count.set(user.uid, product.id, digits === '' ? null : Number(digits));
-                }}
-              />
-            </li>
-          ))}
-        </ul>
+        <div>
+          <p className="m-0 flex items-center justify-between gap-[12px] border-b border-divider pb-[8px] text-[14px] font-semibold">
+            <span className="flex items-center gap-[6px]">
+              Type what is on the shelf
+              <InfoTip label="About the count">
+                Leave out what you didn’t count. The Admin sees what is different and decides. Sold
+                by kg or L? Use Adjust stock on the product.
+              </InfoTip>
+            </span>
+            <span aria-hidden className="w-[96px] flex-none text-center">
+              Counted
+            </span>
+          </p>
+          <ul
+            aria-label="Products to count"
+            onKeyDown={enterNext}
+            className="m-0 flex list-none flex-col p-0"
+          >
+            {shown.map((product) => (
+              <li
+                key={product.id}
+                className="flex min-h-[64px] items-center gap-[12px] border-b border-divider py-[8px] last:border-b-0"
+              >
+                <Label
+                  htmlFor={`count-${product.id}`}
+                  className="mb-0 min-w-0 flex-1 leading-[1.3]"
+                >
+                  <span className="block text-[15px] font-semibold text-text [overflow-wrap:anywhere]">
+                    <Whole>{product.name}</Whole>
+                  </span>
+                  <span className="block text-[13px] font-normal text-neutral-700">
+                    {product.sku} · {product.unit}
+                  </span>
+                </Label>
+                <Input
+                  id={`count-${product.id}`}
+                  inputMode="numeric"
+                  enterKeyHint="next"
+                  autoComplete="off"
+                  aria-label={`Counted ${product.name}`}
+                  className="w-[96px] flex-none text-center font-heading text-[18px]"
+                  value={typed[product.id]?.counted ?? ''}
+                  disabled={full && !typed[product.id]}
+                  onChange={(event) => {
+                    if (!user) return;
+                    setDone(null);
+                    const digits = event.target.value.replace(/\D/g, '').slice(0, 5);
+                    count.set(user.uid, product.id, digits === '' ? null : Number(digits));
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <LoadMore
         shown={shown.length}
@@ -243,8 +262,7 @@ function SendForm({
     >
       <SheetTitle>Send this count?</SheetTitle>
       <p className="m-0 text-[13.5px] text-neutral-700">
-        {total === 1 ? '1 product' : `${total} products`}. Stock changes only when the Admin
-        approves.
+        {total === 1 ? '1 product' : `${total} products`}. Stock changes after approval.
       </p>
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="count-note" className="text-[13px]">
@@ -253,7 +271,6 @@ function SendForm({
         <Input
           id="count-note"
           maxLength={200}
-          placeholder="For example: snack shelf"
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -271,7 +288,7 @@ function SendForm({
           Cancel
         </Button>
         <Button type="submit" size="lg" className="w-full" disabled={busy} needsInternet>
-          {busy ? 'Sending…' : 'Send to the Admin'}
+          {busy ? 'Sending…' : 'Send count'}
         </Button>
       </SheetActions>
     </form>

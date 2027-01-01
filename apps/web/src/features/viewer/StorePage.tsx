@@ -1,12 +1,24 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageNotice } from '@/components/page-chrome';
 import { AlertAction } from '@/components/ui/alert';
 import { RowArrow } from '@/components/ui/row-arrow';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { DayBars } from '@/features/reports/DayBars';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { compareText, countText, datesText, pesoText, useStoreView, type StoreView } from './data';
-import { Amount, BigAmount, CARD, CardTitle, LINE, RangePicker, ViewerPage } from './parts';
+import {
+  Amount,
+  BigAmount,
+  CARD,
+  CardTitle,
+  LINE,
+  RangePicker,
+  TALL,
+  ViewerPage,
+  Warn,
+} from './parts';
 import { useRange } from './range';
 
 const SALES_LABEL = {
@@ -16,43 +28,129 @@ const SALES_LABEL = {
 } as const;
 const ROW = cn(CARD, 'min-h-[60px] flex-row items-center gap-[12px] py-[8px] text-[16px]');
 
-/** What was wrong with yesterday's drawer, for the top of the page; null when nothing was. */
-function drawerWarning({ state, amount }: StoreView['drawer']): string | null {
+/** What was wrong with yesterday's drawer; null when nothing was. */
+function drawerWarning({ state, amount }: StoreView['drawer']) {
+  const peso = formatPeso(amount ?? 0);
   switch (state) {
     case 'short':
-      return `Drawer short ${formatPeso(amount ?? 0)} yesterday`;
+      return {
+        line: `Drawer short ${peso} yesterday`,
+        few: `Drawer short ${peso}`,
+        value: `Short ${peso}`,
+      };
     case 'over':
-      return `Drawer over ${formatPeso(amount ?? 0)} yesterday`;
+      return {
+        line: `Drawer over ${peso} yesterday`,
+        few: `Drawer over ${peso}`,
+        value: `Over ${peso}`,
+      };
     case 'open':
-      return "Yesterday's drawer is still open";
+      return {
+        line: "Yesterday's drawer is still open",
+        few: 'Drawer still open',
+        value: 'Still open',
+      };
     case 'not_counted':
-      return "Yesterday's drawer not counted";
+      return {
+        line: "Yesterday's drawer not counted",
+        few: 'Drawer not counted',
+        value: 'Not counted',
+      };
     default:
       return null;
   }
 }
 
-/** Every warning is one line at the top, never inside a card (the owner, Dec 30, 2026). */
-function StoreWarnings({ store, noCost }: { store: StoreView; noCost: boolean }) {
+/** What needs a look: alone it is said whole; with others, `few` and the rest behind See. */
+interface Warning {
+  line: string;
+  few: string;
+  /** In the pop-up: what it is about, and what is wrong. */
+  title: string;
+  value: string;
+  to?: string;
+}
+
+function warningsOf(store: StoreView, noCost: boolean): Warning[] {
   const drawer = drawerWarning(store.drawer);
+  const stock = `${countText(store.lowOrOut, 'product')} low or out`;
+  return [
+    ...(drawer ? [{ ...drawer, title: 'Cash drawer, yesterday' }] : []),
+    ...(store.lowOrOut > 0
+      ? [{ line: stock, few: stock, title: 'Stock', value: stock, to: '/store/stock' }]
+      : []),
+    ...(noCost
+      ? [
+          {
+            line: 'Some items have no cost',
+            few: 'Some items have no cost',
+            title: 'Profit',
+            value: 'Some items have no cost',
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
+ * Warnings are at the top, never inside a card, and take one line together, so the sales stay
+ * the first thing on the page (the owner, Dec 30, 2026).
+ */
+function StoreWarnings({ warnings }: { warnings: Warning[] }) {
+  const [open, setOpen] = useState(false);
+  const [first] = warnings;
+  if (!first) return null;
+  const more = warnings.length - 1;
   return (
     <>
-      {drawer && <PageNotice variant="warn">{drawer}</PageNotice>}
-      {store.lowOrOut > 0 && (
-        <PageNotice
-          variant="warn"
-          action={
-            <AlertAction asChild>
-              <Link to="/store/stock" aria-label="See the stock">
-                See
-              </Link>
+      <PageNotice
+        variant="warn"
+        className="text-[15px]"
+        action={
+          more > 0 ? (
+            <AlertAction className="text-[15px]" onClick={() => setOpen(true)}>
+              See
             </AlertAction>
-          }
-        >
-          {countText(store.lowOrOut, 'product')} low or out
-        </PageNotice>
-      )}
-      {noCost && <PageNotice variant="warn">Some items have no cost</PageNotice>}
+          ) : (
+            first.to && (
+              <AlertAction asChild className="text-[15px]">
+                <Link to={first.to} aria-label="See the stock">
+                  See
+                </Link>
+              </AlertAction>
+            )
+          )
+        }
+      >
+        {more > 0 ? `${first.few} · ${more} more` : first.line}
+      </PageNotice>
+      <Sheet open={open && more > 0} onOpenChange={setOpen}>
+        <SheetContent aria-describedby={undefined}>
+          <SheetTitle>To check</SheetTitle>
+          <ul className="m-0 flex list-none flex-col rounded-[16px] bg-surface px-[16px] py-0">
+            {warnings.map(({ title, value, to }) => {
+              const words = (
+                <span className="min-w-0 flex-1">
+                  <b className="block">{title}</b>
+                  <Warn>{value}</Warn>
+                </span>
+              );
+              return (
+                <li key={title} className="border-b border-divider last:border-b-0">
+                  {to ? (
+                    <Link to={to} className={cn(LINE, TALL, 'text-text no-underline')}>
+                      {words}
+                      <RowArrow className="text-neutral-700" />
+                    </Link>
+                  ) : (
+                    <div className={cn(LINE, TALL)}>{words}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }
@@ -68,9 +166,11 @@ export function StorePage() {
       view={view}
       above={
         <>
-          {/* The drawer and the stock are the same for every choice of dates, so their lines stay
+          {/* The drawer and the stock are the same for every choice of dates, so their line stays
               while other dates load and the page doesn't jump. */}
-          {view.last && <StoreWarnings store={view.last} noCost={view.data?.noCost ?? false} />}
+          {view.last && (
+            <StoreWarnings warnings={warningsOf(view.last, view.data?.noCost ?? false)} />
+          )}
           <RangePicker range={range} onChange={setRange} />
         </>
       }

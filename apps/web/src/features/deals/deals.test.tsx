@@ -91,10 +91,10 @@ test('adds "any 3 chips for ₱100"; products sold by kg are not offered', async
   render(<DealsSection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add deal' }));
-  const form = within(screen.getByRole('form', { name: 'Add a deal' }));
+  const form = within(screen.getByRole('form', { name: 'Add deal' }));
   expect(form.queryByText('Rice · RICE')).toBeNull();
   await user.type(form.getByLabelText('Name'), 'Chips 3 for ₱100');
-  await user.type(form.getByLabelText('Price of one set'), '100');
+  await user.type(form.getByLabelText('Price for all'), '100');
   await user.click(form.getByLabelText('Chips Classic · CK-12'));
   await user.click(form.getByLabelText('Chips Cheese · CK-13'));
   await user.click(form.getByRole('button', { name: 'Add deal' }));
@@ -112,11 +112,11 @@ test('adds a bundle with a count for each item', async () => {
   render(<DealsSection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add deal' }));
-  const form = within(screen.getByRole('form', { name: 'Add a deal' }));
+  const form = within(screen.getByRole('form', { name: 'Add deal' }));
   await user.click(form.getByRole('radio', { name: 'Bundle' }));
-  expect(form.queryByLabelText('Units in a set')).toBeNull();
+  expect(form.queryByLabelText('How many')).toBeNull();
   await user.type(form.getByLabelText('Name'), 'Coffee + creamer');
-  await user.type(form.getByLabelText('Price of one set'), '20');
+  await user.type(form.getByLabelText('Bundle price'), '20');
   await user.click(form.getByLabelText('Coffee · COF-1'));
   await user.click(form.getByLabelText('Creamer · CRM-1'));
   await user.clear(form.getByLabelText('How many Creamer'));
@@ -136,9 +136,9 @@ test('checks the form before sending anything', async () => {
   render(<DealsSection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add deal' }));
-  const form = within(screen.getByRole('form', { name: 'Add a deal' }));
-  await user.clear(form.getByLabelText('Units in a set'));
-  await user.type(form.getByLabelText('Units in a set'), '1');
+  const form = within(screen.getByRole('form', { name: 'Add deal' }));
+  await user.clear(form.getByLabelText('How many'));
+  await user.type(form.getByLabelText('How many'), '1');
   await user.click(form.getByRole('button', { name: 'Add deal' }));
   expect(form.getByText('Give the deal a name staff will recognise.')).toBeInTheDocument();
   expect(
@@ -157,15 +157,20 @@ test('switches a deal off, and edits its price without changing its kind', async
   state.deals = [CHIPS];
   render(<DealsSection />);
   const user = userEvent.setup();
+  // Switching off is inside the Edit pop-up (SRS 7.2).
+  await user.click(screen.getByRole('button', { name: 'Edit Chips 3 for ₱100' }));
   await user.click(screen.getByRole('button', { name: 'Switch off Chips 3 for ₱100' }));
   expect(updateDeal).toHaveBeenCalledWith('q1', { active: false });
+  expect(await screen.findByText('“Chips 3 for ₱100” is off.')).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Edit Chips 3 for ₱100' }));
   const form = within(screen.getByRole('form', { name: 'Edit Chips 3 for ₱100' }));
   expect(form.queryByRole('radio', { name: 'Bundle' })).toBeNull();
-  await user.clear(form.getByLabelText('Price of one set'));
-  await user.type(form.getByLabelText('Price of one set'), '99');
-  await user.click(form.getByRole('button', { name: 'Save deal' }));
+  await user.clear(form.getByLabelText('Price for all'));
+  await user.type(form.getByLabelText('Price for all'), '99');
+  // Switching off closes the form, so it waits while a change is not saved.
+  expect(form.getByRole('button', { name: /^Save first/ })).toBeDisabled();
+  await user.click(form.getByRole('button', { name: 'Save' }));
   expect(updateDeal).toHaveBeenLastCalledWith('q1', {
     name: 'Chips 3 for ₱100',
     price: 99,

@@ -109,7 +109,6 @@ export function ProductForm({
             id="product-name"
             autoComplete="off"
             size="touch"
-            className="bg-bg"
             aria-invalid={!!errors.name || undefined}
             aria-describedby={describedBy('product-name', errors.name, false)}
             {...register('name')}
@@ -123,7 +122,7 @@ export function ProductForm({
             spellCheck={false}
             maxLength={20}
             size="touch"
-            className="bg-bg font-semibold uppercase"
+            className="uppercase"
             aria-invalid={!!errors.sku || undefined}
             aria-describedby={describedBy('product-sku', errors.sku, false)}
             {...register('sku')}
@@ -191,7 +190,6 @@ export function ProductForm({
               inputMode="decimal"
               autoComplete="off"
               size="touch"
-              className="bg-bg"
               aria-invalid={!!errors.sellPrice || undefined}
               aria-describedby={describedBy('product-price', errors.sellPrice, false)}
               {...register('sellPrice')}
@@ -199,8 +197,7 @@ export function ProductForm({
           </Field>
           <Field
             id="product-reorder"
-            label={`Low stock at (${unit})`}
-            hint="0 = off"
+            label="Low stock at (0 = off)"
             error={errors.reorderLevel?.message}
           >
             <Input
@@ -208,9 +205,8 @@ export function ProductForm({
               inputMode={qtyInputMode(unit)}
               autoComplete="off"
               size="touch"
-              className="bg-bg"
               aria-invalid={!!errors.reorderLevel || undefined}
-              aria-describedby={describedBy('product-reorder', errors.reorderLevel, true)}
+              aria-describedby={describedBy('product-reorder', errors.reorderLevel, false)}
               {...register('reorderLevel')}
             />
           </Field>

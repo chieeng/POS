@@ -30,8 +30,7 @@ type Pending =
 
 /**
  * Products > Categories (SRS 3.2, PROD-03). The Owner and Special Sales add; only the Owner
- * renames, deactivates or reactivates. Until approval requests exist (build step 3), Special
- * Sales asks the Owner for changes.
+ * renames, deactivates or reactivates.
  */
 export function CategoriesPage() {
   const isOwner = useSession((s) => s.user?.role === 'owner');
@@ -107,7 +106,7 @@ export function CategoriesPage() {
   return (
     <div className="flex flex-col gap-[14px]">
       <ListHead
-        count={rows.filter((row) => row.active).length}
+        count={categories.error ? null : rows.filter((row) => row.active).length}
         one="category"
         many="categories"
         onAdd={() => {
@@ -119,11 +118,6 @@ export function CategoriesPage() {
       />
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-      {!isOwner && (
-        <p className="text-[13px] text-neutral-700">
-          To rename or deactivate a category, ask the Admin.
-        </p>
-      )}
 
       {categories.error ? (
         <ReloadNotice>Couldn&apos;t load the categories</ReloadNotice>
@@ -164,9 +158,7 @@ export function CategoriesPage() {
                 value={name}
                 maxLength={NAME_MAX}
                 autoComplete="off"
-                placeholder="For example Snacks"
                 onChange={(event) => setName(event.target.value)}
-                className="min-h-[48px] bg-surface text-[15px]"
                 aria-invalid={!!addError || undefined}
               />
             </div>
@@ -209,41 +201,27 @@ export function CategoriesPage() {
                     maxLength={NAME_MAX}
                     autoComplete="off"
                     onChange={(event) => setNewName(event.target.value)}
-                    className="min-h-[48px] bg-bg text-[15px]"
                   />
                 </div>
                 {dialogError && <Alert variant="danger">{dialogError}</Alert>}
                 <DialogActions>
                   <DialogClose asChild>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-[46px] px-[18px]"
-                      disabled={busy}
-                    >
+                    <Button type="button" variant="secondary" disabled={busy}>
                       Cancel
                     </Button>
                   </DialogClose>
-                  <Button
-                    needsInternet
-                    type="submit"
-                    className="min-h-[46px] px-[22px]"
-                    disabled={busy}
-                  >
+                  <Button needsInternet type="submit" disabled={busy}>
                     {busy ? 'Saving…' : 'Save'}
                   </Button>
                 </DialogActions>
                 <Button
                   type="button"
-                  variant="quiet"
-                  size="touch"
-                  className={pending.category.active ? 'text-danger-fg' : undefined}
+                  variant={pending.category.active ? 'danger' : 'secondary'}
+                  className="min-h-[48px]"
                   disabled={busy}
                   onClick={() => open({ kind: 'active', category: pending.category })}
                 >
-                  {pending.category.active
-                    ? 'Deactivate this category'
-                    : 'Reactivate this category'}
+                  {pending.category.active ? 'Deactivate category' : 'Reactivate category'}
                 </Button>
               </form>
             ) : (
@@ -251,7 +229,8 @@ export function CategoriesPage() {
                 <DialogTitle>
                   {pending.category.active ? 'Deactivate' : 'Reactivate'} “{pending.category.name}”?
                 </DialogTitle>
-                <DialogDescription>
+                {/* A refused try says the same at the top: not twice. */}
+                <DialogDescription className={dialogError ? 'sr-only' : undefined}>
                   {pending.category.active
                     ? 'Move its products to another category first.'
                     : 'It can be chosen for products again.'}
@@ -259,16 +238,11 @@ export function CategoriesPage() {
                 {dialogError && <Alert variant="danger">{dialogError}</Alert>}
                 <DialogActions>
                   <DialogClose asChild>
-                    <Button variant="secondary" className="min-h-[46px] px-[18px]" disabled={busy}>
+                    <Button variant="secondary" disabled={busy}>
                       Cancel
                     </Button>
                   </DialogClose>
-                  <Button
-                    needsInternet
-                    className="min-h-[46px] px-[22px]"
-                    disabled={busy}
-                    onClick={() => void confirm()}
-                  >
+                  <Button needsInternet disabled={busy} onClick={() => void confirm()}>
                     {busy ? 'Saving…' : pending.category.active ? 'Deactivate' : 'Reactivate'}
                   </Button>
                 </DialogActions>

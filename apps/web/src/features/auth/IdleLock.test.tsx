@@ -29,7 +29,7 @@ beforeEach(() => {
 
 test('shows who is locked and for how long', () => {
   render(<IdleLock user={owner} minutes={15} />);
-  expect(screen.getByRole('heading', { name: 'Locked after 15 minutes idle' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Locked after 15 min' })).toBeInTheDocument();
   expect(screen.getByText('Rosario Santos · Admin')).toBeInTheDocument();
   expect(screen.getByText('RS')).toBeInTheDocument();
 });

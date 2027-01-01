@@ -30,12 +30,12 @@ export function parseQty(text: string, unit: string): number | null {
 export const minQty = (unit: string) => (isSoldByMeasure(unit) ? 0.001 : 1);
 
 /**
- * "Enter a whole quantity of at least 1." or "Enter a quantity in kg, up to 3 decimals, for
- * example 1.25."
+ * "Enter a whole quantity of at least 1." or "Use kg, up to 3
+ * decimals."
  */
 export function qtyRule(unit: string, { zeroAllowed = false } = {}): string {
   if (isSoldByMeasure(unit)) {
-    return `enter a quantity in ${unit}, up to 3 decimals, for example 1.25${zeroAllowed ? ' (0 takes it off)' : ''}.`;
+    return `use ${unit}, up to 3 decimals${zeroAllowed ? ' (0 takes it off)' : ''}.`;
   }
   return zeroAllowed
     ? 'enter a whole quantity (0 takes it off).'

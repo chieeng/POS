@@ -150,13 +150,12 @@ describe('Store', () => {
     open('/store');
     expect(await screen.findByText('₱1,250.00 more than last Wed')).toBeInTheDocument();
     expect(screen.getByText('₱3,690.00')).toBeInTheDocument();
-    expect(screen.getByText('Drawer short ₱20.00 yesterday')).toBeInTheDocument();
-    expect(screen.getByText('4 products low or out')).toBeInTheDocument();
+    // Two warnings are one line; See opens them all.
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Drawer short ₱20.00 · 1 more');
     // The warning is at the top only: the card's row has no second word about it.
     expect(screen.queryByText('Cash drawer, yesterday')).toBeNull();
-    for (const name of ['Stock', 'See the stock']) {
-      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/store/stock');
-    }
+    expect(screen.getByRole('link', { name: 'Stock' })).toHaveAttribute('href', '/store/stock');
     expect(screen.queryByText('Some items have no cost')).toBeNull();
     // The number of sales is on Sales only.
     expect(screen.queryByText(/\d sales/)).toBeNull();
@@ -166,6 +165,30 @@ describe('Store', () => {
     expect(chart.getByText('₱21,050.00')).toBeInTheDocument();
   });
 
+  it('opens every warning behind See, with a way to the stock', async () => {
+    answers.viewer_store = { ...STORE, noCost: true };
+    open('/store');
+    expect(await screen.findByText('Drawer short ₱20.00 · 2 more')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'To check' }));
+    expect(sheet.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Cash drawer, yesterdayShort ₱20.00',
+      'Stock4 products low or out',
+      'ProfitSome items have no cost',
+    ]);
+    expect(sheet.getByRole('link', { name: /Stock/ })).toHaveAttribute('href', '/store/stock');
+  });
+
+  it('one warning alone is said whole, and See goes straight to the stock', async () => {
+    answers.viewer_store = { ...STORE, drawer: { state: 'matched', amount: null } };
+    open('/store');
+    expect(await screen.findByText('4 products low or out')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See the stock' })).toHaveAttribute(
+      'href',
+      '/store/stock',
+    );
+  });
+
   it.each([
     [{ state: 'over', amount: 20 }, 'Drawer over ₱20.00 yesterday'],
     [{ state: 'open', amount: null }, "Yesterday's drawer is still open"],
@@ -173,7 +196,7 @@ describe('Store', () => {
     [{ state: 'matched', amount: null }, 'Matched'],
     [{ state: 'none', amount: null }, 'No drawer'],
   ])('says how the drawer ended: %o', async (drawer, words) => {
-    answers.viewer_store = { ...STORE, drawer };
+    answers.viewer_store = { ...STORE, drawer, lowOrOut: 0 };
     open('/store');
     expect(await screen.findByText(words)).toBeInTheDocument();
     const quiet = words === 'Matched' || words === 'No drawer';
@@ -187,6 +210,7 @@ describe('Store', () => {
       before: null,
       noCost: true,
       lowOrOut: 0,
+      drawer: { state: 'matched', amount: null },
       best: [],
       days: WEEK.map((d) => ({ ...d, sales: 0 })),
     };
@@ -204,8 +228,8 @@ describe('Store', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     expect(rpc).toHaveBeenLastCalledWith('viewer_store', { p_range: 'month' });
     expect(screen.queryByText('₱3,690.00')).toBeNull();
-    // The drawer and stock lines don't depend on the dates: they stay, so nothing jumps.
-    expect(screen.getByText('4 products low or out')).toBeInTheDocument();
+    // The drawer and stock warnings don't depend on the dates: they stay, so nothing jumps.
+    expect(screen.getByText('Drawer short ₱20.00 · 1 more')).toBeInTheDocument();
     expect(screen.getByText('Loading…')).toBeInTheDocument();
   });
 
@@ -298,6 +322,13 @@ describe('Sales', () => {
   });
 });
 
+it('Sales with none yet says it once', async () => {
+  answers.viewer_sales = { ...SALES, count: 0, lines: [] };
+  open('/live-sales');
+  expect(await screen.findByText('No sales yet')).toBeInTheDocument();
+  expect(screen.queryByText('0 sales today')).toBeNull();
+});
+
 describe('Staff', () => {
   it('today: here, late, absent, and each person’s time', async () => {
     open('/staff');
@@ -350,6 +381,31 @@ describe('Staff', () => {
     fireEvent.click(rosa);
     expect(await screen.findByRole('heading', { name: 'Rosa Santos' })).toBeInTheDocument();
     expect(screen.queryByText(/days in/)).toBeNull();
+  });
+
+  it('one person today: sales and times in one card, each said once', async () => {
+    answers.viewer_person = {
+      ...DATES,
+      name: 'Ben Reyes',
+      sales: 6400,
+      daysIn: 1,
+      late: 1,
+      absent: 0,
+      days: [
+        {
+          day: '2026-12-30',
+          state: 'in',
+          in: at('08:35'),
+          out: null,
+          lateMinutes: 20,
+          sales: 6400,
+        },
+      ],
+    };
+    open('/staff/ben');
+    expect(await screen.findByText('8:35 AM, still in')).toBeInTheDocument();
+    expect(screen.getByText('Late 20 min')).toBeInTheDocument();
+    expect(screen.getAllByText('₱6,400.00')).toHaveLength(1);
   });
 
   it('shows one person’s days, without a "0 absent"', async () => {

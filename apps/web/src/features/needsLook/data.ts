@@ -1,6 +1,7 @@
 import { ROLE_LABELS } from '@/features/auth/roles';
 import type { Role } from '@/features/auth/roles';
 import { useLiveRows, type QueryState } from '@/hooks/useLiveRows';
+import { formatPeso } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -70,19 +71,9 @@ export function useNeedsALook(): QueryState<NeedsALook> {
 
 const roleLabel = (role: string) => ROLE_LABELS[role as Role] ?? role;
 
-/** "Sun, Nov 29". */
-const dayText = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-PH', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-
-/** "Sun, Nov 29, 5:40 PM", in the store's time zone. */
+/** "Nov 29, 5:40 PM", in the store's time zone. */
 export const whenText = (at: string) =>
   new Date(at).toLocaleString('en-PH', {
-    weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -90,16 +81,25 @@ export const whenText = (at: string) =>
     timeZone: 'Asia/Manila',
   });
 
-/** One line in plain words. */
-export function needsALookText(item: NeedsALook): string {
+/** What happened, in a few plain words after the person's name, and the small line under it. */
+export function needsALookText(item: NeedsALook, times = 1): { what: string; detail: string } {
+  const when = whenText(item.at);
   switch (item.kind) {
     case 'roleChange':
-      return `${item.name}'s role changed from ${roleLabel(item.before)} to ${roleLabel(item.after)}${item.by ? ` (by ${item.by})` : ''}.`;
+      return {
+        what: `${roleLabel(item.before)} → ${roleLabel(item.after)}`,
+        detail: `Role changed${item.by ? ` by ${item.by}` : ''} · ${when}`,
+      };
     case 'newDevice':
-      return `${item.name} signed in on a new device (${item.deviceTag}).`;
+      return times > 1
+        ? { what: `${times} new devices`, detail: `Signed in · last ${when}` }
+        : { what: 'New device', detail: `Signed in on ${item.deviceTag} · ${when}` };
     case 'manyRequests':
-      return `${item.name} asked for ${item.count} voids or returns on ${dayText(item.day)}.`;
+      return { what: `${item.count} voids or returns`, detail: `Asked in one day · ${when}` };
     case 'salePrice':
-      return `${item.name}: ${item.count} offline ${item.count === 1 ? 'sale' : 'sales'}, changed price`;
+      return {
+        what: `${item.count} offline ${item.count === 1 ? 'sale' : 'sales'}`,
+        detail: `Changed price${item.less > 0 ? `, ${formatPeso(item.less)} less` : ''} · ${when}`,
+      };
   }
 }

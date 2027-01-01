@@ -81,7 +81,7 @@ export function dayParts({ state, row }: Day): DayParts {
  * The minutes late, said in the row's words when the tag shows only the amount (a flat late
  * deduction): "late 21 min".
  */
-function lateWords({ state, row }: Day): string | null {
+export function lateWords({ state, row }: Day): string | null {
   if (row?.kind !== 'worked' || row.lateMinutes <= 0) return null;
   const cost = lateCost(row, { open: state === 'in' });
   return cost.kind === 'flat' && cost.amount > 0 ? `late ${minutesText(row.lateMinutes)}` : null;

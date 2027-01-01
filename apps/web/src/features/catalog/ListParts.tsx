@@ -11,7 +11,8 @@ export function ListHead({
   many,
   onAdd,
 }: {
-  count: number;
+  /** Null when the list could not be loaded: no false "0". */
+  count: number | null;
   one: string;
   many: string;
   onAdd: () => void;
@@ -19,7 +20,7 @@ export function ListHead({
   return (
     <div className="flex items-center gap-[10px]">
       <span className="flex-1 text-[14px] text-neutral-700">
-        {count} {count === 1 ? one : many}
+        {count !== null && `${count} ${count === 1 ? one : many}`}
       </span>
       <Button
         needsInternet

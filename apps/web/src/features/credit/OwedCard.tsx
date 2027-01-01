@@ -25,31 +25,23 @@ function Owed() {
   }, []);
   if (!summary || (summary.customers === 0 && summary.total === 0)) return null;
   return (
-    <section
-      aria-labelledby="owed"
-      className="flex w-full flex-col gap-[2px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[4px]"
+    <Link
+      to="/customers"
+      className="flex min-h-[64px] w-full items-center gap-[10px] rounded-[16px] bg-surface px-[16px] py-[12px] text-text no-underline"
     >
-      <h2 id="owed" className="font-body text-[16px] font-bold">
-        Utang
-      </h2>
-      <Link
-        to="/customers"
-        className="flex min-h-[52px] items-center gap-[10px] py-[8px] text-[14.5px] text-text no-underline"
-      >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span>
-            {summary.customers} {summary.customers === 1 ? 'customer owes' : 'customers owe'} the
-            store
-          </span>
-          {summary.over90 > 0 && (
-            <span className="text-[12.5px] text-danger-fg">
-              {formatPeso(summary.over90)} is over 90 days old
-            </span>
-          )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[16px] font-bold">Utang</span>
+        <span className="text-[12.5px] text-neutral-700">
+          {summary.customers} {summary.customers === 1 ? 'customer owes' : 'customers owe'}
         </span>
-        <span className="font-semibold tabular-nums">{formatPeso(summary.total)}</span>
-        <RowArrow />
-      </Link>
-    </section>
+        {summary.over90 > 0 && (
+          <span className="text-[12.5px] text-danger-fg">
+            {formatPeso(summary.over90)} over 90 days old
+          </span>
+        )}
+      </span>
+      <span className="flex-none font-semibold tabular-nums">{formatPeso(summary.total)}</span>
+      <RowArrow />
+    </Link>
   );
 }

@@ -1,5 +1,6 @@
 import { REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
+import { Check, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,19 +12,23 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { InfoList } from '@/components/ui/info-list';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { fullPayment } from '@/features/credit/data';
-import { moneyMoves, toPlan } from '@/features/sales/correction';
+import { toPlan } from '@/features/sales/correction';
+import { CorrectionMoney } from '@/features/sales/CorrectionCompare';
+import { MONEY_CARD, MoneyLine } from '@/features/sales/MoneyLine';
 import { useUsers } from '@/features/users/data';
 import { useOnline } from '@/hooks/useOnline';
 import { formatPeso } from '@/lib/money';
+import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import {
   cleanUpRequestPhoto,
   decideApproval,
   describeApprovalError,
   formatWhen,
+  outdatedNotice,
   useApprovalRequests,
   overLimitRequest,
   refundRequest,
@@ -31,34 +36,162 @@ import {
   voidRefund,
   type ApprovalRequest,
 } from './data';
-import { useRequestContext } from './context';
-import { RequestCard } from './RequestCard';
+import { useRequestContext, type RequestContext } from './context';
+import { requestMoney } from './money';
+import { AnsweredList, AnsweredRow, WaitingCard } from './RequestCard';
+import { RequestDetails } from './RequestDetails';
 import { DoneNotice, PageNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
 
 type Decision = { request: ApprovalRequest; approve: boolean } | null;
 
+const STOCK_TYPES = ['stock_adjustment', 'stock_in_correction', 'stock_count'];
+
+function approveTitle(request: ApprovalRequest): string {
+  switch (request.type) {
+    case 'sale_void':
+      return 'Approve this void?';
+    case 'sale_return':
+      return 'Approve this return?';
+    case 'sale_correction':
+      return 'Approve this correction?';
+    case 'credit_over_limit':
+      return 'Allow this utang?';
+    case 'credit_refund':
+      return 'Give the money back?';
+    case 'stock_count':
+      return 'Approve this count?';
+    case 'stock_in_correction':
+      return request.after.delete === true ? 'Delete this stock-in?' : 'Approve this change?';
+    default:
+      return 'Approve this change?';
+  }
+}
+
+/** What happens when it is approved, besides the money or the change shown above it. */
+function approveWords(request: ApprovalRequest, asker: string): string {
+  switch (request.type) {
+    case 'sale_void':
+      return 'Its items go back to stock.';
+    case 'sale_return':
+      return 'The items are taken back now.';
+    case 'sale_correction':
+      return 'The sale and its stock are corrected now.';
+    case 'credit_over_limit':
+      return `${asker} can sell up to this amount on utang, once, within 24 hours.`;
+    case 'credit_refund':
+      return refundRequest(request).method === 'cash'
+        ? 'Give the cash now, then approve.'
+        : 'Send it first, then type its reference.';
+    case 'attendance_fix':
+      return 'The day’s times change now.';
+    case 'stock_count':
+      return 'The stock becomes what was counted.';
+    case 'stock_in_correction':
+      return request.after.delete === true
+        ? 'Its stock comes back out.'
+        : 'The stock-in changes as requested.';
+    case 'stock_adjustment':
+      return 'The stock changes now.';
+    default:
+      return 'The product changes now.';
+  }
+}
+
+function rejectWords(type: string): string {
+  switch (type) {
+    case 'sale_void':
+    case 'sale_correction':
+      return 'The sale stays as it is.';
+    case 'sale_return':
+      return 'Nothing is returned.';
+    case 'credit_over_limit':
+      return 'The sale can’t go on utang. The limit stays the same.';
+    case 'credit_refund':
+      return 'Nothing is given back; the store still owes it.';
+    case 'attendance_fix':
+      return 'The day stays as it is.';
+    default:
+      return STOCK_TYPES.includes(type)
+        ? 'The stock stays as it is.'
+        : 'The product stays as it is.';
+  }
+}
+
+/** How much the Admin sends back by GCash or Maya (POS-10): its reference is asked for. */
+function ewalletRefund(request: ApprovalRequest): number {
+  switch (request.type) {
+    case 'sale_void':
+      return voidRefund(request).ewallet;
+    case 'sale_return': {
+      const { method, refund } = returnRefund(request);
+      return method === 'gcash' || method === 'maya' ? refund : 0;
+    }
+    case 'credit_refund': {
+      const { method, amount } = refundRequest(request);
+      return method === 'cash' ? 0 : amount;
+    }
+    case 'sale_correction':
+      return toPlan(request.after).ewalletBack;
+    default:
+      return 0;
+  }
+}
+
+/** The name on the reference box: the one method when it is known. */
+function giveBackBy(request: ApprovalRequest): string {
+  const method =
+    request.type === 'credit_refund'
+      ? refundRequest(request).method
+      : request.type === 'sale_return'
+        ? returnRefund(request).method
+        : null;
+  return method === 'gcash' ? 'GCash' : method === 'maya' ? 'Maya' : 'GCash/Maya';
+}
+
+/** Small enough to show whole in the pop-up. */
+const showsChange = ({ type }: ApprovalRequest) =>
+  ['product_edit', 'stock_adjustment', 'attendance_fix'].includes(type);
+
+/**
+ * The first thing in the Approve pop-up: the money that moves, or for a small change the change
+ * itself. A count or a stock-in can be long, and is on the card behind the pop-up.
+ */
+function WhatChanges({ request, context }: { request: ApprovalRequest; context: RequestContext }) {
+  if (request.type === 'credit_over_limit') {
+    const { amount, customer } = overLimitRequest(request);
+    return (
+      <div className={MONEY_CARD}>
+        <MoneyLine label="Utang" note={`for ${customer}`} value={formatPeso(amount)} />
+      </div>
+    );
+  }
+  const money = requestMoney(request);
+  if (money.length > 0 || request.type === 'sale_correction') {
+    return (
+      <div className={MONEY_CARD}>
+        <CorrectionMoney moves={money} />
+      </div>
+    );
+  }
+  if (!showsChange(request)) return null;
+  return (
+    <div className={MONEY_CARD}>
+      <p className="m-0 font-semibold [overflow-wrap:anywhere]">
+        {context.title(request).label.split(' · ').slice(1).join(' · ')}
+      </p>
+      <InfoList>
+        <RequestDetails request={request} context={context} outdated={false} />
+      </InfoList>
+    </div>
+  );
+}
+
 /**
  * Approvals (SRS 3.9, APPR-03, APPR-04), the Owner only: pending requests first, each with what
  * it changes, the reason and who asked; Approve applies it exactly as asked, Reject changes
- * nothing. Product edits, stock adjustments, stock-in corrections and sale voids. An outdated
- * request (the product or stock-in changed since, or the sale's drawer closed) can only be
- * rejected; for a void the server says so when Approve is tried.
+ * nothing. An outdated request (the product or stock-in changed since, or the sale's drawer
+ * closed) can only be rejected; for a void the server says so when Approve is tried.
  */
-const STOCK_TYPES = ['stock_adjustment', 'stock_in_correction', 'stock_count'];
-
-/** What an approval changes, by request type (the dialog named "the product" for every type). */
-function approvedThing(type: string): string {
-  if (type === 'attendance_fix') return 'The day’s times change';
-  if (STOCK_TYPES.includes(type)) return 'The stock changes';
-  return 'The product changes';
-}
-
-function keptThing(type: string): string {
-  if (type === 'attendance_fix') return 'The day stays';
-  if (STOCK_TYPES.includes(type)) return 'The stock stays';
-  return 'The product stays';
-}
-
 export function ApprovalsPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const requests = useApprovalRequests();
@@ -114,37 +247,20 @@ export function ApprovalsPage() {
 
   const loading = requests.loading || context.loading;
   // POS-10: approving a void of a sale paid partly by GCash/Maya records the refund's reference.
-  const isVoid = decision?.request.type === 'sale_void';
-  const isReturn = decision?.request.type === 'sale_return';
-  const over =
-    decision?.request.type === 'credit_over_limit' ? overLimitRequest(decision.request) : null;
-  const ret = decision && isReturn ? returnRefund(decision.request) : null;
-  // Utang money given back (Dec 23, 2026): approving hands it over now.
-  const giveBack =
-    decision?.request.type === 'credit_refund' ? refundRequest(decision.request) : null;
-  const correction =
-    decision?.request.type === 'sale_correction' ? toPlan(decision.request.after) : null;
-  const correctionMoney =
-    decision && correction
-      ? moneyMoves(correction, decision.request.after.methodFixed === true)
-      : [];
-  const ewalletBack = decision
-    ? isVoid
-      ? voidRefund(decision.request).ewallet
-      : ret && ret.method !== 'cash' && ret.method !== 'credit'
-        ? ret.refund
-        : giveBack
-          ? giveBack.method === 'cash'
-            ? 0
-            : giveBack.amount
-          : (correction?.ewalletBack ?? 0)
-    : 0;
+  const ewalletBack = decision ? ewalletRefund(decision.request) : 0;
   const needsReference = decision !== null && decision.approve && ewalletBack > 0;
+  const outdatedNow = outdatedNotice(pending.filter(context.outdated), 'Reject');
 
   return (
-    <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
+    <div className="flex w-full max-w-[760px] flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       {/* Round 3: each waiting request is one raised decision card; decided ones are rows. */}
-      <PageTitle detail={!loading && !requests.error ? `${pending.length} waiting` : undefined}>
+      <PageTitle
+        detail={
+          !loading && !requests.error && pending.length > 0
+            ? `${pending.length} waiting`
+            : undefined
+        }
+      >
         Approvals
       </PageTitle>
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
@@ -159,47 +275,45 @@ export function ApprovalsPage() {
         </p>
       ) : (
         <>
+          {outdatedNow && <PageNotice variant="warn">{outdatedNow}</PageNotice>}
           <h2 className="sr-only">Waiting for you · {pending.length}</h2>
           {pending.length === 0 ? (
-            <p className="text-neutral-700">Nothing is waiting for your approval.</p>
+            <p className="m-0 flex min-h-[60px] items-center gap-[10px] rounded-[16px] bg-surface px-[16px] text-[15px] font-semibold">
+              <Check
+                size={18}
+                strokeWidth={ICON_STROKE}
+                className="flex-none text-accent-2-800"
+                aria-hidden
+              />
+              Nothing to approve
+            </p>
           ) : (
-            <ul className="flex flex-col gap-[12px]">
+            <ul className="m-0 flex list-none flex-col gap-[16px] p-0">
               {pending.map((request) => {
                 const outdated = context.outdated(request);
                 const title = context.title(request);
                 return (
-                  <RequestCard
+                  <WaitingCard
                     key={request.id}
                     request={request}
                     context={context}
+                    asker={nameOf(request.requestedBy)}
                     outdated={outdated}
-                    waiting
-                    top={`${nameOf(request.requestedBy)} · ${formatWhen(request.createdAt)}`}
-                    sub=""
-                    notice={
-                      outdated && (
-                        <p className="m-0 text-[13.5px] font-semibold text-warn-fg">
-                          {request.type === 'stock_in_correction'
-                            ? 'The stock-in changed since. Reject it.'
-                            : 'The product changed since. Reject it.'}
-                        </p>
-                      )
-                    }
                     footer={
-                      <div className="grid grid-cols-2 gap-[8px] pt-[6px]">
-                        <Button
-                          needsInternet
-                          className="min-h-[48px] w-full px-[16px]"
-                          disabled={outdated}
-                          onClick={() => open(request, true)}
-                          aria-label={`Approve: ${title.label}`}
-                        >
-                          Approve
-                        </Button>
+                      <div className="flex gap-[8px] [&>*]:min-h-[52px] [&>*]:flex-1 [&>*]:text-[16px]">
+                        {/* An outdated request can only be rejected. */}
+                        {!outdated && (
+                          <Button
+                            needsInternet
+                            onClick={() => open(request, true)}
+                            aria-label={`Approve: ${title.label}`}
+                          >
+                            Approve
+                          </Button>
+                        )}
                         <Button
                           needsInternet
                           variant="secondary"
-                          className="min-h-[48px] w-full border-transparent bg-neutral-200 px-[16px]"
                           onClick={() => open(request, false)}
                           aria-label={`Reject: ${title.label}`}
                         >
@@ -213,28 +327,21 @@ export function ApprovalsPage() {
             </ul>
           )}
 
-          {decided.length > 0 && (
-            <>
-              <h2 className="mt-[6px] text-[13.5px] font-bold text-neutral-700">Decided</h2>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {decided.map((request) => (
-                  <RequestCard
-                    key={request.id}
-                    request={request}
-                    context={context}
-                    outdated={false}
-                    waiting={false}
-                    sub={`${nameOf(request.requestedBy)} · ${formatWhen(request.createdAt)}`}
-                    answered={
-                      request.decidedAt
-                        ? `${request.status === 'withdrawn' ? 'Withdrawn' : `By ${nameOf(request.decidedBy)}`}, ${formatWhen(request.decidedAt)}`
-                        : undefined
-                    }
-                  />
-                ))}
-              </ul>
-            </>
-          )}
+          <AnsweredList title="Decided" requests={decided}>
+            {(request) => (
+              <AnsweredRow
+                key={request.id}
+                request={request}
+                context={context}
+                asker={nameOf(request.requestedBy)}
+                answered={
+                  request.decidedAt
+                    ? `${request.status === 'withdrawn' ? 'Withdrawn' : `By ${nameOf(request.decidedBy)}`}, ${formatWhen(request.decidedAt)}`
+                    : undefined
+                }
+              />
+            )}
+          </AnsweredList>
         </>
       )}
 
@@ -242,50 +349,16 @@ export function ApprovalsPage() {
         {decision && (
           <DialogContent>
             <DialogTitle>
-              {decision.approve
-                ? isVoid
-                  ? 'Approve this void?'
-                  : isReturn
-                    ? 'Approve this return?'
-                    : correction
-                      ? 'Approve this correction?'
-                      : over
-                        ? 'Allow this utang?'
-                        : giveBack
-                          ? 'Give the money back?'
-                          : 'Approve this change?'
-                : 'Reject this request?'}
+              {decision.approve ? approveTitle(decision.request) : 'Reject this request?'}
             </DialogTitle>
-            <DialogDescription>
-              {giveBack
-                ? decision.approve
-                  ? giveBack.method === 'cash'
-                    ? `Give ${giveBack.customer} ${formatPeso(fullPayment(giveBack.amount, 'cash'))} cash from today’s drawer now, then approve.`
-                    : `Send ${giveBack.customer} ${formatPeso(giveBack.amount)} by ${giveBack.method === 'gcash' ? 'GCash' : 'Maya'} first, then enter its reference.`
-                  : 'Nothing is given back; the store still owes it.'
-                : over
-                  ? decision.approve
-                    ? `${nameOf(decision.request.requestedBy)} can sell up to ${formatPeso(over.amount)} on utang to ${over.customer}, once, within 24 hours.`
-                    : 'The sale can’t go on utang. The limit stays the same.'
-                  : correction
-                    ? decision.approve
-                      ? `The corrected sale takes its place now, and the stock moves by the difference. ${
-                          correctionMoney.length === 0
-                            ? 'No money moves.'
-                            : `${correctionMoney.map((move) => `${move.label} ${move.value} (${move.note})`).join('. ')}.`
-                        }`
-                      : 'The sale stays as it is.'
-                    : ret
-                      ? decision.approve
-                        ? `The items are taken back now.${ret.method === 'cash' ? ` Give back ${formatPeso(ret.cashRefund ?? ret.refund)} cash from today’s drawer.` : ret.method === 'credit' ? ` ${formatPeso(ret.refund)} comes off the utang; no cash moves.` : ''}`
-                        : 'Nothing is returned.'
-                      : isVoid
-                        ? decision.approve
-                          ? `Its items go back to stock.${voidRefund(decision.request).cash > 0 ? ` Give back ${formatPeso(voidRefund(decision.request).cash)} cash from today’s drawer.` : ''}${voidRefund(decision.request).credit > 0 ? ` ${formatPeso(voidRefund(decision.request).credit)} comes off what ${voidRefund(decision.request).customer} owes.` : ''}`
-                          : 'The sale stays as it is.'
-                        : decision.approve
-                          ? `${approvedThing(decision.request.type)} as requested.`
-                          : `${keptThing(decision.request.type)} as it is.`}
+            {decision.approve && <WhatChanges request={decision.request} context={context} />}
+            {/* The change is in sight above: its words are for screen readers only. */}
+            <DialogDescription
+              className={decision.approve && showsChange(decision.request) ? 'sr-only' : undefined}
+            >
+              {decision.approve
+                ? approveWords(decision.request, nameOf(decision.request.requestedBy))
+                : rejectWords(decision.request.type)}
             </DialogDescription>
             {!decision.approve ? (
               <ReasonField
@@ -298,7 +371,7 @@ export function ApprovalsPage() {
             ) : (
               noting && (
                 <div>
-                  <Label htmlFor="owner-note" className="text-[13px]">
+                  <Label htmlFor="owner-note">
                     Note to {nameOf(decision.request.requestedBy)} (optional)
                   </Label>
                   <Input
@@ -308,15 +381,14 @@ export function ApprovalsPage() {
                     autoComplete="off"
                     autoFocus
                     onChange={(event) => setNote(event.target.value)}
-                    className="min-h-[48px] bg-bg text-[15px]"
                   />
                 </div>
               )
             )}
             {needsReference && (
               <div>
-                <Label htmlFor="refund-reference" className="text-[13px]">
-                  Reference of the {formatPeso(ewalletBack)} GCash/Maya refund you sent
+                <Label htmlFor="refund-reference">
+                  {giveBackBy(decision.request)} reference of the {formatPeso(ewalletBack)}
                 </Label>
                 <Input
                   id="refund-reference"
@@ -324,33 +396,28 @@ export function ApprovalsPage() {
                   maxLength={60}
                   autoComplete="off"
                   onChange={(event) => setReference(event.target.value)}
-                  className="min-h-[48px] bg-bg text-[15px]"
                 />
               </div>
             )}
             {decision.approve && !noting && (
               <Button
-                variant="quiet"
-                size="touch"
-                className="-my-[6px] self-start px-0"
+                variant="secondary"
+                size="md"
+                className="self-start"
                 onClick={() => setNoting(true)}
               >
+                <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden />
                 Add a note
               </Button>
             )}
             {error && <Alert variant="danger">{error}</Alert>}
             <DialogActions>
               <DialogClose asChild>
-                <Button variant="secondary" className="min-h-[46px] px-[18px]" disabled={busy}>
+                <Button variant="secondary" disabled={busy}>
                   Cancel
                 </Button>
               </DialogClose>
-              <Button
-                needsInternet
-                className="min-h-[46px] px-[22px]"
-                disabled={busy}
-                onClick={() => void confirm()}
-              >
+              <Button needsInternet disabled={busy} onClick={() => void confirm()}>
                 {busy ? 'Saving…' : decision.approve ? 'Approve' : 'Reject'}
               </Button>
             </DialogActions>

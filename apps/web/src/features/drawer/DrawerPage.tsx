@@ -1,12 +1,11 @@
-import { ArrowDownToLine, ArrowUpFromLine, Calculator, LockOpen } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/money';
-import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { CashMoveSheet } from './CashMoveSheet';
 import { useDrawerToday, type EntryType } from './data';
+import { DrawerOpenMark } from './DrawerOpenMark';
 import { shortDay, timeLabel } from './format';
 import { OpenDrawerForm } from './OpenDrawerForm';
 import { DoneNotice, PageTitle, ReloadNotice } from '@/components/page-chrome';
@@ -69,21 +68,15 @@ function StaffDrawer() {
         />
       ) : session.status === 'open' ? (
         <>
-          {/* Round 3: the open drawer is the main thing, with its one money action inside. */}
+          {/* Round 3: the open drawer is the main thing, with all it can do inside. */}
           <section
             aria-label="Today’s drawer"
             className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] md:px-[18px] pt-[16px] pb-[18px] shadow-[var(--shadow-md)]"
           >
-            <div className="flex items-center gap-[8px] text-[14px] text-neutral-700">
-              <LockOpen
-                size={17}
-                strokeWidth={ICON_STROKE}
-                className="flex-none text-accent-2-700"
-                aria-hidden
-              />
+            <div className="flex flex-wrap items-baseline gap-x-[8px] text-[13px] text-neutral-700">
+              <DrawerOpenMark />
               <span>
-                <b className="text-text">Open</b> since {timeLabel(session.openedAt)} ·{' '}
-                {session.openedByName}
+                since {timeLabel(session.openedAt)} · {session.openedByName}
               </span>
             </div>
             <div className="flex items-baseline justify-between">
@@ -92,41 +85,28 @@ function StaffDrawer() {
                 {formatPeso(session.openingCash)}
               </span>
             </div>
+            <div className="grid grid-cols-2 gap-[8px]">
+              {(['cash_in', 'cash_out'] as const).map((type) => (
+                <Button
+                  key={type}
+                  needsInternet
+                  variant="secondary"
+                  className="min-h-[52px] text-[16px]"
+                  onClick={() => {
+                    setNotice(null);
+                    setSheet(type);
+                  }}
+                >
+                  {type === 'cash_in' ? 'Cash in' : 'Cash out'}
+                </Button>
+              ))}
+            </div>
             {canClose && (
               <Button needsInternet asChild variant="money" size="lg">
-                <Link to="count">
-                  <Calculator size={19} strokeWidth={ICON_STROKE} aria-hidden />
-                  Close drawer
-                </Link>
+                <Link to="count">Close drawer</Link>
               </Button>
             )}
           </section>
-          <div className="grid grid-cols-2 gap-[10px]">
-            <Button
-              needsInternet
-              variant="secondary"
-              className="min-h-[52px] border-transparent bg-neutral-200 text-[16px]"
-              onClick={() => {
-                setNotice(null);
-                setSheet('cash_in');
-              }}
-            >
-              <ArrowDownToLine size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              Cash in
-            </Button>
-            <Button
-              needsInternet
-              variant="secondary"
-              className="min-h-[52px] border-transparent bg-neutral-200 text-[16px]"
-              onClick={() => {
-                setNotice(null);
-                setSheet('cash_out');
-              }}
-            >
-              <ArrowUpFromLine size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              Cash out
-            </Button>
-          </div>
         </>
       ) : (
         <section
@@ -137,11 +117,7 @@ function StaffDrawer() {
             <b>Today’s drawer is closed.</b> New sales go to tomorrow’s.
           </p>
           {/* No dead end (Round 3 states board): selling goes on. */}
-          <Button
-            asChild
-            variant="secondary"
-            className="min-h-[48px] border-transparent bg-neutral-200"
-          >
+          <Button asChild variant="secondary" className="min-h-[48px]">
             <Link to="/sell">Back to Sell</Link>
           </Button>
         </section>

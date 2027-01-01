@@ -1,4 +1,4 @@
-import { ChevronDown, Download } from 'lucide-react';
+import { ChevronDown, CircleAlert, Download, TriangleAlert } from 'lucide-react';
 import { minutesText } from '@/lib/duration';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,7 +9,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadMore } from '@/components/ui/load-more';
-import { LinkArrow, RowArrow } from '@/components/ui/row-arrow';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Table,
@@ -27,7 +27,7 @@ import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { flagText, manilaDay, timeText } from './clock';
 import { DayMore, DayTags } from './DayBadges';
-import { DayLine, FIX_LINK } from './DayLine';
+import { DayLine } from './DayLine';
 import { dayParts, dayText, useMore } from './dayRow';
 import { OwnerFixPanel } from './FixForms';
 import { useStaff } from './fixes';
@@ -35,7 +35,6 @@ import {
   addDays,
   computedPay,
   dayName,
-  daysBetween,
   daysCsv,
   outText,
   peopleIn,
@@ -100,7 +99,7 @@ export function OwnerAttendance() {
     <div className="flex min-w-0 flex-col gap-[16px]">
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <div className="flex flex-wrap items-center gap-[10px]">
-        <FilterChips label="Attendance views" className="-mx-[16px] px-[16px] xl:mx-0 xl:px-0">
+        <FilterChips label="Attendance views" className="mx-0 px-0">
           {TABS.map((each) => (
             <FilterChip
               key={each.key}
@@ -113,9 +112,9 @@ export function OwnerAttendance() {
           ))}
         </FilterChips>
         {tab !== 'fix' && (
-          <button type="button" onClick={() => go('fix')} className={cn(FIX_LINK, 'ml-auto')}>
+          <Button variant="secondary" size="md" className="ml-auto" onClick={() => go('fix')}>
             Fix a day
-          </button>
+          </Button>
         )}
       </div>
       {tab === 'fix' ? (
@@ -209,7 +208,7 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
       {/* One summary line (cleanup round 1): how many are in, then only what needs a look. */}
       <section
         aria-label="Today’s counts"
-        className="flex flex-col gap-[8px] md:flex-row md:flex-wrap md:items-center md:gap-x-[18px]"
+        className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[6px]"
       >
         <p className="m-0 flex items-baseline gap-[8px]">
           <span className="font-heading text-[40px] leading-none tabular-nums md:text-[44px]">
@@ -217,30 +216,21 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
           </span>
           <span className="text-[16px] font-bold">of {days.length} in</span>
         </p>
-        {/* Flagged and no time out are counted by "Needs you" right below, not here too. */}
-        {late > 0 && (
-          <span className="flex">
-            <SummaryTag tone="warn">{late} late</SummaryTag>
-          </span>
-        )}
-        {/* A zero says nothing (QA row 35); who is not in yet is in the list below. */}
+        {/* A zero says nothing (QA row 35). Flagged and no time out are counted by "Needs you",
+            and who is not in yet is in the list below. */}
         {(() => {
           const counts = (
             [
-              ['Rest day', count(({ state }) => state === 'rest')],
-              ['Absent', count(({ state }) => state === 'absent')],
-              ['Left early', count(({ row }) => !!row && row.earlyMinutes > 0)],
+              ['late', late],
+              ['left early', count(({ row }) => !!row && row.earlyMinutes > 0)],
+              ['absent', count(({ state }) => state === 'absent')],
+              ['rest day', count(({ state }) => state === 'rest')],
             ] as const
           ).filter(([, n]) => n > 0);
           return (
             counts.length > 0 && (
-              <p className="m-0 text-[15px]">
-                {counts.map(([label, n], index) => (
-                  <span key={label}>
-                    {index > 0 && ' · '}
-                    {label} <b>{n}</b>
-                  </span>
-                ))}
+              <p className="m-0 text-[14px] text-neutral-700">
+                {counts.map(([label, n]) => `${n} ${label}`).join(' · ')}
               </p>
             )
           );
@@ -292,14 +282,6 @@ function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
   );
 }
 
-function SummaryTag({ tone, children }: { tone: 'warn' | 'danger'; children: ReactNode }) {
-  return (
-    <StatusBadge tone={tone} className="px-[10px] py-[5px] text-[13px]">
-      {children}
-    </StatusBadge>
-  );
-}
-
 const daysOf = (id: string) => `/attendance?tab=days&person=${id}`;
 const fixOf = (id: string, day: string) => `/attendance?tab=fix&person=${id}&day=${day}`;
 
@@ -322,15 +304,15 @@ function MarkLink({
   short?: boolean;
 }) {
   return (
-    <Link
-      to={`${fixOf(day.person.id, today)}&mark=1`}
-      state={{ fromRow: true }}
-      aria-label={`Mark ${day.person.name} absent or rest day`}
-      className="inline-flex min-h-[44px] items-center text-[14px] font-bold text-text"
-    >
-      {short ? 'Mark' : 'Mark absent or rest day'}
-      <LinkArrow />
-    </Link>
+    <Button asChild variant="secondary" size="md" className="relative">
+      <Link
+        to={`${fixOf(day.person.id, today)}&mark=1`}
+        state={{ fromRow: true }}
+        aria-label={`Mark ${day.person.name} absent or rest day`}
+      >
+        {short ? 'Mark' : 'Mark absent or rest day'}
+      </Link>
+    </Button>
   );
 }
 
@@ -379,46 +361,43 @@ function PersonRow({ day, today }: { day: PersonDay; today: string }) {
   );
 }
 
-/** Phone: name, time, one tag and "+N"; the whole list scrolls, nobody is cut off. */
+/** Phone: name, time and one tag; the whole row opens the person's days, with the details. */
 function PersonLine({ day, today }: { day: PersonDay; today: string }) {
-  const more = useMore();
-  const parts = dayParts(day);
   const { person, row, state } = day;
   const worked = row?.kind === 'worked' && row.inAt ? row : null;
   return (
-    <li className="flex flex-col border-b border-divider last:border-b-0" {...more.rowProps}>
-      {/* One left edge: the name, and the times under it; the tags at the right (Dec 6, 2026). */}
-      <div className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px] py-[6px]">
-        <span className="flex min-w-0 flex-col leading-[1.3]">
-          <Link
-            to={daysOf(person.id)}
-            className="min-w-0 text-[15px] font-bold text-text [overflow-wrap:anywhere]"
-          >
-            {person.name}
-          </Link>
-          <span
-            className={cn(
-              'text-[13.5px] tabular-nums',
-              worked ? 'text-neutral-800' : 'text-neutral-700',
-            )}
-          >
-            {worked ? dayText(day).title : dayWord(day)}
-          </span>
+    <li className="relative flex min-h-[60px] items-center gap-[10px] border-b border-divider py-[7px] last:border-b-0">
+      <span className="flex min-w-0 flex-1 flex-col gap-[1px] leading-[1.3]">
+        <Link to={daysOf(person.id)} className={ROW_LINK}>
+          {person.name}
+        </Link>
+        <span className="text-[13.5px] text-neutral-700 tabular-nums">
+          {worked ? dayText(day).title : dayWord(day)}
         </span>
-        <span className="flex flex-wrap items-center justify-end gap-[6px]">
-          {state === 'not_in' ? (
-            <MarkLink day={day} today={today} short />
-          ) : (
-            <DayTags parts={parts} open={more.open} onToggle={more.toggle} label={person.name} />
-          )}
-        </span>
-      </div>
-      {more.open && parts.more.length > 0 && <DayMore parts={parts} className="mb-[8px]" />}
+      </span>
+      <span className="flex flex-col items-end gap-[4px]">
+        {state === 'not_in' ? (
+          <MarkLink day={day} today={today} short />
+        ) : (
+          dayParts(day).tags.map((tag) => (
+            <StatusBadge key={tag.text} tone={tag.tone}>
+              {tag.text}
+            </StatusBadge>
+          ))
+        )}
+      </span>
+      <RowArrow className="text-neutral-700" />
     </li>
   );
 }
 
+/** The name's link covers its whole row (the row is `relative`). */
+const ROW_LINK =
+  'min-w-0 text-[15px] font-bold text-text no-underline [overflow-wrap:anywhere] before:absolute before:inset-0 before:content-[""]';
+
 const NEEDS_SHOWN = 5;
+const NEEDS_ROW =
+  'relative flex min-h-[60px] items-center gap-[10px] border-t border-divider py-[7px]';
 
 /**
  * What the Owner must act on, in one list (cleanup round 1): days with no time out in the
@@ -427,12 +406,21 @@ const NEEDS_SHOWN = 5;
 function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] }) {
   const [shown, setShown] = useState(NEEDS_SHOWN);
   const items = [
-    ...noOut.map((row) => ({
-      key: row.id,
-      name: row.userName,
-      tag: <StatusBadge tone="danger">No time out</StatusBadge>,
-      when: `${dayName(row.workDate)}${row.inAt ? ` · in ${timeText(row.inAt)}` : ''}`,
-      action: (
+    ...noOut.map((row) => (
+      <li key={row.id} className={NEEDS_ROW}>
+        <span className="flex min-w-0 flex-1 flex-col gap-[1px] leading-[1.3]">
+          <b className="text-[15px] [overflow-wrap:anywhere]">{row.userName}</b>
+          <span className="flex flex-wrap items-center gap-x-[5px] text-[13.5px] text-neutral-700">
+            <CircleAlert
+              size={13}
+              strokeWidth={ICON_STROKE}
+              className="text-danger-fg"
+              aria-hidden
+            />
+            <span className="font-semibold text-danger-fg">No time out</span>
+            <span>· {dayName(row.workDate)}</span>
+          </span>
+        </span>
         <Button asChild variant="secondary" size="md" className="flex-none">
           <Link
             to={fixOf(row.userId, row.workDate)}
@@ -442,24 +430,34 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
             Fix
           </Link>
         </Button>
-      ),
-    })),
+      </li>
+    )),
     ...flagged.map(({ person, row }) => {
       const worked = row?.kind === 'worked' ? row : null;
       const why = worked ? toReview(row).map((flag) => flagText(flag, worked)) : [];
-      return {
-        key: `flag-${person.id}`,
-        name: person.name,
-        tag: <StatusBadge tone="warn">Flagged</StatusBadge>,
-        when: [`today${worked?.inAt ? ` · in ${timeText(worked.inAt)}` : ''}`, ...why].join(' · '),
-        action: (
-          <Button asChild variant="secondary" size="md" className="flex-none">
-            <Link to={daysOf(person.id)} aria-label={`View ${person.name}, today`}>
-              View
+      return (
+        <li key={`flag-${person.id}`} className={NEEDS_ROW}>
+          <span className="flex min-w-0 flex-1 flex-col gap-[1px] leading-[1.3]">
+            <Link
+              to={daysOf(person.id)}
+              aria-label={`View ${person.name}, today`}
+              className={ROW_LINK}
+            >
+              {person.name}
             </Link>
-          </Button>
-        ),
-      };
+            <span className="flex items-start gap-[5px] text-[13.5px] font-semibold text-warn-fg">
+              <TriangleAlert
+                size={13}
+                strokeWidth={ICON_STROKE}
+                className="mt-[2.5px] flex-none"
+                aria-hidden
+              />
+              {why.join(' · ')}
+            </span>
+          </span>
+          <RowArrow className="text-neutral-700" />
+        </li>
+      );
     }),
   ];
   return (
@@ -476,24 +474,7 @@ function NeedsYou({ noOut, flagged }: { noOut: DayRow[]; flagged: PersonDay[] })
             : 'Not counted until fixed.'}
         </p>
       )}
-      <ul className="m-0 flex list-none flex-col p-0">
-        {items.slice(0, shown).map((item) => (
-          <li
-            key={item.key}
-            className="flex min-h-[56px] items-center gap-[12px] border-t border-divider py-[6px] text-[14.5px]"
-          >
-            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[8px] gap-y-[4px]">
-              <b className="w-full [overflow-wrap:anywhere] md:order-2 md:w-auto">{item.name}</b>
-              <span className="md:order-1">{item.tag}</span>
-              <span className="min-w-0 text-neutral-700 [overflow-wrap:anywhere] md:order-3">
-                <span className="hidden md:inline">· </span>
-                {item.when}
-              </span>
-            </span>
-            {item.action}
-          </li>
-        ))}
-      </ul>
+      <ul className="m-0 flex list-none flex-col p-0">{items.slice(0, shown)}</ul>
       <LoadMore
         shown={Math.min(shown, items.length)}
         total={items.length}
@@ -531,8 +512,12 @@ function Days({ staff, firstIns }: ViewProps) {
   const valid = (day: string) =>
     /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T12:00:00Z`));
   let problem: string | null = null;
-  if (!valid(from) || !valid(to) || from > to || to > today) {
-    problem = 'Pick a first day on or before the last day, and no day after today.';
+  if (!valid(from) || !valid(to)) {
+    problem = 'Pick both days.';
+  } else if (from > to) {
+    problem = 'The first day is after the last day.';
+  } else if (to > today) {
+    problem = 'Pick no day after today.';
   } else if (from < addDays(to, 1 - MOST_DAYS)) {
     problem = 'Pick a year or less.';
   }
@@ -565,7 +550,7 @@ function Days({ staff, firstIns }: ViewProps) {
           aria-expanded={datesOpen}
           aria-label={`Dates: ${shortName(from)} to ${shortName(to)}`}
           onClick={() => setDatesOpen((was) => !was)}
-          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] font-bold whitespace-nowrap md:hidden"
+          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-neutral-600 bg-surface px-[12px] text-[14px] font-bold whitespace-nowrap md:hidden"
         >
           {shortName(from)} – {shortName(to)}
           <ChevronDown
@@ -674,7 +659,7 @@ function CsvButtons({
   to: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap gap-[10px]', className)}>
+    <div className={cn('grid grid-cols-2 gap-[10px]', className)}>
       <Csv
         label="Summary CSV"
         onClick={() =>
@@ -692,17 +677,15 @@ function CsvButtons({
   );
 }
 
-/** What a period's numbers mean: behind (i), beside the period. */
-function PeriodLine({ from, to }: { from: string; to: string }) {
+/** The title of the days counted; what they mean is behind (i). */
+function DaysCounted() {
   return (
-    <p className="m-0 flex items-center gap-[6px] text-[13.5px] text-neutral-700">
-      {/* The dates themselves are on the button above. */}
-      {daysBetween(from, to).length} {from === to ? 'day' : 'days'}
+    <h2 className="m-0 flex items-center gap-[8px] font-body text-[15px] font-bold">
+      Days counted
       <InfoTip label="How days are counted">
-        Days counted: 1 for a whole day, ½ for a half day. A day with no time out counts once it is
-        fixed.
+        1 for a whole day, ½ for a half day. A day with no time out counts once it is fixed.
       </InfoTip>
-    </p>
+    </h2>
   );
 }
 
@@ -756,19 +739,15 @@ function Summary({
     });
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-[10px]">
-        <PeriodLine from={from} to={to} />
-        {/* Phone: the files come after the list, so the people are on the first screen. */}
-        <CsvButtons
-          className="max-md:hidden"
-          pay={pay}
-          totals={totals}
-          days={days}
-          name=""
-          from={from}
-          to={to}
-        />
-      </div>
+      <CsvButtons
+        className="max-md:hidden"
+        pay={pay}
+        totals={totals}
+        days={days}
+        name=""
+        from={from}
+        to={to}
+      />
       {/* One line for both (the #145 test, Nov 29): red when a day has no time out. */}
       {(unfixed > 0 || stillOpen) && (
         <Alert variant={unfixed > 0 ? 'danger' : 'info'}>
@@ -781,8 +760,11 @@ function Summary({
         aria-label="Summary"
         className="rounded-[16px] bg-surface px-[16px] py-[6px] shadow-[var(--shadow-md)] md:px-[16px]"
       >
+        <div className="flex min-h-[40px] items-center">
+          <DaysCounted />
+        </div>
         {/* Phone: one line per person, the numbers that need a look under the name. */}
-        <ul className="m-0 flex list-none flex-col p-0 md:hidden">
+        <ul className="m-0 flex list-none flex-col border-t border-divider p-0 md:hidden">
           {totals.map((t) => (
             <li key={t.person.id} className="border-b border-divider last:border-b-0">
               <button
@@ -795,20 +777,18 @@ function Summary({
                   <span className="text-[15px] font-bold [overflow-wrap:anywhere]">
                     {t.person.name}
                   </span>
-                  <span className="text-[13px] text-neutral-700">{phoneLine(t)}</span>
-                  {pay && (
+                  <span className="text-[13px] text-neutral-700">
+                    {phoneLine(t)}
+                    {pay?.get(t.person.id) === null && ' · no daily rate'}
+                  </span>
+                  {pay && pay.get(t.person.id) !== null && (
                     <span className="text-[13px] font-semibold">
                       {payText(pay.get(t.person.id) ?? null)}
                     </span>
                   )}
                 </span>
-                <span className="flex flex-col items-end">
-                  <span className="font-heading text-[22px] leading-none tabular-nums">
-                    {t.credit}
-                  </span>
-                  <span className="text-[12px] text-neutral-700">
-                    {t.credit > 0 && t.credit <= 1 ? 'day' : 'days'}
-                  </span>
+                <span className="font-heading text-[22px] leading-none tabular-nums">
+                  {t.credit}
                 </span>
                 <RowArrow className="text-neutral-700" />
               </button>
@@ -958,31 +938,27 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
   const newest = [...days].reverse();
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-[10px]">
-        <PeriodLine from={from} to={to} />
-        <CsvButtons
-          className="max-md:hidden"
-          totals={[totals]}
-          days={days}
-          name={`${slug(who.name)}-`}
-          from={from}
-          to={to}
-        />
-      </div>
+      <CsvButtons
+        className="max-md:hidden"
+        totals={[totals]}
+        days={days}
+        name={`${slug(who.name)}-`}
+        from={from}
+        to={to}
+      />
       <TotalsCard totals={totals} />
-      <section className="flex flex-col">
+      <section className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[4px]">
         <ul aria-label="Days" className="m-0 flex list-none flex-col p-0">
           {folded(newest)
             .slice(0, shown)
             .map((item) => {
               if ('from' in item) {
                 return (
-                  <li key={item.from} className="border-b border-divider">
+                  <li key={item.from} className="border-b border-divider last:border-b-0">
                     <details className="group">
                       <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-[10px] text-[14px] text-neutral-700 [&::-webkit-details-marker]:hidden">
                         <span className="flex-1">
-                          {shortName(item.from)} – {shortName(item.to)} · {item.days.length} days,
-                          no record
+                          {shortName(item.from)} – {shortName(item.to)} · no record
                         </span>
                         <ChevronDown
                           size={18}
@@ -993,7 +969,7 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
                       </summary>
                       <ul className="m-0 list-none p-0">
                         {item.days.map(({ day, row, state }) => (
-                          <DayLine key={day} day={day} state={state} row={row} wide />
+                          <DayLine key={day} day={day} state={state} row={row} />
                         ))}
                       </ul>
                     </details>
@@ -1007,18 +983,17 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
                   day={day}
                   state={state}
                   row={row}
-                  wide
                   fix={
                     state === 'no_out' || (state === 'absent' && !row) ? (
-                      <Link
-                        to={fixOf(who.id, day)}
-                        state={{ fromRow: true }}
-                        aria-label={`Fix ${who.name}, ${dayName(day)}`}
-                        className={FIX_LINK}
-                      >
-                        Fix
-                        <LinkArrow />
-                      </Link>
+                      <Button asChild variant="secondary" size="md">
+                        <Link
+                          to={fixOf(who.id, day)}
+                          state={{ fromRow: true }}
+                          aria-label={`Fix ${who.name}, ${dayName(day)}`}
+                        >
+                          Fix
+                        </Link>
+                      </Button>
                     ) : undefined
                   }
                 />
@@ -1069,7 +1044,7 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 function Csv({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Button variant="secondary" size="md" className="self-start" onClick={onClick}>
+    <Button variant="secondary" size="md" onClick={onClick}>
       <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
       {label}
     </Button>
@@ -1078,8 +1053,15 @@ function Csv({ label, onClick }: { label: string; onClick: () => void }) {
 
 /** One person's totals, one raised card: days counted big, then every number (ATT-14). */
 function TotalsCard({ totals: t }: { totals: Totals }) {
+  const halves = t.morningHalf + t.afternoonHalf;
   const lines: [label: string, value: string | number, tone?: 'warn' | 'danger'][] = [
-    ['Whole · half', `${t.whole} · ${t.morningHalf + t.afternoonHalf}`],
+    // Without a half day, the big number already says it.
+    ...(halves > 0
+      ? ([
+          ['Whole days', t.whole],
+          ['Half days', halves],
+        ] as [string, number][])
+      : []),
     ['Late', countMinutes(t.lateCount, t.lateMinutes), t.lateCount > 0 ? 'warn' : undefined],
     ...(t.openLateMinutes > 0
       ? [['Late, no time out yet', minutesText(t.openLateMinutes)] as [string, string]]
@@ -1097,10 +1079,9 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
     ['Late deductions', formatPeso(t.flatDeductions)],
   ];
   if (t.minutesToPrice > 0) lines.push(['Late, priced in payroll', minutesText(t.minutesToPrice)]);
-  // A zero says nothing: only the lines that have something, and always Whole · half.
+  // A zero says nothing: only the lines that have something.
   const shown = lines.filter(
-    ([label, value]) =>
-      label === 'Whole · half' || ![0, '0', minutesText(0), formatPeso(0)].includes(value),
+    ([, value]) => ![0, '0', minutesText(0), formatPeso(0)].includes(value),
   );
   return (
     // Round 3: "Days counted" is the big figure at the right; every other total is a label at
@@ -1109,11 +1090,11 @@ function TotalsCard({ totals: t }: { totals: Totals }) {
       aria-label={t.person.name}
       className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
     >
-      <div className="flex items-baseline justify-between gap-[10px]">
-        <span className="text-[15px] font-semibold">Days counted</span>
+      <div className="flex items-center justify-between gap-[10px]">
+        <DaysCounted />
         <span className="font-heading text-[32px] leading-none tabular-nums">{t.credit}</span>
       </div>
-      <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[5px] border-t border-divider pt-[10px] text-[14px]">
+      <dl className="m-0 grid empty:hidden grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[5px] border-t border-divider pt-[10px] text-[14px]">
         {shown.map(([label, value, tone]) => (
           <Fragment key={label}>
             <dt className="text-neutral-700">{label}</dt>

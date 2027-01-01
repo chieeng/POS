@@ -174,8 +174,8 @@ describe('My sales (staff)', () => {
     expect(within(card).getByRole('combobox', { name: 'Days' })).toHaveValue('today');
     expect(card).toHaveTextContent('₱213.75');
     const rows = screen.getAllByRole('link');
-    expect(rows[1]).toHaveTextContent('9:00 AM · 3 items');
-    expect(rows[1]).toHaveTextContent('No. KY96-1 · Cash');
+    expect(rows[1]).toHaveTextContent('9:00 AM');
+    expect(rows[1]).toHaveTextContent('3 items · Cash · No. KY96-1');
     expect(rows[1]).toHaveTextContent('₱213.75');
     expect(rows[1]).toHaveAttribute('href', '/sales/s1');
     expect(within(rows[0]!).getByText('Voided · not counted')).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe('My sales (staff)', () => {
     renderAt('/sales');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
-    expect(await screen.findByText('No. KY96-1 · Cash')).toBeInTheDocument();
+    expect(await screen.findByText(/· Cash · No\. KY96-1$/)).toBeInTheDocument();
     expect(historyCalls()[1]?.args).toMatchObject({ p_before_id: 's2' });
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
@@ -366,14 +366,16 @@ describe('one sale', () => {
       payments: [{ method: 'cash', amount: 214, reference: null, accountLabel: null }],
     };
     renderAt('/sales/s1');
-    const items = within(await screen.findByRole('region', { name: 'Items' }));
+    const card = within(await screen.findByRole('region', { name: 'Sale' }));
+    const items = within(card.getByRole('group', { name: 'Items' }));
     expect(screen.getByText('TT-20261114-KY96-1')).toBeInTheDocument();
     expect(items.getByText('Test Chips × 2')).toBeInTheDocument();
     expect(items.getByText('Test Rice × 1.25 kg')).toBeInTheDocument();
     // Round 3, set 6: the total is the big number at the top of the card.
-    expect(items.getByText(/^Total ·/).nextSibling).toHaveTextContent('₱214.00');
-    expect(items.getByText('Cash ₱500.00 · change ₱286.00')).toBeInTheDocument();
-    expect(items.getByText('rounding +₱0.25')).toBeInTheDocument();
+    expect(card.getByText('Total · Cash').parentElement!.nextSibling).toHaveTextContent('₱214.00');
+    expect(items.getByText('Cash received').nextSibling).toHaveTextContent('₱500.00');
+    expect(items.getByText('Change').nextSibling).toHaveTextContent('₱286.00');
+    expect(items.getByText('Rounding').nextSibling).toHaveTextContent('+₱0.25');
     expect(screen.getByRole('link', { name: 'Back to my sales' })).toHaveAttribute(
       'href',
       '/sales',

@@ -25,7 +25,7 @@ beforeEach(() => {
 
 test('shows a QR code and the setup key for the authenticator app (SEC-05)', async () => {
   render(<EnrollTotpPage />);
-  fireEvent.click(await screen.findByText('App on another phone? Scan a code'));
+  fireEvent.click(await screen.findByText('App on another phone? Scan'));
   const qr = await screen.findByRole('img', { name: /QR code/ });
   expect(qr).toHaveAttribute('src', enrollment.qrCode);
   expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument();

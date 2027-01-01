@@ -99,7 +99,7 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     const totals = within(await screen.findByRole('region', { name: 'Totals' }));
     expect(totals.getByText('₱249.00')).toBeInTheDocument();
     expect(totals.getByText('Gross profit').nextSibling).toHaveTextContent('₱41.25');
-    expect(totals.getByText('Number of sales').nextSibling).toHaveTextContent('3');
+    expect(totals.getByText('Sales made').nextSibling).toHaveTextContent('3');
     const detail = within(screen.getByRole('region', { name: 'Sales and refunds' }));
     expect(detail.getByText('₱334.00')).toBeInTheDocument();
     expect(detail.getByText('−₱85.00')).toBeInTheDocument();
@@ -109,10 +109,10 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     const profit = within(screen.getByRole('region', { name: 'Profit' }));
     expect(profit.getByText('₱41.25')).toBeInTheDocument();
     const slow = within(screen.getByRole('region', { name: 'Slow sellers' }));
-    expect(slow.getAllByText(/sold$/).map((n) => n.textContent)).toEqual([
-      '0 pc sold',
-      '1.25 kg sold',
-      '5 pack sold',
+    expect(slow.getAllByRole('definition').map((n) => n.textContent)).toEqual([
+      '0 pc',
+      '1.25 kg',
+      '5 packs',
     ]);
     const stock = within(await screen.findByRole('region', { name: 'Stock value' }));
     expect(
@@ -182,7 +182,7 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     render(withBranch({ reports: true }, <ReportsPage />));
     await screen.findByRole('region', { name: 'Stock value' });
     expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    expect(document.body.textContent).not.toMatch(/₱0\.00|Refund|Discounts and deals/);
+    expect(document.body.textContent).not.toMatch(/₱0\.00|Refund|Discounts/);
   });
 
   it('says only how it was paid when that was one way, unless the amounts differ', async () => {
@@ -227,7 +227,7 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
     expect(await screen.findByText(/Couldn't load the report/)).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Stock value' })).toBeInTheDocument();
     // One short line that says what to do, also with a day left empty.
-    fireEvent.click(screen.getByRole('button', { name: 'Dates' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Dates' }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2020-01-01' } });
     expect(await screen.findByText('Pick at most one year.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
@@ -240,18 +240,15 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
       error: null,
     });
     render(withBranch({ reports: true }, <ReportsPage />));
-    const totals = within(await screen.findByRole('region', { name: 'Totals' }));
-    // By the profit it belongs to.
-    expect(totals.getByText('Gross profit').parentElement).toHaveTextContent(
-      '2 items have no cost',
-    );
+    // One line at the top that names the profit it belongs to.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Profit: 2 items have no cost');
   });
 
-  it('puts every file behind one Download button', async () => {
+  it('puts every file behind one Download row', async () => {
     render(withBranch({ reports: true }, <ReportsPage />));
     await screen.findByRole('region', { name: 'Totals' });
-    expect(screen.getAllByRole('button', { name: /CSV/ })).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    expect(screen.getAllByRole('button', { name: /CSV|Excel|Download/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Download for Excel' }));
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Summary',
@@ -270,7 +267,9 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
   it('draws the 7 days up to the last day shown, with exact amounts', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T10:00:00+08:00') });
     render(withBranch({ reports: true }, <ReportsPage />));
-    const chart = within(await screen.findByRole('region', { name: 'Sales, 7 days' }));
+    const chart = within(
+      await screen.findByRole('region', { name: 'Sales before returns, 7 days' }),
+    );
     expect(chart.getAllByRole('button')).toHaveLength(7);
     // The card above already has the day's amount: only a tapped bar writes one.
     expect(chart.queryByText(/₱/)).toBeNull();
@@ -289,14 +288,14 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
         </>,
       ),
     );
-    const card = within(await screen.findByRole('region', { name: 'Top items today' }));
+    const card = within(await screen.findByRole('region', { name: 'Top items' }));
     expect(card.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Chips5 pack₱210.00',
+      'Chips5 packs₱210.00',
       'Rice1.25 kg₱123.75',
     ]);
-    // Today's sales and how many, the same figures as the Reports page.
-    const sales = await screen.findByRole('link', { name: 'Sales today ₱334.00, open reports' });
-    expect(sales).toHaveTextContent(/Sales today · \d+ sales?₱334\.00/);
+    // Today's sales without what was given back (Net sales in Reports), and how many.
+    const sales = await screen.findByRole('link', { name: 'Sales today ₱249.00, open reports' });
+    expect(sales).toHaveTextContent(/^Sales today₱249\.003 sales$/);
   });
 });
 

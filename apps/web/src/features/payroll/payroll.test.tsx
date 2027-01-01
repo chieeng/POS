@@ -105,16 +105,20 @@ describe('people who left (the Dec 19, 2026 review)', () => {
     render(withBranch(true));
     expect(await screen.findByText(summary('Former staff · 1'))).toBeInTheDocument();
     expect(screen.getByText('Former One')).toBeInTheDocument();
-    expect(screen.getByLabelText("Set Former One's daily rate")).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: "Former One's daily rate: No rate yet" }),
+    ).toBeInTheDocument();
   });
 });
 
 describe('Payroll switch (PAY-01 to PAY-09)', () => {
   it('shows nothing of payroll while the switch is off', () => {
     render(withBranch(false));
-    expect(
-      screen.getByText('Payroll is off. Turn it on in Settings > Features.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Payroll is off')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Turn on' })).toHaveAttribute(
+      'href',
+      '/settings/features',
+    );
     expect(screen.queryByText('Daily rates')).not.toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalled();
   });
@@ -135,7 +139,7 @@ describe('daily rates (ATT-10)', () => {
     render(withBranch(true));
     const rates = await screen.findByRole('region', { name: 'Daily rates' });
     expect(within(rates).getByText('Test Two')).toBeInTheDocument();
-    expect(within(rates).getByText('₱500.00 a day')).toBeInTheDocument();
+    expect(within(rates).getByText('₱500.00')).toBeInTheDocument();
     expect(within(rates).getByText('Test Special 5')).toBeInTheDocument();
     const [active, former] = within(rates).getAllByRole('list') as [HTMLElement, HTMLElement];
     expect(within(active).getByText('No rate yet')).toBeInTheDocument();
@@ -148,9 +152,9 @@ describe('daily rates (ATT-10)', () => {
     const user = userEvent.setup();
     render(withBranch(true));
     await user.click(
-      await screen.findByRole('button', { name: "Set Test Special 5's daily rate" }),
+      await screen.findByRole('button', { name: "Test Special 5's daily rate: No rate yet" }),
     );
-    await user.type(screen.getByLabelText('Pay for one whole day'), '612.50');
+    await user.type(screen.getByLabelText('One whole day'), '612.50');
     await user.click(screen.getByRole('button', { name: 'Save rate' }));
     expect(db.rpc).toHaveBeenCalledWith('set_daily_rate', {
       p_user: 'five',
@@ -168,7 +172,7 @@ describe('daily rates (ATT-10)', () => {
     const user = userEvent.setup();
     render(withBranch(true));
     await user.click(
-      await screen.findByRole('button', { name: "Set Test Special 5's daily rate" }),
+      await screen.findByRole('button', { name: "Test Special 5's daily rate: No rate yet" }),
     );
     const sheet = within(screen.getByRole('dialog'));
     const save = sheet.getByRole('button', { name: 'Save rate' });
@@ -176,8 +180,10 @@ describe('daily rates (ATT-10)', () => {
     expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(cancel);
     expect(screen.queryByRole('dialog')).toBeNull();
-    await user.click(screen.getByRole('button', { name: "Set Test Special 5's daily rate" }));
-    await user.type(screen.getByLabelText('Pay for one whole day'), '500');
+    await user.click(
+      screen.getByRole('button', { name: "Test Special 5's daily rate: No rate yet" }),
+    );
+    await user.type(screen.getByLabelText('One whole day'), '500');
     await user.click(screen.getByRole('button', { name: 'Save rate' }));
     const line = (await screen.findByText(/daily rate is now ₱500\.00/)).closest(
       '[role="status"]',
@@ -188,8 +194,8 @@ describe('daily rates (ATT-10)', () => {
   it('refuses a rate with a part of a centavo before sending it', async () => {
     const user = userEvent.setup();
     render(withBranch(true));
-    await user.click(await screen.findByRole('button', { name: "Change Test Two's daily rate" }));
-    const input = screen.getByLabelText('Pay for one whole day');
+    await user.click(await screen.findByRole('button', { name: "Test Two's daily rate: ₱500.00" }));
+    const input = screen.getByLabelText('One whole day');
     await user.clear(input);
     await user.type(input, '500.005');
     await user.click(screen.getByRole('button', { name: 'Save rate' }));
@@ -209,9 +215,12 @@ describe('cash advances (PAY-04)', () => {
     const day = (d: string) => (y === '2026' ? d : `${d}, 2026`);
     expect(within(section).getByText('₱500.00 each pay run')).toBeInTheDocument();
     expect(within(section).getByText(summary('Cancelled · 1'))).toBeInTheDocument();
-    expect(
-      within(section).getByText(`Test Special 5 · ₱250.75 · ${day('Dec 1')} · Reason: Duplicate`),
-    ).toBeInTheDocument();
+    const gone = within(section)
+      .getByText(`${day('Dec 1')} · Duplicate`)
+      .closest('li')!;
+    expect(within(gone).getByText('Test Special 5')).toBeInTheDocument();
+    expect(within(gone).getByText('₱250.75')).toBeInTheDocument();
+    expect(gone.closest('details')).not.toBeNull();
   });
 
   it('shows what is left after a finalized pay run, and offers no Cancel then', async () => {
@@ -249,7 +258,7 @@ describe('cash advances (PAY-04)', () => {
     const section = await screen.findByRole('region', { name: 'Cash advances (vale)' });
     const rent = within(section).getByText('Test Two').closest('li')!;
     // What is left is the big amount; the first loan is only a note.
-    expect(rent).toHaveTextContent('left ₱500.00');
+    expect(rent).toHaveTextContent('₱500.00left of ₱1,000.00');
     expect(rent).toHaveTextContent('₱1,000.00');
     expect(within(rent).queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
     const fare = within(section).getByText('₱300.00').closest('li')!;
@@ -258,11 +267,15 @@ describe('cash advances (PAY-04)', () => {
     expect(
       within(fare).getByRole('button', { name: "Cancel Test Special 5's advance of ₱300.00" }),
     ).toBeInTheDocument();
-    expect(within(section).queryByText('₱250.75')).not.toBeInTheDocument();
+    const [openList] = within(section).getAllByRole('list') as [HTMLElement];
+    expect(within(openList).queryByText('₱250.75')).not.toBeInTheDocument();
     expect(within(section).getByText(summary('Paid back · 1'))).toBeInTheDocument();
-    expect(
-      within(section).getByText(/^Test Special 5 · ₱250\.75 · .* · Medicine$/),
-    ).toBeInTheDocument();
+    const back = within(section)
+      .getByText(/ · Medicine$/)
+      .closest('li')!;
+    expect(within(back).getByText('Test Special 5')).toBeInTheDocument();
+    expect(within(back).getByText('₱250.75')).toBeInTheDocument();
+    expect(back.closest('details')).not.toBeNull();
   });
 
   it('records an advance split over pay runs', async () => {
@@ -311,7 +324,7 @@ describe('cash advances (PAY-04)', () => {
       await screen.findByRole('button', { name: "Cancel Test Two's advance of ₱1,000.00" }),
     );
     await user.click(screen.getByRole('button', { name: 'Cancel advance' }));
-    expect(screen.getByText('Add the reason.')).toBeInTheDocument();
+    expect(screen.getByText('Give a reason.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Reason'), 'Paid back in cash');
     await user.click(screen.getByRole('button', { name: 'Cancel advance' }));
     expect(db.rpc).toHaveBeenCalledWith('cancel_cash_advance', {
@@ -325,7 +338,7 @@ describe('cash advances (PAY-04)', () => {
     db.rpc.mockResolvedValue({ data: null, error: { message: 'feature_off' } });
     const user = userEvent.setup();
     render(withBranch(true));
-    await user.click(await screen.findByRole('button', { name: "Change Test Two's daily rate" }));
+    await user.click(await screen.findByRole('button', { name: "Test Two's daily rate: ₱500.00" }));
     await user.click(screen.getByRole('button', { name: 'Save rate' }));
     expect(await screen.findByText('Payroll is off. See Settings > Features.')).toBeInTheDocument();
   });

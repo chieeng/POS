@@ -1,6 +1,7 @@
 import { OpenMore } from '@/components/ui/open-more';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,8 +35,6 @@ const TYPES: MovementType[] = [
 export const HISTORY_ROW =
   'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-[12px] py-[10px] text-[14px]';
 
-const FIELD = 'min-h-[40px] w-full min-w-0 bg-neutral-200 border-transparent px-[10px] text-[14px]';
-
 /**
  * One day box with its label. Empty, it says "Any date" (a date field can't show a hint of its
  * own), so staff know they can pick one (the owner's look of Dec 3, 2026).
@@ -62,12 +61,12 @@ function DateBox({
           type="date"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className={cn(FIELD, !value && 'text-transparent focus:text-text')}
+          className={cn('min-w-0 px-[12px]', !value && 'text-transparent focus:text-text')}
         />
         {!value && (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-[10px] flex items-center text-[14px] text-neutral-700 [input:focus+&]:hidden"
+            className="pointer-events-none absolute inset-y-0 left-[12px] flex items-center text-[15px] text-neutral-700 [input:focus+&]:hidden"
           >
             Any date
           </span>
@@ -142,7 +141,7 @@ export function StockHistory({
           </Label>
           <select
             id="history-type"
-            className={cn(selectClass, FIELD)}
+            className={cn(selectClass, 'px-[12px]')}
             value={filter.type}
             onChange={(event) =>
               setFilter((current) => ({
@@ -200,11 +199,12 @@ function MovementRow({
   const damaged = movement.type === 'damaged';
   const to = linkOf(movement);
   const opensSale = to?.startsWith('/sales/') ?? false;
+  const row = cn(HISTORY_ROW, 'grid-cols-[minmax(0,1fr)_auto_12px]');
   const body = (
     <>
       <span className="flex min-w-0 flex-col gap-[2px]">
         <span className="[overflow-wrap:anywhere]">
-          <b className={cn(to && !opensSale && 'underline underline-offset-[3px]')}>
+          <b>
             {MOVEMENT_LABELS[movement.type]}
             {movement.adjustmentType && ` · ${ADJUSTMENT_LABELS[movement.adjustmentType]}`}
           </b>
@@ -218,12 +218,9 @@ function MovementRow({
             <span className="text-neutral-700">
               {' '}
               {damaged ? 'Return on ' : ''}
-              {/* A receipt that opens its sale looks tappable; one this user can't open stays plain. */}
-              <span className={cn(opensSale && 'text-text underline underline-offset-[3px]')}>
-                {opensSale
-                  ? `No. ${movement.receiptNo.split('-').slice(-2).join('-')}`
-                  : movement.receiptNo}
-              </span>
+              {opensSale
+                ? `No. ${movement.receiptNo.split('-').slice(-2).join('-')}`
+                : movement.receiptNo}
             </span>
           )}
         </span>
@@ -263,6 +260,9 @@ function MovementRow({
             : 'stock unchanged'}
         </span>
       </span>
+      {/* The arrow says the line opens its sale or stock-in; the others keep its place empty, so
+          every amount ends on one edge. */}
+      <span className="self-center">{to && <RowArrow className="text-neutral-700" />}</span>
     </>
   );
   return (
@@ -276,12 +276,12 @@ function MovementRow({
               ? `Open sale ${movement.receiptNo}`
               : `Open the ${MOVEMENT_LABELS[movement.type].toLowerCase()}`
           }
-          className={cn(HISTORY_ROW, 'min-h-[56px] text-text no-underline hover:bg-text/4')}
+          className={cn(row, 'min-h-[56px] text-text no-underline hover:bg-text/4')}
         >
           {body}
         </Link>
       ) : (
-        <div className={HISTORY_ROW}>{body}</div>
+        <div className={row}>{body}</div>
       )}
     </li>
   );

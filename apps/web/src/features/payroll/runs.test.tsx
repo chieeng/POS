@@ -217,7 +217,12 @@ describe('the Pay runs card (PAY-01)', () => {
   it('shows the open draft instead of a new run', async () => {
     db.runs = [...db.runs, run('r1', '2026-12-01', '2026-12-15', 'draft')];
     render(shell(<PayRunsCard />));
-    expect(await screen.findByText(`Draft · ${in26('Dec 1 – 15')}`)).toBeInTheDocument();
+    expect(await screen.findByText(in26('Dec 1 – 15'))).toBeInTheDocument();
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open draft' })).toHaveAttribute(
+      'href',
+      '/payroll/runs/r1',
+    );
     expect(screen.queryByRole('button', { name: 'New pay run' })).not.toBeInTheDocument();
   });
 
@@ -244,18 +249,18 @@ describe('a draft pay run (PAY-02, PAY-04, ATT-10)', () => {
   it('shows each payslip with the pay worked out', async () => {
     render(shell(null, '/payroll/runs/r1'));
     expect(await screen.findByText('₱1,329.80')).toBeInTheDocument(); // 700.00 + 629.80 + 0.00
-    expect(screen.getByText('3 people · net total')).toBeInTheDocument();
+    expect(screen.getByText('Net pay, 3 people')).toBeInTheDocument();
 
     const sales = screen.getByRole('listitem', { name: 'Test Two, net ₱700.00' });
     const line = (slip: HTMLElement, label: string) => within(slip).getByText(label).closest('li')!;
     expect(line(sales, '2 whole + 1 half day × ₱500.00')).toHaveTextContent('₱1,250.00');
     expect(line(sales, 'Late (1 day)')).toHaveTextContent('−₱50.00');
     expect(line(sales, 'Vale · Rent')).toHaveTextContent('−₱500.00');
-    expect(within(sales).getByText('1 day with no time out: not paid yet')).toBeInTheDocument();
+    expect(line(sales, '1 day with no time out')).toHaveTextContent('Not paid yet');
 
     const special = screen.getByRole('listitem', { name: 'Test Special 5, net ₱629.80' });
     expect(line(special, '1 whole + 1 half day × ₱612.55')).toHaveTextContent('₱918.83');
-    expect(within(special).getByText('Overtime 45 min, not paid')).toBeInTheDocument();
+    expect(line(special, 'Overtime 45 min')).toHaveTextContent('Not paid');
 
     const former = screen.getByRole('listitem', { name: 'Former One, net ₱0.00' });
     expect(within(former).getByText('1 whole day · no daily rate yet')).toBeInTheDocument();
@@ -312,13 +317,20 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     db.runs = [...db.runs, run('r1', '2026-12-01', '2026-12-15', 'draft')];
     db.slips = [FORMER, SALES, SPECIAL];
     db.rpc.mockImplementation(answer({ payroll_pending_fixes: 2 }));
+    const user = userEvent.setup();
     render(shell(null, '/payroll/runs/r1'));
-    const warnings = await screen.findByRole('region', { name: 'Before you finalize' });
-    expect(
-      await within(warnings).findByText('2 attendance fixes waiting in Approvals'),
-    ).toBeInTheDocument();
-    expect(within(warnings).getByText('1 day with no time out, in Attendance')).toBeInTheDocument();
-    expect(within(warnings).getByText('No daily rate: Former One')).toBeInTheDocument();
+    expect(await screen.findByText('3 to check before you finalize')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finalize' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'See' }));
+    const list = within(screen.getByRole('dialog', { name: 'Before you finalize' }));
+    const links = list.getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['2 attendance fixesWaiting in Approvals', '/approvals'],
+      ['1 day with no time outFix in Attendance', '/attendance'],
+      ['No daily rateFormer One', '/payroll'],
+    ]);
+    expect(list.queryByRole('button', { name: /Finalize/ })).not.toBeInTheDocument();
+    await user.click(list.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('button', { name: 'Finalize' })).toBeDisabled();
     expect(db.rpc).not.toHaveBeenCalledWith('finalize_payroll_run', expect.anything());
   });
@@ -330,10 +342,11 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     const user = userEvent.setup();
     render(shell(null, '/payroll/runs/r2'));
     expect(await screen.findByText('₱1,329.80')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Before you finalize' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/to check before you finalize/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Finalize' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('2 people · net total ₱1,329.80')).toBeInTheDocument();
+    expect(within(dialog).getByText('₱1,329.80')).toBeInTheDocument();
+    expect(within(dialog).getByText(/· 2 people$/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Finalize' }));
     expect(db.rpc).toHaveBeenCalledWith('finalize_payroll_run', {
       p_run: 'r2',
@@ -363,7 +376,8 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     render(shell(null, '/payroll/runs/r2'));
     await user.click(await screen.findByRole('button', { name: 'Finalize' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Net below zero: Test Two −₱500.00')).toBeInTheDocument();
+    expect(within(dialog).getByText('Net pay below zero')).toBeInTheDocument();
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent('Test Two−₱500.00');
     expect(within(dialog).getByRole('button', { name: 'Finalize, net below zero' })).toBeEnabled();
   });
 
@@ -399,9 +413,10 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     );
     // A confirm first: "Keep it" takes nothing off.
     let confirm = screen.getByRole('dialog');
-    expect(
-      within(confirm).getByText('Bonus · Christmas: +₱200.00 on Test Two’s payslip.'),
-    ).toBeInTheDocument();
+    expect(within(confirm).getByText('Test Two')).toBeInTheDocument();
+    expect(within(confirm).getByText('Bonus · Christmas').closest('p')).toHaveTextContent(
+      'Bonus · Christmas+₱200.00',
+    );
     await user.click(within(confirm).getByRole('button', { name: 'Keep it' }));
     expect(db.rpc).not.toHaveBeenCalledWith('remove_payslip_line', expect.anything());
     await user.click(
@@ -418,7 +433,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     await user.click(within(slip).getByRole('button', { name: 'Add or deduct' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: 'Deduct' }));
-    expect(within(dialog).getByLabelText('What for')).toHaveValue('shortage');
+    expect(within(dialog).getByRole('radio', { name: 'Shortage' })).toBeChecked();
     await user.type(within(dialog).getByLabelText('Amount'), '120.25');
     await user.click(within(dialog).getByRole('button', { name: 'Deduct from pay' }));
     expect(within(dialog).getByText('Add a note: what is it for?')).toBeInTheDocument();
@@ -450,6 +465,7 @@ describe('additions, deductions, warnings, finalize and reopen (PAY-03, PAY-05, 
     expect(within(dialog).getByText('Give a reason.')).toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalledWith('reopen_payroll_run', expect.anything());
     await user.type(within(dialog).getByLabelText('Reason'), 'Wrong bonus');
+    expect(within(dialog).queryByText('Give a reason.')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Reopen' }));
     expect(db.rpc).toHaveBeenCalledWith('reopen_payroll_run', {
       p_run: 'r0',
