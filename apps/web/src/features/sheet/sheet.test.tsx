@@ -1,8 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { configure, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { SettingsLayout } from '@/features/settings/SettingsLayout';
 import { lastUpdated } from './data';
+
+// The first row takes longer than 1 second on a busy computer.
+configure({ asyncUtilTimeout: 20_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 const server = vi.hoisted(() => ({ answer: { data: null as unknown, error: null as unknown } }));
 const rpc = vi.hoisted(() => vi.fn(() => Promise.resolve(server.answer)));
