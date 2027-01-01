@@ -80,6 +80,7 @@ Use the **laptop** for all of it. One step at a time.
   **Data**, **Filter views**, or make a copy of the file (**File**, **Make a copy**).
 - What you type in a tab may be written over. Make your own notes in a copy.
 - It is a copy to read, not a backup.
+- You may make a column wider: the app sets the widths once and then leaves them.
 
 ## When it stopped
 

@@ -145,8 +145,9 @@ yet.
 (SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, #282) and A2 staff screens (#283) merged,
 A3 Admin screens (#284) merged; then (B) a Google Sheet copy of the store's data, filled by the app:
 B1 database (#285) merged, B2 server function (#286) merged (SRS SYS-05; it sleeps until the steps in
-[GOOGLE-SHEET.md](GOOGLE-SHEET.md) are done), B3 the Settings row (this PR). Each part waits for a test, and the screens
-for the owner to see them.
+[GOOGLE-SHEET.md](GOOGLE-SHEET.md) are done), B3 the Settings row (#287) merged.
+It works with the real Google on staging since Jan 1, 2027. Now: column widths and headings in the
+files (this PR). Each part waits for a test, and the screens for the owner to see them.
 
 **v1.4.0 is released (Dec 22, 2026)** and the production Owner exists. The owner's after-release
 queue, one small PR at a time, each tested by Hand-off before merging: (1) Settings > Features

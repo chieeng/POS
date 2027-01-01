@@ -134,9 +134,16 @@ export class Spreadsheet {
     throw new SheetProblem(response.status === 404 ? 'not_found' : 'refused');
   }
 
+  /** The names of the notes this app left on the file. People do not see them. */
+  notes: string[] = [];
+
   async tabs(): Promise<GoogleTab[]> {
-    const fields = 'sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))';
+    const fields =
+      'developerMetadata.metadataKey,sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))';
     const answer = await this.#call(`?fields=${encodeURIComponent(fields)}`);
+    this.notes = (answer.developerMetadata ?? []).map(
+      (note: { metadataKey: string }) => note.metadataKey,
+    );
     return (answer.sheets ?? []).map(
       (s: {
         properties: { sheetId?: number; title: string; gridProperties?: { rowCount?: number } };

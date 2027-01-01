@@ -67,26 +67,96 @@ const FORMATS: Record<string, unknown> = {
   money: { type: 'NUMBER', pattern: '#,##0.00' },
 };
 
+/** How the numbers of one column show, from one line on or on that line only. */
+const showAs = (tab: Tab, column: number, numberFormat: unknown, line = 2, only = false) => ({
+  repeatCell: {
+    range: {
+      sheetId: tab.tab,
+      startRowIndex: line - 1,
+      ...(only && { endRowIndex: line }),
+      startColumnIndex: column,
+      endColumnIndex: column + 1,
+    },
+    cell: { userEnteredFormat: { numberFormat } },
+    fields: 'userEnteredFormat(numberFormat)',
+  },
+});
+
 /** Dates and money are shown as such on every line the tab has now. */
 const formats = (tab: Tab) =>
+  tab.columns.flatMap(([, type], i) => (FORMATS[type] ? [showAs(tab, i, FORMATS[type])] : []));
+
+/** Summary is money, but for two counts: "Number of sales" and "Sale lines without a cost". */
+const COUNT_LINES = [4, 13];
+const COUNT = { type: 'NUMBER', pattern: '#,##0' };
+const summaryFormats = (tab: Tab) =>
   tab.columns.flatMap(([, type], i) =>
-    FORMATS[type]
+    type === 'any'
       ? [
-          {
-            repeatCell: {
-              range: {
-                sheetId: tab.tab,
-                startRowIndex: 1,
-                startColumnIndex: i,
-                endColumnIndex: i + 1,
-              },
-              cell: { userEnteredFormat: { numberFormat: FORMATS[type] } },
-              fields: 'userEnteredFormat(numberFormat)',
-            },
-          },
+          showAs(tab, i, FORMATS.money),
+          ...COUNT_LINES.map((line) => showAs(tab, i, COUNT, line, true)),
         ]
       : [],
   );
+
+/** Left on a file that has the looks below. Change the number when they change: every file then
+ * gets them once more. In between, a width somebody set by hand stays. */
+const LOOKS = 'pos-looks-1';
+
+/** In pixels, with room for the usual longest cell and for the heading in bold. */
+const WIDTHS: Record<string, number> = { date: 110, month: 90, money: 110, number: 90, any: 120 };
+const TEXT_WIDTHS: Record<string, number> = {
+  Total: 190,
+  Receipt: 200,
+  Time: 90,
+  Seller: 200,
+  'Paid by': 170,
+  Status: 120,
+  Product: 260,
+  SKU: 130,
+  Category: 170,
+  Unit: 80,
+  Active: 80,
+  Store: 240,
+  Name: 260,
+  In: 90,
+  Out: 150,
+  Day: 140,
+  Customer: 260,
+  Method: 90,
+};
+
+/** Every column wide enough, with its heading on the same side as its cells. */
+const looks = (tabs: Tab[]): unknown[] => [
+  ...tabs.flatMap(summaryFormats),
+  ...tabs.flatMap((tab) =>
+    tab.columns.flatMap(([name, type], i) => [
+      {
+        updateDimensionProperties: {
+          range: { sheetId: tab.tab, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 },
+          properties: { pixelSize: WIDTHS[type] ?? TEXT_WIDTHS[name] ?? 170 },
+          fields: 'pixelSize',
+        },
+      },
+      {
+        repeatCell: {
+          range: { sheetId: tab.tab, startColumnIndex: i, endColumnIndex: i + 1 },
+          cell: { userEnteredFormat: { horizontalAlignment: type === 'text' ? 'LEFT' : 'RIGHT' } },
+          fields: 'userEnteredFormat(horizontalAlignment)',
+        },
+      },
+    ]),
+  ),
+  {
+    createDeveloperMetadata: {
+      developerMetadata: {
+        metadataKey: LOOKS,
+        location: { spreadsheet: true },
+        visibility: 'DOCUMENT',
+      },
+    },
+  },
+];
 
 /** The tabs of a new file, in one request: all of them or none. */
 function newTabs(tabs: Tab[], old: GoogleTab): unknown[] {
@@ -217,17 +287,13 @@ async function writeRows(
   );
 }
 
-async function syncFile(
+async function copyRows(
   db: Database,
   job: Job,
-  token: string,
-  send: typeof fetch,
+  sheet: Spreadsheet,
+  found: Map<number, GoogleTab>,
   started: number,
 ): Promise<void> {
-  const sheet = new Spreadsheet(job.spreadsheet, token, send);
-  const found = await openTabs(sheet, job);
-  if (!job.ready) await db.markReady(job.file, job.kind);
-  await checkLines(sheet, job.tabs);
   while (Date.now() - started < STOP_AFTER_MS) {
     const batch = await db.batch(job.file, job.kind, BATCH);
     if (!batch.length) return;
@@ -241,6 +307,22 @@ async function syncFile(
     );
     if (batch.length < BATCH) return;
   }
+}
+
+async function syncFile(
+  db: Database,
+  job: Job,
+  token: string,
+  send: typeof fetch,
+  started: number,
+): Promise<void> {
+  const sheet = new Spreadsheet(job.spreadsheet, token, send);
+  const found = await openTabs(sheet, job);
+  if (!job.ready) await db.markReady(job.file, job.kind);
+  await checkLines(sheet, job.tabs);
+  await copyRows(db, job, sheet, found, started);
+  // After the rows, so that looks never hold one back.
+  if (!sheet.notes.includes(LOOKS)) await sheet.change(looks(job.tabs));
 }
 
 export async function handle(
