@@ -136,7 +136,7 @@ function AccountForm({
     register,
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<PaymentAccountValues>({
     resolver: zodResolver(paymentAccountSchema),
     defaultValues: {
@@ -192,6 +192,7 @@ function AccountForm({
           words={['Active', 'Inactive', 'Deactivate', 'Reactivate']}
           name={account.label}
           busy={isSubmitting || switching}
+          unsaved={isDirty}
           onChange={(active) => void setActive(active)}
         />
       ) : (

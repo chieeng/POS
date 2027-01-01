@@ -114,8 +114,8 @@ describe('people who left (the Dec 19, 2026 review)', () => {
 describe('Payroll switch (PAY-01 to PAY-09)', () => {
   it('shows nothing of payroll while the switch is off', () => {
     render(withBranch(false));
-    expect(screen.getByText('Payroll is off.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Turn it on' })).toHaveAttribute(
+    expect(screen.getByText('Payroll is off')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Turn on' })).toHaveAttribute(
       'href',
       '/settings/features',
     );

@@ -168,6 +168,8 @@ test('switches a deal off, and edits its price without changing its kind', async
   expect(form.queryByRole('radio', { name: 'Bundle' })).toBeNull();
   await user.clear(form.getByLabelText('Price for all'));
   await user.type(form.getByLabelText('Price for all'), '99');
+  // Switching off closes the form, so it waits while a change is not saved.
+  expect(form.getByRole('button', { name: /^Save first/ })).toBeDisabled();
   await user.click(form.getByRole('button', { name: 'Save' }));
   expect(updateDeal).toHaveBeenLastCalledWith('q1', {
     name: 'Chips 3 for ₱100',

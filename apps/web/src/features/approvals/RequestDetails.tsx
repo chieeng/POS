@@ -322,9 +322,7 @@ export function RequestDetails({
 
   return (
     <div className="col-span-2 flex flex-col">
-      {deleting && (
-        <p className="m-0 pb-[4px] font-semibold text-danger-fg">Its stock comes back out.</p>
-      )}
+      {deleting && <p className="m-0 pb-[4px] font-semibold">Its stock comes back out.</p>}
       <ul aria-label="What changes" className="m-0 flex list-none flex-col p-0">
         {changes.map(({ key, label, was, now }) => (
           <li

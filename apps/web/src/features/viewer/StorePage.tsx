@@ -127,7 +127,7 @@ function StoreWarnings({ warnings }: { warnings: Warning[] }) {
       <Sheet open={open && more > 0} onOpenChange={setOpen}>
         <SheetContent aria-describedby={undefined}>
           <SheetTitle>To check</SheetTitle>
-          <ul className="m-0 flex list-none flex-col p-0">
+          <ul className="m-0 flex list-none flex-col rounded-[16px] bg-surface px-[16px] py-0">
             {warnings.map(({ title, value, to }) => {
               const words = (
                 <span className="min-w-0 flex-1">

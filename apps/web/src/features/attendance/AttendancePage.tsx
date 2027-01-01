@@ -76,6 +76,19 @@ export function AttendancePage() {
     missing: 'in' | 'out';
   } | null>(null);
   const [todayRow, setTodayRow] = useState<DayRow | null>(null);
+  // The list is live, the clock's answer is not: when the Admin changes today's times, ask the
+  // clock again (once for each new pair of times), so the card never keeps the old ones.
+  const askedAgain = useRef('');
+  const { record, canClock, reload } = state;
+  useEffect(() => {
+    if (!canClock || todayRow?.kind !== 'worked') return;
+    const times = (day: { inAt: Date | null; outAt: Date | null } | null) =>
+      `${day?.inAt?.getTime() ?? ''}-${day?.outAt?.getTime() ?? ''}`;
+    const now = times(todayRow);
+    if (now === times(record) || now === askedAgain.current) return;
+    askedAgain.current = now;
+    reload();
+  }, [todayRow, record, canClock, reload]);
   // The days they already asked to fix and the Owner hasn't answered (their own requests only:
   // Row Level Security). The menu keeps the same live feed open, so this adds no Realtime load.
   const requests = useApprovalRequests(1);

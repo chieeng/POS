@@ -267,7 +267,9 @@ describe('reports behind their switch (REP-01 to REP-06, the owner, Dec 3, 2026)
   it('draws the 7 days up to the last day shown, with exact amounts', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T10:00:00+08:00') });
     render(withBranch({ reports: true }, <ReportsPage />));
-    const chart = within(await screen.findByRole('region', { name: 'Sales, 7 days' }));
+    const chart = within(
+      await screen.findByRole('region', { name: 'Sales before returns, 7 days' }),
+    );
     expect(chart.getAllByRole('button')).toHaveLength(7);
     // The card above already has the day's amount: only a tapped bar writes one.
     expect(chart.queryByText(/₱/)).toBeNull();

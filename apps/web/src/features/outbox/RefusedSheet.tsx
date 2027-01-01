@@ -56,7 +56,7 @@ export function RefusedSheet({
         ) : (
           <>
             <SheetDescription>Try again, or tell the Admin.</SheetDescription>
-            <ul className="flex flex-col">
+            <ul className="flex flex-col rounded-[16px] bg-surface px-[16px]">
               {items.map((item) => (
                 <li
                   key={item.id}

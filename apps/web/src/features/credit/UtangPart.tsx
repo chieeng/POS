@@ -162,7 +162,7 @@ export function UtangPart({
       )}
       {over > 0 && !allowed && !customer?.pending && (
         <div className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-sm)]">
-          <p className="m-0 text-[17px] font-bold">{formatPeso(over)} over the limit</p>
+          <Alert variant="warn">{formatPeso(over)} over the limit</Alert>
           <ReasonField
             id="over-reason"
             label="Why allow it?"

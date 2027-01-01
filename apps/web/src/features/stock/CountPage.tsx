@@ -3,8 +3,8 @@ import { Whole } from '@/components/ui/whole';
 import { SheetActions } from '@/components/ui/sheet';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
-import { Alert } from '@/components/ui/alert';
+import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
@@ -35,9 +35,18 @@ export function CountPage() {
   const isOwner = useSession((s) => s.user?.role === 'owner');
   if (!on) {
     return (
-      <p className="text-neutral-700">
-        Physical count is off. {isOwner ? 'Turn it on in Settings > Features.' : 'Ask the Admin.'}
-      </p>
+      <PageNotice
+        variant="info"
+        action={
+          isOwner && (
+            <AlertAction asChild>
+              <Link to="/settings/features">Turn on</Link>
+            </AlertAction>
+          )
+        }
+      >
+        Physical count is off
+      </PageNotice>
     );
   }
   return <Counting />;

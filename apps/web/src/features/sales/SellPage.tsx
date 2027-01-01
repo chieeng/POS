@@ -1129,12 +1129,12 @@ function WeighDialog({
               aria-describedby={error ? 'weigh-error' : ok ? 'weigh-total' : undefined}
               className="min-h-[60px] font-heading text-[26px]"
             />
+            {error && (
+              <p id="weigh-error" role="alert" className="m-0 text-[13px] text-danger-fg">
+                {error}
+              </p>
+            )}
           </div>
-          {error && (
-            <Alert id="weigh-error" variant="danger">
-              {error}
-            </Alert>
-          )}
           {/* The price has its room before it shows, so "Add to cart" never moves under a quick
               tap (QA row 15). */}
           <div id="weigh-total" className="flex min-h-[48px] items-center justify-between">

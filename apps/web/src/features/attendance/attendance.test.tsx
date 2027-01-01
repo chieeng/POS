@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -192,6 +192,33 @@ describe('the day’s rules', () => {
 });
 
 describe('My attendance (ATT-01)', () => {
+  it('asks the clock again when the Admin changed today’s times', async () => {
+    server.today = todayWith(RECORD);
+    server.days = [
+      {
+        id: 'a1',
+        user_id: 'u2',
+        user_name: 'Test Two',
+        kind: 'worked',
+        work_date: day,
+        in_at: `${day}T07:30:00+08:00`,
+        out_at: null,
+        start_type: 'morning',
+        late_minutes: 0,
+        day_type: null,
+        early_minutes: 0,
+        overtime_minutes: 0,
+        flags: ['edited'],
+        note: null,
+      },
+    ];
+    renderPage();
+    await waitFor(() => expect(calls('attendance_today')).toHaveLength(2));
+    // Once for each new pair of times, never in a circle.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(calls('attendance_today')).toHaveLength(2);
+  });
+
   it('shows today’s times and clocks in with the location', async () => {
     const user = renderPage();
     // The day's rules are behind the today card's (i) (Round 3).

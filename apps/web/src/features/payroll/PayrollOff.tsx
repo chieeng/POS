@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { PageTitle } from '@/components/page-chrome';
-import { Button } from '@/components/ui/button';
+import { PageNotice, PageTitle } from '@/components/page-chrome';
+import { AlertAction } from '@/components/ui/alert';
 import { page } from './look';
 
 /** The Admin's payroll pages while the switch is off, with the way to turn it on. */
@@ -10,10 +10,16 @@ export function PayrollOff({ title, backTo }: { title: string; backTo?: string }
       <PageTitle backTo={backTo} backLabel="Back to Payroll">
         {title}
       </PageTitle>
-      <p className="text-neutral-700">Payroll is off.</p>
-      <Button asChild variant="secondary" size="md" className="self-start">
-        <Link to="/settings/features">Turn it on</Link>
-      </Button>
+      <PageNotice
+        variant="info"
+        action={
+          <AlertAction asChild>
+            <Link to="/settings/features">Turn on</Link>
+          </AlertAction>
+        }
+      >
+        Payroll is off
+      </PageNotice>
     </div>
   );
 }

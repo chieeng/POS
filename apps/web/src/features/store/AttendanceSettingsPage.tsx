@@ -303,9 +303,9 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
               />
             </Field>
             <Alert variant="warn">A flat amount may not be allowed</Alert>
-            <p className="m-0 text-[13.5px] text-warn-fg">
-              A fine above the pay for the time missed may break labor rules. Ask DOLE. “Minutes
-              late” is generally safe.
+            <p className="m-0 text-[13.5px] text-neutral-700">
+              A fine above the pay for the time missed may break labor rules. Ask DOLE, or use
+              “Minutes late”.
             </p>
           </>
         )}

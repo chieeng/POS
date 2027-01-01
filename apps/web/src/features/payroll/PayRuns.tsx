@@ -54,6 +54,9 @@ import { card, grey, heading, listCard, page, rowLink } from './look';
 import { PaidWords } from './PaidWords';
 import { PayrollOff } from './PayrollOff';
 
+/** A pop-up's main amount: one white block at its top. */
+const MONEY = 'rounded-[16px] bg-surface px-[16px] py-[12px]';
+
 /**
  * PAY-01: the Payroll page's "Pay runs" card. The open draft, if any; otherwise a new run for
  * a range of days, starting the day after the last run's end.
@@ -579,7 +582,7 @@ function PayRunView({ runId }: { runId: string }) {
           {sheet === 'finalize' && (
             <div className="flex flex-col gap-[14px]">
               <SheetTitle>Finalize this pay run?</SheetTitle>
-              <div>
+              <div className={MONEY}>
                 <p className="font-heading text-[30px] leading-[1.25] tabular-nums">
                   {netText(total)}
                 </p>
@@ -1131,7 +1134,7 @@ function PaidForm({
       <SheetTitle>
         {undo ? `Undo paid: ${slip.userName}` : `Mark paid: ${slip.userName}`}
       </SheetTitle>
-      <div>
+      <div className={MONEY}>
         <p className="font-heading text-[30px] leading-[1.25] tabular-nums">{netText(slip.net)}</p>
         {undo ? (
           <PaidWords slip={slip} />

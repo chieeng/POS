@@ -86,6 +86,7 @@ export function InUseRow({
   words,
   name,
   busy,
+  unsaved = false,
   onChange,
 }: {
   /** What cannot be changed about it: "GCash", "Bundle". */
@@ -95,6 +96,8 @@ export function InUseRow({
   words: readonly [string, string, string, string];
   name: string;
   busy: boolean;
+  /** Something typed is not saved yet: turning it on or off closes the form and would lose it. */
+  unsaved?: boolean;
   onChange: (active: boolean) => void;
 }) {
   const action = active ? words[2] : words[3];
@@ -112,11 +115,13 @@ export function InUseRow({
         needsInternet
         variant="secondary"
         size="md"
-        aria-label={`${action} ${name}`}
-        disabled={busy}
+        aria-label={
+          unsaved ? `Save first, then ${action.toLowerCase()} ${name}` : `${action} ${name}`
+        }
+        disabled={busy || unsaved}
         onClick={() => onChange(!active)}
       >
-        {action}
+        {unsaved ? 'Save first' : action}
       </Button>
     </div>
   );

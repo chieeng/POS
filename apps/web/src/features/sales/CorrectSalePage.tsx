@@ -88,10 +88,6 @@ export function CorrectSalePage() {
   );
 }
 
-/** A small extra action inside a row: underlined, so it reads as tappable. */
-const SMALL_LINK =
-  'inline-flex min-h-[44px] items-center text-[14px] font-semibold underline underline-offset-[3px]';
-
 function Editor({ sale }: { sale: SaleDetail }) {
   const navigate = useNavigate();
   const isOwner = useSession((s) => s.user?.role === 'owner');
@@ -318,9 +314,9 @@ function Editor({ sale }: { sale: SaleDetail }) {
                 </div>
                 <div className="flex items-center gap-[4px]">
                   {off?.kind === 'deal' ? (
-                    <button
-                      type="button"
-                      className={SMALL_LINK}
+                    <Button
+                      variant="secondary"
+                      size="md"
                       onClick={() =>
                         setLines((all) =>
                           all.map((each) =>
@@ -330,18 +326,18 @@ function Editor({ sale }: { sale: SaleDetail }) {
                       }
                     >
                       Remove deal
-                    </button>
+                    </Button>
                   ) : (
                     canDiscount && (
-                      <button
-                        type="button"
-                        className={SMALL_LINK}
+                      <Button
+                        variant="secondary"
+                        size="md"
                         aria-expanded={choosing}
                         aria-label={`${off ? 'Change' : 'Add'} discount, ${line.name}`}
                         onClick={() => setDiscounting(choosing ? null : line.productId)}
                       >
                         {off ? 'Change discount' : 'Add discount'}
-                      </button>
+                      </Button>
                     )
                   )}
                   <Button

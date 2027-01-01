@@ -26,7 +26,7 @@ function Off({ title, backTo }: { title: string; backTo: string }) {
       <PageTitle backTo={backTo} backLabel="Back">
         {title}
       </PageTitle>
-      <p className="text-neutral-700">Payroll is off.</p>
+      <PageNotice variant="info">Payroll is off</PageNotice>
     </div>
   );
 }

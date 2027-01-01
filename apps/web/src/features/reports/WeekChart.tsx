@@ -14,7 +14,7 @@ export function WeekChart({ to }: { to: string }) {
   if (days.every((d) => d.sales <= 0)) return null;
   return (
     <div className="rounded-[16px] bg-surface p-[16px]">
-      <DayBars title="Sales, 7 days" days={days} />
+      <DayBars title="Sales before returns, 7 days" days={days} />
     </div>
   );
 }

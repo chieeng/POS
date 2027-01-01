@@ -145,24 +145,26 @@ export function CountDrawerPage() {
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
         <DialogContent>
           <DialogTitle>Close {target?.day} drawer?</DialogTitle>
-          <div className="flex items-baseline justify-between">
-            <span className="text-[16px] font-semibold">Counted</span>
-            <span className="font-heading text-[30px] leading-none tabular-nums">
-              {formatPeso(counted)}
-            </span>
+          <div className="flex flex-col gap-[8px] rounded-[16px] bg-surface p-[16px]">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[16px] font-semibold">Counted</span>
+              <span className="font-heading text-[30px] leading-none tabular-nums">
+                {formatPeso(counted)}
+              </span>
+            </div>
+            {/* Pop-up set 2: the count by bill under the amount. */}
+            <ul aria-label="Counted bills and coins" className="flex flex-col">
+              {DENOMINATIONS.filter((bill) => counts[bill] > 0).map((bill) => (
+                <li key={bill} className="flex items-center gap-[10px] py-[3px] text-[14px]">
+                  <BillChip bill={bill} className="h-[26px] w-[56px] text-[12px]" />
+                  <span className="text-neutral-700">× {counts[bill]}</span>
+                  <span className="flex-1 text-right tabular-nums">
+                    {formatPeso(bill * counts[bill])}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          {/* Pop-up set 2: the count by bill under the amount. */}
-          <ul aria-label="Counted bills and coins" className="flex flex-col">
-            {DENOMINATIONS.filter((bill) => counts[bill] > 0).map((bill) => (
-              <li key={bill} className="flex items-center gap-[10px] py-[3px] text-[14px]">
-                <BillChip bill={bill} className="h-[26px] w-[56px] text-[12px]" />
-                <span className="text-neutral-700">× {counts[bill]}</span>
-                <span className="flex-1 text-right tabular-nums">
-                  {formatPeso(bill * counts[bill])}
-                </span>
-              </li>
-            ))}
-          </ul>
           <DialogDescription>
             {isOwner
               ? 'You can reopen it until the next one opens.'

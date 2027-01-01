@@ -30,7 +30,9 @@ export function WaitingRequest({
             <b>{title}</b>
             {children && <span className="block">{children}</span>}
           </p>
-          <StatusBadge tone="pending">Waiting for the Admin</StatusBadge>
+          <StatusBadge tone="pending" className="bg-transparent px-0">
+            Waiting for the Admin
+          </StatusBadge>
         </div>
         {error && <Alert variant="danger">{error}</Alert>}
         <div className="grid grid-cols-2 gap-[10px]">

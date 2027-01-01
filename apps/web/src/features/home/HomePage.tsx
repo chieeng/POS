@@ -6,6 +6,7 @@ import { OwedCard } from '@/features/credit/OwedCard';
 import { NeedsALookCard } from '@/features/needsLook/NeedsALookCard';
 import { SalesTodayCard, TopItemsCard } from '@/features/reports/TopItemsCard';
 import { LowStockCard } from '@/features/stock/LowStockCard';
+import { useFeature } from '@/features/switches/data';
 import { useSession } from '@/stores/session';
 import { NEEDS_COUNT, NEEDS_ROW } from './needsRow';
 import { useOnline } from '@/hooks/useOnline';
@@ -30,15 +31,18 @@ export function HomePage() {
   // The same live list the menu's Approvals count uses.
   const requests = useApprovalRequests();
   const online = useOnline();
+  const reports = useFeature('reports');
   if (!user) return null;
   const waiting = requests.data.filter((request) => request.status === 'pending').length;
 
-  const known = online && !requests.loading && !requests.error;
+  const known = online && !requests.loading;
 
   return (
     <div className="flex w-full flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle detail={today()}>Today</PageTitle>
-      {!online && <PageNotice variant="offline">Connect to see today’s sales</PageNotice>}
+      {!online && reports && (
+        <PageNotice variant="offline">Connect to see today’s sales</PageNotice>
+      )}
       <SalesTodayCard />
 
       {/* Offline nothing here can be known, so it never says that nothing needs the Admin. */}
@@ -51,6 +55,11 @@ export function HomePage() {
             Needs you
           </h2>
           <div className="flex flex-col">
+            {requests.error && (
+              <p role="alert" className="m-0 py-[12px] text-[14px] text-danger-fg">
+                Couldn’t load the requests.
+              </p>
+            )}
             {waiting > 0 && (
               <Link to="/approvals" className={NEEDS_ROW}>
                 <span className="flex-1">Requests</span>

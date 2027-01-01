@@ -704,9 +704,9 @@ export function ReferenceField({
         className="min-h-[56px] text-[19px] font-semibold tracking-[0.04em]"
       />
       {problem && (
-        <Alert id={`${id}-error`} variant="danger">
+        <p id={`${id}-error`} role="alert" className="mt-[5px] mb-0 text-[13px] text-danger-fg">
           {problem}
-        </Alert>
+        </p>
       )}
     </div>
   );

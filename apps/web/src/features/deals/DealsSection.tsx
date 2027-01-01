@@ -160,7 +160,11 @@ function DealForm({
   const [saving, setSaving] = useState(false);
   const [switching, setSwitching] = useState(false);
 
-  // In use or not: saved at once, on its own, as before.
+  // What the form holds, to see a change that is not saved yet.
+  const typed = JSON.stringify([name, price, setSize, productIds, items]);
+  const [opened] = useState(typed);
+
+  // In use or not: saved at once, on its own, as before. Not while a change waits to be saved.
   const setActive = async (active: boolean) => {
     if (!deal) return;
     setError(null);
@@ -233,6 +237,7 @@ function DealForm({
           words={['On', 'Off', 'Switch off', 'Switch on']}
           name={deal.name}
           busy={saving || switching}
+          unsaved={typed !== opened}
           onChange={(active) => void setActive(active)}
         />
       )}
