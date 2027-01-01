@@ -101,7 +101,7 @@ const summaryFormats = (tab: Tab) =>
 
 /** Left on a file that has the looks below. Change the number when they change: every file then
  * gets them once more. In between, a width somebody set by hand stays. */
-const LOOKS = 'pos-looks-1';
+const LOOKS = 'pos-looks-2';
 
 /** In pixels, with room for the usual longest cell and for the heading in bold. */
 const WIDTHS: Record<string, number> = { date: 110, month: 90, money: 110, number: 90, any: 120 };
@@ -124,7 +124,19 @@ const TEXT_WIDTHS: Record<string, number> = {
   Day: 140,
   Customer: 260,
   Method: 90,
+  Phone: 130,
+  Reference: 170,
+  Type: 320,
+  'Reason or note': 520,
+  By: 200,
+  'Late rule': 190,
+  Flags: 380,
+  Reason: 320,
 };
+
+/** A number is short, but its heading may not be. */
+export const widthOf = (name: string, type: string) =>
+  type in WIDTHS ? Math.max(WIDTHS[type], name.length * 7 + 24) : (TEXT_WIDTHS[name] ?? 170);
 
 /** Every column wide enough, with its heading on the same side as its cells. */
 const looks = (tabs: Tab[]): unknown[] => [
@@ -134,7 +146,7 @@ const looks = (tabs: Tab[]): unknown[] => [
       {
         updateDimensionProperties: {
           range: { sheetId: tab.tab, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 },
-          properties: { pixelSize: WIDTHS[type] ?? TEXT_WIDTHS[name] ?? 170 },
+          properties: { pixelSize: widthOf(name, type) },
           fields: 'pixelSize',
         },
       },
