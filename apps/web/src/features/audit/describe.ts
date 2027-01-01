@@ -48,6 +48,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.update': 'User edits',
   'user.setRole': 'Role changes',
   'user.setOwnClockIn': 'Own latest time in changes',
+  'user.setPlace': 'Store changes of people',
   'user.deactivate': 'Deactivations',
   'user.reactivate': 'Reactivations',
   'user.signOutEverywhere': 'Sign-outs of all devices',
@@ -526,6 +527,12 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         change: `${time(before.clockIn, 'none')} → ${time(after.clockIn, 'back to the store’s time')}`,
       };
     }
+    case 'user.setPlace':
+      return {
+        icon: UserPen,
+        what: `changed the store of ${target}`,
+        change: `${text(before.store ?? 'Main store')} → ${text(after.store ?? 'Main store')}`,
+      };
     case 'stock.in': {
       const reference = typeof after.reference === 'string' ? ` “${after.reference}”` : '';
       const supplier = typeof after.supplier === 'string' ? ` from ${after.supplier}` : '';

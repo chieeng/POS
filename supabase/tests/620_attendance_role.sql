@@ -43,6 +43,53 @@ from unnest(array['sales', 'special_sales', 'owner', 'viewer']) as r;
 select is((select count(*) from public.profiles where place_id is not null and role <> 'attendance'), 0::bigint,
   'everyone else is in the main store');
 
+-- ---- A wrong store picked when adding the person ------------------------------------------------------
+-- Only while nothing is kept about them: no day, fix request, vale or payslip.
+create function pg_temp.move(p_actor text, p_who text, p_place uuid) returns text language sql as $$
+  select tests.message(p_actor, format('select public.set_person_place(%L, %L, ''A1B2'')', tests.uid(p_who), p_place));
+$$;
+create function pg_temp.place(p_who text) returns uuid language sql as $$ select place_id from public.profiles where id = tests.uid(p_who); $$;
+create temp table main_rules as select private.attendance_rules('tmain', tests.uid('sales')) as r;
+select is(tests.run(caller, format('select public.set_person_place(%L, null)', tests.uid('clerk'))), '42501', caller || ' cannot move anyone')
+from unnest(array['anon', 'no_profile', 'deactivated', 'signed_out', 'viewer', 'sales', 'special', 'clerk']) as caller;
+select is(pg_temp.move('owner', 'clerk3', '00000000-0000-4000-8000-00000000b009'), 'invalid_input', 'not to the store of another branch');
+select is(pg_temp.move('owner', 'sales', '00000000-0000-4000-8000-00000000b002'), 'invalid_input', 'only Attendance people move');
+select is(pg_temp.move('owner', 'outsider_none', null), 'user_not_found', 'nobody by that id');
+select is(pg_temp.move('owner', 'clerk3', '00000000-0000-4000-8000-00000000b002'), 'ok', 'a new person moves to the second store');
+select is(pg_temp.place('clerk3'), '00000000-0000-4000-8000-00000000b002'::uuid, 'and works there');
+select is(pg_temp.move('owner', 'clerk3', null), 'ok', 'and back to the main store');
+select is(pg_temp.move('owner', 'clerk3', null), 'ok', 'the same store again changes nothing');
+select is(pg_temp.place('clerk3'), null::uuid, 'they are in the main store');
+select is((select string_agg(coalesce(before ->> 'store', 'main') || ' to ' || coalesce(after ->> 'store', 'main'), ', ' order by after ->> 'store' nulls last)
+  from public.audit_logs where action = 'user.setPlace' and target_id = tests.uid('clerk3')::text and device_tag = 'A1B2'),
+  'main to Second store, Second store to main', 'the log keeps both moves, and only those');
+
+create function pg_temp.kept(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  begin
+    execute format(p_sql, tests.uid('clerk3'));
+    v := pg_temp.move('owner', 'clerk3', '00000000-0000-4000-8000-00000000b002');
+    raise exception 'undo';
+  exception when raise_exception then null;
+  end;
+  return v;
+end;
+$$;
+select is(pg_temp.kept(s), 'has_records', 'not with ' || what)
+from (values
+  ('a day', $$insert into public.attendance (branch_id, user_id, user_name, work_date, kind) values ('tmain', %L, 'Clerk3', private.manila_today() - 1, 'absent')$$),
+  ('a fix request', $$insert into public.approval_requests (branch_id, type, target_type, target_id, before, after, reason, requested_by)
+    values ('tmain', 'attendance_fix', 'attendance', gen_random_uuid(), '{"day": {}}', '{"in": "08:00"}', 'Forgot', %L)$$),
+  ('a vale', $$insert into public.cash_advances (branch_id, user_id, amount, note, given_on, created_by)
+    values ('tmain', %L, 100, 'Rent', private.manila_today(), tests.uid('owner'))$$),
+  ('a payslip', $$with r as (insert into public.payroll_runs (branch_id, period_start, period_end, created_by)
+    values ('tmain', current_date - 9, current_date - 8, tests.uid('owner')) returning id)
+    insert into public.payslips (run_id, branch_id, user_id, user_name, role) select r.id, 'tmain', %L, 'Clerk3', 'attendance' from r$$)
+) as v (what, s);
+select is(pg_temp.place('clerk3'), null::uuid, 'they stay where they were');
+select is(private.attendance_rules('tmain', tests.uid('sales')), (select r from main_rules), 'a main store person''s rules did not change');
+
 -- ---- Every function ------------------------------------------------------------------------------
 select is(tests.rows('clerk', 'select 1 where ' || c), 0::bigint, c || ' is false for the role')
 from unnest(array['private.has_access()', 'private.is_owner()', 'private.can_add_catalog()', 'private.is_viewer()']) as c;
