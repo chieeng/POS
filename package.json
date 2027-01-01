@@ -16,7 +16,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "npm run typecheck -w apps/web && npm run typecheck:functions",
-    "typecheck:functions": "deno check --config supabase/functions/admin-users/deno.json supabase/functions/admin-users",
+    "typecheck:functions": "deno check --config supabase/functions/admin-users/deno.json supabase/functions/admin-users && deno check --config supabase/functions/sheet-sync/deno.json supabase/functions/sheet-sync",
     "test": "npm run test -w apps/web",
     "test:db": "supabase test db",
     "test:functions": "node scripts/test-functions.mjs",

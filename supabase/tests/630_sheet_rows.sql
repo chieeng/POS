@@ -70,9 +70,11 @@ $$;
 create function pg_temp.waiting() returns bigint language sql as
   $$ select count(*) from private.sheet_rows where cells is not null $$;
 -- What the server function does when Google took everything.
-create function pg_temp.send() returns bigint language sql as $$
-  select public.sheet_sent((select jsonb_agg(x - 'cells') from jsonb_array_elements(public.sheet_batch(5000) -> 'rows') x));
+create function pg_temp.send() returns void language sql as $$
+  select public.sheet_sent(f.id, (select jsonb_agg(x - 'cells') from jsonb_array_elements(public.sheet_batch(f.id, k, 5000)) x))
+  from private.sheet_files f, unnest(array['store', 'private']) k where jsonb_array_length(public.sheet_batch(f.id, k, 1)) > 0;
 $$;
+create function pg_temp.file() returns int language sql as $$ select f.id::int from private.sheet_files f, t where f.branch_id = 'tmain' and f.year = t.year $$;
 create function pg_temp.fill() returns void language plpgsql as $$
 begin
   for i in 1..60 loop perform private.sheet_refresh(); end loop;
@@ -82,7 +84,7 @@ create function pg_temp.day(p_day date) returns int language sql as $$ select p_
 -- ---- Nothing happens until the files are connected -----------------------------------------------------
 select private.sheet_refresh();
 select is((select count(*) from private.sheet_rows), 0::bigint, 'no files: no rows, no space used');
-select is(public.sheet_batch(100) -> 'rows', '[]'::jsonb, 'and nothing to send');
+select is(public.sheet_batch(1, 'store', 100), '[]'::jsonb, 'and nothing to send');
 
 create function pg_temp.try(p_sql text) returns text language plpgsql as $$
 begin execute p_sql; return 'ok'; exception when others then return sqlerrm; end $$;
@@ -157,12 +159,12 @@ select is((select count(*) from private.sheet_rows r join private.sheet_layout()
 -- ---- Sending: once, and only what changed --------------------------------------------------------------
 select is((select count(distinct (file_id, tab, row_no)) = count(*) and min(row_no) = 2 from private.sheet_rows), true, 'each row has its own line, under the titles');
 create temp table first_lines as select file_id, tab, day, row_key, row_no from private.sheet_rows;
-select is(jsonb_array_length(public.sheet_batch(3) -> 'rows'), 3, 'a batch is as big as asked');
-select is(public.sheet_batch(3) -> 'more', 'true'::jsonb, 'and says there is more');
-select is((select count(*) from jsonb_array_elements(public.sheet_batch(5000) -> 'files')), 2::bigint, 'with the files of both years');
-select is(pg_temp.send(), (select count(*) from first_lines), 'all of it is taken');
-select is(pg_temp.waiting(), 0::bigint, 'then nothing waits');
-select is((select bool_and(good_at is not null) from private.sheet_files where branch_id = 'tmain'), true, 'and the time of the last update is kept');
+select is(jsonb_array_length(public.sheet_batch(pg_temp.file(), 'store', 3)), 3, 'a batch is as big as asked');
+select is((select count(*) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x join private.sheet_layout() l on l.tab = (x ->> 'tab')::int where l.kind <> 'store'),
+  0::bigint, 'the store file never gets a private row');
+select is((select bool_and((x ->> 'new')::boolean) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x), true, 'all of them new to Google');
+select pg_temp.send();
+select is(pg_temp.waiting(), 0::bigint, 'taken: nothing waits');
 select private.sheet_refresh();
 select is(pg_temp.waiting(), 0::bigint, 'nothing changed: nothing is sent again');
 
@@ -176,12 +178,13 @@ select is(pg_temp.lines('By day'), jsonb_build_array(jsonb_build_array(pg_temp.d
 select is((select count(*) from private.sheet_rows r join first_lines o using (file_id, tab, day, row_key) where o.row_no <> r.row_no), 0::bigint, 'no row ever changes its line');
 
 -- The answer comes late: the row changed again meanwhile, so it still waits.
-create temp table slow as select jsonb_agg(x - 'cells') as rows from jsonb_array_elements(public.sheet_batch(5000) -> 'rows') x;
+create temp table slow as select jsonb_agg(x - 'cells') as rows from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x;
+select is((select bool_or((x ->> 'new')::boolean) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x), false, 'a line Google has is not new');
 insert into public.returns (branch_id, sale_id, items, refund_amount, refund_method, cash_refund, session_id, reason, device_tag, created_by, created_by_name)
 values ('tmain', '00000000-0000-4000-8000-0000000f0001', '[{"lineNo": 1, "refund": 75, "qty": 1, "unitCost": 60, "condition": "stock"}]', 75, 'cash', 75,
   '00000000-0000-4000-8000-0000000000e1', 'Changed mind', 'S1S1', tests.uid('sales'), 'Sales');
 select private.sheet_refresh();
-select public.sheet_sent((select rows from slow));
+select public.sheet_sent(pg_temp.file(), (select rows from slow));
 select is(pg_temp.lines('By day'), jsonb_build_array(jsonb_build_array(pg_temp.day(today), 2, 254.00, 75.00, 179.00)), 'a row that changed while it was sent waits again') from t;
 select is(pg_temp.lines('Sales') -> 0 -> 7, '"Part returned"'::jsonb, 'a sale partly returned');
 select is(pg_temp.summary(1) -> 'Net sales', '179.00'::jsonb, 'the refund is off the net sales');
@@ -243,13 +246,44 @@ select is(pg_temp.lines('Sales') -> -1 ->> 0, 'S1-20270101-S1S1-3', 'in the orde
 select private.sheet_refresh(make_date(year, 4, 1)) from t;
 select is((select count(*) from private.sheet_rows r join private.sheet_files f on f.id = r.file_id, t where f.year < t.year), 0::bigint, 'from April last year takes no space');
 
+-- ---- The timer and its ticket ----------------------------------------------------------------------------
+select is((select count(*) from cron.job where jobname = 'sheet'), 0::bigint, 'no timer until it is started');
+select is(pg_temp.try(format('select private.sheet_start(%L)', u)), 'invalid_input', 'not the address of a project: ' || u)
+from unnest(array['https://evil.example', 'http://abcdefghijklmnopqrst.supabase.co', 'https://abcdefghijklmnopqrst.supabase.co.evil.example', '']) u;
+select is(pg_temp.try($$select private.sheet_start('https://abcdefghijklmnopqrst.supabase.co/')$$), 'ok', 'started');
+select is((select schedule || ' ' || command from cron.job where jobname = 'sheet'), '*/5 * * * * select private.sheet_tick()', 'every 5 minutes');
+select private.sheet_tick();
+create temp table call as select url, convert_from(body, 'utf8')::jsonb as body, headers from net.http_request_queue;
+select is((select url from call), 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/sheet-sync', 'one call, to the server function');
+select is((select (select string_agg(k, ' ') from jsonb_object_keys(body) k) || ' ' || (headers ? 'Authorization')::text from call), 'ticket false', 'with a ticket and no key');
+select is((select encode(ticket, 'hex') = body ->> 'ticket' from private.sheet_timer, call), false, 'the database keeps only its hash');
+select is(public.sheet_claim('wrong'), null, 'a wrong ticket is refused');
+create temp table claimed as select public.sheet_claim(body ->> 'ticket') as j from call;
+select is((select jsonb_agg(x ->> 'kind') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file()), '["store", "private"]'::jsonb, 'the ticket says what to do');
+select is((select jsonb_array_length(x -> 'tabs') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file() and x ->> 'kind' = 'private'), 3, 'with the tabs of that file');
+select is((select public.sheet_claim(body ->> 'ticket') from call), null, 'and works once');
+select private.sheet_tick();
+update private.sheet_timer set ticket_until = now() - interval '1 second';
+select is((select public.sheet_claim(convert_from(body, 'utf8')::jsonb ->> 'ticket') from net.http_request_queue order by id desc limit 1), null, 'an old ticket is refused');
+
+select public.sheet_report(pg_temp.file(), 'store');
+select is((select good_at = now() and problem is null from private.sheet_health where file_id = pg_temp.file() and kind = 'store'), true, 'in order');
+update private.sheet_health set good_at = now() - interval '2 hours';
+select public.sheet_report(pg_temp.file(), 'store', 'tab_renamed');
+select is((select good_at = now() - interval '2 hours' and problem = 'tab_renamed' from private.sheet_health where file_id = pg_temp.file() and kind = 'store'), true,
+  'a problem keeps the time it last went well');
+select is((select problem from private.sheet_health where file_id = pg_temp.file() and kind = 'private'), null, 'and is of one file only');
+select private.sheet_stop();
+select is((select count(*) from cron.job where jobname = 'sheet'), 0::bigint, 'stopped by hand');
+
 -- ---- Who may call it -----------------------------------------------------------------------------------
 select is(tests.run(caller, f), '42501', caller || ' cannot call ' || f)
 from unnest(tests.everyone()) as caller,
-  unnest(array['select public.sheet_batch(1)', $$select public.sheet_sent('[]')$$, 'select * from private.sheet_rows', 'select * from private.sheet_files',
+  unnest(array[$$select public.sheet_batch(1, 'store', 1)$$, $$select public.sheet_sent(1, '[]')$$, $$select public.sheet_claim('x')$$, $$select public.sheet_report(1, 'store')$$, $$select public.sheet_ready(1, 'store')$$,
+    'select private.sheet_tick()', $$select private.sheet_start('https://abcdefghijklmnopqrst.supabase.co')$$, 'select * from private.sheet_health', 'select * from private.sheet_timer', 'select * from cron.job', 'select * from private.sheet_rows', 'select * from private.sheet_files',
     'select private.sheet_refresh()', $$select private.sheet_connect('tmain', 2027, 'a', 'b')$$]) as f;
 select is(tests.run('service', f), want, 'the server function: ' || f)
-from (values ('select public.sheet_batch(1)', 'ok 1'), ($$select public.sheet_sent('[]')$$, 'ok 1'), ('select * from private.sheet_rows', '42501'),
+from (values ($$select public.sheet_batch(1, 'store', 1)$$, 'ok 1'), ($$select public.sheet_sent(1, '[]')$$, 'ok 1'), ('select private.sheet_tick()', '42501'), ('select * from private.sheet_timer', '42501'), ('select * from private.sheet_rows', '42501'),
   ($$select private.sheet_connect('tmain', 2027, 'a', 'b')$$, '42501')) as x (f, want);
 
 select * from finish();

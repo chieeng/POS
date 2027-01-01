@@ -25,18 +25,20 @@ if (status.status !== 0 || !local.API_URL || !local.ANON_KEY || !local.SERVICE_R
   process.exit(1);
 }
 
-const result = spawnSync(
-  'deno test --allow-net=127.0.0.1,localhost --allow-env' +
-    ' --config supabase/functions/admin-users/deno.json supabase/functions/admin-users',
-  {
-    stdio: 'inherit',
-    shell: true,
-    env: {
-      ...process.env,
-      SUPABASE_URL: local.API_URL,
-      SUPABASE_ANON_KEY: local.ANON_KEY,
-      SUPABASE_SERVICE_ROLE_KEY: local.SERVICE_ROLE_KEY,
+for (const name of ['admin-users', 'sheet-sync']) {
+  const result = spawnSync(
+    'deno test --allow-net=127.0.0.1,localhost --allow-env' +
+      ` --config supabase/functions/${name}/deno.json supabase/functions/${name}`,
+    {
+      stdio: 'inherit',
+      shell: true,
+      env: {
+        ...process.env,
+        SUPABASE_URL: local.API_URL,
+        SUPABASE_ANON_KEY: local.ANON_KEY,
+        SUPABASE_SERVICE_ROLE_KEY: local.SERVICE_ROLE_KEY,
+      },
     },
-  },
-);
-process.exit(result.status ?? 1);
+  );
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}

@@ -1,0 +1,102 @@
+# The Google Sheet copy: setting it up
+
+The app copies its records into two Google files about every 5 minutes (SRS SYS-05). These are the
+Admin's steps. Do **staging first**, then production later with its own robot account and its own
+two files. Everything here is free and Google asks for no card.
+
+**Never put the key in a chat, a message, GitHub or an email.** It goes from Google straight into
+Supabase, and nowhere else.
+
+Use the **laptop** for all of it. One step at a time.
+
+## Part 1. The robot account (once per project)
+
+1. Laptop: open `console.cloud.google.com` and sign in with the Google account that will own the files.
+2. At the top, click the project name, then **New project**. Name it `POS sheet staging`. Click **Create**,
+   then choose it at the top.
+3. In the search box at the top, type `Google Sheets API`. Open it. Click **Enable**.
+4. In the search box, type `Service accounts`. Open it. Click **Create service account**.
+5. Name: `pos-sheet`. Click **Create and continue**, then **Done**. Give it no roles.
+6. The list now shows the robot's email. It ends in `.iam.gserviceaccount.com`. Copy it: you need it in
+   Part 2. The email is not a secret.
+7. Click the robot's email. Open **Keys**. Click **Add key**, **Create new key**, **JSON**, **Create**.
+   A file is downloaded. This is the key.
+8. Open the downloaded file with Notepad. Press Ctrl+A, then Ctrl+C.
+9. Open the **staging** project in Supabase. Go to **Edge Functions**, then **Secrets**. Name:
+   `GOOGLE_SHEETS_KEY`. Click in the value box and press Ctrl+V. Click **Save**.
+10. Close Notepad. Delete the downloaded file, then empty the Recycle Bin. Copy any other word, so the
+    key is no longer in the clipboard.
+
+## Part 2. The two files (again every January)
+
+1. Laptop: open `drive.google.com`. Make a folder, for example `POS records`. **Never share this folder.**
+2. In the folder: **New**, **Google Sheets**, **Blank spreadsheet**. Name it `Store 2027`.
+3. Make a second one. Name it `Private 2027`. It gets utang, payroll and costs.
+4. Type nothing in them. The app makes the tabs, and it refuses a file that is not empty.
+5. Open `Store 2027`. Click **Share**. Paste the robot's email. Choose **Editor**. Turn off **Notify
+   people**. Click **Share**.
+6. Do the same in `Private 2027`.
+7. If the Owner may see the records: share **only** the file `Store 2027` with them, as **Viewer**. Never
+   the folder, and never the private file.
+
+## Part 3. Connect them
+
+1. Laptop: in Supabase, open the **staging** project, then **SQL Editor**.
+2. Paste this line. Put each file's link between its quotes, **store file first**. Change the year when
+   it is another year. Click **Run**. "Success" is right.
+
+   ```sql
+   select private.sheet_connect('main', 2027, 'LINK OF THE STORE FILE', 'LINK OF THE PRIVATE FILE');
+   ```
+
+   `same_file` means the two links are the same, or a file is already used. `invalid_input` means a link is
+   not complete.
+
+3. The first time only, start the timer. Put in the project's own address (**Project Settings**, **Data
+   API**, **Project URL**):
+
+   ```sql
+   select private.sheet_start('https://PROJECT.supabase.co');
+   ```
+
+4. Wait 6 minutes. Open `Store 2027`: it has 10 tabs. The days of this year come in two weeks at a time.
+   A full year takes about 2 hours and 15 minutes.
+
+## Looking at it
+
+- **Do not sort, move or delete lines, and do not rename tabs.** Each row has its own line. To sort, use
+  **Data**, **Filter views**, or make a copy of the file (**File**, **Make a copy**).
+- What you type in a tab may be written over. Make your own notes in a copy.
+- It is a copy to read, not a backup.
+
+## When it stopped
+
+The app keeps every row until Google takes it, so nothing is lost. See why:
+
+```sql
+select f.year, h.kind, h.good_at, h.problem from private.sheet_health h join private.sheet_files f on f.id = h.file_id;
+```
+
+| `problem`     | What happened                                     | What to do                                                                             |
+| ------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| (empty)       | The last try was fine                             | Nothing. If `good_at` is over an hour old, the timer is not running: do Part 3, step 3 |
+| `lines_moved` | The tab was sorted, or a line or column was moved | In the file: **File**, **Version history**, go back to before the change               |
+| `tab_renamed` | A tab has another name                            | Give it its old name                                                                   |
+| `tab_missing` | A tab was deleted                                 | **Version history**, go back to before                                                 |
+| `no_access`   | The robot was removed from the file               | Share the file with the robot's email again, as **Editor**                             |
+| `not_found`   | The file was deleted for good                     | Make a new empty file for both, then Part 2 and Part 3, step 2                         |
+| `not_empty`   | A new file had something in it                    | Empty it, with one tab only                                                            |
+| `api_off`     | The Google Sheets API is off                      | Part 1, step 3                                                                         |
+| `no_key`      | No key in Supabase                                | Part 1, steps 7 to 10                                                                  |
+| `key_refused` | The key is wrong or was deleted at Google         | Part 1, steps 7 to 10                                                                  |
+| `google_down` | Google is busy or down                            | Wait: it tries again every 5 minutes                                                   |
+| `refused`     | Google did not accept something else              | Tell the developer. First check that the file is a Google Sheet, not an Excel file     |
+| `app_error`   | A fault on the app's own side                     | Tell the developer                                                                     |
+
+It goes on by itself within about 5 minutes after the cause is gone. If going back to an older version is
+not possible, make two new empty files and connect those: everything of the year is written again.
+
+If the key may have been seen by somebody: at Google open the robot's **Keys**, delete the old key, then
+do Part 1, steps 7 to 10 again.
+
+To stop the copy: `select private.sheet_stop();`

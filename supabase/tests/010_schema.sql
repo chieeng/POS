@@ -115,7 +115,7 @@ select is(
 
 select is(
   (select string_agg(tablename, ' ' order by tablename) from pg_tables where schemaname = 'private'),
-  'daily_counts session_use sheet_files sheet_rows',
+  'daily_counts session_use sheet_files sheet_health sheet_rows sheet_timer',
   'private holds exactly the expected tables'
 );
 
@@ -133,8 +133,9 @@ select is(
     where p.proname like 'sheet\_%' and n.nspname in ('public', 'private')
       and has_function_privilege('service_role', p.oid, 'execute')
   ),
-  'private.sheet_batch private.sheet_sent public.sheet_batch public.sheet_sent',
-  'the server function has two sheet calls, and no way to connect another file'
+  'private.sheet_batch private.sheet_claim private.sheet_ready private.sheet_report private.sheet_sent'
+    || ' public.sheet_batch public.sheet_claim public.sheet_ready public.sheet_report public.sheet_sent',
+  'the server function has five sheet calls, and no way to connect another file'
 );
 
 -- Security Advisor: no SECURITY DEFINER function in an API schema is callable by a client.

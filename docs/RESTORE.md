@@ -164,6 +164,11 @@ docker run --rm -it -v D:\restore:/restore postgres:17 psql "postgresql://postgr
    everything looks right.
 5. Anyone who signed in after the backup time is signed out and signs in again with their
    usual password.
+6. **Google Sheet, only if this is another project than the one backed up** (for example a
+   production backup in staging): in that project's **SQL Editor** run
+   `select private.sheet_stop(); delete from private.sheet_files;`. It forgets the other
+   project's files and address. To use the copy there, follow
+   [GOOGLE-SHEET.md](GOOGLE-SHEET.md).
 
 ### 8. Clean up (do not skip)
 

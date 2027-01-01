@@ -144,8 +144,8 @@ yet.
 **Approved on Jan 1, 2027, built one part at a time:** (A) the Attendance role and a second store
 (SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, #282) and A2 staff screens (#283) merged,
 A3 Admin screens (#284) merged; then (B) a Google Sheet copy of the store's data, filled by the app:
-B1 database (SRS SYS-05, this PR; nothing is sent yet and nothing shows), B2 server function, B3
-the Settings row. Each part waits for a test, and the screens
+B1 database (#285) merged, B2 server function (SRS SYS-05, this PR; it sleeps until the steps in
+[GOOGLE-SHEET.md](GOOGLE-SHEET.md) are done), B3 the Settings row. Each part waits for a test, and the screens
 for the owner to see them.
 
 **v1.4.0 is released (Dec 22, 2026)** and the production Owner exists. The owner's after-release
