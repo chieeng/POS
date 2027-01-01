@@ -61,15 +61,22 @@ describe('refused entries on this phone (NFR-02, A4)', () => {
     render(<RefusedSheet open onOpenChange={() => undefined} />);
     const [mine, theirs] = screen.getAllByRole('listitem');
     expect(mine).toHaveTextContent('Sale · ₱121.50');
-    expect(mine).toHaveTextContent('Dec 19, 10:00 AM · TT-20261219-A1B2-3');
+    expect(mine).toHaveTextContent('Dec 19, 10:00 AM · No. A1B2-3');
     expect(mine).toHaveTextContent('A product or account is gone.');
     expect(theirs).toHaveTextContent('Clock in');
     expect(theirs).toHaveTextContent('There was already a time in that day.');
-    expect(theirs).toHaveTextContent('Someone else made this.');
+    expect(theirs).toHaveTextContent("Someone else's. They sign in here to try again.");
     expect(within(theirs!).queryByRole('button')).toBeNull();
     await userEvent.setup().click(within(mine!).getByRole('button', { name: 'Try again' }));
     expect(mock.retry).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
   });
+});
+
+test('with nothing left, the list says only that', () => {
+  mock.items = [];
+  render(<RefusedSheet open onOpenChange={() => undefined} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Nothing left here.');
+  expect(screen.queryByText(/Try again/)).toBeNull();
 });
 
 describe('the Admin marks one resolved (A4)', () => {

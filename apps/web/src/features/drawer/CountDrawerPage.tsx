@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { InfoTip } from '@/components/ui/info-tip';
 import {
   Dialog,
   DialogActions,
@@ -16,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
+import { useSession } from '@/stores/session';
 import {
   closeDrawer,
   countedTotal,
@@ -27,7 +27,7 @@ import {
   type Counts,
 } from './data';
 import { BillChip, DenominationList } from './DenominationList';
-import { shortDay, timeLabel } from './format';
+import { shortDay } from './format';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 /**
@@ -36,6 +36,7 @@ import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
  * back from the server only after the count is in (the Owner's decision, Oct 31, 2026).
  */
 export function CountDrawerPage() {
+  const isOwner = useSession((s) => s.user?.role === 'owner');
   const drawer = useDrawerToday();
   const [counts, setCounts] = useState<Counts>(emptyCounts);
   const [note, setNote] = useState('');
@@ -105,48 +106,33 @@ export function CountDrawerPage() {
       ) : (
         <div>
           <div className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]">
-            <h2 className="flex items-center gap-[6px] font-body text-[16px] font-semibold">
-              Count {target.day} cash
-              <InfoTip label="About the blind count">
-                Expected cash and any difference show after you close the drawer.
-              </InfoTip>
-            </h2>
-            <DenominationList counts={counts} onChange={setCounts} />
-            {target.opened ? (
-              <p className="hidden text-[14px] text-neutral-700 md:block">
-                Opened at {timeLabel(target.opened.openedAt)} by {target.opened.openedByName}, with{' '}
-                {formatPeso(target.opened.openingCash)}.
-              </p>
-            ) : (
-              stale && (
-                <>
-                  <p className="m-0 text-[14px] text-neutral-700">Keep today’s cash apart.</p>
-                </>
-              )
+            <h2 className="font-body text-[16px] font-bold">Count {target.day} cash</h2>
+            {!target.opened && (
+              <p className="m-0 text-[14px] text-neutral-700">Keep today’s cash apart.</p>
             )}
+            <DenominationList counts={counts} onChange={setCounts} />
             <div className="flex items-baseline justify-between md:border-t md:border-divider md:pt-[8px]">
               <span className="text-[16px] font-semibold">Counted</span>
               <span className="font-heading text-[28px] tabular-nums">{formatPeso(counted)}</span>
             </div>
             <div className="flex flex-col gap-[6px]">
               <Label htmlFor="closing-note" className="text-[13px]">
-                Note for the Admin (optional)
+                {isOwner ? 'Note (optional)' : 'Note for the Admin (optional)'}
               </Label>
               <textarea
                 id="closing-note"
                 value={note}
                 maxLength={200}
                 rows={2}
-                placeholder="For example: one ₱500 bill looks torn"
                 onChange={(event) => setNote(event.target.value)}
-                className="min-h-[64px] rounded-[12px] border-2 border-transparent bg-neutral-200 px-[14px] py-[10px] text-[14px] outline-none focus-visible:border-accent"
+                className="min-h-[64px] rounded-[12px] border bg-surface px-[14px] py-[10px] text-[14px] outline-none focus-visible:border-accent"
               />
             </div>
             {error && <Alert variant="danger">{error}</Alert>}
             <Button
               needsInternet
               variant="money"
-              className="min-h-[54px] w-full text-[18px]"
+              size="lg"
               disabled={busy}
               onClick={() => setConfirming(true)}
             >
@@ -178,9 +164,10 @@ export function CountDrawerPage() {
             ))}
           </ul>
           <DialogDescription>
-            {target?.opened
-              ? 'You can’t change it after. Later sales go to tomorrow.'
-              : 'You can’t change it after. Next: open today’s drawer.'}
+            {isOwner
+              ? 'You can reopen it until the next one opens.'
+              : 'Only the Admin can reopen it.'}{' '}
+            {target?.opened ? 'Later sales go to tomorrow.' : 'Next: open today’s drawer.'}
           </DialogDescription>
           <DialogActions>
             <DialogClose asChild>
@@ -243,7 +230,7 @@ function Revealed({ result }: { result: CloseResult }) {
         <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[12px] gap-y-[6px] px-[14px] text-[14.5px] tabular-nums">
           <dt className="text-neutral-700">Counted</dt>
           <dd className="m-0 text-right font-semibold">{formatPeso(counted)}</dd>
-          <dt className="text-neutral-700">Expected</dt>
+          <dt className="text-neutral-700">Should be here</dt>
           <dd className="m-0 text-right">{formatPeso(expected)}</dd>
         </dl>
       </section>
@@ -258,11 +245,6 @@ function Revealed({ result }: { result: CloseResult }) {
           <Link to="/sell">Back to Sell</Link>
         )}
       </Button>
-      {!late && (
-        <Button asChild variant="ghost" className="self-center underline underline-offset-[3px]">
-          <Link to="/drawer">Done</Link>
-        </Button>
-      )}
     </div>
   );
 }

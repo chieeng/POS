@@ -4,12 +4,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PageTitle, ReloadNotice } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { OpenMore } from '@/components/ui/open-more';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { manilaDay } from '@/features/attendance/clock';
 import { download } from '@/features/catalog/export';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
-import { cn, ICON_STROKE } from '@/lib/utils';
+import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { CustomerSheet } from './CustomerSheet';
 import {
@@ -20,7 +22,7 @@ import {
   useCustomers,
   type Customer,
 } from './data';
-import { LimitBar } from './LimitBar';
+import { UtangOff } from './UtangOff';
 
 /**
  * Customers (SRS CRED-01, CRED-05), the canvas board "Customers": who owes what against their
@@ -30,12 +32,10 @@ export function CustomersPage() {
   const on = useFeature('credit');
   if (!on) {
     return (
-      <div className="flex flex-col gap-[12px] p-[16px]">
+      <>
         <PageTitle>Customers</PageTitle>
-        <p className="text-neutral-700">
-          Utang is off. The Admin turns it on in Settings &gt; Features.
-        </p>
-      </div>
+        <UtangOff />
+      </>
     );
   }
   return <Customers />;
@@ -47,6 +47,7 @@ function Customers() {
   const customers = useCustomers();
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
+  const searching = search.trim() !== '';
 
   const owing = customers.data.filter((customer) => customer.balance > 0);
   const owed = owing.reduce((sum, customer) => sum + customer.balance, 0);
@@ -56,7 +57,7 @@ function Customers() {
     .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
+    <div className="flex w-full max-w-[560px] flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px]">
       <PageTitle>Customers</PageTitle>
       {customers.error && <ReloadNotice>Customers need the internet</ReloadNotice>}
       <div className="flex items-center gap-[8px]">
@@ -95,25 +96,40 @@ function Customers() {
       ) : (
         !customers.error && (
           <>
-            {customers.data.length > 0 && (
-              <p className="m-0 text-[13px] text-neutral-700">
-                {owing.length === 0
-                  ? 'Nobody owes the store.'
-                  : `${owing.length} ${owing.length === 1 ? 'owes' : 'owe'} the store · ${formatPeso(owed)} in total`}
-              </p>
+            {/* The total is everyone's, so it steps aside while a search shows only some. */}
+            {customers.data.length > 0 && !searching && (
+              <section
+                aria-label="Owed to the store"
+                className="rounded-[16px] bg-surface px-[16px] pt-[16px] shadow-[var(--shadow-md)]"
+              >
+                <div className="flex items-baseline justify-between gap-[10px] text-[14px] text-neutral-700">
+                  <span className="font-semibold">Owed to the store</span>
+                  {owing.length > 0 && (
+                    <span>
+                      {owing.length} {owing.length === 1 ? 'customer' : 'customers'}
+                    </span>
+                  )}
+                </div>
+                <p className="m-0 mt-[8px] pb-[16px] font-heading text-[36px] leading-none tabular-nums">
+                  {formatPeso(owed)}
+                </p>
+                {isOwner && owing.length > 0 && <AgingReport customers={owing} />}
+              </section>
             )}
             {shown.length === 0 ? (
               <p className="text-neutral-700">
                 {customers.data.length === 0 ? 'No customers yet.' : 'No customers match.'}
               </p>
             ) : (
-              <ul aria-label="Customers" className="m-0 flex list-none flex-col p-0">
+              <ul
+                aria-label="Customers"
+                className="m-0 flex list-none flex-col divide-y divide-divider rounded-[16px] bg-surface px-[16px] py-0"
+              >
                 {shown.map((customer) => (
                   <CustomerRow key={customer.id} customer={customer} />
                 ))}
               </ul>
             )}
-            {isOwner && owing.length > 0 && <AgingReport customers={owing} />}
           </>
         )
       )}
@@ -130,45 +146,45 @@ function Customers() {
   );
 }
 
+/** The one thing to know about a customer beside the amount, or nothing. */
+function CustomerStatus({ customer }: { customer: Customer }) {
+  const { balance, creditLimit, aging } = customer;
+  if (balance < 0) return <span className="text-[12.5px] text-neutral-700">Store owes</span>;
+  if (aging.over > 0) return <StatusBadge tone="danger">Over 90 days</StatusBadge>;
+  if (balance > creditLimit) return <StatusBadge tone="danger">Over the limit</StatusBadge>;
+  if (balance > 0 && balance >= creditLimit * 0.9) {
+    return <StatusBadge tone="pending">Near the limit</StatusBadge>;
+  }
+  return null;
+}
+
 function CustomerRow({ customer }: { customer: Customer }) {
-  const { balance, creditLimit, aging, active } = customer;
+  const { balance, creditLimit, active } = customer;
   return (
     <li>
       <Link
         to={`/customers/${customer.id}`}
-        className="flex min-h-[64px] items-center gap-[12px] border-b border-divider py-[10px] text-text no-underline"
+        className="flex min-h-[64px] items-center gap-[10px] py-[10px] text-text no-underline"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">
             {customer.name}
           </span>
-          {/* Nothing owed: no empty bar, just the limit. */}
-          {balance > 0 && <LimitBar customer={customer} className="w-[140px]" />}
           <span className="text-[12.5px] text-neutral-700">
-            {!active
-              ? 'Switched off for new utang'
-              : balance > 0
-                ? `of ${formatPeso(creditLimit)} limit`
-                : `Limit ${formatPeso(creditLimit)}`}
+            {active ? `Limit ${formatPeso(creditLimit)}` : 'No new utang'}
           </span>
         </span>
         <span className="flex flex-col items-end gap-[3px]">
-          <span
-            className={cn(
-              'font-heading text-[17px] whitespace-nowrap tabular-nums',
-              balance <= 0 && 'text-neutral-700',
-            )}
-          >
-            {balance < 0 ? `−${formatPeso(-balance)}` : formatPeso(balance)}
-          </span>
-          {aging.over > 0 ? (
-            <StatusBadge tone="danger">Over 90 days</StatusBadge>
-          ) : balance > creditLimit ? (
-            <StatusBadge tone="danger">Over the limit</StatusBadge>
-          ) : balance > 0 && balance >= creditLimit * 0.9 ? (
-            <StatusBadge tone="pending">Near the limit</StatusBadge>
-          ) : null}
+          {balance === 0 ? (
+            <span className="text-[14px] whitespace-nowrap text-neutral-700">Owes nothing</span>
+          ) : (
+            <span className="font-heading text-[17px] whitespace-nowrap tabular-nums">
+              {formatPeso(Math.abs(balance))}
+            </span>
+          )}
+          <CustomerStatus customer={customer} />
         </span>
+        <RowArrow className="text-neutral-700" />
       </Link>
     </li>
   );
@@ -179,31 +195,12 @@ function AgingReport({ customers }: { customers: Customer[] }) {
   const total = totalAging(customers);
   const today = manilaDay(new Date());
   return (
-    <section
-      aria-labelledby="aging-heading"
-      className="mt-[6px] flex flex-col gap-[8px] rounded-[16px] bg-surface px-[16px] py-[14px]"
-    >
-      <div className="flex items-center gap-[10px]">
-        <h2 id="aging-heading" className="m-0 flex-1 font-body text-[15px] font-bold">
-          How old the utang is
-        </h2>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => download(`utang-aging-${today}.csv`, agingCsv(customers, today))}
-        >
-          <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
-          CSV
-        </Button>
-      </div>
-      <dl className="m-0 flex flex-col text-[14.5px] tabular-nums">
+    <OpenMore title="How old the utang is" className="border-t border-b-0">
+      <dl className="m-0 flex flex-col divide-y divide-divider text-[14.5px] tabular-nums">
         {AGING_LABELS.filter(({ key }) => total[key] > 0).map(({ key, label }) => {
           const who = customers.filter((customer) => customer.aging[key] > 0).length;
           return (
-            <div
-              key={key}
-              className="flex min-h-[40px] items-center justify-between gap-[12px] border-t border-divider"
-            >
+            <div key={key} className="flex min-h-[44px] items-center justify-between gap-[12px]">
               <dt>
                 {label}
                 {who > 0 && (
@@ -219,6 +216,14 @@ function AgingReport({ customers }: { customers: Customer[] }) {
         })}
       </dl>
       <p className="m-0 text-[12.5px] text-neutral-700">Payments cover the oldest first.</p>
-    </section>
+      <Button
+        variant="secondary"
+        size="md"
+        onClick={() => download(`utang-aging-${today}.csv`, agingCsv(customers, today))}
+      >
+        <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
+        Download for Excel
+      </Button>
+    </OpenMore>
   );
 }

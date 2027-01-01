@@ -93,7 +93,7 @@ test('adds 10% off every product', async () => {
   render(<DiscountsSection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add discount' }));
-  const form = within(screen.getByRole('form', { name: 'Add a discount' }));
+  const form = within(screen.getByRole('form', { name: 'Add discount' }));
   await user.type(form.getByLabelText('Name'), 'Suki 10%');
   await user.type(form.getByLabelText('Percent off'), '10');
   await user.click(form.getByRole('button', { name: 'Add discount' }));
@@ -111,10 +111,10 @@ test('adds ₱5 off each unit of chosen products', async () => {
   render(<DiscountsSection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add discount' }));
-  const form = within(screen.getByRole('form', { name: 'Add a discount' }));
+  const form = within(screen.getByRole('form', { name: 'Add discount' }));
   await user.type(form.getByLabelText('Name'), '₱5 off chips');
-  await user.click(form.getByRole('radio', { name: '₱ off each unit' }));
-  await user.type(form.getByLabelText('Pesos off each unit (each kg or L)'), '5');
+  await user.click(form.getByRole('radio', { name: 'Pesos' }));
+  await user.type(form.getByLabelText('₱ off each unit (or kg, L)'), '5');
   await user.click(form.getByRole('radio', { name: 'Products' }));
   await user.type(form.getByLabelText('Search products'), 'chips');
   expect(form.queryByText('Cola · COLA')).toBeNull();
@@ -135,7 +135,7 @@ test('checks the form before sending anything', async () => {
   render(<DiscountsSection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add discount' }));
-  const form = within(screen.getByRole('form', { name: 'Add a discount' }));
+  const form = within(screen.getByRole('form', { name: 'Add discount' }));
   await user.type(form.getByLabelText('Percent off'), '120');
   await user.click(form.getByRole('radio', { name: 'Categories' }));
   await user.click(form.getByRole('button', { name: 'Add discount' }));
@@ -153,14 +153,17 @@ test('switches a preset off and edits it', async () => {
   state.discounts = [SUKI];
   render(<DiscountsSection />);
   const user = userEvent.setup();
+  // Switching off is inside the Edit pop-up (SRS 7.2).
+  await user.click(screen.getByRole('button', { name: 'Edit Suki 10%' }));
   await user.click(screen.getByRole('button', { name: 'Switch off Suki 10%' }));
   expect(updateDiscount).toHaveBeenCalledWith('d1', { active: false });
+  expect(await screen.findByText('“Suki 10%” is off.')).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Edit Suki 10%' }));
   const form = within(screen.getByRole('form', { name: 'Edit Suki 10%' }));
   await user.click(form.getByRole('radio', { name: 'Categories' }));
   await user.click(form.getByLabelText('Snacks'));
-  await user.click(form.getByRole('button', { name: 'Save discount' }));
+  await user.click(form.getByRole('button', { name: 'Save' }));
   expect(updateDiscount).toHaveBeenLastCalledWith('d1', {
     name: 'Suki 10%',
     kind: 'percent',
@@ -215,7 +218,7 @@ test('Add opens as a sheet over the page; saving closes it and shows the green l
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Add discount' }));
   const sheet = within(screen.getByRole('dialog'));
-  expect(sheet.getByRole('heading', { name: 'Add a discount' })).toBeVisible();
+  expect(sheet.getByRole('heading', { name: 'Add discount' })).toBeVisible();
   expect(sheet.getByRole('radio', { name: 'Every product' })).toBeChecked();
   await user.type(sheet.getByLabelText('Name'), 'Suki 10%');
   await user.type(sheet.getByLabelText('Percent off'), '10');

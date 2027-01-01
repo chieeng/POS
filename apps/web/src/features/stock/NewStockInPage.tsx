@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Segmented } from '@/components/ui/segmented';
 import {
   createProduct,
   describeCatalogError,
@@ -21,6 +22,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyInputMode, qtyWithUnit } from '@/lib/quantity';
 import { ICON_STROKE } from '@/lib/utils';
+import { useSession } from '@/stores/session';
 import { describeStockError, recordStockIn, useStockReceipts } from './data';
 import {
   COST,
@@ -46,6 +48,8 @@ export function NewStockInPage() {
   // The line just added: its quantity is what is typed next.
   const [justAdded, setJustAdded] = useState<string | null>(null);
 
+  const isOwner = useSession((s) => s.user?.role === 'owner');
+  const [kind, setKind] = useState<'delivery' | 'opening'>('delivery');
   const [supplierId, setSupplierId] = useState('');
   const [reference, setReference] = useState('');
   const [search, setSearch] = useState('');
@@ -83,13 +87,13 @@ export function NewStockInPage() {
 
   const addLine = (product: Pick<Product, 'id' | 'name' | 'sku' | 'unit'>) => {
     setError(null);
-    const at = lines.findIndex((line) => line.productId === product.id);
-    if (at >= 0) {
-      setMessage(`${product.name} is already on line ${at + 1}.`);
+    const listed = lines.some((line) => line.productId === product.id);
+    if (listed) {
+      setMessage('Already on this stock-in.');
       return;
     }
     if (lines.length >= MAX_LINES) {
-      setMessage(`A stock-in can have up to ${MAX_LINES} lines. Save this one and start another.`);
+      setMessage(`${MAX_LINES} lines at most. Save this one first.`);
       return;
     }
     setMessage(null);
@@ -148,8 +152,8 @@ export function NewStockInPage() {
     setSaving(true);
     try {
       const id = await recordStockIn(
-        supplierId || null,
-        reference,
+        kind === 'opening' ? null : supplierId || null,
+        kind === 'opening' ? OPENING_STOCK : reference,
         lines.map((line) => ({
           product_id: line.productId,
           qty: lineQty(line) ?? 0,
@@ -193,15 +197,18 @@ export function NewStockInPage() {
               aria-label="Find a product by name or SKU"
               placeholder="Add a product"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
+              onChange={(event) => {
+                setMessage(null);
+                setSearch(event.target.value);
+              }}
+              className="min-h-[48px] pl-[40px] text-[15px]"
             />
           </div>
           <Button
             needsInternet
             variant="secondary"
             aria-label="New product"
-            className="min-h-[48px] flex-none border-transparent bg-neutral-200 px-[14px]"
+            className="min-h-[48px] flex-none px-[14px]"
             onClick={() => {
               setProductError(null);
               setAddingProduct(true);
@@ -214,13 +221,16 @@ export function NewStockInPage() {
         {search.trim() && (
           <ul aria-label="Matching products" className="rounded-[12px] bg-surface p-[6px]">
             {inactiveMatches.map((product) => (
-              <li key={product.id} className="px-[10px] py-[8px] text-[14px] text-warn-fg">
-                {product.name} ({product.sku}) is inactive. Ask the Admin to reactivate it.
+              <li key={product.id} className="px-[10px] py-[8px] leading-[1.35]">
+                <b className="block text-[15px] [overflow-wrap:anywhere]">{product.name}</b>
+                <span className="block text-[13px] text-warn-fg">
+                  {isOwner ? 'Inactive. Reactivate it first.' : 'Inactive. Ask the Admin.'}
+                </span>
               </li>
             ))}
             {matches.length === 0 && inactiveMatches.length === 0 ? (
               <li className="px-[10px] py-[8px] text-[14px] text-neutral-700">
-                No product matches. Add it with “New product”.
+                No product matches. Tap New to add it.
               </li>
             ) : (
               matches.map((product) => (
@@ -228,7 +238,7 @@ export function NewStockInPage() {
                   <button
                     type="button"
                     onClick={() => addLine(product)}
-                    className="flex w-full items-center gap-[10px] rounded-[16px] px-[10px] py-[8px] text-left text-[14.5px] hover:bg-text/5"
+                    className="flex w-full items-center gap-[10px] rounded-[10px] px-[10px] py-[8px] text-left hover:bg-text/5"
                   >
                     <ProductPhoto
                       productId={product.id}
@@ -236,24 +246,22 @@ export function NewStockInPage() {
                       size={200}
                       className="size-[36px] rounded-[10px]"
                     />
-                    <span className="flex-1">
-                      <b>{product.name}</b>{' '}
-                      <span className="text-neutral-700">
-                        · {product.sku} · {qtyWithUnit(product.stockQty, product.unit)} in stock
+                    <span className="min-w-0 flex-1 leading-[1.35]">
+                      <b className="block text-[15px] [overflow-wrap:anywhere]">{product.name}</b>
+                      <span className="block text-[13px] text-neutral-700">
+                        {product.sku} · {qtyWithUnit(product.stockQty, product.unit)} in stock
                       </span>
                     </span>
-                    <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden />
+                    <span className="grid size-[36px] flex-none place-items-center rounded-[10px] border border-neutral-400 bg-neutral-300">
+                      <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden />
+                    </span>
                   </button>
                 </li>
               ))
             )}
           </ul>
         )}
-        {message && (
-          <p role="status" className="text-[14px] font-semibold text-warn-fg">
-            {message}
-          </p>
-        )}
+        {message && <Alert variant="warn">{message}</Alert>}
       </section>
 
       {lines.length > 0 && (
@@ -269,9 +277,7 @@ export function NewStockInPage() {
                 <span className="text-[13px] text-neutral-700 max-md:hidden">{index + 1}</span>
                 <span className="min-w-0 flex-1 leading-[1.25]">
                   <span className="block text-[15px] break-words font-semibold">{line.name}</span>
-                  <span className="block text-[12.5px] text-neutral-700">
-                    {line.sku} · per {line.unit}
-                  </span>
+                  <span className="block text-[12.5px] text-neutral-700">{line.sku}</span>
                 </span>
                 <Button
                   variant="secondary"
@@ -297,7 +303,7 @@ export function NewStockInPage() {
                   inputMode={qtyInputMode(line.unit)}
                   value={line.qty}
                   onChange={(event) => update(index, { qty: event.target.value })}
-                  className="min-h-[48px] bg-bg text-[15px] text-text"
+                  className="min-h-[48px] text-[15px] text-text"
                 />
               </label>
               <label className="flex min-w-0 flex-col gap-[2px] text-[12px] text-neutral-700">
@@ -312,18 +318,19 @@ export function NewStockInPage() {
                   inputMode="decimal"
                   value={line.cost}
                   onChange={(event) => update(index, { cost: event.target.value })}
-                  className="min-h-[48px] bg-bg text-[15px] text-text"
+                  className="min-h-[48px] text-[15px] text-text"
                 />
               </label>
               {line.cost === '' && lastCost(line.productId) !== null && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="md"
                   aria-label={`Use the last cost of ${line.name}, ${formatPeso(lastCost(line.productId) ?? 0)}`}
                   onClick={() => update(index, { cost: String(lastCost(line.productId)) })}
-                  className="col-start-2 min-h-[44px] rounded-[10px] bg-neutral-200 px-[10px] text-[14px] font-semibold"
+                  className="col-start-2 px-[8px]"
                 >
-                  Last cost {formatPeso(lastCost(line.productId) ?? 0)}
-                </button>
+                  Use last {formatPeso(lastCost(line.productId) ?? 0)}
+                </Button>
               )}
               <span className="col-span-2 text-right text-[14px] font-semibold empty:max-md:hidden md:col-span-1">
                 {lineQty(line) !== null && COST.test(line.cost)
@@ -336,48 +343,51 @@ export function NewStockInPage() {
         </ol>
       )}
 
-      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[16px] py-[16px] ">
-        <div>
-          <Label htmlFor="stock-supplier" className="text-[13px]">
-            Supplier (optional)
-          </Label>
-          <select
-            id="stock-supplier"
-            className={selectClass}
-            value={supplierId}
-            onChange={(event) => setSupplierId(event.target.value)}
-          >
-            <option value="">No supplier</option>
-            {activeSuppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label htmlFor="stock-reference" className="text-[13px]">
-            DR / invoice number (optional)
-          </Label>
-          <Input
-            id="stock-reference"
-            value={reference}
-            maxLength={60}
-            autoComplete="off"
-            onChange={(event) => setReference(event.target.value)}
-            className="min-h-[48px] bg-bg text-[15px]"
-          />
-          <button
-            type="button"
-            className="mt-[6px] text-left text-[13px] text-accent-700 underline"
-            onClick={() => {
-              setReference(OPENING_STOCK);
-              setSupplierId('');
-            }}
-          >
-            This is the opening stock
-          </button>
-        </div>
+      <section className="grid gap-[14px] rounded-[12px] bg-surface px-[16px] py-[16px]">
+        <Segmented
+          label="What kind of stock-in"
+          options={[
+            { value: 'delivery', label: 'Delivery' },
+            { value: 'opening', label: 'Opening stock' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+        {kind === 'delivery' && (
+          <>
+            <div>
+              <Label htmlFor="stock-supplier" className="text-[13px]">
+                Supplier (optional)
+              </Label>
+              <select
+                id="stock-supplier"
+                className={selectClass}
+                value={supplierId}
+                onChange={(event) => setSupplierId(event.target.value)}
+              >
+                <option value="">No supplier</option>
+                {activeSuppliers.map((supplier) => (
+                  <option key={supplier.id} value={supplier.id}>
+                    {supplier.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="stock-reference" className="text-[13px]">
+                DR / invoice number (optional)
+              </Label>
+              <Input
+                id="stock-reference"
+                value={reference}
+                maxLength={60}
+                autoComplete="off"
+                onChange={(event) => setReference(event.target.value)}
+                className="min-h-[48px] text-[15px]"
+              />
+            </div>
+          </>
+        )}
       </section>
 
       {error && <Alert variant="danger">{error}</Alert>}
@@ -401,9 +411,8 @@ export function NewStockInPage() {
       </Button>
 
       <Dialog open={addingProduct} onOpenChange={(open) => !open && setAddingProduct(false)}>
-        <DialogContent className="w-[min(560px,calc(100vw-32px))]">
+        <DialogContent aria-describedby={undefined} className="w-[min(560px,calc(100vw-32px))]">
           <DialogTitle>New product</DialogTitle>
-          <DialogDescription>It is added to the products and to this stock-in.</DialogDescription>
           {productError && <Alert variant="danger">{productError}</Alert>}
           <ProductForm
             defaultValues={{

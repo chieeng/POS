@@ -339,7 +339,7 @@ describe('cash in and out (SHIFT-02)', () => {
     await user.click(await screen.findByRole('button', { name: 'Cash out' }));
     await user.type(within(screen.getByRole('dialog')).getByLabelText('Amount'), '350');
     expect(called('drawer_expected_cash')).toHaveLength(0);
-    expect(screen.queryByText(/Expected cash/)).toBeNull();
+    expect(screen.queryByText(/Cash after/)).toBeNull();
   });
 
   it('gives the Admin the expected cash after the entry only while Show is on', async () => {
@@ -357,16 +357,18 @@ describe('cash in and out (SHIFT-02)', () => {
     await enter();
     // Hidden: not on the page, and not even asked for.
     expect(called('drawer_expected_cash')).toHaveLength(0);
-    expect(document.body).not.toHaveTextContent(/Expected cash|1,650/);
+    expect(document.body).not.toHaveTextContent(/Cash after|1,650/);
 
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Show the cash' }));
-    expect(await (await enter()).findByText('Expected cash after: ₱1,650.00')).toBeInTheDocument();
+    expect((await (await enter()).findByText('Cash after')).textContent).toBe(
+      'Cash after ₱1,650.00',
+    );
 
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Hide the cash' }));
     await enter();
-    expect(document.body).not.toHaveTextContent(/Expected cash|1,650/);
+    expect(document.body).not.toHaveTextContent(/Cash after|1,650/);
   });
 });
 

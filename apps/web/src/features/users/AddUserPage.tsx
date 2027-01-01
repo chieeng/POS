@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Segmented } from '@/components/ui/segmented';
+import { ChoiceChips } from '@/components/ui/choice-chips';
 import { initialsOf } from '@/features/auth/roles';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { api, describeApiError } from '@/lib/api';
@@ -88,102 +88,98 @@ export function AddUserPage() {
       />
 
       {created ? (
-        <div className="flex flex-col gap-[16px] md:p-[20px] rounded-card bg-surface p-[16px]">
+        <div className="flex flex-col gap-[10px] rounded-card bg-surface p-[16px]">
           <ResetLinkPanel link={created.link} name={created.name} />
-          <Button asChild size="lg" className="min-h-[50px] text-[16px]">
+          <Button asChild variant="secondary" className="min-h-[52px] text-[16px]">
             <Link to="/settings/users">Done</Link>
           </Button>
         </div>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[14px]">
+        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[16px]">
           {error && <Alert variant="danger">{error}</Alert>}
 
-          <div>
-            <Label htmlFor="displayName" className="text-[13px]">
-              Full name
-            </Label>
-            <Input
-              id="displayName"
-              autoComplete="off"
-              className="min-h-[48px] text-[15px]"
-              aria-invalid={!!errors.displayName || undefined}
-              {...register('displayName', { onBlur: suggestCode })}
-            />
-            {fieldError(errors.displayName?.message)}
-          </div>
+          <div className="flex flex-col gap-[16px] rounded-card bg-surface p-[16px]">
+            <div>
+              <Label htmlFor="displayName" className="text-[13px]">
+                Full name
+              </Label>
+              <Input
+                id="displayName"
+                autoComplete="off"
+                className="min-h-[48px] text-[15px]"
+                aria-invalid={!!errors.displayName || undefined}
+                {...register('displayName', { onBlur: suggestCode })}
+              />
+              {fieldError(errors.displayName?.message)}
+            </div>
 
-          <div>
-            <Label htmlFor="email" className="text-[13px]">
-              Email
-            </Label>
-            <Input
-              id="email"
-              type="email"
-              inputMode="email"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="min-h-[48px] text-[15px]"
-              aria-invalid={!!errors.email || undefined}
-              {...register('email')}
-            />
-            {fieldError(errors.email?.message)}
-          </div>
+            <div>
+              <Label htmlFor="email" className="text-[13px]">
+                Email
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="min-h-[48px] text-[15px]"
+                aria-invalid={!!errors.email || undefined}
+                {...register('email')}
+              />
+              {fieldError(errors.email?.message)}
+            </div>
 
-          <div>
-            <Label className="text-[13px]">Role</Label>
-            <Controller
-              control={control}
-              name="role"
-              render={({ field }) => (
-                <Segmented
-                  label="Role"
-                  fit
-                  options={NEW_ROLE_OPTIONS}
-                  value={field.value}
-                  onChange={field.onChange}
-                />
+            <div>
+              <Controller
+                control={control}
+                name="role"
+                render={({ field }) => (
+                  <ChoiceChips
+                    label="Role"
+                    options={NEW_ROLE_OPTIONS}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+              {ROLE_HINT[role] && (
+                <p role="status" className="mt-[5px] text-[13px] text-neutral-700">
+                  {ROLE_HINT[role]}
+                </p>
               )}
-            />
-            {ROLE_HINT[role] && (
-              <p role="status" className="mt-[5px] text-[13px] text-neutral-700">
-                {ROLE_HINT[role]}
+            </div>
+
+            <div>
+              <Label htmlFor="userCode" className="text-[13px]">
+                User code
+              </Label>
+              <Input
+                id="userCode"
+                autoComplete="off"
+                autoCapitalize="characters"
+                maxLength={6}
+                className="min-h-[48px] text-[15px] font-semibold uppercase"
+                aria-invalid={!!errors.userCode || undefined}
+                aria-describedby="userCode-hint"
+                {...register('userCode')}
+              />
+              <p id="userCode-hint" className="mt-[5px] text-[13px] text-neutral-700">
+                {role === 'viewer' ? '2 to 6 letters or digits' : 'Shows on their receipts'}
               </p>
-            )}
+              {fieldError(errors.userCode?.message)}
+            </div>
           </div>
-
-          <div>
-            <Label htmlFor="userCode" className="text-[13px]">
-              User code
-            </Label>
-            <Input
-              id="userCode"
-              autoComplete="off"
-              autoCapitalize="characters"
-              maxLength={6}
-              className="min-h-[48px] text-[15px] font-semibold uppercase"
-              aria-invalid={!!errors.userCode || undefined}
-              aria-describedby="userCode-hint"
-              {...register('userCode')}
-            />
-            <p id="userCode-hint" className="mt-[5px] text-[12.5px] text-neutral-700">
-              2 to 6 letters or digits{role === 'viewer' ? '' : ', on their receipts'}.
-            </p>
-            {fieldError(errors.userCode?.message)}
-          </div>
-
-          <p className="text-[13px] text-neutral-700">
-            You get a one-time link for them to set a password.
-          </p>
 
           <div className="grid grid-cols-[2fr_3fr] gap-[10px]">
-            <Button asChild variant="secondary" className="min-h-[52px]">
+            <Button asChild variant="secondary" className="min-h-[56px] text-[16px]">
               <Link to="/settings/users">Cancel</Link>
             </Button>
             <Button
               needsInternet
               type="submit"
-              className="min-h-[52px]"
+              className="min-h-[56px] text-[16px]"
               disabled={busy || isSubmitting}
             >
               {busy ? 'Adding…' : 'Add user'}

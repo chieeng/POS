@@ -7,6 +7,7 @@ import { rpcAnswer, sessionOf } from '@/test/rpc';
 import { AttendancePage, ClockPanel } from './AttendancePage';
 import { clockText, manilaDay, refusalText, toRecord, toToday, type ClockState } from './clock';
 import { describeFixError } from './fixes';
+import { dayName } from './report';
 
 type Json = Record<string, unknown>;
 
@@ -301,9 +302,7 @@ describe('My attendance (ATT-01)', () => {
     expect(await screen.findByText('Late 16 min')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clock out' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(
-      dialog.getByText('This ends your day. You can’t clock in again today.'),
-    ).toBeInTheDocument();
+    expect(dialog.getByText('You can’t clock in again today.')).toBeInTheDocument();
     server.today = todayWith({
       ...RECORD,
       late_minutes: 16,
@@ -314,7 +313,7 @@ describe('My attendance (ATT-01)', () => {
     await user.click(dialog.getByRole('button', { name: 'Clock out' }));
     expect(calls('clock_out')).toHaveLength(1);
     expect(await screen.findByText('Whole day')).toBeInTheDocument();
-    // One tag, then "+N" with the rest behind it (QA row 31).
+    // One tag, then "Details" with the rest behind it (QA row 31).
     expect(screen.getByText('Late 16 min')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '1 more for today' }));
     expect(screen.getByText('Early out 30 min')).toBeInTheDocument();
@@ -381,6 +380,11 @@ describe('the owner’s decisions of Nov 23 (D, E, H)', () => {
 
   it('says a fix time hasn’t happened yet (E)', () => {
     expect(describeFixError({ message: 'future_time' })).toBe('That time hasn’t happened yet.');
+    // Staff can't reopen a pay run.
+    expect(describeFixError({ message: 'payroll_locked' })).toMatch(/Reopen it/);
+    expect(describeFixError({ message: 'payroll_locked' }, false)).toBe(
+      'That day’s pay is final. Ask the Admin.',
+    );
     expect(refusalText('something new')).toBe('something new');
   });
 });
@@ -439,36 +443,78 @@ describe('a day with no time in, on the staff list (the Nov 24 test)', () => {
     });
     const user = renderPage();
     const asks = await screen.findAllByRole('button', { name: /^Ask to fix / });
-    // One red tag says it once (Round 3, set 5); "Fix ›" is the small link at the right.
-    expect(screen.getAllByText('Absent · no time in').length).toBeGreaterThan(0);
+    // One red tag says it once (Round 3, set 5); "Fix" is the button at the right.
+    expect(screen.getAllByText('Absent').length).toBeGreaterThan(0);
     expect(asks[0]).toHaveTextContent('Fix');
-    // The first is the newest day before today: yesterday.
+    // The first is the newest day before today: yesterday. Its pop-up is for that day only.
     await user.click(asks[0]!);
-    expect(
-      await screen.findByRole('heading', { name: 'Ask the Admin to fix a day' }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText('Day')).toHaveValue(yesterday);
-    // The form opens under the row tapped, not at the top (the #145 test, Nov 29).
-    const form = screen.getByRole('region', { name: 'Ask the Admin to fix a day' });
-    expect(form.closest('li')?.previousElementSibling).toHaveTextContent('Absent · no time in');
+    const name = `Ask to fix ${dayName(yesterday)}`;
+    const form = within(await screen.findByRole('dialog', { name }));
+    expect(form.queryByLabelText('Day')).toBeNull();
     // Its help line is behind (i).
-    expect(screen.queryByText(/Leave a time empty/)).toBeNull();
-    await user.click(within(form).getByRole('button', { name: 'About fixing a day' }));
-    expect(screen.getByText(/Leave a time empty to keep what is recorded/)).toBeInTheDocument();
-    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('region', { name: 'Ask the Admin to fix a day' })).toBeNull();
+    expect(form.queryByText(/Leave a time empty/)).toBeNull();
+    await user.click(form.getByRole('button', { name: 'About fixing a day' }));
+    expect(form.getByText(/Leave a time empty to keep what is recorded/)).toBeInTheDocument();
+    await user.type(form.getByLabelText('Time in'), '08:00');
+    await user.click(form.getByRole('button', { name: 'Forgot time in' }));
+    await user.click(form.getByRole('button', { name: 'Send to the Admin' }));
+    expect(calls('request_attendance_fix')[0]?.args).toMatchObject({ p_day: yesterday });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('“Fix another day ›” sits right under the list, before Load more', async () => {
+  it('Cancel closes the pop-up and sends nothing', async () => {
     server.today = todayWith(null, {
       firstIn: '2026-01-01',
       restWeekday: null,
       since: '2026-01-01',
     });
-    renderPage();
-    const link = await screen.findByRole('button', { name: 'Fix another day' });
-    const more = screen.getByRole('button', { name: 'Load more' });
-    expect(link.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const user = renderPage();
+    await user.click((await screen.findAllByRole('button', { name: /^Ask to fix / }))[0]!);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('request_attendance_fix')).toEqual([]);
+  });
+
+  it('“Fix another day” sits above the list and lets them pick the day', async () => {
+    server.today = todayWith(null, {
+      firstIn: '2026-01-01',
+      restWeekday: null,
+      since: '2026-01-01',
+    });
+    const user = renderPage();
+    const button = await screen.findByRole('button', { name: 'Fix another day' });
+    const list = within(screen.getByRole('region', { name: 'My days' })).getByRole('list');
+    expect(button.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(button);
+    const form = within(screen.getByRole('dialog', { name: 'Ask to fix a day' }));
+    expect(form.getByLabelText('Day')).toHaveValue(day);
+  });
+
+  it('today shows once: its late deduction and the Admin’s change are on the card', async () => {
+    server.today = todayWith(
+      { ...RECORD, late_minutes: 16 },
+      { firstIn: '2026-01-01', restWeekday: null, since: '2026-01-01' },
+    );
+    server.days = [
+      {
+        ...RECORD,
+        id: 'd1',
+        user_id: 'u2',
+        user_name: 'Test Two',
+        kind: 'worked',
+        late_minutes: 16,
+        flags: ['edited'],
+        note: 'Forgot',
+        rules: { lateRule: 'flat', lateFlat: 50 },
+      },
+    ];
+    const user = renderPage();
+    const card = within(await screen.findByRole('region', { name: 'Today' }));
+    expect(await card.findByText('Late −₱50.00 expected')).toBeInTheDocument();
+    expect(card.getByText('late 16 min')).toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: '1 more for today' }));
+    expect(card.getByText('Changed by the Admin: “Forgot”')).toBeInTheDocument();
+    expect(screen.getAllByText('Late −₱50.00 expected')).toHaveLength(1);
   });
 });
 
@@ -491,7 +537,7 @@ describe('fixing a day (ATT-11)', () => {
   it('staff ask the Admin with the real time and a reason', async () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
-    // One way to fix (Round 3): "Fix another day ›" under the list.
+    // One way to fix (Round 3): "Fix another day" above the list.
     await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
     await user.click(screen.getByRole('button', { name: 'Send to the Admin' }));
     expect(screen.getByText('Give the time in, the time out, or both.')).toBeInTheDocument();
@@ -510,7 +556,7 @@ describe('fixing a day (ATT-11)', () => {
   it('a day with no time in says only that (the owner’s note, Nov 24)', async () => {
     server.today = todayWith(RECORD);
     const user = renderPage();
-    // One way to fix (Round 3): "Fix another day ›" under the list.
+    // One way to fix (Round 3): "Fix another day" above the list.
     await user.click(await screen.findByRole('button', { name: 'Fix another day' }));
     server.error = { message: 'invalid_input' };
     await user.type(screen.getByLabelText('Time out'), '18:05');
@@ -557,12 +603,20 @@ describe('fixing a day (ATT-11)', () => {
     await user.click(await screen.findByRole('button', { name: 'Fix a day' }));
     expect(await screen.findByLabelText('Time in')).toHaveValue('01:43');
     expect(screen.getByLabelText('Time out')).toHaveValue('');
+    // The boxes say it already; without them the words do.
+    expect(screen.queryByText(/Recorded:/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Change the time in or the time out.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reason'), 'Other day');
+    await user.click(screen.getByRole('radio', { name: 'Absent' }));
     expect(screen.getByText(/Recorded: in 1:43.*AM, no time out\./)).toBeInTheDocument();
+    // The error and the reason were about the times.
+    expect(screen.queryByText('Change the time in or the time out.')).toBeNull();
+    expect(screen.getByLabelText('Reason')).toHaveValue('');
+    await user.click(screen.getByRole('radio', { name: 'Times' }));
     await user.type(screen.getByLabelText('Reason'), 'Forgot');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(
-      screen.getByText('Nothing changed. Change the time in or the time out.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Change the time in or the time out.')).toBeInTheDocument();
     expect(calls('fix_attendance')).toEqual([]);
     await user.type(screen.getByLabelText('Time out'), '18:00');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -579,7 +633,7 @@ describe('fixing a day (ATT-11)', () => {
       in_accuracy_m: 41.6,
     });
     renderPage();
-    // The reason is behind "+1" on today's card (QA row 31).
+    // The reason is behind "Details" on today's card (QA row 31).
     await userEvent.setup().click(await screen.findByRole('button', { name: '1 more for today' }));
     expect(
       screen.getByText('Location not verified: 230 m away, accuracy 42 m'),

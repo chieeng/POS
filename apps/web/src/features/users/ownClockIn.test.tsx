@@ -35,11 +35,13 @@ const renderBox = (user: UserRecord, features: BranchSettings['features']) =>
         error: false,
       }}
     >
-      <OwnClockIn user={user} />
+      <OwnClockIn user={user} onDone={onDone} />
     </BranchContext.Provider>,
   );
 
+const onDone = vi.fn();
 beforeEach(() => {
+  onDone.mockReset();
   rpc.mockReset();
   rpc.mockResolvedValue({ data: null, error: null });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
@@ -58,7 +60,9 @@ describe('own latest time in (ATT-08, behind its switch)', () => {
 
   it('saves a time and says from when it counts', async () => {
     renderBox(JUN, { ownClockIn: true });
-    expect(screen.getByText(/Replaces the store's 8:00 AM for Jun Reyes only/)).toBeInTheDocument();
+    expect(screen.getByText('Store: 8:00 AM')).toBeInTheDocument();
+    // Nothing to save yet.
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     const input = screen.getByLabelText('Own latest time in');
     await userEvent.clear(input);
     await userEvent.type(input, '07:30');
@@ -68,13 +72,13 @@ describe('own latest time in (ATT-08, behind its switch)', () => {
       p_time: '07:30',
       p_device_tag: 'A1B2',
     });
-    expect(await screen.findByText('Latest time in is now 7:30 AM.')).toBeInTheDocument();
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('Latest time in is now 7:30 AM.'));
   });
 
   it('goes back to the store time, and explains a refused time', async () => {
     rpc.mockResolvedValueOnce({ data: null, error: null });
     renderBox({ ...JUN, ownClockIn: '07:00' }, { ownClockIn: true });
-    await userEvent.click(screen.getByRole('button', { name: "Use the store's time" }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use store time' }));
     expect(rpc).toHaveBeenLastCalledWith('set_own_clock_in', {
       p_user: 's1',
       p_time: null,

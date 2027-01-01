@@ -47,7 +47,7 @@ export function lineWarning(
   if (after < 0) {
     return {
       kind: 'neg',
-      text: `Stock shows ${qtyWithUnit(product.stockQty, product.unit)} · will go to ${formatQty(after)}. Count it later.`,
+      text: `Stock shows ${qtyWithUnit(product.stockQty, product.unit)} · will go to ${formatQty(after)}`,
     };
   }
   if (product.reorderLevel > 0 && after <= product.reorderLevel) {

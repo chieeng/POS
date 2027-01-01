@@ -117,6 +117,10 @@ function renderSale() {
   return userEvent.setup();
 }
 
+/** The big number beside its words. */
+const moneyBack = (sheet: Pick<typeof screen, 'getByText'>, label: string) =>
+  sheet.getByText(label).parentElement!.nextSibling;
+
 const calls = (fn: string) => server.calls.filter((call) => call.fn === fn);
 
 beforeEach(() => {
@@ -147,10 +151,9 @@ describe('voiding a sale (POS-10)', () => {
     await user.click(await screen.findByRole('button', { name: /Void the sale/ }));
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getByText('Ask to void this sale?')).toBeInTheDocument();
-    expect(sheet.getByText('Back to stock: 3 items')).toBeInTheDocument();
-    expect(
-      sheet.getByText('Cash back to the customer, from today’s drawer').nextSibling,
-    ).toHaveTextContent('₱214.00');
+    expect(sheet.getByText('Back to stock').nextSibling).toHaveTextContent('3 items');
+    expect(sheet.getByText('Cash back').nextSibling).toHaveTextContent('from today’s drawer');
+    expect(moneyBack(sheet, 'Cash back')).toHaveTextContent('₱214.00');
 
     await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByText('Say why the sale should be voided.')).toBeInTheDocument();
@@ -175,14 +178,14 @@ describe('voiding a sale (POS-10)', () => {
     renderSale();
     const button = await screen.findByRole('button', { name: /Void the sale/ });
     expect(button).toBeDisabled();
-    expect(button).toHaveTextContent('Its drawer was closed, so it can no longer be voided.');
+    expect(button).toHaveTextContent('Drawer closed. Return the items instead');
   });
 
   it('a sale still waiting for a drawer can be voided once one opens', async () => {
     server.details = [detail({ voidable: 'drawer_waiting' })];
     renderSale();
     expect(await screen.findByRole('button', { name: /Void the sale/ })).toHaveTextContent(
-      'This sale is waiting for today’s drawer.',
+      'Open today’s drawer first',
     );
   });
 
@@ -209,7 +212,8 @@ describe('voiding a sale (POS-10)', () => {
     const user = renderSale();
     await user.click(await screen.findByRole('button', { name: /Void the sale/ }));
     const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByText('GCash: you send it back').nextSibling).toHaveTextContent('₱100.00');
+    expect(sheet.getByText('GCash back').nextSibling).toHaveTextContent('you send it back');
+    expect(moneyBack(sheet, 'GCash back')).toHaveTextContent('₱100.00');
     await user.type(sheet.getByLabelText('Reason'), 'Customer returned at once');
     await user.click(sheet.getByRole('button', { name: 'Void the sale' }));
     expect(sheet.getByText('Type the reference of the GCash refund you sent.')).toBeInTheDocument();
@@ -220,8 +224,10 @@ describe('voiding a sale (POS-10)', () => {
       p_reason: 'Customer returned at once',
       p_refund_reference: 'GC555',
     });
-    expect(await screen.findByText(/Voided .* by Admin/)).toBeInTheDocument();
-    expect(screen.getByText(/GCash\/Maya refund ref GC555/)).toBeInTheDocument();
+    const voided = await screen.findAllByText('Voided');
+    expect(voided.some((each) => /· Admin$/.test(each.nextSibling?.textContent ?? ''))).toBe(true);
+    expect(screen.getByText('Reason').nextSibling).toHaveTextContent('Customer returned at once');
+    expect(screen.getByText('Refund ref').nextSibling).toHaveTextContent('GC555');
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
   });
 
@@ -258,9 +264,9 @@ describe('voiding a utang sale says the real effect (the #243 test, Dec 23, 2026
   };
 
   it.each([
-    [250, 'The store will owe Nena', '₱200.00'],
-    [-50, 'The store will owe Nena', '₱500.00'],
-    [450, 'Off what Nena owes', '₱450.00'],
+    [250, 'The store will owe', '₱200.00'],
+    [-50, 'The store will owe', '₱500.00'],
+    [450, 'Off the utang', '₱450.00'],
     [null, 'Off the utang', '₱450.00'],
   ])('owes %s: %s %s', async (balance, label, amount) => {
     server.balance = balance;
@@ -268,7 +274,8 @@ describe('voiding a utang sale says the real effect (the #243 test, Dec 23, 2026
     signInAs('sales');
     const user = renderSale();
     await user.click(await screen.findByRole('button', { name: /Void the sale/ }));
-    const row = (await within(screen.getByRole('dialog')).findByText(label)).parentElement!;
-    expect(row).toHaveTextContent(amount);
+    const sheet = within(screen.getByRole('dialog'));
+    expect((await sheet.findByText(label)).nextSibling).toHaveTextContent('Nena');
+    expect(moneyBack(sheet, label)).toHaveTextContent(amount);
   });
 });

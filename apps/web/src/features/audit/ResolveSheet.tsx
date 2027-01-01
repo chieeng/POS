@@ -3,7 +3,13 @@ import { ReasonField } from '@/components/ui/reason-field';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetActions,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import type { AuditRecord } from '@/features/users/data';
 import { getDeviceTag } from '@/lib/device';
 import { supabase } from '@/lib/supabase';
@@ -65,9 +71,7 @@ function ResolveForm({ entry, onClose }: { entry: AuditRecord; onClose: () => vo
       }}
     >
       <SheetTitle>Mark as resolved</SheetTitle>
-      <SheetDescription>
-        Only if you entered it by hand or don’t need it. It can’t be tried again.
-      </SheetDescription>
+      <SheetDescription>It can’t be tried again after this.</SheetDescription>
       <ReasonField
         id="resolve-reason"
         options={USUAL.resolveUnsent}
@@ -75,9 +79,14 @@ function ResolveForm({ entry, onClose }: { entry: AuditRecord; onClose: () => vo
         onChange={setReason}
       />
       {problem && <Alert variant="danger">{problem}</Alert>}
-      <Button type="submit" disabled={busy} className="min-h-[50px] w-full">
-        {busy ? 'Saving…' : 'Mark as resolved'}
-      </Button>
+      <SheetActions>
+        <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Saving…' : 'Mark as resolved'}
+        </Button>
+      </SheetActions>
     </form>
   );
 }

@@ -56,16 +56,14 @@ export function DenominationList({
           className="flex min-h-[52px] items-center gap-[8px] border-b border-divider md:min-h-[58px]"
         >
           <BillChip bill={bill} />
-          <span aria-hidden className="text-[13px] text-neutral-700">
-            ×
-          </span>
           <Stepper
             editable
             label={`Number of ${billLabel(bill)}`}
             value={counts[bill]}
             max={100000}
             onChange={(value) => onChange({ ...counts, [bill]: value })}
-            className="w-[118px] border-0 md:w-[124px]"
+            // − and + look like buttons, the number like a box to fill in.
+            className="w-[140px] gap-[4px] border-0 px-0 [&>button]:size-[44px] [&>button]:border [&>button]:border-neutral-400 [&>button]:bg-neutral-300 [&>input]:h-[44px] [&>input]:rounded-[8px] [&>input]:border"
           />
           <span className="min-w-[92px] flex-1 text-right font-heading text-[14.5px] whitespace-nowrap tabular-nums">
             {counts[bill] > 0 ? formatPeso(bill * counts[bill]) : ''}

@@ -38,7 +38,7 @@ export function CustomerSheet({
     }
     const creditLimit = limit.trim() === '' ? 0 : parsePeso(limit);
     if (creditLimit === null) {
-      setError('Enter the limit in pesos, for example 3000.');
+      setError('Enter the limit, for example 3000.');
       return;
     }
     setError(null);
@@ -81,16 +81,30 @@ export function CustomerSheet({
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
-          <Field id="customer-phone" label="Phone (optional)">
-            <Input
-              id="customer-phone"
-              type="tel"
-              value={phone}
-              maxLength={20}
-              autoComplete="off"
-              onChange={(event) => setPhone(event.target.value)}
-            />
-          </Field>
+          <div className={isOwner ? 'grid grid-cols-2 gap-[10px]' : undefined}>
+            {isOwner && (
+              <Field id="customer-limit" label="Utang limit (₱)">
+                <Input
+                  id="customer-limit"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={limit}
+                  autoComplete="off"
+                  onChange={(event) => setLimit(event.target.value)}
+                />
+              </Field>
+            )}
+            <Field id="customer-phone" label="Phone (optional)">
+              <Input
+                id="customer-phone"
+                type="tel"
+                value={phone}
+                maxLength={20}
+                autoComplete="off"
+                onChange={(event) => setPhone(event.target.value)}
+              />
+            </Field>
+          </div>
           <Field id="customer-address" label="Address (optional)">
             <Input
               id="customer-address"
@@ -100,21 +114,8 @@ export function CustomerSheet({
               onChange={(event) => setAddress(event.target.value)}
             />
           </Field>
-          {isOwner ? (
-            <Field id="customer-limit" label="Utang limit (₱)">
-              <Input
-                id="customer-limit"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={limit}
-                autoComplete="off"
-                onChange={(event) => setLimit(event.target.value)}
-              />
-            </Field>
-          ) : (
-            <p className="m-0 text-[13px] text-neutral-700">
-              The limit starts at ₱0.00. The Admin sets it.
-            </p>
+          {!isOwner && (
+            <p className="m-0 text-[13px] text-neutral-700">Limit ₱0.00 until the Admin sets it.</p>
           )}
           {customer && (
             <CheckboxField
@@ -136,7 +137,7 @@ export function CustomerSheet({
               Cancel
             </Button>
             <Button type="submit" needsInternet size="lg" className="w-full" disabled={busy}>
-              {busy ? 'Saving…' : customer ? 'Save' : 'Save customer'}
+              {busy ? 'Saving…' : 'Save'}
             </Button>
           </SheetActions>
         </form>

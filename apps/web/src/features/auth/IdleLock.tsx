@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { SessionUser } from '@/stores/session';
+import { AUTH_CARD } from './authCard';
+import { AuthNotices } from './AuthLayout';
 import { describeAuthError, type AuthErrorMessage } from './authErrors';
 import { requestSignOut } from '@/features/outbox/signOut';
 import { useBrowserOnline } from '@/hooks/useOnline';
@@ -99,84 +101,93 @@ export function IdleLock({ user, minutes }: IdleLockProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="lock-title"
-      className="fixed inset-0 z-50 mx-auto grid max-w-[480px] bg-surface md:place-items-center md:bg-bg/30 md:p-[24px]"
+      className="fixed inset-0 z-50 mx-auto grid max-w-[480px] overflow-y-auto bg-bg md:place-items-center md:bg-bg/30 md:p-[24px]"
     >
       <form
         onSubmit={onSubmit}
         noValidate
-        className="flex w-full flex-col items-center gap-[14px] px-[16px] pt-[56px] pb-[28px] md:w-[440px] md:items-start md:rounded-[40px] md:bg-bg md:p-[36px] md:shadow-[var(--shadow-lg)]"
+        className="flex w-full flex-col items-center gap-[14px] px-[16px] pb-[28px] md:w-[440px] md:items-start md:rounded-[40px] md:bg-bg md:p-[36px] md:shadow-[var(--shadow-lg)]"
       >
-        <div
-          aria-hidden
-          className="grid size-[72px] place-items-center rounded-full bg-accent-2-300 text-[24px] font-bold text-accent-2-900"
-        >
-          {initialsOf(user.displayName)}
-        </div>
-        <h1 id="lock-title" className="text-center text-[20px] leading-[1.2]">
-          Locked after {minutes} {minutes === 1 ? 'minute' : 'minutes'} idle
-        </h1>
-        <div className="text-[14.5px] text-neutral-800">
-          {user.displayName} · {ROLE_LABELS[user.role]}
-        </div>
-
-        {error ? (
-          <Alert variant={error === NEEDS_INTERNET ? 'offline' : 'danger'} className="w-full">
-            <b>{error.title}</b> {error.detail}
-          </Alert>
-        ) : (
-          !online &&
-          !offlineReady && (
-            <Alert variant="offline" className="w-full">
-              <b>{NEEDS_INTERNET.title}</b> {NEEDS_INTERNET.detail}
-            </Alert>
-          )
-        )}
-
-        <div className="w-full">
-          <Label htmlFor="unlock-password" className="text-[13px]">
-            Password
-          </Label>
-          <div className="relative">
-            <Input
-              id="unlock-password"
-              type={shown ? 'text' : 'password'}
-              autoComplete="current-password"
-              className="min-h-[52px] pr-[52px] text-[16px]"
-              aria-invalid={!!errors.password || error?.kind === 'wrong-credentials' || undefined}
-              aria-describedby={errors.password ? 'unlock-error' : undefined}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShown((value) => !value)}
-              aria-label={shown ? 'Hide password' : 'Show password'}
-              aria-pressed={shown}
-              className="absolute top-[4px] right-[4px] grid size-[44px] place-items-center rounded-full text-neutral-700 hover:bg-text/7"
-            >
-              {shown ? (
-                <EyeOff size={19} strokeWidth={ICON_STROKE} aria-hidden />
-              ) : (
-                <Eye size={19} strokeWidth={ICON_STROKE} aria-hidden />
-              )}
-            </button>
+        <AuthNotices>
+          <div
+            aria-hidden
+            className="grid size-[72px] place-items-center rounded-full bg-accent-2-300 text-[24px] font-bold text-accent-2-900"
+          >
+            {initialsOf(user.displayName)}
           </div>
-          {errors.password && (
-            <p id="unlock-error" className="mt-[5px] text-[13px] text-danger-fg">
-              {errors.password.message}
-            </p>
+          <h1 id="lock-title" className="text-center text-[24px] leading-[1.2]">
+            Locked after {minutes} min
+          </h1>
+          <div className="mb-[6px] text-[15px] text-neutral-800">
+            {user.displayName} · {ROLE_LABELS[user.role]}
+          </div>
+
+          {error ? (
+            <Alert variant={error === NEEDS_INTERNET ? 'offline' : 'danger'} className="w-full">
+              <b>{error.title}</b> {error.detail}
+            </Alert>
+          ) : (
+            !online &&
+            !offlineReady && (
+              <Alert variant="offline" className="w-full">
+                <b>{NEEDS_INTERNET.title}</b> {NEEDS_INTERNET.detail}
+              </Alert>
+            )
           )}
-        </div>
 
-        {/* SEC-06: Turnstile. Empty unless Cloudflare asks for a challenge. */}
-        <div ref={containerRef} className="empty:hidden" />
+          <div className={AUTH_CARD}>
+            <div>
+              <Label htmlFor="unlock-password" className="text-[13px]">
+                Password
+              </Label>
+              <div className="relative">
+                <Input
+                  id="unlock-password"
+                  type={shown ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  className="min-h-[52px] pr-[52px] text-[16px]"
+                  aria-invalid={
+                    !!errors.password || error?.kind === 'wrong-credentials' || undefined
+                  }
+                  aria-describedby={errors.password ? 'unlock-error' : undefined}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShown((value) => !value)}
+                  aria-label={shown ? 'Hide password' : 'Show password'}
+                  aria-pressed={shown}
+                  className="absolute top-[4px] right-[4px] grid size-[44px] place-items-center rounded-full text-neutral-700 hover:bg-text/7"
+                >
+                  {shown ? (
+                    <EyeOff size={19} strokeWidth={ICON_STROKE} aria-hidden />
+                  ) : (
+                    <Eye size={19} strokeWidth={ICON_STROKE} aria-hidden />
+                  )}
+                </button>
+              </div>
+              {errors.password && (
+                <p id="unlock-error" className="mt-[5px] text-[13px] text-danger-fg">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
 
-        <Button type="submit" size="lg" disabled={isSubmitting || (!online && !offlineReady)}>
-          {isSubmitting ? 'Unlocking…' : 'Unlock'}
-        </Button>
-        <div className="flex-1 md:hidden" />
-        <Button variant="quiet" size="touch" onClick={() => void requestSignOut()}>
-          Sign in as someone else
-        </Button>
+            {/* SEC-06: Turnstile. Empty unless Cloudflare asks for a challenge. */}
+            <div ref={containerRef} className="empty:hidden" />
+
+            <Button type="submit" size="lg" disabled={isSubmitting || (!online && !offlineReady)}>
+              {isSubmitting ? 'Unlocking…' : 'Unlock'}
+            </Button>
+          </div>
+          <Button
+            variant="secondary"
+            className="min-h-[48px] w-full"
+            onClick={() => void requestSignOut()}
+          >
+            Sign in as someone else
+          </Button>
+        </AuthNotices>
       </form>
     </div>
   );

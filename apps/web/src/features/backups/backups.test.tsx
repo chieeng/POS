@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { BackupReminder } from './BackupReminder';
 import { BackupsPage } from './BackupsPage';
@@ -106,15 +107,16 @@ describe('the Admin home row', () => {
 });
 
 describe('Settings > Backups (read-only)', () => {
-  test('shows the last backup and the last nightly copy, and nothing to do', () => {
+  test('shows the last backup and the last nightly copy, and nothing to do', async () => {
     state.backups.data = [backup('nightly', 0), backup('manual', 3)];
     render(<BackupsPage />);
     expect(screen.getByText(/3 days ago/)).toBeInTheDocument();
-    expect(screen.getByText(/Last automatic nightly copy:/)).toBeInTheDocument();
+    expect(screen.getByText('Nightly copy')).toBeInTheDocument();
     expect(screen.queryByText(OVERDUE)).toBeNull();
-    expect(screen.getByText(/Your system administrator makes the backups/)).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    // The only thing to tap is the (i), which says who makes them.
+    await userEvent.click(screen.getByRole('button'));
+    expect(screen.getByText(/Your system administrator makes the backups/)).toBeInTheDocument();
     expect(screen.queryByText(/GitHub/i)).toBeNull();
   });
 

@@ -1,11 +1,12 @@
-import { useCustomers } from '@/features/credit/data';
+import { fullPayment, useCustomers } from '@/features/credit/data';
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '@/features/stock/data';
 import { CountDetails } from '@/features/stock/CountDetails';
-import { moneyMoves, toPlan, toShownSale } from '@/features/sales/correction';
+import { toPlan, toShownSale } from '@/features/sales/correction';
 import { CorrectionCompare, CorrectionMoney } from '@/features/sales/CorrectionCompare';
+import { MoneyLine } from '@/features/sales/MoneyLine';
 import { InfoRow } from '@/components/ui/info-list';
 import { formatPeso } from '@/lib/money';
-import { formatQty, signedQty } from '@/lib/quantity';
+import { formatQty, qtyWithUnit, signedQty } from '@/lib/quantity';
 import type { RequestContext } from './context';
 import {
   overLimitRequest,
@@ -14,6 +15,7 @@ import {
   voidRefund,
   type ApprovalRequest,
 } from './data';
+import { requestMoney } from './money';
 import { RequestChanges } from './RequestChanges';
 
 interface LineValue {
@@ -24,59 +26,34 @@ interface LineValue {
 
 const lines = (value: unknown): LineValue[] => (Array.isArray(value) ? (value as LineValue[]) : []);
 
-const METHODS = { cash: 'cash', gcash: 'GCash', maya: 'Maya', credit: 'off the utang' } as const;
+const HOW = { cash: 'cash', gcash: 'GCash', maya: 'Maya', credit: 'off the utang' } as const;
 
-/**
- * The money row of a void or return. Waiting: the amount is the card's big number, with where
- * it comes from under it. Answered: "Asked" (pending, rejected, withdrawn) or "Paid back"
- * (approved), never "from today's drawer" when nothing was paid (the owner, Dec 6, 2026).
- */
-function MoneyRow({
+/** Answered: "Asked" (rejected, withdrawn) or "Paid back" (approved; the owner, Dec 6, 2026). */
+function AnsweredMoney({
   request,
   amount,
-  method,
+  how,
 }: {
   request: ApprovalRequest;
   amount: number;
-  method: keyof typeof METHODS;
+  how: string;
 }) {
-  if (method === 'credit') {
-    return (
-      <InfoRow
-        label="Utang"
-        big={request.status === 'pending'}
-        note={
-          request.status === 'approved'
-            ? 'taken off what the customer owes'
-            : 'off what the customer owes; no cash moves'
-        }
-      >
-        −{formatPeso(amount)}
-      </InfoRow>
-    );
-  }
-  if (request.status === 'pending') {
-    return method === 'cash' ? (
-      <InfoRow label="Cash back" big note="from today’s drawer">
-        {formatPeso(amount)}
-      </InfoRow>
-    ) : (
-      <InfoRow label="Refund" big note={`${METHODS[method]}, sent back by the Admin`}>
-        {formatPeso(amount)}
-      </InfoRow>
-    );
-  }
   return (
     <InfoRow label={request.status === 'approved' ? 'Paid back' : 'Asked'}>
-      {formatPeso(amount)} {METHODS[method]}
+      {formatPeso(amount)} {how}
     </InfoRow>
   );
 }
 
-/**
- * What a request asks for, whatever its type, as rows of the aligned grid (InfoList): the
- * same rows in the same order for the same kind of request.
- */
+/** Waiting: the money that moves, the card's first and biggest thing. */
+function Money({ request }: { request: ApprovalRequest }) {
+  return (
+    <div className="col-span-2 pb-[4px]">
+      <CorrectionMoney moves={requestMoney(request)} />
+    </div>
+  );
+}
+
 /** CRED-02. While it waits: what the customer owes now, so the Owner decides on today's figure. */
 function OverLimitRows({ request }: { request: ApprovalRequest }) {
   const pending = request.status === 'pending';
@@ -85,22 +62,31 @@ function OverLimitRows({ request }: { request: ApprovalRequest }) {
   const balance = pending && now ? now.balance : asked.balance;
   const limit = pending && now ? now.creditLimit : asked.limit;
   const over = Math.round((balance + asked.amount - limit) * 100) / 100;
+  const overText = over > 0 ? `${formatPeso(over)} over the limit` : 'within the limit now';
   return (
     <>
-      <InfoRow
-        label="This sale"
-        big={pending}
-        note={over > 0 ? `${formatPeso(over)} over the limit` : 'within the limit now'}
-      >
-        {formatPeso(asked.amount)}
-      </InfoRow>
-      <InfoRow label="Owed" note={pending && now ? undefined : 'when they asked'}>
-        {formatPeso(balance)} of the {formatPeso(limit)} limit
+      {pending ? (
+        <div className="col-span-2 pb-[4px]">
+          <MoneyLine label="This sale" note={overText} value={formatPeso(asked.amount)} />
+        </div>
+      ) : (
+        <InfoRow label="This sale">
+          {formatPeso(asked.amount)}
+          {over > 0 && `, ${overText}`}
+        </InfoRow>
+      )}
+      {balance < 0 && <InfoRow label="Store owes">{formatPeso(-balance)}</InfoRow>}
+      <InfoRow label={pending && now ? 'Owes now' : 'Owed then'}>
+        {formatPeso(Math.max(balance, 0))} of the {formatPeso(limit)} limit
       </InfoRow>
     </>
   );
 }
 
+/**
+ * What a request asks for, whatever its type: the money first, then rows of the aligned grid
+ * (InfoList), the same rows in the same order for the same kind of request.
+ */
 export function RequestDetails({
   request,
   context,
@@ -110,6 +96,7 @@ export function RequestDetails({
   context: RequestContext;
   outdated: boolean;
 }) {
+  const pending = request.status === 'pending';
   if (request.type === 'product_edit') {
     return (
       <RequestChanges
@@ -128,9 +115,9 @@ export function RequestDetails({
   if (request.type === 'sale_correction') {
     const plan = toPlan(request.after);
     return (
-      <div className="col-span-2 flex flex-col gap-[10px]">
+      <div className="col-span-2 flex flex-col gap-[14px]">
+        <CorrectionMoney moves={requestMoney(request)} />
         <CorrectionCompare before={toShownSale(request.before)} after={plan} />
-        <CorrectionMoney moves={moneyMoves(plan, request.after.methodFixed === true)} />
       </div>
     );
   }
@@ -140,19 +127,18 @@ export function RequestDetails({
   }
 
   if (request.type === 'credit_refund') {
-    const refund = refundRequest(request);
+    const { amount, method } = refundRequest(request);
+    const given = fullPayment(amount, method);
     return (
-      <InfoRow
-        label="Give back"
-        big={request.status === 'pending'}
-        note={
-          refund.method === 'cash'
-            ? 'in cash, from today’s drawer'
-            : `by ${refund.method === 'gcash' ? 'GCash' : 'Maya'}, not from the drawer`
-        }
-      >
-        {formatPeso(refund.amount)}
-      </InfoRow>
+      <>
+        {request.status === 'pending' ? (
+          <Money request={request} />
+        ) : (
+          <AnsweredMoney request={request} amount={given} how={HOW[method]} />
+        )}
+        {/* Cash is given in whole pesos, so it can differ from what is owed. */}
+        {given !== amount && <InfoRow label="Store owes">{formatPeso(amount)}</InfoRow>}
+      </>
     );
   }
 
@@ -197,6 +183,7 @@ export function RequestDetails({
     const stockText = (damaged: boolean) => (damaged ? 'Damaged' : 'Back to stock');
     return (
       <>
+        {pending && <Money request={request} />}
         <InfoRow
           label={ret.items.length > 1 ? 'Items' : 'Item'}
           note={
@@ -226,34 +213,37 @@ export function RequestDetails({
                 </span>
               ))}
         </InfoRow>
-        <MoneyRow
-          request={request}
-          amount={ret.method === 'cash' ? (ret.cashRefund ?? ret.refund) : ret.refund}
-          method={ret.method}
-        />
+        {!pending && (
+          <AnsweredMoney
+            request={request}
+            amount={ret.method === 'cash' ? (ret.cashRefund ?? ret.refund) : ret.refund}
+            how={HOW[ret.method]}
+          />
+        )}
       </>
     );
   }
 
   if (request.type === 'sale_void') {
     const { cash, ewallet, credit } = voidRefund(request);
+    const total = Number(request.after.total ?? 0);
     return (
       <>
-        <InfoRow label="Sale">
-          {formatPeso(Number(request.after.total ?? 0))} · items back to stock
+        {pending && <Money request={request} />}
+        {/* The sale's total only when it isn't the amount already said. */}
+        {!(pending && [cash, ewallet, credit].includes(total)) && (
+          <InfoRow label="Sale">{formatPeso(total)}</InfoRow>
+        )}
+        <InfoRow label="Stock">
+          {pending || request.status === 'approved' ? 'Back to stock' : 'No change'}
         </InfoRow>
-        {cash > 0 && <MoneyRow request={request} amount={cash} method="cash" />}
-        {ewallet > 0 &&
-          (request.status === 'pending' ? (
-            <InfoRow label="Refund" big={cash === 0} note="GCash/Maya, sent back by the Admin">
-              {formatPeso(ewallet)}
-            </InfoRow>
-          ) : (
-            <InfoRow label={request.status === 'approved' ? 'Paid back' : 'Asked'}>
-              {formatPeso(ewallet)} GCash/Maya
-            </InfoRow>
-          ))}
-        {credit > 0 && <MoneyRow request={request} amount={credit} method="credit" />}
+        {!pending && (
+          <>
+            {cash > 0 && <AnsweredMoney request={request} amount={cash} how={HOW.cash} />}
+            {ewallet > 0 && <AnsweredMoney request={request} amount={ewallet} how="GCash/Maya" />}
+            {credit > 0 && <AnsweredMoney request={request} amount={credit} how={HOW.credit} />}
+          </>
+        )}
       </>
     );
   }
@@ -264,8 +254,7 @@ export function RequestDetails({
     const type = String(request.after.type) as AdjustmentType;
     return (
       <>
-        <InfoRow label="Change">
-          <b>{ADJUSTMENT_LABELS[type] ?? type}</b>:{' '}
+        <InfoRow label={ADJUSTMENT_LABELS[type] ?? type}>
           <b className={qty < 0 ? 'text-danger-fg' : 'text-accent-2-800'}>
             {signedQty(qty)} {product?.unit}
           </b>
@@ -284,65 +273,76 @@ export function RequestDetails({
       : '—';
   const deleting = request.after.delete === true;
 
+  // Only what changes: the supplier, the reference, and each product with another quantity or cost.
+  const changes: { key: string; label: string; was: string; now: string }[] = [];
+  if (!deleting && request.before.supplier_id !== request.after.supplier_id) {
+    changes.push({
+      key: 'supplier',
+      label: 'Supplier',
+      was: supplierName(request.before.supplier_id),
+      now: supplierName(request.after.supplier_id),
+    });
+  }
+  if (!deleting && (request.before.reference ?? null) !== (request.after.reference ?? null)) {
+    changes.push({
+      key: 'reference',
+      label: 'Reference',
+      was: String(request.before.reference ?? '—'),
+      now: String(request.after.reference ?? '—'),
+    });
+  }
+  for (const line of before) {
+    const product = context.productById.get(line.product_id ?? '');
+    const id = String(line.product_id);
+    const label = product?.name ?? 'Product';
+    const count = (qty: unknown) =>
+      product ? qtyWithUnit(Number(qty), product.unit) : formatQty(Number(qty));
+    const wanted = deleting ? undefined : after.get(line.product_id);
+    if (!wanted || wanted.qty === 0) {
+      changes.push({
+        key: id,
+        label,
+        was: `${count(line.qty)} @ ${formatPeso(Number(line.unit_cost))}`,
+        now: 'removed',
+      });
+      continue;
+    }
+    if (wanted.qty !== line.qty) {
+      changes.push({ key: id, label, was: count(line.qty), now: count(wanted.qty) });
+    }
+    if (wanted.unit_cost !== line.unit_cost) {
+      changes.push({
+        key: `${id}-cost`,
+        label: `${label}, cost each`,
+        was: formatPeso(Number(line.unit_cost)),
+        now: formatPeso(Number(wanted.unit_cost)),
+      });
+    }
+  }
+
   return (
-    <div className="col-span-2 flex flex-col gap-[8px] text-[14px]">
+    <div className="col-span-2 flex flex-col">
       {deleting && (
-        <p className="text-[15px] font-semibold text-danger-fg">
-          Delete this stock-in; its stock comes back out.
-        </p>
+        <p className="m-0 pb-[4px] font-semibold text-danger-fg">Its stock comes back out.</p>
       )}
-      {!deleting && request.before.supplier_id !== request.after.supplier_id && (
-        <p>
-          <span className="text-neutral-700">Supplier: </span>
-          {supplierName(request.before.supplier_id)} →{' '}
-          <b>{supplierName(request.after.supplier_id)}</b>
-        </p>
-      )}
-      {!deleting && (request.before.reference ?? null) !== (request.after.reference ?? null) && (
-        <p>
-          <span className="text-neutral-700">Reference: </span>
-          {String(request.before.reference ?? '—')} →{' '}
-          <b>{String(request.after.reference ?? '—')}</b>
-        </p>
-      )}
-      <table className="w-full border-collapse text-left">
-        <thead>
-          <tr className="text-[12px] text-neutral-700">
-            <th scope="col" className="py-[4px] pr-[10px] font-semibold">
-              Product
-            </th>
-            <th scope="col" className="py-[4px] pr-[10px] font-semibold">
-              Recorded
-            </th>
-            <th scope="col" className="py-[4px] font-semibold">
-              Requested
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {before.map((line) => {
-            const product = context.productById.get(line.product_id ?? '');
-            const wanted = deleting
-              ? { qty: 0, unit_cost: line.unit_cost }
-              : after.get(line.product_id);
-            const changed = wanted?.qty !== line.qty || wanted?.unit_cost !== line.unit_cost;
-            // "10 pc @ ₱30.00", "1.25 kg @ ₱120.00".
-            const lineText = (qty: unknown, cost: unknown) =>
-              `${formatQty(Number(qty))}${product ? ` ${product.unit}` : ''} @ ${formatPeso(Number(cost))}`;
-            return (
-              <tr key={line.product_id} className="border-t border-text/8 align-top">
-                <th scope="row" className="py-[6px] pr-[10px] font-normal">
-                  {product?.name ?? 'Product'}
-                </th>
-                <td className="py-[6px] pr-[10px]">{lineText(line.qty, line.unit_cost)}</td>
-                <td className={changed ? 'py-[6px] font-semibold' : 'py-[6px] text-neutral-700'}>
-                  {wanted?.qty === 0 ? 'removed' : lineText(wanted?.qty, wanted?.unit_cost)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <ul aria-label="What changes" className="m-0 flex list-none flex-col p-0">
+        {changes.map(({ key, label, was, now }) => (
+          <li
+            key={key}
+            className="flex justify-between gap-[16px] border-b border-divider py-[9px] first:pt-0"
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            <span className="max-w-[62%] flex-none text-right [overflow-wrap:anywhere]">
+              <span className="text-neutral-700">{was}</span>
+              <span aria-hidden className="text-neutral-700">
+                {' → '}
+              </span>
+              <span className="sr-only">to</span>
+              <b>{now}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

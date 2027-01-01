@@ -62,21 +62,20 @@ describe('Needs a look on the Admin home (SEC-14)', () => {
     ];
     renderCard();
     // One short row on the home; it opens the list (the owner, Dec 6, 2026).
-    await userEvent.setup().click(await screen.findByRole('button', { name: '3 security alerts' }));
-    const card = within(await screen.findByRole('region', { name: 'Needs a look · 3' }));
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /^Security alerts ?3$/ }));
+    const card = within(await screen.findByRole('region', { name: 'Security alerts' }));
     expect(card.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Test Two asked for 3 voids or returns on Sun, Nov 29.Sun, Nov 29, 5:40 PM',
-      'Admin signed in on a new device (Z9Z9).Sun, Nov 29, 4:10 PM',
-      "Test Two's role changed from Sales to Special Sales (by Admin).Sat, Nov 28, 10:05 AM",
+      'Test Two · 3 voids or returnsAsked in one day · Nov 29, 5:40 PM',
+      'Admin · New deviceSigned in on Z9Z9 · Nov 29, 4:10 PM',
+      'Test Two · Sales → Special SalesRole changed by Admin · Nov 28, 10:05 AM',
     ]);
-    expect(card.getByRole('link', { name: 'Open the audit log' })).toHaveAttribute(
+    expect(card.getByRole('link', { name: 'Audit log' })).toHaveAttribute(
       'href',
       '/settings/audit-log',
     );
-    expect(card.getByRole('link', { name: 'Open Approvals' })).toHaveAttribute(
-      'href',
-      '/approvals',
-    );
+    expect(card.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/approvals');
   });
 
   it('lists offline sales at another price, each opening the sales (POS-14)', async () => {
@@ -86,16 +85,18 @@ describe('Needs a look on the Admin home (SEC-14)', () => {
       { ...day, at: '2026-12-26T08:10:00Z', name: 'Test One', count: 1, saleId: 's9', less: 0 },
     ];
     renderCard();
-    await userEvent.setup().click(await screen.findByRole('button', { name: '2 security alerts' }));
-    const card = within(await screen.findByRole('region', { name: 'Needs a look · 2' }));
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /^Security alerts ?2$/ }));
+    const card = within(await screen.findByRole('region', { name: 'Security alerts' }));
     expect(
       card.getByRole('link', {
-        name: /^Test Two: 2 offline sales, changed price ?₱10.00 less · Sat, Dec 26, 5:40 PM$/,
+        name: /^Test Two · 2 offline sales ?Changed price, ₱10.00 less · Dec 26, 5:40 PM$/,
       }),
     ).toHaveAttribute('href', '/sales?day=2026-12-26&by=u3');
     expect(
       card.getByRole('link', {
-        name: /^Test One: 1 offline sale, changed price ?Sat, Dec 26, 4:10 PM$/,
+        name: /^Test One · 1 offline sale ?Changed price · Dec 26, 4:10 PM$/,
       }),
     ).toHaveAttribute('href', '/sales/s9');
   });

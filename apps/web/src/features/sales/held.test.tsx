@@ -165,7 +165,7 @@ describe('held sales (POS-05)', () => {
     render(page(true));
     await tapProduct(user, /Chips Classic/);
     await user.click(cart().getByRole('button', { name: 'Hold this sale' }));
-    expect(await screen.findByText('Sale held. Find it under Held sales.')).toBeInTheDocument();
+    expect(await screen.findByText('Sale held.')).toBeInTheDocument();
   });
 
   // The review of Dec 19, 2026: the held sale was removed and the cart came back empty.
@@ -183,7 +183,7 @@ describe('held sales (POS-05)', () => {
     const sheet = within(await screen.findByRole('dialog'));
     const resume = sheet.getByRole('button', { name: /^Resume/ });
     expect(resume).toBeDisabled();
-    expect(sheet.getByText('You can resume once the products have loaded.')).toBeInTheDocument();
+    expect(sheet.getByText('Loading products…')).toBeInTheDocument();
     // What it was when held, not ₱0.00.
     expect(sheet.getByText('₱90.00')).toBeInTheDocument();
     await user.click(resume);
@@ -239,6 +239,8 @@ describe('held sales (POS-05)', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: /^Resume/ }),
     );
     expect((await cartSheet()).getByText(/A deal or discount has ended/)).toBeInTheDocument();
+    // Said once: the page behind the cart doesn't repeat it.
+    expect(screen.getAllByText(/A deal or discount has ended/)).toHaveLength(1);
     expect((await cartSheet()).getByRole('button', { name: 'Pay ₱90.00' })).toBeInTheDocument();
   });
 
@@ -289,8 +291,11 @@ describe('held sales (POS-05)', () => {
     const user = userEvent.setup();
     render(page(true));
     await tapProduct(user, /Chips Classic/);
-    expect(cart().getByRole('button', { name: 'Hold this sale' })).toBeDisabled();
-    expect(cart().getByText('10 sales are held. Finish or delete one first.')).toBeInTheDocument();
+    await user.click(cart().getByRole('button', { name: 'Hold this sale' }));
+    expect(cart().getByText('10 sales are held. Finish or delete one.')).toBeInTheDocument();
+    // Nothing was held and the cart is as it was.
+    expect(heldFor(useHeldSales.getState(), 'u1')).toHaveLength(MAX_HELD);
+    expect(cart().getByRole('button', { name: 'Pay ₱45.00' })).toBeInTheDocument();
   });
 
   test('deleting one asks first', async () => {

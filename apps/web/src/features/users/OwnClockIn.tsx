@@ -30,33 +30,35 @@ async function saveOwnClockIn(uid: string, time: string | null) {
  * Owner gives a staff member their own latest time in, used from their next clock-in. Hidden
  * while the switch is off, and for the Owner's own account.
  */
-export function OwnClockIn({ user }: { user: UserRecord }) {
+export function OwnClockIn({
+  user,
+  onDone,
+}: {
+  user: UserRecord;
+  /** The page shows the result: this box starts again when the saved time arrives. */
+  onDone: (text: string) => void;
+}) {
   const on = useFeature('ownClockIn');
   const { branch } = useBranch();
   const [value, setValue] = useState(user.ownClockIn ?? '');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   if (!on || user.role === 'owner' || user.role === 'viewer' || !branch) return null;
 
   const save = async (time: string | null) => {
     setBusy(true);
-    setMessage(null);
+    setError(null);
     try {
       await saveOwnClockIn(user.uid, time);
-      setMessage({
-        ok: true,
-        text: time ? `Latest time in is now ${clockText(time)}.` : `Uses the store's time again.`,
-      });
+      onDone(time ? `Latest time in is now ${clockText(time)}.` : `Uses the store's time again.`);
       if (!time) setValue('');
-    } catch (error) {
-      const code = (error as { message?: string }).message;
-      setMessage({
-        ok: false,
-        text:
-          code === 'invalid_input'
-            ? `Choose a morning time before ${clockText(branch.afternoonLine)}.`
-            : 'That didn’t save. Try again.',
-      });
+    } catch (caught) {
+      const code = (caught as { message?: string }).message;
+      setError(
+        code === 'invalid_input'
+          ? `Choose a morning time before ${clockText(branch.afternoonLine)}.`
+          : 'That didn’t save. Try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -67,38 +69,48 @@ export function OwnClockIn({ user }: { user: UserRecord }) {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-[8px]">
-      <Label htmlFor="own-clock-in">Own latest time in</Label>
-      <p id="own-clock-in-hint" className="m-0 text-[12.5px] text-neutral-700">
-        Replaces the store&apos;s {clockText(branch.morningClockIn)} for {user.displayName} only.
-      </p>
+    <form
+      onSubmit={submit}
+      noValidate
+      className="flex flex-col gap-[10px] rounded-card bg-surface p-[16px]"
+    >
+      {error && <Alert variant="danger">{error}</Alert>}
+      <div className="flex items-baseline gap-[10px]">
+        <Label htmlFor="own-clock-in" className="mb-0 flex-1">
+          Own latest time in
+        </Label>
+        <span id="own-clock-in-hint" className="text-[13px] text-neutral-700">
+          Store: {clockText(branch.morningClockIn)}
+        </span>
+      </div>
       <div className="flex items-center gap-[10px]">
         <Input
           id="own-clock-in"
           type="time"
           size="touch"
-          className="max-w-[160px]"
+          className="min-w-0 flex-1"
           value={value}
           aria-describedby="own-clock-in-hint"
           onChange={(event) => setValue(event.target.value)}
         />
-        <Button type="submit" size="md" needsInternet disabled={busy}>
-          {busy ? 'Saving…' : 'Save'}
-        </Button>
-        {user.ownClockIn && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="md"
-            needsInternet
-            disabled={busy}
-            onClick={() => void save(null)}
-          >
-            Use the store&apos;s time
+        {value !== (user.ownClockIn ?? '') && (
+          <Button type="submit" size="md" className="min-h-[48px]" needsInternet disabled={busy}>
+            {busy ? 'Saving…' : 'Save'}
           </Button>
         )}
       </div>
-      {message && <Alert variant={message.ok ? 'done' : 'danger'}>{message.text}</Alert>}
+      {user.ownClockIn && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          needsInternet
+          disabled={busy}
+          onClick={() => void save(null)}
+        >
+          Use store time
+        </Button>
+      )}
     </form>
   );
 }

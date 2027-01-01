@@ -167,7 +167,9 @@ describe('Approvals (Admin)', () => {
   test('shows a pending request: who, what changes, the reason', () => {
     renderPage(<ApprovalsPage />);
     expect(screen.getByText('Waiting for you · 1')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Chips Classic' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Product change · Chips Classic' }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Maria Cruz/)).toBeInTheDocument();
     const row = screen.getByText('Price', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
@@ -184,7 +186,7 @@ describe('Approvals (Admin)', () => {
     await user.type(screen.getByLabelText(/^Note to .* \(optional\)$/), 'OK');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(decideApproval).toHaveBeenCalledWith('r1', true, 'OK', null);
-    expect(await screen.findByText('Approved: Chips Classic.')).toBeInTheDocument();
+    expect(await screen.findByText('Approved: Product change.')).toBeInTheDocument();
   });
 
   test('rejects', async () => {
@@ -210,7 +212,8 @@ describe('Approvals (Admin)', () => {
     expect(within(row).getByText('₱45.00')).toBeInTheDocument();
     expect(within(row).getByText('₱49.00')).toBeInTheDocument();
     expect(within(row).getByText('₱48.50')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Approve: / })).toBeDisabled();
+    expect(screen.getByText('Outdated')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve: / })).toBeNull();
     expect(screen.getByRole('button', { name: /^Reject: / })).toBeEnabled();
   });
 
@@ -225,12 +228,12 @@ describe('Approvals (Admin)', () => {
       }),
     ];
     const user = renderPage(<ApprovalsPage />);
-    expect(screen.getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing to approve')).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
     // The answer and the note show; the rest opens with one tap.
     expect(screen.getByText('Admin: Still selling')).toBeInTheDocument();
     expect(screen.queryByText('Reason', { selector: 'dt' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: /^Details:/ }));
+    await user.click(screen.getByRole('button', { name: /Rejected/, expanded: false }));
     expect(screen.getByText('Reason', { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByText('Answered', { selector: 'dt' })).toBeInTheDocument();
   });
@@ -246,13 +249,15 @@ describe('My requests (APPR-05)', () => {
     renderPage(<MyRequestsPage />);
     expect(screen.getByText('Approved')).toBeInTheDocument();
     expect(screen.getByText('Admin: OK')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
   });
 
   test('a pending request can be withdrawn (decision 2)', async () => {
     const user = renderPage(<MyRequestsPage />);
-    expect(screen.getByText('Pending')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(screen.getByText('Waiting for the Admin · 1')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Withdraw: Product change · Chips Classic' }),
+    );
     expect(withdrawRequest).toHaveBeenCalledWith('r1');
     expect(await screen.findByText('Request withdrawn.')).toBeInTheDocument();
   });
@@ -280,7 +285,7 @@ describe('Request a change (PROD-04)', () => {
     const price = screen.getByLabelText('Price (₱)');
     await user.clear(price);
     await user.type(price, '48.50');
-    await user.type(screen.getByLabelText('Reason for the Admin'), 'Supplier raised the price');
+    await user.type(screen.getByLabelText('Reason'), 'Supplier raised the price');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestProductChange).toHaveBeenCalledWith(
       'p1',
@@ -299,8 +304,8 @@ describe('Request a change (PROD-04)', () => {
       </MemoryRouter>,
     );
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
-    await user.click(screen.getByLabelText('Deactivate this product'));
-    await user.type(screen.getByLabelText('Reason for the Admin'), 'Discontinued');
+    await user.click(screen.getByLabelText('Deactivate product'));
+    await user.type(screen.getByLabelText('Reason'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText(/Request sent/)).toBeInTheDocument();
 
@@ -319,8 +324,8 @@ describe('Request a change (PROD-04)', () => {
   test('asks to deactivate', async () => {
     const user = panel();
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
-    await user.click(screen.getByLabelText('Deactivate this product'));
-    await user.type(screen.getByLabelText('Reason for the Admin'), 'Discontinued');
+    await user.click(screen.getByLabelText('Deactivate product'));
+    await user.type(screen.getByLabelText('Reason'), 'Discontinued');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestProductChange).toHaveBeenCalledWith('p1', { active: false }, 'Discontinued');
   });
@@ -328,11 +333,11 @@ describe('Request a change (PROD-04)', () => {
   test('needs a change and a reason', async () => {
     const user = panel();
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
-    await user.type(screen.getByLabelText('Reason for the Admin'), 'x');
+    await user.type(screen.getByLabelText('Reason'), 'x');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText('Change at least one thing first.')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Reason for the Admin'));
-    await user.click(screen.getByLabelText('Deactivate this product'));
+    await user.clear(screen.getByLabelText('Reason'));
+    await user.click(screen.getByLabelText('Deactivate product'));
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText('Give a reason for the Admin.')).toBeInTheDocument();
     expect(requestProductChange).not.toHaveBeenCalled();
@@ -341,7 +346,7 @@ describe('Request a change (PROD-04)', () => {
   test('with a pending request, shows it with Withdraw instead (decision 5)', async () => {
     state.requests = [request()];
     const user = panel();
-    expect(screen.getByText('Your request is waiting for the Admin.')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for the Admin')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ask to change' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(withdrawRequest).toHaveBeenCalledWith('r1');
@@ -470,16 +475,21 @@ describe('void requests (POS-10)', () => {
       'href',
       '/sales/sale1',
     );
-    const cashBack = screen.getByText('Cash back', { selector: 'dt' }).nextElementSibling;
-    expect(cashBack).toHaveTextContent('₱45.00');
-    expect(cashBack).toHaveTextContent('from today’s drawer');
+    const money = within(screen.getByRole('list', { name: 'Money' })).getAllByRole('listitem');
+    expect(money.map((line) => line.textContent)).toEqual([
+      'Cash backfrom today’s drawer₱45.00',
+      'Send backby GCash/Maya, by the Admin₱100.00',
+    ]);
     await user.click(
       screen.getByRole('button', { name: 'Approve: Void sale · TT-20261119-K97Z-3' }),
     );
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText('Approve this void?')).toBeInTheDocument();
-    expect(dialog.getByText(/Give back ₱45.00 cash from today’s drawer/)).toBeInTheDocument();
-    await user.type(dialog.getByLabelText(/GCash\/Maya refund you sent/), 'GC777');
+    expect(dialog.getByText('Cash back').closest('li')).toHaveTextContent(
+      'from today’s drawer₱45.00',
+    );
+    expect(dialog.getByText('Its items go back to stock.')).toBeInTheDocument();
+    await user.type(dialog.getByLabelText('GCash/Maya reference of the ₱100.00'), 'GC777');
     await user.click(dialog.getByRole('button', { name: 'Approve' }));
     expect(decideApproval).toHaveBeenCalledWith('v1', true, '', 'GC777');
   });
@@ -489,15 +499,17 @@ describe('void requests (POS-10)', () => {
     state.requests = [VOID];
     renderPage(<MyRequestsPage />);
     // Round 3: how to ask sits behind the (i) next to the title.
-    expect(screen.queryByText(/To ask for a void or a return/)).toBeNull();
+    expect(screen.queryByText(/Ask from your sale/)).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'How to ask' }));
     expect(
-      screen.getByText(/To ask for a void or a return, open your sale in My sales/),
+      screen.getByText(/Ask from your sale or My attendance\. The Admin’s answer shows here/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Void sale · TT-20261119-K97Z-3' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Withdraw: Void sale · TT-20261119-K97Z-3' }),
+    ).toBeInTheDocument();
   });
 
   test('the audit log names the sale and what came back', () => {
@@ -567,7 +579,7 @@ describe('return requests (POS-10)', () => {
     await user.click(screen.getByRole('button', { name: 'Approve: Return · TT-20261120-K97Z-4' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText('Approve this return?')).toBeInTheDocument();
-    await user.type(dialog.getByLabelText(/GCash\/Maya refund you sent/), 'GC999');
+    await user.type(dialog.getByLabelText('GCash reference of the ₱45.00'), 'GC999');
     await user.click(dialog.getByRole('button', { name: 'Approve' }));
     expect(decideApproval).toHaveBeenCalledWith('ret1', true, '', 'GC999');
   });
@@ -583,8 +595,10 @@ describe('return requests (POS-10)', () => {
     const user = renderPage(<ApprovalsPage />);
     await user.click(screen.getByRole('button', { name: 'Approve: Return · TT-20261120-K97Z-4' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/Give back ₱45.00 cash from today’s drawer/)).toBeInTheDocument();
-    expect(dialog.queryByLabelText(/refund you sent/)).toBeNull();
+    expect(dialog.getByText('Cash back').closest('li')).toHaveTextContent(
+      'from today’s drawer₱45.00',
+    );
+    expect(dialog.queryByLabelText(/reference/)).toBeNull();
   });
 
   test('the audit log names the sale for void and return requests (review of Nov 19)', () => {
@@ -646,7 +660,8 @@ describe('attendance fix requests (ATT-11)', () => {
     expect(screen.getByText('6:05 PM')).toBeInTheDocument();
     expect(screen.queryByText(/Time in:/)).toBeNull();
     // The asker is said once, on the line under the title, with the day.
-    expect(screen.getByText(/^By Maria Cruz/)).toHaveTextContent('Nov 21');
+    expect(screen.getByText(/^Maria Cruz · /)).toBeInTheDocument();
+    expect(screen.getByText('Nov 21')).toBeInTheDocument();
     expect(screen.queryByText('Maria Cruz, Nov 21')).toBeNull();
   });
 

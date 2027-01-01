@@ -13,10 +13,12 @@ const buttonVariants = cva(
         primary: 'bg-accent text-bg hover:bg-accent/88 active:bg-accent/78',
         // Lime, only for actions that move money: Pay, Complete sale, Open and Close drawer.
         money: 'bg-money text-on-money font-extrabold hover:brightness-95 active:brightness-90',
-        secondary: 'border-divider hover:bg-text/7 active:bg-text/14',
+        // Grey fill and an edge: always reads as a button, never as a box to type in.
+        secondary: 'border-neutral-400 bg-neutral-300 hover:bg-neutral-400 active:bg-neutral-400',
         ghost: 'text-accent hover:bg-accent/10 active:bg-accent/18',
         // Secondary with red text, for Reject. Quiet buttons take `text-danger-fg` instead.
-        danger: 'border-divider text-danger-fg hover:bg-text/7 active:bg-text/14',
+        danger:
+          'border-neutral-400 bg-neutral-300 text-danger-fg hover:bg-neutral-400 active:bg-neutral-400',
         // Text-style action in the body face, as used under the sign-in and lock forms.
         quiet:
           'font-body font-semibold text-accent-700 hover:bg-accent/10 active:bg-accent/18 text-[15px]',

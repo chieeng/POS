@@ -161,8 +161,8 @@ export function describeSaleError(error: unknown): string {
     details?: unknown;
   };
   if (message === 'duplicate_reference') {
-    const reference = typeof details === 'string' && details ? `${details} ` : '';
-    return `Reference ${reference}is already used. Check it.`;
+    const reference = typeof details === 'string' && details ? ` ${details}` : '';
+    return `Reference${reference} is already used.`;
   }
   if (message === 'price_changed') return 'Price changed. Check the new total.';
   if (message === 'discount_changed') return 'Discount changed. Check the new total.';

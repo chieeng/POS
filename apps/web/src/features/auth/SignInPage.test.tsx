@@ -136,6 +136,30 @@ describe('SignInPage', () => {
   });
 });
 
+test('a notice sits in the one line at the top, over the form', async () => {
+  signInMock.mockRejectedValue({ code: 'invalid_credentials' });
+  const { container } = renderPage();
+  await submit('jun@example.com', 'wrongpass');
+  const line = await screen.findByRole('alert');
+  expect(screen.getByRole('region', { name: 'Notices' })).toContainElement(line);
+  expect(container.querySelector('form')).not.toContainElement(line);
+});
+
+test('two-step turned on is good news, not a warning', () => {
+  useSession.setState({ notice: 'two-step-ready' });
+  renderPage();
+  expect(screen.getByRole('status')).toHaveTextContent('Two-step is on. Sign in again.');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('"Forgot password?" says who to ask', async () => {
+  renderPage();
+  const help = screen.getByText('Ask the Admin for a reset link.');
+  expect(help).not.toBeVisible();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Forgot password?' }));
+  expect(help).toBeVisible();
+});
+
 test('going back from the code step drops the password-only session', async () => {
   signInMock.mockResolvedValue({ kind: 'totpRequired', challenge: { factorId: 'f' } });
   renderPage();

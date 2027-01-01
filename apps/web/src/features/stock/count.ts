@@ -90,10 +90,10 @@ export function describeCountError(error: unknown): string {
       } catch {
         // The name is only a help.
       }
-      return `${name} is in an earlier count the Admin hasn’t decided yet. Take it off this count, or wait.`;
+      return `${name} is in an earlier count. Clear it here.`;
     }
     case 'count_too_old':
-      return `Some of these were counted more than ${COUNT_HOURS} hours ago. Count them again.`;
+      return `Counted over ${COUNT_HOURS} hours ago. Count again.`;
     case 'count_whole_units':
       return 'kg and L products can’t be counted here.';
     case 'product_inactive':

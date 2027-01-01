@@ -557,8 +557,8 @@ describe('the Admin’s board, history and summary (ATT-14)', () => {
     const rows = table.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2); // not the deactivated one
     expect(rows[0]).toHaveTextContent('Test Special 5');
-    // One tag, then "+1" for the location flag (cleanup round 1).
-    expect(rows[0]).toHaveTextContent('Late 16 min+1');
+    // One tag, then "Details" for the location flag (cleanup round 1).
+    expect(rows[0]).toHaveTextContent('Late 16 minDetails');
     expect(rows[0]).not.toHaveTextContent('Location not read');
     expect(
       within(rows[1]!).getByRole('link', { name: 'Mark Test Two absent or rest day' }),
@@ -648,8 +648,8 @@ describe('the Admin’s board, history and summary (ATT-14)', () => {
     await user.click(days.getByRole('button', { name: '1 more for Fri, Nov 20' }));
     expect(days.getByText('Changed by the Admin: “Forgot”')).toBeInTheDocument();
     expect(days.getAllByText('Whole day')).toHaveLength(1);
-    // Sat Nov 21: one red tag says it once, and "Fix ›" opens the fix (Round 3, set 5).
-    expect(days.getByText('Absent · no time in')).toBeInTheDocument();
+    // Sat Nov 21: one red tag says it once, and "Fix" opens the fix (Round 3, set 5).
+    expect(days.getByText('Absent')).toBeInTheDocument();
     expect(days.getByRole('link', { name: 'Fix Test Two, Sat, Nov 21' })).toHaveAttribute(
       'href',
       '/attendance?tab=fix&person=two&day=2026-11-21',
@@ -695,8 +695,8 @@ describe('the Admin’s board, history and summary (ATT-14)', () => {
   });
 
   it.each([
-    ['from=2026-11-22&to=2026-11-20', /first day on or before/],
-    ['from=2026-11-20&to=2026-11-24', /no day after today/],
+    ['from=2026-11-22&to=2026-11-20', 'The first day is after the last day.'],
+    ['from=2026-11-20&to=2026-11-24', 'Pick no day after today.'],
     ['from=2025-11-22&to=2026-11-23', /a year or less/],
   ])('refuses %s', async (query, message) => {
     showOwner(`/attendance?tab=summary&${query}`);
@@ -739,7 +739,7 @@ describe('staff’s own days (ATT-15)', () => {
     expect(list.getAllByRole('listitem')).toHaveLength(29);
   });
 
-  it('today keeps its line when it says more than the card: a late deduction', async () => {
+  it('without a card above it, today keeps its line when it says more than the card: a late deduction', async () => {
     db.attendance = [
       worked('two', TODAY, '08:16', null, {
         late_minutes: 16,

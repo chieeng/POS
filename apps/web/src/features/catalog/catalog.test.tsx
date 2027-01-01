@@ -129,12 +129,11 @@ describe('Products > Categories (PROD-03)', () => {
     ).toBeInTheDocument();
   });
 
-  test('Special Sales cannot rename or deactivate, and is told to ask the Admin', () => {
+  test('Special Sales cannot rename or deactivate', () => {
     signInAs('special_sales');
     renderPage(<CategoriesPage />);
-    expect(
-      screen.getByText('To rename or deactivate a category, ask the Admin.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Drinks')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Rename/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Deactivate/ })).toBeNull();
   });
@@ -153,13 +152,13 @@ describe('Products > Categories (PROD-03)', () => {
   test('the Admin deactivates and reactivates after confirming', async () => {
     const user = renderPage(<CategoriesPage />);
     await user.click(screen.getByRole('button', { name: 'Edit Drinks' }));
-    await user.click(screen.getByRole('button', { name: 'Deactivate this category' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate category' }));
     expect(screen.getByText('Move its products to another category first.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(updateCategory).toHaveBeenCalledWith('c1', { active: false });
 
     await user.click(screen.getByRole('button', { name: 'Edit Old stock' }));
-    await user.click(screen.getByRole('button', { name: 'Reactivate this category' }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate category' }));
     await user.click(screen.getByRole('button', { name: 'Reactivate' }));
     expect(updateCategory).toHaveBeenCalledWith('c3', { active: true });
   });
@@ -177,7 +176,7 @@ describe('Products > Suppliers (PROD-03)', () => {
     const user = renderPage(<SuppliersPage />);
     await user.click(screen.getByRole('button', { name: 'Add supplier' }));
     const add = within(screen.getByRole('dialog'));
-    await user.type(screen.getByLabelText('Supplier name'), 'XYZ Foods');
+    await user.type(screen.getByLabelText('Name'), 'XYZ Foods');
     await user.type(screen.getByLabelText(/Phone/), '0918 000 0000');
     await user.click(add.getByRole('button', { name: 'Add supplier' }));
     expect(createSupplier).toHaveBeenCalledWith({
@@ -202,9 +201,7 @@ describe('Products > Suppliers (PROD-03)', () => {
     signInAs('special_sales');
     renderPage(<SuppliersPage />);
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
-    expect(
-      screen.getByText('To change or deactivate a supplier, ask the Admin.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('ABC Trading')).toBeInTheDocument();
   });
 
   test('the Admin edits and deactivates a supplier', async () => {
@@ -222,7 +219,7 @@ describe('Products > Suppliers (PROD-03)', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Edit ABC Trading' }));
-    await user.click(screen.getByRole('button', { name: 'Deactivate this supplier' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate supplier' }));
     expect(updateSupplier).toHaveBeenCalledWith('s1', { active: false });
   });
 });

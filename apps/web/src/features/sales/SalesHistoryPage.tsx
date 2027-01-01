@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DateInput } from '@/components/ui/date-input';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useUsers } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
@@ -30,6 +31,9 @@ const RANGES: { key: RangeKey; label: string }[] = [
 
 const time = (at: Date) =>
   at.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
+
+/** The end of the receipt number is enough to tell two sales apart. */
+const shortNo = (receiptNo: string) => `No. ${receiptNo.split('-').slice(-2).join('-')}`;
 
 const itemsText = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
@@ -187,10 +191,10 @@ export function SalesHistoryPage() {
           </h2>
           <ul className="flex flex-col">
             {localShown.map((sale) => (
-              <li key={sale.id} className={ROW}>
+              <li key={sale.id} className={`${ROW} grid-cols-[minmax(0,1fr)_auto]`}>
                 <SaleText
                   title={time(sale.madeAt)}
-                  sub={`No. ${sale.receiptNo.split('-').slice(-2).join('-')} · ${methodsText(sale.methods)}`}
+                  sub={`${methodsText(sale.methods)} · ${shortNo(sale.receiptNo)}`}
                 />
                 <Amount value={sale.total} />
                 <span className="col-start-1">
@@ -240,16 +244,22 @@ export function SalesHistoryPage() {
                     <Link
                       to={`/sales/${sale.id}`}
                       state={{ listSearch: location.search }}
-                      className={`${ROW} text-text hover:bg-text/4`}
+                      className={`${ROW} grid-cols-[minmax(0,1fr)_auto_auto] text-text no-underline hover:bg-text/4`}
                     >
                       <SaleText
-                        title={`${time(sale.madeAt)} · ${itemsText(sale.items)}`}
+                        title={time(sale.madeAt)}
                         who={isOwner ? sale.salesperson : null}
                         sub={
                           sale.status === 'voided' ? (
                             <span className="text-danger-fg">Voided · not counted</span>
                           ) : (
-                            `No. ${sale.receiptNo.split('-').slice(-2).join('-')} · ${methodsText(sale.methods)}`
+                            [
+                              itemsText(sale.items),
+                              methodsText(sale.methods),
+                              shortNo(sale.receiptNo),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
                           )
                         }
                       />
@@ -257,6 +267,7 @@ export function SalesHistoryPage() {
                         value={sale.total}
                         struck={sale.status === 'voided' || sale.status === 'corrected'}
                       />
+                      <RowArrow />
                       <SaleBadge sale={sale} />
                     </Link>
                   </li>
@@ -284,10 +295,10 @@ export function SalesHistoryPage() {
 
 /** One sale per row (Round 3, set 6): the words left, the amount big right, one tag under. */
 const ROW =
-  'grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[10px] gap-y-[4px] border-b border-divider py-[8px]';
+  'grid min-h-[60px] items-center gap-x-[10px] gap-y-[4px] border-b border-divider py-[8px]';
 
 const PICKER =
-  'h-[40px] min-w-0 rounded-[20px] border border-divider bg-surface px-[14px] text-[14px] font-semibold';
+  'h-[48px] min-w-0 rounded-[12px] border bg-surface px-[14px] text-[15px] font-semibold';
 
 function SaleText({
   title,
@@ -304,7 +315,7 @@ function SaleText({
         {title}
         {who && <span className="font-normal text-neutral-700"> · {who}</span>}
       </span>
-      <span className="text-[12.5px] break-words text-neutral-700">{sub}</span>
+      <span className="text-[13px] break-words text-neutral-700">{sub}</span>
     </span>
   );
 }

@@ -115,13 +115,7 @@ export function OpenDrawerForm({
         aria-label="Count the opening cash"
         className="flex flex-col gap-[12px] rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[16px] shadow-[var(--shadow-md)] md:px-[20px]"
       >
-        <h2 className="flex items-center gap-[6px] font-body text-[16px] font-semibold">
-          Count the opening cash
-          <InfoTip label="About the opening count">
-            Count the cash in the drawer, bill by bill. It is checked against the last count when
-            you open the drawer.
-          </InfoTip>
-        </h2>
+        <h2 className="font-body text-[16px] font-bold">Count the opening cash</h2>
         <DenominationList counts={counts} onChange={setCounts} />
         <div className="flex items-baseline justify-between">
           <span className="text-[16px] font-semibold">Opening cash</span>

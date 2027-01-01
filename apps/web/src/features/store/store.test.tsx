@@ -162,8 +162,8 @@ describe('Settings > Store (SYS-01)', () => {
     const user = renderPage();
     const contact = screen.getByLabelText('Contact number');
     await user.type(contact, '0917 123 4567');
-    await user.clear(screen.getByLabelText('Lock after (minutes idle)'));
-    await user.type(screen.getByLabelText('Lock after (minutes idle)'), '10');
+    await user.clear(screen.getByLabelText('Lock after (min)'));
+    await user.type(screen.getByLabelText('Lock after (min)'), '10');
     await user.click(screen.getByRole('button', { name: 'Save details' }));
 
     expect(save).toHaveBeenCalledWith({
@@ -197,16 +197,14 @@ describe('Settings > Store (SYS-01)', () => {
   test('reminds the Admin while the store location is not set (ATT-02)', () => {
     renderPage();
     expect(screen.getByText('Location not set: clock-in doesn’t check it')).toBeInTheDocument();
-    expect(screen.getByLabelText('Allowed distance (metres)')).toHaveValue('100');
+    expect(screen.getByLabelText('Allowed distance (m)')).toHaveValue('100');
   });
 
-  test('"Use my current location" fills the coordinates; saving sends them with the radius', async () => {
+  test('"Use my location" fills the coordinates; saving sends them with the radius', async () => {
     fakeLocation({ lat: 14.5995123, lng: 120.9842111, accuracy: 12 });
     const user = renderPage();
-    await user.click(screen.getByRole('button', { name: 'Use my current location' }));
-    expect(screen.getByLabelText('Coordinates (latitude, longitude)')).toHaveValue(
-      '14.599512, 120.984211',
-    );
+    await user.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(screen.getByLabelText('Coordinates')).toHaveValue('14.599512, 120.984211');
     expect(screen.getByText(/accurate to about ±12 m/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save location' }));
@@ -220,26 +218,26 @@ describe('Settings > Store (SYS-01)', () => {
   test('warns when the reading is too rough to trust', async () => {
     fakeLocation({ lat: 14.6, lng: 120.98, accuracy: 85 });
     const user = renderPage();
-    await user.click(screen.getByRole('button', { name: 'Use my current location' }));
+    await user.click(screen.getByRole('button', { name: 'Use my location' }));
     expect(screen.getByText(/Accurate to about ±85 m only/)).toBeInTheDocument();
   });
 
   test('explains a refused location permission', async () => {
     fakeLocation({ code: 1 });
     const user = renderPage();
-    await user.click(screen.getByRole('button', { name: 'Use my current location' }));
+    await user.click(screen.getByRole('button', { name: 'Use my location' }));
     expect(screen.getByText(/Location is blocked/)).toBeInTheDocument();
   });
 
   test('typed coordinates work too; emptying them turns the check off', async () => {
     const user = renderPage({ ...BRANCH, storeLat: 14.6, storeLng: 120.98, radiusM: 150 });
     expect(screen.queryByText('Location not set: clock-in doesn’t check it')).toBeNull();
-    expect(screen.getByRole('link', { name: /Check the saved location/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /See on Google Maps/ })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=14.6,120.98',
     );
 
-    const field = screen.getByLabelText('Coordinates (latitude, longitude)');
+    const field = screen.getByLabelText('Coordinates');
     await user.clear(field);
     await user.click(screen.getByRole('button', { name: 'Save location' }));
     expect(save).toHaveBeenCalledWith({ store_lat: null, store_lng: null, radius_m: 150 });
@@ -247,9 +245,9 @@ describe('Settings > Store (SYS-01)', () => {
 
   test('refuses malformed coordinates and a radius out of range', async () => {
     const user = renderPage();
-    await user.type(screen.getByLabelText('Coordinates (latitude, longitude)'), 'Manila');
-    await user.clear(screen.getByLabelText('Allowed distance (metres)'));
-    await user.type(screen.getByLabelText('Allowed distance (metres)'), '5');
+    await user.type(screen.getByLabelText('Coordinates'), 'Manila');
+    await user.clear(screen.getByLabelText('Allowed distance (m)'));
+    await user.type(screen.getByLabelText('Allowed distance (m)'), '5');
     await user.click(screen.getByRole('button', { name: 'Save location' }));
     expect(await screen.findByText(/Enter latitude and longitude/)).toBeInTheDocument();
     expect(screen.getByText('Use 10 to 2000 metres.')).toBeInTheDocument();
@@ -272,7 +270,7 @@ describe('Checkout settings (POS-04, POS-07)', () => {
   test('VAT is off and cash rounding on by default; the rate shows only with VAT on', async () => {
     const user = renderPage();
     const vat = screen.getByRole('switch', { name: 'VAT registered' });
-    const round = screen.getByRole('switch', { name: 'Round cash totals to the nearest peso' });
+    const round = screen.getByRole('switch', { name: 'Round cash to the peso' });
     expect(vat).not.toBeChecked();
     expect(round).toBeChecked();
     expect(screen.queryByLabelText('VAT rate (%)')).toBeNull();
@@ -319,11 +317,13 @@ describe('GCash and Maya accounts (POS-04)', () => {
 
   test('with none, it says GCash and Maya still work; the Admin adds one', async () => {
     const user = renderPage();
-    expect(screen.getByText(/No account yet. GCash and Maya still work/)).toBeInTheDocument();
+    expect(screen.getByText('No accounts yet')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'About GCash and Maya accounts' }));
+    expect(screen.getByText(/GCash and Maya still work without an account/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add account' }));
-    const form = screen.getByRole('form', { name: 'Add a payment account' });
+    const form = screen.getByRole('form', { name: 'Add account' });
     await user.click(within(form).getByRole('radio', { name: 'Maya' }));
-    await user.type(within(form).getByLabelText('Label'), ' Store Maya ');
+    await user.type(within(form).getByLabelText('Name'), ' Store Maya ');
     await user.type(within(form).getByLabelText('Number'), '0917 765 4321');
     await user.click(within(form).getByRole('button', { name: 'Add account' }));
     expect(createPaymentAccount).toHaveBeenCalledWith({
@@ -331,15 +331,13 @@ describe('GCash and Maya accounts (POS-04)', () => {
       label: 'Store Maya',
       number: '0917 765 4321',
     });
-    await vi.waitFor(() =>
-      expect(screen.queryByRole('form', { name: /Add a payment/ })).toBeNull(),
-    );
+    await vi.waitFor(() => expect(screen.queryByRole('form', { name: 'Add account' })).toBeNull());
   });
 
   test('refuses a missing label and a number that is not one', async () => {
     const user = renderPage();
     await user.click(screen.getByRole('button', { name: 'Add account' }));
-    const form = screen.getByRole('form', { name: 'Add a payment account' });
+    const form = screen.getByRole('form', { name: 'Add account' });
     await user.type(within(form).getByLabelText('Number'), 'call me');
     await user.click(within(form).getByRole('button', { name: 'Add account' }));
     expect(
@@ -356,8 +354,8 @@ describe('GCash and Maya accounts (POS-04)', () => {
     accounts.data = [GCASH];
     const user = renderPage();
     await user.click(screen.getByRole('button', { name: 'Add account' }));
-    const form = screen.getByRole('form', { name: 'Add a payment account' });
-    await user.type(within(form).getByLabelText('Label'), 'main gcash');
+    const form = screen.getByRole('form', { name: 'Add account' });
+    await user.type(within(form).getByLabelText('Name'), 'main gcash');
     await user.type(within(form).getByLabelText('Number'), '09171111111');
     await user.click(within(form).getByRole('button', { name: 'Add account' }));
     expect(await screen.findByText(/This label is already used/)).toBeInTheDocument();
@@ -369,6 +367,8 @@ describe('GCash and Maya accounts (POS-04)', () => {
       { ...GCASH, id: 'a2', label: 'Old Maya', provider: 'maya', active: false },
     ];
     const user = renderPage();
+    expect(screen.getByText('2 accounts')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'About GCash and Maya accounts' }));
     expect(screen.getByText(/Checkout picks this account automatically/)).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Payment accounts' });
     const rows = within(list).getAllByRole('listitem');
@@ -379,26 +379,32 @@ describe('GCash and Maya accounts (POS-04)', () => {
     expect(within(rows[1]!).getByText('Inactive')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
 
+    // Turning one off or on is inside its Edit pop-up (SRS 7.2).
+    await user.click(screen.getByRole('button', { name: 'Edit Main GCash' }));
     await user.click(screen.getByRole('button', { name: 'Deactivate Main GCash' }));
     expect(updatePaymentAccount).toHaveBeenCalledWith('a1', { active: false });
+    expect(await screen.findByText('“Main GCash” is deactivated.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit Old Maya' }));
     await user.click(screen.getByRole('button', { name: 'Reactivate Old Maya' }));
     expect(updatePaymentAccount).toHaveBeenCalledWith('a2', { active: true });
+    expect(await screen.findByText('“Old Maya” is active again.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Edit Main GCash' }));
     const form = screen.getByRole('form', { name: 'Edit Main GCash' });
-    expect(
-      within(form).getByText(/To switch it to Maya, deactivate it and add a new one/),
-    ).toBeInTheDocument();
+    expect(within(form).getByText('GCash')).toBeInTheDocument();
+    expect(within(form).queryByRole('radio')).toBeNull();
     const number = within(form).getByLabelText('Number');
     await user.clear(number);
     await user.type(number, '0918 000 1111');
-    await user.click(within(form).getByRole('button', { name: 'Save account' }));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(updatePaymentAccount).toHaveBeenLastCalledWith('a1', { number: '0918 000 1111' });
   });
 
-  test('with several active, staff pick', () => {
+  test('with several active, staff pick', async () => {
     accounts.data = [GCASH, { ...GCASH, id: 'a2', label: 'Store Maya', provider: 'maya' }];
-    renderPage();
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: 'About GCash and Maya accounts' }));
     expect(screen.getByText(/Staff pick which account the customer paid/)).toBeInTheDocument();
   });
 });

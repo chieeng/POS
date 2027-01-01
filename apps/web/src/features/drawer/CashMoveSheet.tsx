@@ -26,7 +26,7 @@ const TYPES = [
 
 /**
  * Cash Drawer.dc.html 8b (SHIFT-02): cash in or out of today's drawer, with a reason and an
- * optional note (required for Other). Only the Owner sees "Expected cash after", and only
+ * optional note (required for Other). Only the Owner sees "Cash after", and only
  * while Show is on (Dec 30, 2026): staff never see expected cash before the closing count (the
  * Owner's decision, Oct 31, 2026).
  */
@@ -162,20 +162,22 @@ function CashMoveForm({
       />
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="drawer-note" className="text-[13px]">
-          {reason === 'other' ? 'Note · required for Other' : 'Note (optional)'}
+          {reason === 'other' ? 'Note' : 'Note (optional)'}
         </Label>
         <Input
           id="drawer-note"
           value={note}
           maxLength={200}
           autoComplete="off"
-          placeholder="For example: Ice, 2 sacks (Mang Berto)"
+          placeholder="What was it for?"
           onChange={(event) => setNote(event.target.value)}
           className="min-h-[50px] text-[15px]"
         />
       </div>
       {showExpected && after !== null && (
-        <p className="text-[13.5px] text-neutral-700">Expected cash after: {formatPeso(after)}</p>
+        <p className="m-0 flex items-baseline justify-between gap-[12px] text-[14.5px]">
+          Cash after <b className="tabular-nums">{formatPeso(after)}</b>
+        </p>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
       <Button needsInternet type="submit" size="lg" disabled={busy}>

@@ -16,7 +16,7 @@ import { ReloadNotice } from '@/components/page-chrome';
 import { ResolveSheet } from './ResolveSheet';
 
 const selectClass =
-  'h-[44px] w-full min-w-0 truncate rounded-[12px] border border-divider bg-surface px-[12px] text-[14px] text-text hover:border-text/45';
+  'h-[44px] w-full min-w-0 truncate rounded-[12px] border border-neutral-600 bg-surface px-[12px] text-[14px] text-text hover:border-text/45';
 
 const formatTime = (when: Date | null) =>
   when ? when.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) : 'Just now';
@@ -42,6 +42,8 @@ function byDay(entries: AuditRecord[]) {
   return days;
 }
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Sign-ins of one person in a row are one line. */
 function foldSignIns<T extends { action: string; actorId: string | null }>(entries: T[]) {
   const out: { entry: T; times: number }[] = [];
@@ -60,9 +62,7 @@ function foldSignIns<T extends { action: string; actorId: string | null }>(entri
 }
 
 /**
- * Settings > Audit log (design 15f, SYS-03). Read-only; the rules allow the Owner only. Rows are
- * one line of columns only from xl up: below that, beside the side menus, the columns would
- * leave the sentence too little room and every row would wrap.
+ * Settings > Audit log (SYS-03). Read-only; the rules allow the Owner only. One card a day.
  */
 export function AuditLogPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
@@ -92,7 +92,7 @@ export function AuditLogPage() {
   const canLoadMore = logs.data.length >= count && count < AUDIT_MAX;
 
   return (
-    <div className="flex flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
+    <div className="flex flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pr-[32px] xl:pl-[16px]">
       <PageHeader title="Audit log" backTo="/settings" backLabel="Back to settings" />
 
       {/* Both filters on one row, two equal halves (Ritchie, Dec 6, 2026). */}
@@ -136,58 +136,64 @@ export function AuditLogPage() {
           Loading…
         </p>
       ) : shown.length === 0 ? (
-        <p className="text-neutral-700">Nothing to show for this filter.</p>
+        !logs.error && <p className="text-neutral-700">Nothing found.</p>
       ) : (
         byDay(shown).map(({ day, entries }) => (
-          <section key={day} aria-label={day}>
-            <h2 className="border-b border-divider pb-[6px] text-[14px]">{day}</h2>
-            <ul className="m-0 flex list-none flex-col p-0">
+          <section key={day} aria-label={day} className="flex flex-col gap-[8px]">
+            <h2 className="font-body text-[14px] font-bold">{day}</h2>
+            <ul className="m-0 flex list-none flex-col rounded-[16px] bg-surface px-[16px] py-[2px] shadow-[var(--shadow-md)]">
               {foldSignIns(entries).map(({ entry, times }) => {
                 const line = describeAudit(entry, nameOf(entry.targetId));
                 const Icon = line.icon;
-                const device = entry.deviceTag && (
-                  <span className="text-[12.5px] whitespace-nowrap text-neutral-700">
-                    Device {entry.deviceTag}
-                  </span>
-                );
+                // A refused entry's own words already name the device that keeps it.
+                const device =
+                  times === 1 && entry.action !== 'outbox.rejected' ? entry.deviceTag : null;
                 return (
-                  // One left edge for the words, the time at the right of the first line, and the
-                  // device at the end of the last one, not on a line of its own.
+                  // What happened first; who, on which device and when, small under it.
                   <li
                     key={entry.id}
-                    className="grid min-h-[56px] grid-cols-[32px_minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px] border-b border-divider py-[10px] text-[14px] last:border-b-0"
+                    className="flex gap-[12px] border-b border-divider py-[12px] last:border-b-0"
                   >
-                    <span className="row-span-2 grid size-[32px] place-items-center self-start rounded-full bg-bg">
-                      <Icon
-                        size={15}
-                        strokeWidth={ICON_STROKE}
-                        className="text-accent-700"
-                        aria-hidden
-                      />
-                    </span>
-                    <span className="min-w-0">
-                      <b>{nameOf(entry.actorId)}</b>{' '}
-                      <Whole>{times > 1 ? `signed in ${times} times` : line.what}</Whole>{' '}
-                      {!line.change && times === 1 && device}
-                    </span>
-                    <span className="text-[12.5px] whitespace-nowrap text-neutral-700 tabular-nums">
-                      {formatTime(entry.createdAt)}
-                    </span>
-                    {line.change && (
-                      <span className="col-span-2 col-start-2 text-neutral-800">
-                        <Whole>{line.change}</Whole> {device}
+                    <Icon
+                      size={18}
+                      strokeWidth={ICON_STROKE}
+                      className="mt-[1px] flex-none text-accent-700"
+                      aria-hidden
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-[2px] leading-[1.4]">
+                      <span className="text-[14.5px] font-semibold [overflow-wrap:anywhere]">
+                        <Whole>{capital(times > 1 ? `signed in ${times} times` : line.what)}</Whole>
                       </span>
-                    )}
-                    {entry.action === 'outbox.rejected' && !resolved.has(entry.targetId) && (
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        className="col-span-2 col-start-2 mt-[6px] justify-self-start"
-                        onClick={() => setResolving(entry)}
-                      >
-                        Mark as resolved
-                      </Button>
-                    )}
+                      {line.change && (
+                        <span className="text-[14px] [overflow-wrap:anywhere]">
+                          <Whole>{line.change}</Whole>
+                        </span>
+                      )}
+                      <span className="flex items-baseline justify-between gap-[12px] text-[12.5px] text-neutral-700">
+                        <span className="min-w-0">
+                          {nameOf(entry.actorId)}
+                          {device && (
+                            <>
+                              {' · '}
+                              <span className="whitespace-nowrap">Device {device}</span>
+                            </>
+                          )}
+                        </span>
+                        <span className="flex-none tabular-nums">
+                          {formatTime(entry.createdAt)}
+                        </span>
+                      </span>
+                      {entry.action === 'outbox.rejected' && !resolved.has(entry.targetId) && (
+                        <Button
+                          variant="secondary"
+                          size="md"
+                          className="mt-[6px] w-full"
+                          onClick={() => setResolving(entry)}
+                        >
+                          Mark as resolved
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -201,10 +207,10 @@ export function AuditLogPage() {
       {canLoadMore && (
         <Button
           variant="secondary"
-          className="min-h-[44px] self-start px-[20px]"
+          className="min-h-[48px] w-full"
           onClick={() => setCount(AUDIT_MAX)}
         >
-          Show older entries
+          Show older
         </Button>
       )}
       {!logs.loading && logs.data.length >= AUDIT_MAX && (

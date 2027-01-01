@@ -63,7 +63,8 @@ export async function setRestDay(userId: string, weekday: number | null) {
   if (error) throw error;
 }
 
-export function describeFixError(error: unknown): string {
+/** `admin` false: worded for staff, who can't reopen a pay run. */
+export function describeFixError(error: unknown, admin = true): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'invalid_input':
@@ -71,7 +72,9 @@ export function describeFixError(error: unknown): string {
     case 'out_before_in':
       return 'The time out must be after the time in.';
     case 'payroll_locked':
-      return 'Day is in a finalized pay run. Reopen it.';
+      return admin
+        ? 'Day is in a finalized pay run. Reopen it.'
+        : 'That day’s pay is final. Ask the Admin.';
     case 'future_time':
       return 'That time hasn’t happened yet.';
     case 'too_old':

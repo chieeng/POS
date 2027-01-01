@@ -31,7 +31,7 @@ export function useRequestContext() {
       outdated: (request: ApprovalRequest) =>
         isOutdated(request, productById.get(request.productId), corrected.has(request.targetId)),
       /**
-       * "Chips Classic", "Stock adjustment · Chips Classic", "Stock-in correction · DR 1234",
+       * "Product change · Chips Classic", "Stock adjustment · Chips Classic", "Stock-in correction · DR 1234",
        * "Void sale · TT-20261119-K97Z-3".
        */
       title: (request: ApprovalRequest): { label: string; to: string } => {
@@ -46,13 +46,13 @@ export function useRequestContext() {
         }
         if (request.type === 'credit_over_limit') {
           return {
-            label: `Utang over the limit · ${String(request.after.customer ?? '')}`,
+            label: `Utang over limit · ${String(request.after.customer ?? '')}`,
             to: `/customers/${request.targetId}`,
           };
         }
         if (request.type === 'credit_refund') {
           return {
-            label: `Give utang money back · ${String(request.after.customer ?? '')}`,
+            label: `Utang money back · ${String(request.after.customer ?? '')}`,
             to: `/customers/${request.targetId}`,
           };
         }
@@ -77,13 +77,16 @@ export function useRequestContext() {
         if (request.type === 'stock_in_correction') {
           const receipt = receiptById.get(request.targetId);
           return {
-            label: `Stock-in correction · ${receipt?.reference ?? 'stock-in'}`,
+            label: [
+              request.after.delete === true ? 'Delete stock-in' : 'Stock-in correction',
+              ...(receipt?.reference ? [receipt.reference] : []),
+            ].join(' · '),
             to: `/stock-in/${request.targetId}`,
           };
         }
         const name = productById.get(request.productId)?.name ?? 'Product';
         return {
-          label: request.type === 'stock_adjustment' ? `Stock adjustment · ${name}` : name,
+          label: `${request.type === 'stock_adjustment' ? 'Stock adjustment' : 'Product change'} · ${name}`,
           to: `/products/${request.productId}`,
         };
       },

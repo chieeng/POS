@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ReferenceField } from '@/features/sales/PaymentSheet';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
+import { MoneyCard } from './MoneyCard';
 import {
   balanceWords,
   describeCreditError,
@@ -67,7 +68,7 @@ export function RefundSheet({
 
   const save = async () => {
     if (isOwner && method !== 'cash' && tidy(reference) === '') {
-      setError('Enter the reference of the money you sent.');
+      setError('Enter the reference number.');
       return;
     }
     if (!isOwner && reason.trim() === '') {
@@ -115,11 +116,18 @@ export function RefundSheet({
               void save();
             }}
           >
-            <SheetTitle>Give money back to {customer.name}</SheetTitle>
-            <p className="m-0 text-[13.5px] text-neutral-700">
-              {balanceWords(customer.balance)}.{' '}
-              {isOwner ? 'All of it is given back now.' : 'The Admin approves it first.'}
-            </p>
+            <SheetTitle>Give money back</SheetTitle>
+            {/* What is handed over: whole pesos in cash, so what is owed shows when it differs. */}
+            <MoneyCard
+              label={`For ${customer.name}`}
+              amount={formatPeso(handed)}
+              note={[
+                method === 'cash' ? 'From today’s drawer' : 'Not from the drawer',
+                handed !== owed && `${formatPeso(owed)} owed`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
             <Segmented
               label="Give it back by"
               options={METHODS}
@@ -129,11 +137,6 @@ export function RefundSheet({
                 setError(null);
               }}
             />
-            <p className="m-0 text-[13px] text-neutral-700">
-              {method === 'cash'
-                ? `Hand over ${formatPeso(handed)} from today’s drawer.`
-                : `Send ${formatPeso(owed)} by ${method === 'gcash' ? 'GCash' : 'Maya'}; not from the drawer.`}
-            </p>
             {isOwner && method !== 'cash' && (
               <ReferenceField
                 id="refund-reference"
@@ -192,36 +195,34 @@ function Acknowledgment({ refund, onClose }: { refund: CreditRefund; onClose: ()
         <CircleCheck size={22} strokeWidth={ICON_STROKE} aria-hidden />
         Money given back
       </SheetTitle>
-      <InfoList>
-        <InfoRow
-          label="Given back"
-          big
-          note={
-            refund.method === 'cash'
-              ? 'cash, from today’s drawer'
-              : `${refund.method === 'gcash' ? 'GCash' : 'Maya'}, ref ${refund.reference ?? ''}`
-          }
-        >
-          {formatPeso(refund.cash ?? refund.amount)}
-        </InfoRow>
-        <InfoRow label="Customer">{refund.customer}</InfoRow>
-        <InfoRow label="Before">{balanceWords(refund.before)}</InfoRow>
-        <InfoRow label="Now">
-          <b>{balanceWords(refund.after)}</b>
-        </InfoRow>
-        <InfoRow
-          label="Approved by"
-          note={refund.at.toLocaleString('en-PH', {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            timeZone: 'Asia/Manila',
-          })}
-        >
-          {refund.by}
-        </InfoRow>
-      </InfoList>
+      <MoneyCard
+        label={`Given to ${refund.customer}`}
+        amount={formatPeso(refund.cash ?? refund.amount)}
+        note={
+          refund.method === 'cash'
+            ? 'Cash, from today’s drawer'
+            : `${refund.method === 'gcash' ? 'GCash' : 'Maya'} · ref ${refund.reference ?? ''}`
+        }
+      >
+        <InfoList className="mt-[8px] border-t border-divider pt-[12px]">
+          <InfoRow label="Before">{balanceWords(refund.before)}</InfoRow>
+          <InfoRow label="Now">
+            <b>{balanceWords(refund.after)}</b>
+          </InfoRow>
+          <InfoRow
+            label="Approved by"
+            note={refund.at.toLocaleString('en-PH', {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+              timeZone: 'Asia/Manila',
+            })}
+          >
+            {refund.by}
+          </InfoRow>
+        </InfoList>
+      </MoneyCard>
       <p className="m-0 text-center text-[12px] font-bold tracking-[0.04em] text-neutral-700 uppercase">
         This is not an official receipt
       </p>

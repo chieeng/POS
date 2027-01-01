@@ -5,10 +5,10 @@ import { DoneNotice } from '@/components/page-chrome';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { DialogActions } from '@/components/ui/dialog';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Sheet, SheetActions, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Segmented } from '@/components/ui/segmented';
 import { manilaDay, timeText } from './clock';
 import { dayName, fetchDays, toDayRow } from './report';
@@ -45,63 +45,36 @@ interface Recorded {
   timeOut: string;
   /** In words, under the inputs. */
   text: string;
+  /** The boxes don't show it: a mark, or a time out after midnight. */
+  hidden: boolean;
 }
 
 const fieldClass = 'flex min-w-0 flex-col gap-[6px]';
 const panelClass = 'flex flex-col gap-[12px] rounded-[12px] bg-surface px-[16px] py-[14px]';
 
 /**
- * ATT-11: staff ask the Owner to fix one of their days, with the real times and a reason.
- * "Ask to fix" on a day of their list opens it for that day (with a new `key` each time).
+ * ATT-11: staff ask the Owner to fix one of their days, with the real times and a reason: a
+ * pop-up for the day tapped, or with a Day box for any other (a new `key` each time).
  */
 export function FixRequestForm({
   initialDay,
-  initiallyOpen = false,
-  trigger = true,
+  anyDay = false,
   missing = 'in',
-  onCancel,
 }: {
-  initialDay?: string;
-  initiallyOpen?: boolean;
-  /** False: no button of its own; the page opens it ("Fix ›", "Fix another day ›"). */
-  trigger?: boolean;
+  initialDay: string;
+  /** "Fix another day": the day is picked here. */
+  anyDay?: boolean;
   /** The time that is missing on that day: its box is ready to type. */
   missing?: 'in' | 'out';
-  /** Cancel closes the form; the page may take it off the screen. */
-  onCancel?: () => void;
-} = {}) {
-  const [open, setOpen] = useState(initiallyOpen);
-  const [day, setDay] = useState(initialDay ?? daysAgo(0));
-  useEffect(() => {
-    if (!initiallyOpen) return;
-    document.getElementById('fix-heading')?.scrollIntoView?.({ block: 'start' });
-    document.getElementById(`fix-${missing}`)?.focus({ preventScroll: true });
-  }, [initiallyOpen, missing]);
+}) {
+  const [open, setOpen] = useState(true);
+  const [day, setDay] = useState(initialDay);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  if (!open) {
-    if (!trigger && !notice) return null;
-    return (
-      <div className="flex flex-col gap-[6px]">
-        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-        {trigger && (
-          <Button
-            variant="secondary"
-            size="md"
-            className="self-start"
-            onClick={() => setOpen(true)}
-          >
-            Ask the Admin to fix a day
-          </Button>
-        )}
-      </div>
-    );
-  }
 
   const submit = async () => {
     setError(null);
@@ -110,7 +83,7 @@ export function FixRequestForm({
       return;
     }
     if (!reason.trim()) {
-      setError('Say what happened, for example “Forgot to clock out”.');
+      setError('Give a reason.');
       return;
     }
     setBusy(true);
@@ -118,9 +91,6 @@ export function FixRequestForm({
       await requestFix(day, timeIn, timeOut, reason);
       setNotice('Request sent. The Admin will decide.');
       setOpen(false);
-      setTimeIn('');
-      setTimeOut('');
-      setReason('');
     } catch (caught) {
       // The only invalid_input left after the checks above: no time in, recorded or given.
       // Say just that (the owner's note, Nov 24, 2026), not every rule at once.
@@ -128,7 +98,7 @@ export function FixRequestForm({
       setError(
         message === 'invalid_input'
           ? 'This day has no time in. Add one.'
-          : describeFixError(caught),
+          : describeFixError(caught, false),
       );
     } finally {
       setBusy(false);
@@ -136,71 +106,79 @@ export function FixRequestForm({
   };
 
   return (
-    <section aria-labelledby="fix-heading" className={panelClass}>
-      <div className="flex items-center gap-[6px]">
-        <h2 id="fix-heading" className="font-body text-[16px] font-bold">
-          Ask the Admin to fix a day
-        </h2>
-        {/* Help behind (i) (the #145 test, Nov 29). */}
-        <InfoTip label="About fixing a day">
-          For a forgotten or wrong time in or out. Leave a time empty to keep what is recorded.
-        </InfoTip>
-      </div>
-      <div className={fieldClass}>
-        <Label htmlFor="fix-day" className="text-[13px]">
-          Day
-        </Label>
-        <Input
-          id="fix-day"
-          type="date"
-          value={day}
-          min={daysAgo(30)}
-          max={daysAgo(0)}
-          onChange={(event) => setDay(event.target.value)}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-[10px]">
-        <div className={fieldClass}>
-          <Label htmlFor="fix-in" className="text-[13px]">
-            Time in
-          </Label>
-          <Input
-            id="fix-in"
-            type="time"
-            value={timeIn}
-            onChange={(event) => setTimeIn(event.target.value)}
-          />
-        </div>
-        <div className={fieldClass}>
-          <Label htmlFor="fix-out" className="text-[13px]">
-            Time out
-          </Label>
-          <Input
-            id="fix-out"
-            type="time"
-            value={timeOut}
-            onChange={(event) => setTimeOut(event.target.value)}
-          />
-        </div>
-      </div>
-      <ReasonField id="fix-reason" options={USUAL.ownTimes} value={reason} onChange={setReason} />
-      {error && <Alert variant="danger">{error}</Alert>}
-      <DialogActions>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            setOpen(false);
-            onCancel?.();
-          }}
+    <>
+      {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
+      <Sheet open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+        <SheetContent
+          aria-describedby={undefined}
+          onOpenAutoFocus={() =>
+            document.getElementById(`fix-${missing}`)?.focus({ preventScroll: true })
+          }
         >
-          Cancel
-        </Button>
-        <Button needsInternet disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Sending…' : 'Send to the Admin'}
-        </Button>
-      </DialogActions>
-    </section>
+          <div className="flex items-center gap-[8px]">
+            <SheetTitle>{anyDay ? 'Ask to fix a day' : `Ask to fix ${dayName(day)}`}</SheetTitle>
+            {/* Help behind (i) (the #145 test, Nov 29). */}
+            <InfoTip label="About fixing a day">
+              Leave a time empty to keep what is recorded.
+            </InfoTip>
+          </div>
+          {anyDay && (
+            <div className={fieldClass}>
+              <Label htmlFor="fix-day" className="text-[13px]">
+                Day
+              </Label>
+              <Input
+                id="fix-day"
+                type="date"
+                value={day}
+                min={daysAgo(30)}
+                max={daysAgo(0)}
+                onChange={(event) => setDay(event.target.value)}
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-[10px]">
+            <div className={fieldClass}>
+              <Label htmlFor="fix-in" className="text-[13px]">
+                Time in
+              </Label>
+              <Input
+                id="fix-in"
+                type="time"
+                value={timeIn}
+                onChange={(event) => setTimeIn(event.target.value)}
+              />
+            </div>
+            <div className={fieldClass}>
+              <Label htmlFor="fix-out" className="text-[13px]">
+                Time out
+              </Label>
+              <Input
+                id="fix-out"
+                type="time"
+                value={timeOut}
+                onChange={(event) => setTimeOut(event.target.value)}
+              />
+            </div>
+          </div>
+          <ReasonField
+            id="fix-reason"
+            options={USUAL.ownTimes}
+            value={reason}
+            onChange={setReason}
+          />
+          {error && <Alert variant="danger">{error}</Alert>}
+          <SheetActions>
+            <Button variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button needsInternet disabled={busy} onClick={() => void submit()}>
+              {busy ? 'Sending…' : 'Send to the Admin'}
+            </Button>
+          </SheetActions>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
@@ -261,7 +239,7 @@ export function OwnerFixPanel({
         timeIn: worked?.inAt ? inputTime(worked.inAt) : '',
         timeOut: outSameDay ? inputTime(outSameDay) : '',
         text: !row
-          ? 'Nothing recorded for this day.'
+          ? 'Nothing recorded.'
           : row.kind === 'absent'
             ? 'Recorded: Absent.'
             : row.kind === 'rest'
@@ -271,6 +249,7 @@ export function OwnerFixPanel({
                     ? `out ${timeText(worked.outAt)}${outSameDay ? '' : ' (next day)'}`
                     : 'no time out'
                 }.`,
+        hidden: !!row && (!worked || (!!worked.outAt && !outSameDay)),
       };
       setRecorded(next);
       setTimeIn(next.timeIn);
@@ -292,13 +271,13 @@ export function OwnerFixPanel({
     if (action === 'times' && !changedIn && !changedOut) {
       setError(
         recorded?.timeIn || recorded?.timeOut
-          ? 'Nothing changed. Change the time in or the time out.'
+          ? 'Change the time in or the time out.'
           : 'Give the time in, the time out, or both.',
       );
       return;
     }
     if (!reason.trim()) {
-      setError('Give a reason; it goes in the audit log.');
+      setError('Give a reason.');
       return;
     }
     setBusy(true);
@@ -347,7 +326,7 @@ export function OwnerFixPanel({
               id="owner-fix-person"
               value={chosen}
               onChange={(event) => setPerson(event.target.value)}
-              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]"
+              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
             >
               {members.map((member) => (
                 <option key={member.id} value={member.id}>
@@ -369,7 +348,17 @@ export function OwnerFixPanel({
             />
           </div>
         </div>
-        <Segmented label="What to do" options={ACTIONS} value={action} onChange={setAction} />
+        <Segmented
+          label="What to do"
+          options={ACTIONS}
+          value={action}
+          onChange={(next) => {
+            // The old error and reason were about the other choice.
+            setAction(next);
+            setError(null);
+            setReason('');
+          }}
+        />
         {action === 'times' && (
           <div className="grid grid-cols-2 gap-[10px]">
             <div className={fieldClass}>
@@ -396,7 +385,8 @@ export function OwnerFixPanel({
             </div>
           </div>
         )}
-        {recorded && (
+        {/* The boxes already show the times of the day. */}
+        {recorded && (action !== 'times' || recorded.hidden) && (
           <p className="m-0 text-[13px] text-neutral-700" aria-live="polite">
             {recorded.text}
           </p>
@@ -414,7 +404,7 @@ export function OwnerFixPanel({
         </Button>
       </section>
 
-      <OpenMore title="Usual rest days" className="border-t">
+      <OpenMore title="Usual rest days" className="rounded-[12px] border-b-0 bg-surface px-[16px]">
         {members.map((member) => (
           <div key={member.id} className="flex items-center justify-between gap-[10px] text-[15px]">
             <label htmlFor={`rest-${member.id}`} className="min-w-0 [overflow-wrap:anywhere]">
@@ -424,7 +414,7 @@ export function OwnerFixPanel({
               id={`rest-${member.id}`}
               value={member.restWeekday === null ? '' : String(member.restWeekday)}
               onChange={(event) => void changeRestDay(member.id, event.target.value)}
-              className="min-h-[48px] flex-none rounded-[12px] border border-divider bg-bg px-[10px] text-[15px]"
+              className="min-h-[48px] flex-none rounded-[12px] border border-divider bg-surface px-[10px] text-[15px]"
             >
               <option value="">None</option>
               {WEEKDAYS.map((name, index) => (

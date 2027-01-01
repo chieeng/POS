@@ -1,5 +1,7 @@
+import { Camera } from 'lucide-react';
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn, ICON_STROKE } from '@/lib/utils';
 
 /**
  * Chooses a photo to save later (Add product, a photo request), with the same button as the
@@ -20,7 +22,7 @@ export function PhotoPicker({
   const input = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="flex flex-wrap items-center gap-[10px]">
+    <div className="flex flex-col gap-[6px]">
       <input
         ref={input}
         id={id}
@@ -30,15 +32,15 @@ export function PhotoPicker({
         aria-label={label}
         onChange={(event) => onChange(event.target.files?.[0] ?? null)}
       />
-      <Button variant="secondary" size="md" onClick={() => input.current?.click()}>
-        {file ? 'Change photo' : 'Choose photo'}
-      </Button>
-      {file && (
-        <>
-          <span className="min-w-0 truncate text-[14px] text-neutral-800">{file.name}</span>
+      <div className={cn('grid gap-[8px]', file && 'grid-cols-2')}>
+        <Button variant="secondary" className="min-h-[48px]" onClick={() => input.current?.click()}>
+          <Camera size={17} strokeWidth={ICON_STROKE} aria-hidden />
+          {file ? 'Change photo' : 'Choose photo'}
+        </Button>
+        {file && (
           <Button
-            variant="quiet"
-            size="touch"
+            variant="secondary"
+            className="min-h-[48px]"
             onClick={() => {
               if (input.current) input.current.value = '';
               onChange(null);
@@ -46,7 +48,10 @@ export function PhotoPicker({
           >
             Remove
           </Button>
-        </>
+        )}
+      </div>
+      {file && (
+        <span className="text-[13px] [overflow-wrap:anywhere] text-neutral-700">{file.name}</span>
       )}
     </div>
   );

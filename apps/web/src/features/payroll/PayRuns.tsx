@@ -1,27 +1,32 @@
 import { REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
+import { Pencil } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { DoneNotice, PageNotice, PageTitle } from '@/components/page-chrome';
-import { Alert } from '@/components/ui/alert';
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RowArrow } from '@/components/ui/row-arrow';
+import { ChoiceChips } from '@/components/ui/choice-chips';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { manilaDay } from '@/features/attendance/clock';
 import { parsePeso } from '@/features/drawer/data';
 import { PesoInput } from '@/features/drawer/PesoInput';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
+import { cn } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import {
   addPayslipLine,
   createPayRun,
   daysText,
+  dayText,
   deletePayRunDraft,
   describePayrollError,
   finalizePayRun,
@@ -43,21 +48,11 @@ import {
   type Payslip,
   type PayslipLine,
   markPayslipPaid,
-  paidText,
   undoPayslipPaid,
 } from './data';
+import { card, grey, heading, listCard, page, rowLink } from './look';
 import { PaidWords } from './PaidWords';
-
-/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
-const card =
-  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const field =
-  'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
-const heading = 'font-heading text-[16px] leading-[1.3]';
-/** A row inside the raised card that opens a page. */
-const cardRow =
-  'flex min-h-[52px] items-center gap-[10px] border-t border-divider pt-[10px] text-[15px] text-text no-underline';
-const grey = 'text-[13.5px] text-neutral-700';
+import { PayrollOff } from './PayrollOff';
 
 /**
  * PAY-01: the Payroll page's "Pay runs" card. The open draft, if any; otherwise a new run for
@@ -74,42 +69,47 @@ export function PayRunsCard() {
 
   return (
     <section className={card} aria-labelledby="runs-heading">
+      {/* What didn't load is not shown as "none". */}
+      {runs.error && <PageNotice variant="danger">Couldn’t load the pay runs.</PageNotice>}
       <div className="flex items-center gap-[10px]">
         <h2 id="runs-heading" className={`${heading} flex-1`}>
-          Pay runs
+          Pay run
         </h2>
-        {!draft && !runs.loading && (
-          <Button size="md" onClick={() => setOpen(true)}>
-            New pay run
-          </Button>
+        {draft && (
+          <StatusBadge tone="pending" icon={Pencil}>
+            Draft
+          </StatusBadge>
         )}
       </div>
       {runs.loading ? (
         <p className="text-neutral-700">Loading…</p>
-      ) : runs.error ? (
-        <p className="text-danger-fg">Could not load the pay runs.</p>
       ) : (
         <>
-          {draft && (
-            <Link to={`/payroll/runs/${draft.id}`} className={cardRow}>
-              <span className="min-w-0 flex-1 font-semibold">
-                Draft · {periodText(draft.periodStart, draft.periodEnd)}
-              </span>
-              <RowArrow className="text-neutral-700" />
-            </Link>
+          {draft ? (
+            <>
+              <p className="font-heading text-[26px] leading-[1.15]">
+                {periodText(draft.periodStart, draft.periodEnd)}
+              </p>
+              <Button asChild size="lg">
+                <Link to={`/payroll/runs/${draft.id}`}>Open draft</Link>
+              </Button>
+            </>
+          ) : (
+            !runs.error && (
+              <Button size="lg" onClick={() => setOpen(true)}>
+                New pay run
+              </Button>
+            )
           )}
           {last && (
-            <Link to="/payroll/history" className={cardRow}>
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Pay history</span>
-                <span className="block text-[13px] text-neutral-700">
-                  Last: {periodText(last.periodStart, last.periodEnd)}
-                </span>
+            <Link to="/payroll/history" className={`${rowLink} -mb-[12px] border-t border-divider`}>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold">Pay history</span>
+              <span className="flex-none text-[13px] text-neutral-700">
+                Last: {periodText(last.periodStart, last.periodEnd)}
               </span>
               <RowArrow className="text-neutral-700" />
             </Link>
           )}
-          {!draft && !last && <p className={grey}>No pay runs yet.</p>}
         </>
       )}
       <Sheet open={open} onOpenChange={(next) => (next || !busy) && setOpen(next)}>
@@ -174,7 +174,6 @@ function NewRunForm({
       }}
     >
       <SheetTitle>New pay run</SheetTitle>
-      <p className={grey}>Makes a draft payslip for each person. Nothing is final yet.</p>
       <div className="grid grid-cols-2 gap-[10px]">
         <div className="flex flex-col gap-[6px]">
           <Label htmlFor="run-start" className="text-[13px]">
@@ -227,17 +226,17 @@ function NewRunForm({
 export function PayRunPage() {
   const on = useFeature('payroll');
   const { runId = '' } = useParams();
-  if (!on) {
-    return (
-      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
-        <PageTitle backTo="/payroll" backLabel="Back to Payroll">
-          Pay run
-        </PageTitle>
-        <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
-      </div>
-    );
-  }
+  if (!on) return <PayrollOff title="Pay run" backTo="/payroll" />;
   return <PayRunView runId={runId} />;
+}
+
+type RunSheet = 'checks' | 'delete' | 'finalize' | 'reopen';
+
+/** One thing to look at before finalizing, and the page where it is fixed. */
+interface Check {
+  title: string;
+  detail: string;
+  to?: string;
 }
 
 function PayRunView({ runId }: { runId: string }) {
@@ -250,7 +249,7 @@ function PayRunView({ runId }: { runId: string }) {
   // A result that needs a look (the numbers changed): stays until the next action.
   const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'delete' | 'finalize' | 'reopen' | null>(null);
+  const [sheet, setSheet] = useState<RunSheet | null>(null);
   const [lineFor, setLineFor] = useState<Payslip | null>(null);
   const [removing, setRemoving] = useState<{ slip: Payslip; line: PayslipLine } | null>(null);
   const [lineBusy, setLineBusy] = useState(false);
@@ -298,7 +297,7 @@ function PayRunView({ runId }: { runId: string }) {
     }
   };
 
-  const openSheet = (next: 'delete' | 'finalize' | 'reopen') => {
+  const openSheet = (next: RunSheet) => {
     setError(null);
     setSheet(next);
   };
@@ -320,7 +319,7 @@ function PayRunView({ runId }: { runId: string }) {
           Pay run
         </PageTitle>
         <PageNotice variant="danger">
-          {runs.error ? 'Could not load the pay run.' : 'This pay run is no longer here.'}
+          {runs.error ? 'Couldn’t load the pay run.' : 'This pay run is no longer here.'}
         </PageNotice>
       </div>
     );
@@ -332,18 +331,35 @@ function PayRunView({ runId }: { runId: string }) {
   const noRate = slips.data.filter((slip) => slip.dailyRate === null && slip.dayCredit > 0);
   const negative = slips.data.filter((slip) => slip.net < 0);
   const today = manilaDay(new Date());
-  const warnings = [
-    pendingFixes > 0 &&
-      `${plural(pendingFixes, 'attendance fix', 'attendance fixes')} waiting in Approvals`,
-    openDays > 0 && `${plural(openDays, 'day')} with no time out, in Attendance`,
-    noRate.length > 0 && `No daily rate: ${noRate.map((slip) => slip.userName).join(', ')}`,
-    negative.length > 0 &&
-      `Net below zero: ${negative.map((slip) => `${slip.userName} ${netText(slip.net)}`).join(', ')}`,
-  ].filter((text): text is string => Boolean(text));
+  const ended = run.periodEnd < today;
+  const checks: Check[] = [
+    pendingFixes > 0 && {
+      title: plural(pendingFixes, 'attendance fix', 'attendance fixes'),
+      detail: 'Waiting in Approvals',
+      to: '/approvals',
+    },
+    openDays > 0 && {
+      title: `${plural(openDays, 'day')} with no time out`,
+      detail: 'Fix in Attendance',
+      to: '/attendance',
+    },
+    noRate.length > 0 && {
+      title: 'No daily rate',
+      detail: noRate.map((slip) => slip.userName).join(', '),
+      to: '/payroll',
+    },
+    negative.length > 0 && {
+      title: 'Net pay below zero',
+      detail: negative.map((slip) => `${slip.userName} ${netText(slip.net)}`).join(', '),
+    },
+    !ended && {
+      title: 'Not over yet',
+      detail: `Finalize after its last day, ${dayText(run.periodEnd)}`,
+    },
+  ].filter((check): check is Check => Boolean(check));
   const toPay = slips.data.filter((slip) => slip.net > 0);
   const paidCount = toPay.filter((slip) => slip.paidOn !== null).length;
-  const paidLine = toPay.length > 0 ? ` · ${paidCount} of ${toPay.length} paid` : '';
-  const blocked = pendingFixes > 0 || openDays > 0 || noRate.length > 0 || run.periodEnd >= today;
+  const blocked = pendingFixes > 0 || openDays > 0 || noRate.length > 0 || !ended;
 
   const recalculate = () =>
     act(async () => {
@@ -387,70 +403,80 @@ function PayRunView({ runId }: { runId: string }) {
     });
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className={page}>
       <PageTitle backTo="/payroll" backLabel="Back to Payroll" detail={draft ? 'Draft' : 'Final'}>
         Pay run
       </PageTitle>
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
-      <section className={card} aria-label="Totals">
-        <h2 className="font-body text-[15px] font-semibold">{period}</h2>
-        <p className="text-[14px] text-neutral-700">
-          {plural(slips.data.length, 'person', 'people')} · net total
-          {draft && (
-            <>
-              {' '}
-              <InfoTip label="When to recalculate">
-                After a fixed attendance day, a new rate or a new advance.
-              </InfoTip>
-            </>
-          )}
-        </p>
-        <p className="font-heading text-[34px] leading-[1.15] tabular-nums">{netText(total)}</p>
-        {(!draft || run.reopenedAt) && (
-          <p className="text-[13px] text-neutral-700">
-            {draft ? (
-              <>
-                Reopened: keeps its old daily rates{' '}
+      {notice && <Alert variant="warn">{notice}</Alert>}
+      {error && !sheet && !removing && <Alert variant="danger">{error}</Alert>}
+      {draft && !slips.error && checks.length > 0 && (
+        <PageNotice
+          variant="warn"
+          action={<AlertAction onClick={() => openSheet('checks')}>See</AlertAction>}
+        >
+          {checks.length} to check before you finalize
+        </PageNotice>
+      )}
+      {slips.error && <PageNotice variant="danger">Couldn’t load the payslips.</PageNotice>}
+      {/* No total and no actions on numbers that didn't load. */}
+      {!slips.error && (
+        <section className={card} aria-label="Totals">
+          <div>
+            <h2 className="font-body text-[15px] font-semibold">{period}</h2>
+            <p className="font-heading text-[34px] leading-[1.25] tabular-nums">{netText(total)}</p>
+            <p className="text-[14px] text-neutral-700">
+              Net pay, {plural(slips.data.length, 'person', 'people')}
+              {!draft && toPay.length > 0 && ` · ${paidCount} of ${toPay.length} paid`}
+              {draft && (
+                <>
+                  {' '}
+                  <InfoTip label="When to recalculate">
+                    Recalculate after a fixed attendance day, a new rate or a new advance.
+                  </InfoTip>
+                </>
+              )}
+            </p>
+            {draft && run.reopenedAt && (
+              <p className="text-[14px] text-neutral-700">
+                Keeps its old daily rates{' '}
                 <InfoTip label="About the daily rates">
                   To use today’s rates, delete it and start the run again.
                 </InfoTip>
-              </>
-            ) : (
-              `Locked${paidLine}`
+              </p>
             )}
-          </p>
-        )}
-        {draft ? (
-          <div className="grid grid-cols-2 gap-x-[8px]">
-            <Button
-              size="md"
-              disabled={busy || slips.data.length === 0 || blocked}
-              needsInternet
-              onClick={() => openSheet('finalize')}
-            >
-              Finalize
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              disabled={busy}
-              needsInternet
-              onClick={() => void recalculate()}
-            >
-              {busy && !sheet ? 'Working it out…' : 'Recalculate'}
-            </Button>
-            <Button
-              variant="quiet"
-              size="touch"
-              className="mt-[4px] justify-self-start px-0 text-danger-fg"
-              disabled={busy}
-              onClick={() => openSheet('delete')}
-            >
-              Delete draft
-            </Button>
           </div>
-        ) : (
-          <div className="flex flex-wrap gap-[8px]">
+          {draft ? (
+            <>
+              <Button
+                size="lg"
+                disabled={busy || slips.data.length === 0 || blocked}
+                needsInternet
+                onClick={() => openSheet('finalize')}
+              >
+                Finalize
+              </Button>
+              <div className="grid grid-cols-2 gap-[10px]">
+                <Button
+                  variant="danger"
+                  size="md"
+                  disabled={busy}
+                  onClick={() => openSheet('delete')}
+                >
+                  Delete draft
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={busy}
+                  needsInternet
+                  onClick={() => void recalculate()}
+                >
+                  {busy && !sheet ? 'Working it out…' : 'Recalculate'}
+                </Button>
+              </div>
+            </>
+          ) : (
             <Button
               variant="secondary"
               size="md"
@@ -459,59 +485,14 @@ function PayRunView({ runId }: { runId: string }) {
             >
               Reopen
             </Button>
-          </div>
-        )}
-        {notice && <Alert variant="warn">{notice}</Alert>}
-        {error && !sheet && !removing && <Alert variant="danger">{error}</Alert>}
-      </section>
-
-      {draft && warnings.length > 0 && (
-        <section
-          className="flex flex-col gap-[8px] rounded-[16px] bg-warn-bg p-[16px]"
-          aria-labelledby="warnings-heading"
-        >
-          <h2 id="warnings-heading" className={heading}>
-            Before you finalize
-          </h2>
-          <ul className="-mb-[8px] flex flex-col divide-y divide-divider text-[14px] text-warn-fg">
-            {warnings.map((text) => {
-              const to = text.includes('Approvals')
-                ? '/approvals'
-                : text.includes('Attendance')
-                  ? '/attendance'
-                  : text.startsWith('No daily rate')
-                    ? '/payroll'
-                    : null;
-              return (
-                <li key={text}>
-                  {to ? (
-                    <Link
-                      to={to}
-                      className="flex min-h-[48px] items-center gap-[10px] text-warn-fg no-underline"
-                    >
-                      <span className="flex-1">{text}</span>
-                      <b>Fix</b>
-                      <RowArrow />
-                    </Link>
-                  ) : (
-                    <span className="flex min-h-[48px] items-center">{text}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          )}
         </section>
       )}
 
-      {slips.error ? (
-        <PageNotice variant="danger">Could not load the payslips.</PageNotice>
-      ) : slips.data.length === 0 ? (
+      {slips.error ? null : slips.data.length === 0 ? (
         <p className="text-neutral-700">No staff in this pay run.</p>
       ) : (
-        <ul
-          className="flex flex-col divide-y divide-divider border-y border-divider"
-          aria-label="Payslips"
-        >
+        <ul className="flex flex-col gap-[16px]" aria-label="Payslips">
           {slips.data.map((slip) => (
             <PayslipCard
               key={slip.id}
@@ -537,6 +518,36 @@ function PayRunView({ runId }: { runId: string }) {
 
       <Sheet open={sheet !== null} onOpenChange={(open) => !open && !busy && setSheet(null)}>
         <SheetContent aria-describedby={undefined}>
+          {sheet === 'checks' && (
+            <div className="flex flex-col gap-[14px]">
+              <SheetTitle>Before you finalize</SheetTitle>
+              <ul className={listCard}>
+                {checks.map((check) => {
+                  const words = (
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block text-[15px] font-semibold">{check.title}</span>
+                      <span className="block text-[13px] text-neutral-700">{check.detail}</span>
+                    </span>
+                  );
+                  return (
+                    <li key={check.title}>
+                      {check.to ? (
+                        <Link to={check.to} className={rowLink}>
+                          {words}
+                          <RowArrow className="text-neutral-700" />
+                        </Link>
+                      ) : (
+                        <span className="flex min-h-[56px] items-center py-[8px]">{words}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <Button variant="secondary" size="lg" onClick={() => setSheet(null)}>
+                Close
+              </Button>
+            </div>
+          )}
           {sheet === 'delete' && (
             <div className="flex flex-col gap-[14px]">
               <SheetTitle>Delete this draft?</SheetTitle>
@@ -568,22 +579,32 @@ function PayRunView({ runId }: { runId: string }) {
           {sheet === 'finalize' && (
             <div className="flex flex-col gap-[14px]">
               <SheetTitle>Finalize this pay run?</SheetTitle>
+              <div>
+                <p className="font-heading text-[30px] leading-[1.25] tabular-nums">
+                  {netText(total)}
+                </p>
+                <p className={grey}>
+                  Net pay, {period} · {plural(slips.data.length, 'person', 'people')}
+                </p>
+              </div>
+              {negative.length > 0 && (
+                <>
+                  <Alert variant="warn">Net pay below zero</Alert>
+                  <ul className="flex flex-col gap-[4px] text-[15px] font-semibold">
+                    {negative.map((slip) => (
+                      <li key={slip.id} className="flex gap-[10px]">
+                        <span className="min-w-0 flex-1 break-words">{slip.userName}</span>
+                        <span className="flex-none text-danger-fg tabular-nums">
+                          {netText(slip.net)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <p className={grey}>
-                {period} is locked, and vale taken off counts as paid back. You can reopen it.
+                Locks these days and counts the vale as paid back. You can reopen it.
               </p>
-              <p className="text-[15px] font-semibold">
-                {plural(slips.data.length, 'person', 'people')} · net total {netText(total)}
-              </p>
-              {run.periodEnd >= today && (
-                <Alert variant="warn">Finalize it after its last day is over.</Alert>
-              )}
-              {warnings.length > 0 && (
-                <ul className="flex flex-col gap-[4px] text-[14px] text-warn-fg">
-                  {warnings.map((text) => (
-                    <li key={text}>{text}</li>
-                  ))}
-                </ul>
-              )}
               {error && <Alert variant="danger">{error}</Alert>}
               <SheetActions>
                 <Button
@@ -627,10 +648,16 @@ function PayRunView({ runId }: { runId: string }) {
           {removing && (
             <div className="flex flex-col gap-[14px]">
               <SheetTitle>Take this line off?</SheetTitle>
-              <p className={grey}>
-                {lineLabel(removing.line)}: {removing.line.kind === 'addition' ? '+' : '−'}
-                {formatPeso(removing.line.amount)} on {removing.slip.userName}’s payslip.
-              </p>
+              <div>
+                <p className={grey}>{removing.slip.userName}</p>
+                <p className="flex gap-[10px] text-[15px] font-semibold">
+                  <span className="min-w-0 flex-1 break-words">{lineLabel(removing.line)}</span>
+                  <span className="flex-none tabular-nums">
+                    {removing.line.kind === 'addition' ? '+' : '−'}
+                    {formatPeso(removing.line.amount)}
+                  </span>
+                </p>
+              </div>
               {error && <Alert variant="danger">{error}</Alert>}
               <SheetActions>
                 <Button
@@ -735,9 +762,9 @@ function PayslipCard({
     >
       {draft && (
         <Button
-          variant="ghost"
-          size="touch"
-          className="-my-[8px] flex-none px-0"
+          variant="danger"
+          size="md"
+          className="flex-none px-3"
           disabled={busy}
           needsInternet
           aria-label={`Remove ${lineLabel(line)} from ${slip.userName}`}
@@ -749,10 +776,7 @@ function PayslipCard({
     </SlipLine>
   );
   return (
-    <li
-      className="flex flex-col gap-[8px] py-[14px]"
-      aria-label={`${slip.userName}, net ${netText(slip.net)}`}
-    >
+    <li className={card} aria-label={`${slip.userName}, net ${netText(slip.net)}`}>
       <div className="flex items-baseline gap-[10px]">
         <p className="min-w-0 flex-1 font-semibold break-words">{slip.userName}</p>
         <p className={`font-heading text-[20px] ${slip.net < 0 ? 'text-danger-fg' : ''}`}>
@@ -779,45 +803,40 @@ function PayslipCard({
           <SlipLine key={line.id} label={lineLabel(line)} amount={`−${formatPeso(line.amount)}`} />
         ))}
         {deductions.map(ownLine)}
+        {slip.openDays > 0 && (
+          <SlipLine
+            label={`${plural(slip.openDays, 'day')} with no time out`}
+            amount="Not paid yet"
+            className="font-semibold text-warn-fg"
+          />
+        )}
+        {slip.overtimeMinutes > 0 && (
+          <SlipLine
+            label={`Overtime ${slip.overtimeMinutes} min`}
+            amount="Not paid"
+            className="text-neutral-700"
+          />
+        )}
       </ul>
-      {slip.openDays > 0 && (
-        <p className="text-[13px] text-warn-fg">
-          {plural(slip.openDays, 'day')} with no time out: not paid yet
-        </p>
-      )}
-      {slip.overtimeMinutes > 0 && (
-        <p className="text-[13px] text-neutral-700">
-          Overtime {slip.overtimeMinutes} min, not paid
-        </p>
-      )}
       {draft ? (
-        <div>
-          <Button variant="secondary" size="md" disabled={busy} onClick={onAdd}>
-            Add or deduct
-          </Button>
-        </div>
+        <Button variant="secondary" size="md" disabled={busy} onClick={onAdd}>
+          Add or deduct
+        </Button>
       ) : (
         <>
-          {slip.paidOn !== null && (
-            <p className="text-[13px] text-neutral-700">
-              <PaidWords slip={slip} />
-            </p>
-          )}
-          <div className="flex flex-wrap gap-[8px]">
-            <Link
-              to={`/payslips/${slip.id}`}
-              className="inline-flex min-h-11 items-center rounded-[12px] border border-divider px-4 font-semibold text-[14px] text-text no-underline hover:bg-text/7"
-            >
-              Open payslip
-            </Link>
+          {slip.paidOn !== null && <PaidWords slip={slip} />}
+          <div className="grid auto-cols-fr grid-flow-col gap-[10px]">
+            <Button asChild variant="secondary" size="md">
+              <Link to={`/payslips/${slip.id}`}>Open payslip</Link>
+            </Button>
             {slip.paidOn === null ? (
               slip.net > 0 && (
-                <Button variant="secondary" size="md" disabled={busy} onClick={() => onPaid(false)}>
+                <Button size="md" disabled={busy} onClick={() => onPaid(false)}>
                   Mark paid
                 </Button>
               )
             ) : (
-              <Button variant="ghost" size="md" disabled={busy} onClick={() => onPaid(true)}>
+              <Button variant="secondary" size="md" disabled={busy} onClick={() => onPaid(true)}>
                 Undo paid
               </Button>
             )}
@@ -832,14 +851,16 @@ function PayslipCard({
 function SlipLine({
   label,
   amount,
+  className,
   children,
 }: {
   label: string;
   amount: string | null;
+  className?: string;
   children?: ReactNode;
 }) {
   return (
-    <li className="flex items-baseline gap-[10px]">
+    <li className={cn('flex items-baseline gap-[10px]', className)}>
       <span className="min-w-0 flex-1 break-words">{label}</span>
       {children}
       {amount && <span className="flex-none tabular-nums">{amount}</span>}
@@ -915,7 +936,6 @@ function LineForm({
       }}
     >
       <SheetTitle>{slip.userName}: add or deduct</SheetTitle>
-      <p className={grey}>Vale comes off by itself; record it on the Payroll page.</p>
       <Segmented
         label="Add or deduct"
         options={KINDS}
@@ -925,23 +945,13 @@ function LineForm({
           setCategory(LINE_CATEGORIES[next][0].value);
         }}
       />
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="line-category" className="text-[13px]">
-          What for
-        </Label>
-        <select
-          id="line-category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value as PayslipLine['category'])}
-          className={field}
-        >
-          {categories.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ChoiceChips<PayslipLine['category']>
+        label="What for"
+        options={categories}
+        value={category}
+        onChange={setCategory}
+      />
+      {kind === 'deduction' && <p className={grey}>Vale comes off by itself.</p>}
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="line-amount" className="text-[13px]">
           Amount
@@ -1015,13 +1025,16 @@ function ReopenForm({
     >
       <SheetTitle>Reopen this pay run?</SheetTitle>
       <p className={grey}>
-        It becomes a draft again. Vale it took off counts as not paid back until you finalize it.
+        Becomes a draft again. Its vale counts as not paid back until you finalize.
       </p>
       <ReasonField
         id="reopen-reason"
         options={USUAL.reopenPayRun}
         value={reason}
-        onChange={setReason}
+        onChange={(next) => {
+          setReason(next);
+          setMissing(false);
+        }}
       />
       {missing && <Alert variant="danger">Give a reason.</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
@@ -1118,19 +1131,24 @@ function PaidForm({
       <SheetTitle>
         {undo ? `Undo paid: ${slip.userName}` : `Mark paid: ${slip.userName}`}
       </SheetTitle>
-      <p className={grey}>
-        {undo
-          ? `${paidText(slip)}. The pay run stays final.`
-          : 'Only records the payment. No cash comes off the drawer.'}
-      </p>
-      <p className="text-[15px] font-semibold">Net pay {netText(slip.net)}</p>
+      <div>
+        <p className="font-heading text-[30px] leading-[1.25] tabular-nums">{netText(slip.net)}</p>
+        {undo ? (
+          <PaidWords slip={slip} />
+        ) : (
+          <p className={grey}>A record only: no cash leaves the drawer.</p>
+        )}
+      </div>
       {undo ? (
         <>
           <ReasonField
             id="unpaid-reason"
             options={USUAL.undoPaid}
             value={reason}
-            onChange={setReason}
+            onChange={(next) => {
+              setReason(next);
+              setError(null);
+            }}
           />
         </>
       ) : (
@@ -1150,7 +1168,7 @@ function PaidForm({
             />
           </div>
           <div className="flex flex-col gap-[6px]">
-            <span className="text-[13px] font-semibold">How</span>
+            <span className="text-[13px] text-text/70">How</span>
             <Segmented
               label="How it was paid"
               options={METHODS}

@@ -21,16 +21,16 @@ interface Section {
 
 // More sections join this list as their build steps add them.
 const SECTIONS: Section[] = [
-  { to: 'store', label: 'Store', sub: 'Details, receipts and location', icon: Store },
-  { to: 'attendance', label: 'Attendance', sub: 'Shift times and late rules', icon: Clock },
-  { to: 'users', label: 'Users', sub: 'Accounts, roles and devices', icon: Users },
-  { to: 'audit-log', label: 'Audit log', sub: 'Every change, who and when', icon: ScrollText },
-  { to: 'backups', label: 'Backups', sub: 'Last backup and how to make one', icon: DatabaseBackup },
+  { to: 'store', label: 'Store', sub: 'GCash, discounts, location', icon: Store },
+  { to: 'attendance', label: 'Attendance', sub: 'Shifts and late rules', icon: Clock },
+  { to: 'users', label: 'Users', sub: 'Accounts and roles', icon: Users },
+  { to: 'audit-log', label: 'Audit log', sub: 'Who changed what', icon: ScrollText },
+  { to: 'backups', label: 'Backups', sub: 'Last backup', icon: DatabaseBackup },
   // The parts built early, each off until the Owner turns it on (Nov 29, 2026).
   {
     to: 'features',
     label: 'Features',
-    sub: 'Ready parts, off until you turn them on',
+    sub: 'Turn parts on or off',
     icon: ToggleRight,
   },
 ];
@@ -63,7 +63,7 @@ export function SettingsLayout() {
               >
                 <Icon size={18} strokeWidth={ICON_STROKE} className="text-accent-700" aria-hidden />
                 <div className="flex-1 leading-[1.3]">
-                  <div className="text-[15px]">{label}</div>
+                  <div className="text-[15px] font-semibold">{label}</div>
                   <div className="text-[12.5px] text-neutral-700">{sub}</div>
                 </div>
                 <RowArrow className="text-neutral-700" />

@@ -16,6 +16,8 @@ import {
   type UserRecord,
 } from './data';
 import { UserDetailPage } from './UserDetailPage';
+import { UsersPage } from './UsersPage';
+import { BranchContext, type BranchSettings } from '@/features/store/data';
 
 const USERS: UserRecord[] = [
   {
@@ -65,7 +67,8 @@ const DEVICES: DeviceRecord[] = [
   { uid: 's1', deviceTag: 'A1B2', label: 'Android phone · Chrome', lastSeenAt: new Date() },
 ];
 
-vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc } }));
 vi.mock('@/lib/api', () => ({
   api: {
     createUser: vi.fn(),
@@ -86,16 +89,23 @@ vi.mock('./data', async (importOriginal) => ({
 
 const mocked = vi.mocked(api);
 
-function renderAt(path: string) {
+function renderAt(path: string, features: BranchSettings['features'] = {}) {
   const router = createMemoryRouter(
     [
-      { path: '/settings/users', element: <p>users list</p> },
+      { path: '/settings/users', element: <UsersPage /> },
       { path: '/settings/users/new', element: <AddUserPage /> },
       { path: '/settings/users/:uid', element: <UserDetailPage /> },
     ],
     { initialEntries: [path] },
   );
-  render(<RouterProvider router={router} />);
+  const branch = { id: 'main', morningClockIn: '08:00', afternoonLine: '12:00', features };
+  render(
+    <BranchContext.Provider
+      value={{ data: [branch as BranchSettings], loading: false, error: false }}
+    >
+      <RouterProvider router={router} />
+    </BranchContext.Provider>,
+  );
   return userEvent.setup();
 }
 
@@ -209,7 +219,7 @@ describe('UserDetailPage', () => {
     // The full name, never the first name only (the Nov 29, 2026 test).
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText("Change Jun Reyes's role to Special Sales?")).toBeInTheDocument();
-    expect(dialog.getByText('They must sign in again on every device.')).toBeInTheDocument();
+    expect(dialog.getByText('They must sign in again.')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Change role' }));
     expect(mocked.setUserRole).toHaveBeenCalledWith({ uid: 's1', role: 'special_sales' });
   });
@@ -217,14 +227,15 @@ describe('UserDetailPage', () => {
   test('deactivates with a reason after confirmation (SEC-04)', async () => {
     mocked.deactivateUser.mockResolvedValue({ uid: 's1' });
     const user = renderAt('/settings/users/s1');
-    await user.click(screen.getByRole('button', { name: 'Deactivate Jun Reyes' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
     const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Deactivate Jun Reyes?')).toBeInTheDocument();
     await user.type(dialog.getByLabelText('Reason (optional)'), 'Left the store');
     await user.click(dialog.getByRole('button', { name: 'Deactivate' }));
     expect(mocked.deactivateUser).toHaveBeenCalledWith({ uid: 's1', reason: 'Left the store' });
   });
 
-  test('shows the latest 3 devices, and all of them on a tap', async () => {
+  test('the devices are one tap away, all of them', async () => {
     const extra: DeviceRecord[] = [1, 2, 3, 4].map((n) => ({
       uid: 's1',
       deviceTag: `OLD${n}`,
@@ -234,22 +245,39 @@ describe('UserDetailPage', () => {
     DEVICES.push(...extra);
     try {
       const user = renderAt('/settings/users/s1');
-      const total = DEVICES.filter((device) => device.uid === 's1').length;
-      expect(screen.queryByText(/OLD1/)).toBeNull();
-      await user.click(screen.getByRole('button', { name: `Show all ${total}` }));
+      const fold = screen.getByText('Devices').closest('details')!;
+      expect(fold).not.toHaveAttribute('open');
+      expect(within(fold).getByText('5')).toBeInTheDocument();
+      await user.click(screen.getByText('Devices'));
+      expect(fold).toHaveAttribute('open');
+      expect(within(fold).getAllByRole('listitem')).toHaveLength(5);
       expect(screen.getByText(/OLD1/)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
     } finally {
       DEVICES.splice(-extra.length);
     }
+  });
+
+  test('says that an own time in was saved, also after the new time arrives', async () => {
+    rpc.mockImplementation(async (_name: string, { p_time }: { p_time: string }) => {
+      setUser(1, { ownClockIn: p_time });
+      return { error: null };
+    });
+    const user = renderAt('/settings/users/s1', { ownClockIn: true });
+    await user.type(screen.getByLabelText('Own latest time in'), '07:30');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Latest time in is now 7:30 AM.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use store time' })).toBeInTheDocument();
+    setUser(1, { ownClockIn: null });
   });
 
   test('signs out of all devices and shows the device list (AUTH-04, SYS-02)', async () => {
     mocked.signOutEverywhere.mockResolvedValue({ uid: 's1' });
     const user = renderAt('/settings/users/s1');
     expect(screen.getByText('Android phone · Chrome')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Sign out of all devices' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out devices' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Sign Jun Reyes out of all devices?')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Sign out' }));
     expect(mocked.signOutEverywhere).toHaveBeenCalledWith({ uid: 's1' });
   });
 
@@ -271,13 +299,14 @@ describe('UserDetailPage', () => {
     renderAt('/settings/users/o1');
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByRole('button', { name: /Deactivate/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign out of all devices' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out devices' })).toBeInTheDocument();
   });
 
   test('a deactivated user can only be reactivated', () => {
     renderAt('/settings/users/s2');
-    expect(screen.getByText(/Turned off/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reactivate Ricky Flores' })).toBeInTheDocument();
+    expect(screen.getByText('Deactivated')).toBeInTheDocument();
+    expect(screen.getByText('Their sales are kept.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reactivate' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Deactivate|Sign out|reset/i })).toBeNull();
   });
 
@@ -292,32 +321,65 @@ describe('UserDetailPage', () => {
       return { uid };
     });
     const user = renderAt('/settings/users/s2');
-    await user.click(screen.getByRole('button', { name: 'Reactivate Ricky Flores' }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/sign in again with the same password/)).toBeInTheDocument();
+    expect(dialog.getByText('Reactivate Ricky Flores?')).toBeInTheDocument();
+    expect(dialog.getByText(/sign in with the same password/)).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Reactivate' }));
     expect(mocked.reactivateUser).toHaveBeenCalledWith({ uid: 's2' });
     // Good news reads as a plain status line, not a warning.
     expect(await screen.findByRole('status')).toHaveTextContent('Ricky Flores can sign in again.');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Password reset link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset password' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reactivate/ })).toBeNull();
   });
 
   test('a failed reactivation shows the error and keeps the account off', async () => {
     mocked.reactivateUser.mockRejectedValue(new Error('Only the Admin can do this.'));
     const user = renderAt('/settings/users/s2');
-    await user.click(screen.getByRole('button', { name: 'Reactivate Ricky Flores' }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }),
     );
     expect(await screen.findByText('Only the Admin can do this.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reactivate Ricky Flores' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reactivate' })).toBeInTheDocument();
   });
 
   test('an unknown user id shows a message', () => {
     renderAt('/settings/users/nope');
     expect(screen.getByRole('alert')).toHaveTextContent('not found');
+  });
+});
+
+describe('UsersPage', () => {
+  test('one row per person: name and role; only a turned off one has a badge', () => {
+    renderAt('/settings/users');
+    expect(
+      screen
+        .getAllByRole('link')
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual(['RSRosario SantosAdmin', 'JRJun ReyesSales', 'RFRicky FloresSalesDeactivated']);
+  });
+
+  test('two people with one name show their e-mail too', () => {
+    setUser(2, { displayName: 'Jun Reyes' });
+    renderAt('/settings/users');
+    expect(screen.getByText('Sales · jun@x.co')).toBeInTheDocument();
+    expect(screen.getByText('Sales · ricky@x.co')).toBeInTheDocument();
+    setUser(2, { displayName: 'Ricky Flores' });
+  });
+
+  test('never says "0 users" when the list could not load', () => {
+    const before = usersSnapshot;
+    usersSnapshot = { data: [], loading: false, error: true };
+    try {
+      renderAt('/settings/users');
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load users");
+      expect(screen.queryByText('0 users')).toBeNull();
+    } finally {
+      usersSnapshot = before;
+    }
   });
 });
 

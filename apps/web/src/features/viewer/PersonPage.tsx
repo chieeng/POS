@@ -1,10 +1,21 @@
 import { useParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { countText, datesText, dayText, dayTimesText, usePersonView } from './data';
+import { countText, datesText, dayText, dayTimesText, usePersonView, type DayTimes } from './data';
 import { Amount, BigAmount, CARD, LINE, RangePicker, SUB, TALL, ViewerPage, Warn } from './parts';
 import { useRange } from './range';
 
 const LABEL = { today: 'Sales today', week: 'Sales this week', month: 'Sales this month' } as const;
+
+function DayTimesLine({ day }: { day: DayTimes }) {
+  if (day.state === 'absent') return <Warn>Absent</Warn>;
+  const times = dayTimesText(day);
+  return (
+    <>
+      {times && <span className={SUB}>{times}</span>}
+      {day.lateMinutes > 0 && <Warn>Late {day.lateMinutes} min</Warn>}
+    </>
+  );
+}
 
 /** One person's sales and days, opened from Staff. */
 export function PersonPage() {
@@ -29,6 +40,8 @@ export function PersonPage() {
         return (
           <>
             <BigAmount label={LABEL[range]} amount={person.sales}>
+              {/* Today is one day: its times sit under the sales, not in a second card. */}
+              {range === 'today' && person.days[0] && <DayTimesLine day={person.days[0]} />}
               {range !== 'today' && clocksIn && (
                 <span className="mt-[2px] text-[16px]">
                   {countText(person.daysIn, 'day')} in
@@ -41,23 +54,20 @@ export function PersonPage() {
                 </span>
               )}
             </BigAmount>
-            <section className={cn(CARD, 'py-[4px]')}>
-              {person.days.length === 0 && <p className={cn(LINE, 'm-0')}>Nothing yet</p>}
-              {person.days.map((day) => (
-                <div key={day.day} className={cn(LINE, TALL)}>
-                  <span className="min-w-0">
-                    <b className="block">{dayText(day.day)}</b>
-                    {day.state === 'absent' ? (
-                      <Warn>Absent</Warn>
-                    ) : (
-                      <span className={SUB}>{dayTimesText(day)}</span>
-                    )}
-                    {day.lateMinutes > 0 && <Warn>Late {day.lateMinutes} min</Warn>}
-                  </span>
-                  {day.sales !== 0 && <Amount amount={day.sales} />}
-                </div>
-              ))}
-            </section>
+            {range !== 'today' && (
+              <section className={cn(CARD, 'py-[4px]')}>
+                {person.days.length === 0 && <p className={cn(LINE, 'm-0')}>Nothing yet</p>}
+                {person.days.map((day) => (
+                  <div key={day.day} className={cn(LINE, TALL)}>
+                    <span className="min-w-0">
+                      <b className="block">{dayText(day.day)}</b>
+                      <DayTimesLine day={day} />
+                    </span>
+                    {day.sales !== 0 && <Amount amount={day.sales} />}
+                  </div>
+                ))}
+              </section>
+            )}
           </>
         );
       }}

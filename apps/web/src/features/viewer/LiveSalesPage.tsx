@@ -12,9 +12,12 @@ export function LiveSalesPage() {
   return (
     <ViewerPage title="Sales" detail={(sales) => dayText(sales.today)} view={view}>
       {(sales) => (
-        <section className={cn(CARD, 'pb-[4px]')}>
-          <CardTitle>{countText(sales.count, 'sale')} today</CardTitle>
-          {sales.lines.length === 0 && <p className={cn(LINE, 'm-0')}>No sales yet</p>}
+        <section className={cn(CARD, sales.lines.length === 0 ? 'py-[4px]' : 'pb-[4px]')}>
+          {sales.lines.length === 0 ? (
+            <p className={cn(LINE, 'm-0')}>No sales yet</p>
+          ) : (
+            <CardTitle>{countText(sales.count, 'sale')} today</CardTitle>
+          )}
           {sales.lines.map((line, index) => (
             <div key={index} className={cn(LINE, TALL)}>
               <span className="min-w-0">

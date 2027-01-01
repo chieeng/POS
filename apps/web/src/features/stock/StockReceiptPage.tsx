@@ -3,11 +3,12 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertAction } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { InfoList, InfoRow } from '@/components/ui/info-list';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { useProducts, useSuppliers } from '@/features/catalog/data';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
-import { formatQty } from '@/lib/quantity';
+import { formatQty, qtyWithUnit } from '@/lib/quantity';
 import { useSession } from '@/stores/session';
 import { CorrectionPanel } from './CorrectionPanel';
 import { useStockReceipt } from './data';
@@ -19,7 +20,8 @@ import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
  * stock-in links to its correction, and a correction to what it corrects (INV-04).
  */
 export function StockReceiptPage() {
-  const [doneShown, setDoneShown] = useState(true);
+  // Which stock-in's done line has gone: saving a correction opens another, with its own line.
+  const [doneFor, setDoneFor] = useState<string | null>(null);
   const { receiptId = '' } = useParams();
   const location = useLocation();
   const isOwner = useSession((s) => s.user?.role === 'owner');
@@ -36,25 +38,9 @@ export function StockReceiptPage() {
 
   return (
     <div className="flex w-full max-w-[760px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
-      <PageHeader title="Stock-in" backTo="/stock-in" backLabel="Back to stock-ins" alwaysBack>
-        {found?.isDeletion && (
-          <StatusBadge tone="pending" icon={Trash2}>
-            Deleted
-          </StatusBadge>
-        )}
-        {found?.correctsReceiptId && !found.isDeletion && (
-          <StatusBadge tone="accent" icon={PencilLine}>
-            Correction
-          </StatusBadge>
-        )}
-        {correction && (
-          <StatusBadge tone="pending" icon={History}>
-            Corrected
-          </StatusBadge>
-        )}
-      </PageHeader>
-      {doneShown && (state?.saved || state?.corrected) && (
-        <DoneNotice onGone={() => setDoneShown(false)}>
+      <PageHeader title="Stock-in" backTo="/stock-in" backLabel="Back to stock-ins" alwaysBack />
+      {doneFor !== receiptId && (state?.saved || state?.corrected) && (
+        <DoneNotice onGone={() => setDoneFor(receiptId)}>
           {state.corrected
             ? 'Correction saved. Stock is updated.'
             : 'Stock-in saved. The stock is updated.'}
@@ -106,76 +92,67 @@ export function StockReceiptPage() {
               {correction.isDeletion ? 'Deleted' : 'Corrected'} {formatWhen(correction.createdAt)}
             </PageNotice>
           )}
-          <Card
-            asChild
-            size="panel"
-            className="grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-[8px] py-[16px] text-[15px]"
-          >
-            <dl>
-              {found.reference && (
-                <>
-                  <dt className="text-neutral-700">Reference</dt>
-                  <dd className="font-semibold">{found.reference}</dd>
-                </>
-              )}
+          <Card size="panel" className="gap-[12px] py-[16px]">
+            {found.isDeletion ? (
+              <p className="text-[16px] font-bold">Its stock was taken back out.</p>
+            ) : (
+              <p>
+                <span className="block text-[13px] text-neutral-700">
+                  Total · {found.lines.length} {found.lines.length === 1 ? 'item' : 'items'}
+                </span>
+                <span className="block font-heading text-[32px] leading-[1.15] tabular-nums">
+                  {formatPeso(receiptTotal(found))}
+                </span>
+              </p>
+            )}
+            <InfoList>
               {found.supplierId && (
-                <>
-                  <dt className="text-neutral-700">Supplier</dt>
-                  <dd className="font-semibold">
-                    {suppliers.data.find((supplier) => supplier.id === found.supplierId)?.name ??
-                      '—'}
-                  </dd>
-                </>
+                <InfoRow label="Supplier">
+                  {suppliers.data.find((supplier) => supplier.id === found.supplierId)?.name ?? '—'}
+                </InfoRow>
               )}
-              <dt className="text-neutral-700">Received</dt>
-              <dd className="font-semibold">
-                {formatWhen(found.createdAt)} · {found.receivedByName}
-              </dd>
-            </dl>
+              {found.reference && <InfoRow label="Reference">{found.reference}</InfoRow>}
+              <InfoRow label="Date">{formatWhen(found.createdAt)}</InfoRow>
+              <InfoRow label="Received by">{found.receivedByName}</InfoRow>
+              {found.correctedByName && found.correctedByName !== found.receivedByName && (
+                <InfoRow label={found.isDeletion ? 'Deleted by' : 'Corrected by'}>
+                  {found.correctedByName}
+                </InfoRow>
+              )}
+            </InfoList>
           </Card>
-          {found.isDeletion ? (
-            <p className="text-[14px] text-neutral-700">
-              The earlier stock-in was taken back out of stock.
-            </p>
-          ) : (
-            <section aria-label="Lines">
-              <ul className="border-t border-divider">
+          {!found.isDeletion && (
+            <Card asChild size="panel" className="gap-0 py-0">
+              <ul aria-label="Products">
                 {found.lines.map((line) => {
                   const product = productById.get(line.productId);
                   return (
-                    <li
-                      key={line.lineNo}
-                      className="flex items-baseline gap-[12px] border-b border-divider py-[10px]"
-                    >
-                      <span className="min-w-0 flex-1 leading-[1.35]">
-                        <Link
-                          to={`/products/${line.productId}`}
-                          className="text-[15px] font-semibold [overflow-wrap:anywhere]"
-                        >
-                          {product?.name ?? 'Product'}
-                        </Link>
-                        <span className="block text-[13px] text-neutral-700 tabular-nums">
-                          <span>
-                            {formatQty(line.qty)} {product?.unit}
-                          </span>{' '}
-                          × {formatPeso(line.unitCost)}
-                          {product?.sku && ` · ${product.sku}`}
+                    <li key={line.lineNo} className="border-b border-divider last:border-b-0">
+                      <Link
+                        to={`/products/${line.productId}`}
+                        className="flex min-h-[60px] items-center gap-[12px] py-[10px] text-text no-underline hover:bg-text/5"
+                      >
+                        <span className="min-w-0 flex-1 leading-[1.35]">
+                          <span className="block text-[15px] font-semibold [overflow-wrap:anywhere]">
+                            {product?.name ?? 'Product'}
+                          </span>
+                          <span className="block text-[13px] text-neutral-700 tabular-nums">
+                            <span>
+                              {product ? qtyWithUnit(line.qty, product.unit) : formatQty(line.qty)}
+                            </span>{' '}
+                            × {formatPeso(line.unitCost)}
+                          </span>
                         </span>
-                      </span>
-                      <span className="flex-none text-[15px] font-semibold tabular-nums">
-                        {formatPeso(line.qty * line.unitCost)}
-                      </span>
+                        <span className="flex-none text-[15px] font-semibold tabular-nums">
+                          {formatPeso(line.qty * line.unitCost)}
+                        </span>
+                        <RowArrow className="text-neutral-700" />
+                      </Link>
                     </li>
                   );
                 })}
               </ul>
-              <p className="m-0 flex items-baseline justify-between gap-[12px] py-[12px] text-[15px] font-bold">
-                Total
-                <span className="font-heading text-[20px] tabular-nums">
-                  {formatPeso(receiptTotal(found))}
-                </span>
-              </p>
-            </section>
+            </Card>
           )}
           {!correction && !found.isDeletion && (
             <CorrectionPanel

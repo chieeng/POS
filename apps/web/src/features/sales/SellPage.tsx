@@ -14,6 +14,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { choiceClass, choiceGrid } from '@/components/ui/choice';
+import { ChoiceDot } from '@/components/ui/choice-dot';
 import {
   Dialog,
   DialogActions,
@@ -44,7 +46,6 @@ import { dealSummary, inDeal, type DealRule } from '@/features/deals/rules';
 import {
   discountCents,
   lineDiscount,
-  ruleAmount,
   rulesFor,
   type DiscountRule,
 } from '@/features/discounts/rules';
@@ -254,7 +255,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
             cart.clear();
             setResumeNotes([]);
             setCartOpen(false);
-            setHeldNotice('Sale held. Find it under Held sales.');
+            setHeldNotice('Sale held.');
           },
         }
       : null,
@@ -267,6 +268,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
     const product = byId.get(line.productId);
     return product && lineWarning(product, line.qty)?.kind === 'neg';
   });
+  const sheetOpen = cartOpen && count > 0;
   const startPayment = () => {
     setSaved(null);
     setCartOpen(false);
@@ -446,7 +448,8 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
               </span>
             )}
           </div>
-          <CartContents {...cartProps} />
+          {/* While the sheet is open it shows the notes, so the page doesn't say them twice. */}
+          <CartContents {...cartProps} notes={!wide && sheetOpen ? [] : resumeNotes} />
         </div>
       </aside>
 
@@ -472,7 +475,8 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
           {lookFirst ? (
             <Button
               variant="secondary"
-              className="min-h-[44px] flex-none border-transparent bg-bg px-[14px] text-[15px] text-text hover:bg-neutral-200"
+              className="flex-none px-[14px] text-[15px]"
+              size="md"
               onClick={() => setCartOpen(true)}
             >
               Check stock
@@ -489,7 +493,7 @@ function SellScreen({ waitingIn = null }: { waitingIn?: Date | null }) {
         </div>
       )}
       {!wide && (
-        <Sheet open={cartOpen && count > 0} onOpenChange={setCartOpen}>
+        <Sheet open={sheetOpen} onOpenChange={setCartOpen}>
           <SheetContent aria-describedby={undefined} className="max-h-[calc(100dvh-60px)]">
             <SheetTitle>
               Cart · {count} {count === 1 ? 'item' : 'items'}
@@ -600,7 +604,7 @@ function ProductItem({
         {inCart === 0 && (
           <span
             aria-hidden
-            className="grid h-[44px] w-[104px] flex-none place-items-center rounded-[12px] bg-surface"
+            className="grid h-[44px] w-[104px] flex-none place-items-center rounded-[12px] border border-neutral-400 bg-neutral-300"
           >
             <Plus size={18} strokeWidth={ICON_STROKE} />
           </span>
@@ -783,7 +787,7 @@ function CartContents({
                   {weighed ? (
                     <Button
                       variant="secondary"
-                      className="min-h-[44px] bg-neutral-200 px-[14px]"
+                      size="md"
                       onClick={() => setWeighing(product)}
                       aria-label={`Change the amount of ${product.name}`}
                     >
@@ -791,11 +795,12 @@ function CartContents({
                       {qtyWithUnit(line.qty, product.unit)}
                     </Button>
                   ) : (
-                    <>
+                    // One control: − quantity +.
+                    <span className="flex h-[44px] flex-none items-center rounded-[12px] border border-neutral-400 bg-neutral-300">
                       <Button
-                        variant="secondary"
+                        variant="ghost"
                         size="icon"
-                        className="rounded-[10px] bg-neutral-200"
+                        className="text-text"
                         aria-label={`One less ${product.name}`}
                         disabled={line.qty <= 1}
                         onClick={() => cart.setQty(product.id, line.qty - 1)}
@@ -804,21 +809,21 @@ function CartContents({
                       </Button>
                       <span
                         aria-label={`Quantity of ${product.name}`}
-                        className="min-w-[32px] text-center text-[16px] font-bold"
+                        className="min-w-[32px] text-center text-[16px] font-bold tabular-nums"
                       >
                         {formatQty(line.qty)}
                       </span>
                       <Button
-                        variant="secondary"
+                        variant="ghost"
                         size="icon"
-                        className="rounded-[10px] bg-neutral-200"
+                        className="text-text"
                         aria-label={`One more ${product.name}`}
                         disabled={line.qty >= MAX_QTY}
                         onClick={() => user && cart.add(user.uid, product)}
                       >
                         <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
                       </Button>
-                    </>
+                    </span>
                   )}
                   <span className="flex-1" />
                   {/* No double discount: a line in a deal takes no preset (the owner, Nov 27). */}
@@ -829,8 +834,9 @@ function CartContents({
                   ) : (
                     offers.length > 0 && (
                       <Button
-                        variant="ghost"
-                        className="min-h-[44px] px-[8px] font-body text-[14px] font-semibold underline underline-offset-[3px]"
+                        variant="secondary"
+                        size="md"
+                        className="px-[14px]"
                         aria-label={`Discount for ${product.name}`}
                         onClick={() => setDiscounting(product.id)}
                       >
@@ -854,36 +860,32 @@ function CartContents({
         </ul>
         {(pricing.applied.length > 0 || pricing.offers.length > 0) && (
           <section aria-label="Deals" className="flex flex-col">
-            <h3 className="flex items-center gap-[6px] font-body text-[15px] font-semibold">
-              Deals
-              <InfoTip label="About deals">
-                A deal shows when the cart fits it. Tap Apply to use it; the app never adds one by
-                itself.
-              </InfoTip>
-            </h3>
+            <h3 className="font-body text-[15px] font-semibold">Deals</h3>
             {pricing.applied.map(({ rule, sets, saving }) => (
               <div
                 key={rule.id}
-                className="flex items-start gap-[10px] border-b border-divider py-[8px] last:border-b-0"
+                className="flex items-center gap-[10px] border-b border-divider py-[8px] last:border-b-0"
               >
-                <Tags size={17} strokeWidth={ICON_STROKE} className="mt-[2px]" aria-hidden />
+                <Tags size={17} strokeWidth={ICON_STROKE} aria-hidden />
                 <div className="min-w-0 flex-1 text-[13.5px] leading-[1.3]">
                   <b className="text-[14.5px]">{rule.name}</b>
-                  <div className="text-neutral-700">
-                    {sets} {sets === 1 ? 'set' : 'sets'}
+                  <div className="font-semibold text-accent-2-700">
+                    <span>
+                      {sets} {sets === 1 ? 'set' : 'sets'}
+                    </span>
+                    {' · '}
+                    <span className="whitespace-nowrap">−{formatPeso(saving)}</span>
                   </div>
-                  <Button
-                    variant="ghost"
-                    className="-ml-[6px] min-h-[36px] px-[6px] font-body text-[13.5px] font-semibold underline underline-offset-[3px]"
-                    aria-label={`Remove ${rule.name}`}
-                    onClick={() => cart.removeDeal(rule.id)}
-                  >
-                    Remove
-                  </Button>
                 </div>
-                <span className="font-heading text-[15.5px] whitespace-nowrap text-accent-2-700">
-                  −{formatPeso(saving)}
-                </span>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className="w-[88px]"
+                  aria-label={`Remove ${rule.name}`}
+                  onClick={() => cart.removeDeal(rule.id)}
+                >
+                  Remove
+                </Button>
               </div>
             ))}
             {pricing.offers.map(({ rule, saving }) => (
@@ -893,14 +895,15 @@ function CartContents({
               >
                 <Tags size={17} strokeWidth={ICON_STROKE} aria-hidden />
                 <div className="min-w-0 flex-1 text-[13.5px] leading-[1.3]">
-                  <b className="text-[14.5px]">Deal: {rule.name}</b>
+                  <b className="text-[14.5px]">{rule.name}</b>
                   <div className="text-neutral-700">
                     {dealSummary(rule, (id) => byId.get(id)?.name)} · save {formatPeso(saving)}
                   </div>
                 </div>
                 <Button
                   variant="secondary"
-                  className="min-h-[44px] bg-neutral-200 px-[16px]"
+                  size="md"
+                  className="w-[88px]"
                   aria-label={`Apply ${rule.name}`}
                   onClick={() => applyDeal(rule)}
                 >
@@ -945,14 +948,18 @@ function CartContents({
             </span>
           </div>
         )}
-        <Button
-          variant="money"
-          className="mt-[6px] min-h-[56px] w-full text-[19px]"
-          onClick={onPay}
-        >
-          Pay {formatPeso(summary.totalCents / 100)}
-        </Button>
-        {hold && <HoldButton {...hold} />}
+        {/* The total stands right above, so the button says only "Pay". */}
+        <div className="mt-[8px] flex gap-[10px]">
+          {hold && <HoldButton {...hold} />}
+          <Button
+            variant="money"
+            className="min-h-[56px] flex-[3] text-[19px]"
+            aria-label={`Pay ${formatPeso(summary.totalCents / 100)}`}
+            onClick={onPay}
+          >
+            Pay
+          </Button>
+        </div>
       </div>
       {weighing && (
         <WeighDialog
@@ -998,8 +1005,7 @@ function ResumeNotes({ notes }: { notes: string[] }) {
 
 /**
  * POS-03: staff pick one of the Owner's presets for a line, or none. Only the presets that fit
- * this product are offered; nothing is typed. Round 3 (pop-up set 1): flat rows, the chosen
- * one raised, the amount off in green; the rule sits behind (i).
+ * this product are offered; nothing is typed. Options side by side, each with what it takes off.
  */
 function DiscountPicker({
   product,
@@ -1015,32 +1021,26 @@ function DiscountPicker({
   onClose: () => void;
 }) {
   const current = lineDiscount(rules, line, product)?.id ?? null;
-  const option = (id: string | null, title: string, detail: string | null, off: string | null) => (
+  const option = (id: string | null, title: string, off: string | null) => (
     <button
       key={id ?? 'none'}
       type="button"
       role="radio"
       aria-checked={current === id}
       onClick={() => onPick(id)}
-      className={cn(
-        'flex min-h-[60px] w-full items-center gap-[12px] rounded-[14px] px-[14px] py-[10px] text-left',
-        current === id ? 'bg-surface shadow-[var(--shadow-md)]' : 'hover:bg-text/5',
-      )}
+      className={choiceClass(current === id)}
     >
-      <span
-        aria-hidden
-        className={cn(
-          'size-[22px] flex-none rounded-full',
-          current === id ? 'border-[7px] border-text' : 'border-2 border-neutral-600',
+      <ChoiceDot on={current === id} />
+      <span className="min-w-0 flex-1 font-semibold">
+        <span className="block break-words">{title}</span>
+        {off && (
+          <span
+            className={cn('block text-[15px] font-bold', current !== id && 'text-accent-2-700')}
+          >
+            {off}
+          </span>
         )}
-      />
-      <span className="min-w-0 flex-1">
-        <b className="block text-[15.5px]">{title}</b>
-        {detail && <span className="block text-[13px] text-neutral-700">{detail}</span>}
       </span>
-      {off && (
-        <span className="font-heading text-[17px] whitespace-nowrap text-accent-2-700">{off}</span>
-      )}
     </button>
   );
   return (
@@ -1052,24 +1052,17 @@ function DiscountPicker({
         >
           <X size={19} strokeWidth={ICON_STROKE} aria-hidden />
         </DialogClose>
-        <DialogTitle className="flex items-center gap-[8px]">
-          Discount
-          <InfoTip label="About discounts">
-            Only the Admin’s discounts that fit this product are listed. Tap one to use it; it shows
-            on the line and the slip.
-          </InfoTip>
-        </DialogTitle>
+        <DialogTitle>Discount</DialogTitle>
         <DialogDescription>
           {product.name} · {qtyWithUnit(line.qty, product.unit)} ·{' '}
-          {formatPeso(lineTotalCents(line.qty, product.sellPrice) / 100)} before discount
+          {formatPeso(lineTotalCents(line.qty, product.sellPrice) / 100)}
         </DialogDescription>
-        <div role="radiogroup" aria-label="Discounts" className="flex flex-col gap-[4px]">
-          {option(null, 'No discount', null, null)}
+        <div role="radiogroup" aria-label="Discounts" className={choiceGrid}>
+          {option(null, 'No discount', null)}
           {rules.map((rule) =>
             option(
               rule.id,
               rule.name,
-              ruleAmount(rule, product.unit),
               `−${formatPeso(discountCents(rule, line.qty, product.sellPrice) / 100)}`,
             ),
           )}
@@ -1104,7 +1097,7 @@ function WeighDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ok || qty === null) {
-      setError(`Enter the amount in ${unit}, up to 3 decimals, for example 1.25.`);
+      setError(`Type the ${unit}, like 1.25 (3 decimals at most).`);
       return;
     }
     onSave(qty);
@@ -1119,17 +1112,14 @@ function WeighDialog({
         </DialogDescription>
         <form onSubmit={submit} noValidate className="flex flex-col gap-[12px]">
           <div className="flex flex-col gap-[6px]">
-            <span className="flex items-center gap-[6px]">
-              <Label htmlFor="weigh-qty" className="mb-0 text-[13px]">
-                Amount ({unit})
-              </Label>
-              <InfoTip label="About the amount">Up to 3 decimals, for example 0.5 or 1.25.</InfoTip>
-            </span>
+            <Label htmlFor="weigh-qty" className="mb-0 text-[13px]">
+              Amount ({unit})
+            </Label>
             <Input
               id="weigh-qty"
               inputMode="decimal"
               autoComplete="off"
-              placeholder="1.25"
+              placeholder="0"
               value={value}
               onChange={(event) => {
                 setValue(event.target.value);
@@ -1137,32 +1127,24 @@ function WeighDialog({
               }}
               aria-invalid={!!error || undefined}
               aria-describedby={error ? 'weigh-error' : ok ? 'weigh-total' : undefined}
-              className="min-h-[60px] rounded-[12px] bg-neutral-200 font-heading text-[26px]"
+              className="min-h-[60px] font-heading text-[26px]"
             />
           </div>
-          {/* The price line has its room before it shows, so "Add to cart" never moves under a
-              quick tap (QA row 15). */}
-          <div className="flex min-h-[66px] flex-col justify-center">
-            {error ? (
-              <p
-                id="weigh-error"
-                className="m-0 rounded-[12px] bg-danger-bg px-[14px] py-[10px] text-[14px] font-semibold text-danger-fg"
-              >
-                {error}
-              </p>
-            ) : (
-              ok &&
-              qty !== null && (
-                <div
-                  id="weigh-total"
-                  className="flex items-baseline justify-between rounded-[16px] bg-surface px-[16px] py-[14px] shadow-[var(--shadow-md)]"
-                >
-                  <span className="font-semibold">{qtyWithUnit(qty, unit)}</span>
-                  <span className="font-heading text-[30px]">
-                    {formatPeso(lineTotalCents(qty, product.sellPrice) / 100)}
-                  </span>
-                </div>
-              )
+          {error && (
+            <Alert id="weigh-error" variant="danger">
+              {error}
+            </Alert>
+          )}
+          {/* The price has its room before it shows, so "Add to cart" never moves under a quick
+              tap (QA row 15). */}
+          <div id="weigh-total" className="flex min-h-[48px] items-center justify-between">
+            <span className="text-[15px] font-semibold">
+              {ok && qty !== null ? qtyWithUnit(qty, unit) : 'Total'}
+            </span>
+            {ok && qty !== null && (
+              <span className="font-heading text-[30px] whitespace-nowrap">
+                {formatPeso(lineTotalCents(qty, product.sellPrice) / 100)}
+              </span>
             )}
           </div>
           <DialogActions>

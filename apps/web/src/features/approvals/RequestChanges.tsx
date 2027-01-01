@@ -43,8 +43,8 @@ function fieldText(key: string, value: unknown, categories: Category[]): string 
 }
 
 /**
- * What a request changes, field by field: now and requested, plus the value when the request
- * was made if the product changed since (outdated).
+ * What a request changes, field by field: as it was and as requested, plus the value now if the
+ * product changed since (outdated).
  */
 export function RequestChanges({
   request,

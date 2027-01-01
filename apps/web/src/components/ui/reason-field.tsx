@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
-import { FilterChip } from './filter-chips';
+import { choiceClass, choiceGrid } from './choice';
+import { ChoiceDot } from './choice-dot';
 import { Input } from './input';
 import { Label } from './label';
 
@@ -14,7 +15,7 @@ export function ReasonField({
   value,
   onChange,
   maxLength = 200,
-  placeholder = 'Or type it',
+  placeholder = 'Other reason',
   className,
   inputClassName,
 }: {
@@ -33,20 +34,18 @@ export function ReasonField({
       <Label htmlFor={id} className="mb-0 text-[13px]">
         {label}
       </Label>
-      <div
-        role="group"
-        aria-label={`${label}: the usual ones`}
-        className="flex flex-wrap gap-[8px]"
-      >
+      <div role="group" aria-label={`${label}: the usual ones`} className={choiceGrid}>
         {options.map((option) => (
-          <FilterChip
+          <button
             key={option}
-            selected={value === option}
-            className="h-11"
+            type="button"
+            aria-pressed={value === option}
+            className={choiceClass(value === option)}
             onClick={() => onChange(value === option ? '' : option)}
           >
+            <ChoiceDot on={value === option} />
             {option}
-          </FilterChip>
+          </button>
         ))}
       </div>
       <Input

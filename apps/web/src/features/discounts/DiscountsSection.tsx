@@ -1,18 +1,14 @@
 import { SheetActions } from '@/components/ui/sheet';
-import { Plus } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Tag } from '@/components/ui/tag';
 import { useCategories, useProducts, type Product } from '@/features/catalog/data';
 import { matchesSearch } from '@/features/catalog/helpers';
-import { ICON_STROKE } from '@/lib/utils';
 import {
   createDiscount,
   describeDiscountError,
@@ -29,15 +25,11 @@ import {
   type DiscountTarget,
 } from './rules';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
-
-const sectionClass =
-  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const headingClass = 'font-body text-[15px] font-bold';
-const inputClass = 'min-h-[48px] text-[15px]';
+import { InUseRow, SetupHead, SetupRow } from '@/features/settings/SetupList';
 
 const KINDS = [
   { value: 'percent', label: 'Percent' },
-  { value: 'fixed', label: '₱ off each unit' },
+  { value: 'fixed', label: 'Pesos' },
 ] as const;
 
 const TARGETS = [
@@ -63,34 +55,26 @@ export function DiscountsSection() {
     setAdding(false);
     setEditingId(null);
   };
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const list = sortRules(discounts.data);
   const editing = editingId ? list.find((rule) => rule.id === editingId) : undefined;
 
-  const setActive = async (rule: DiscountRule, active: boolean) => {
-    setError(null);
-    setBusyId(rule.id);
-    try {
-      await updateDiscount(rule.id, { active });
-    } catch (caught) {
-      setError(describeDiscountError(caught));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   return (
-    <section className={sectionClass} aria-labelledby="discounts-heading">
-      <h2 id="discounts-heading" className={headingClass}>
-        Preset discounts{' '}
-        <InfoTip label="About preset discounts">
-          Staff never type a discount. They pick one of these on a cart line, one per line. A
-          percent comes off the line total to the centavo; a peso amount comes off each unit (each
-          kg or L) and is not offered on products priced at or below it.
-        </InfoTip>
-      </h2>
-      {error && <Alert variant="danger">{error}</Alert>}
+    <section className="flex flex-col gap-[8px]" aria-label="Discounts">
+      <SetupHead
+        count={discounts.error || discounts.loading ? null : list.length}
+        one="discount"
+        about="About discounts"
+        help={
+          <>
+            Staff pick one of these on a cart line; they never type a discount. A peso amount comes
+            off each unit (each kg or L), and is not offered on products priced at or below it.
+          </>
+        }
+        onAdd={() => {
+          setEditingId(null);
+          setAdding(true);
+        }}
+      />
 
       {discounts.error ? (
         <ReloadNotice>Couldn&apos;t load the discounts</ReloadNotice>
@@ -98,62 +82,24 @@ export function DiscountsSection() {
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
-      ) : list.length === 0 ? (
-        <p className="text-[14px] text-neutral-700">No discounts yet.</p>
       ) : (
-        <ul aria-label="Preset discounts" className="flex flex-col">
-          {list.map((rule) => (
-            <li
-              key={rule.id}
-              aria-label={rule.name}
-              className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
-            >
-              {
-                <div className="flex flex-wrap items-center gap-[10px]">
-                  <span
-                    className={
-                      rule.active
-                        ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
-                        : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
-                    }
-                  >
-                    <b className="block text-[15px]">{rule.name}</b>
-                    <span className="block text-[13.5px]">
-                      {ruleAmount(rule)} · {targetText(rule)}
-                    </span>
-                  </span>
-                  {/* Off, Edit and Switch off stay together on one line (QA, Dec 21). */}
-                  <span className="ml-auto flex shrink-0 items-center gap-[8px]">
-                    {!rule.active && <Tag variant="muted">Off</Tag>}
-                    <Button
-                      needsInternet
-                      variant="secondary"
-                      className="min-h-[44px] px-[14px]"
-                      aria-label={`Edit ${rule.name}`}
-                      onClick={() => {
-                        setError(null);
-                        setAdding(false);
-                        setEditingId(rule.id);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      needsInternet
-                      variant="secondary"
-                      className="min-h-[44px] px-[14px]"
-                      aria-label={`${rule.active ? 'Switch off' : 'Switch on'} ${rule.name}`}
-                      disabled={busyId === rule.id}
-                      onClick={() => void setActive(rule, !rule.active)}
-                    >
-                      {rule.active ? 'Switch off' : 'Switch on'}
-                    </Button>
-                  </span>
-                </div>
-              }
-            </li>
-          ))}
-        </ul>
+        list.length > 0 && (
+          <ul aria-label="Preset discounts" className="flex flex-col">
+            {list.map((rule) => (
+              <SetupRow
+                key={rule.id}
+                label={rule.name}
+                name={rule.name}
+                sub={`${ruleAmount(rule)} · ${targetText(rule)}`}
+                active={rule.active}
+                onEdit={() => {
+                  setAdding(false);
+                  setEditingId(rule.id);
+                }}
+              />
+            ))}
+          </ul>
+        )
       )}
 
       {/* Add and Edit open as a sheet over the page (QA row 13, Dec 21): the page doesn't move. */}
@@ -178,23 +124,8 @@ export function DiscountsSection() {
         </SheetContent>
       </Sheet>
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-      {
-        <Button
-          needsInternet
-          variant="secondary"
-          className="min-h-[46px] self-start px-[18px]"
-          onClick={() => {
-            setError(null);
-            setEditingId(null);
-            setAdding(true);
-          }}
-        >
-          <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-          Add discount
-        </Button>
-      }
-      <p className="text-[12.5px] text-neutral-700">
-        Not for Senior citizen or PWD discounts: those also change the VAT.
+      <p className="text-[13px] text-neutral-700">
+        Not for Senior or PWD discounts: those also change the VAT.
       </p>
     </section>
   );
@@ -228,6 +159,21 @@ function DiscountForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
+  // In use or not: saved at once, on its own, as before.
+  const setActive = async (active: boolean) => {
+    if (!rule) return;
+    setError(null);
+    setSwitching(true);
+    try {
+      await updateDiscount(rule.id, { active });
+      onDone(`“${rule.name}” is ${active ? 'on' : 'off'}.`);
+    } catch (caught) {
+      setError(describeDiscountError(caught));
+      setSwitching(false);
+    }
+  };
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -272,10 +218,19 @@ function DiscountForm({
     <form
       onSubmit={(event) => void onSubmit(event)}
       noValidate
-      aria-label={rule ? `Edit ${rule.name}` : 'Add a discount'}
+      aria-label={rule ? `Edit ${rule.name}` : 'Add discount'}
       className="flex flex-col gap-[12px]"
     >
-      <SheetTitle>{rule ? `Edit ${rule.name}` : 'Add a discount'}</SheetTitle>
+      <SheetTitle>{rule ? `Edit ${rule.name}` : 'Add discount'}</SheetTitle>
+      {rule && (
+        <InUseRow
+          active={rule.active}
+          words={['On', 'Off', 'Switch off', 'Switch on']}
+          name={rule.name}
+          busy={saving || switching}
+          onChange={(active) => void setActive(active)}
+        />
+      )}
       <div>
         <Label htmlFor={`${prefix}-name`} className="text-[13px]">
           Name
@@ -284,8 +239,7 @@ function DiscountForm({
           id={`${prefix}-name`}
           autoComplete="off"
           maxLength={40}
-          placeholder="For example: Suki 10%"
-          className={inputClass}
+          placeholder="e.g. Suki 10%"
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-invalid={!!errors.name || undefined}
@@ -305,14 +259,13 @@ function DiscountForm({
       />
       <div>
         <Label htmlFor={`${prefix}-value`} className="text-[13px]">
-          {kind === 'percent' ? 'Percent off' : 'Pesos off each unit (each kg or L)'}
+          {kind === 'percent' ? 'Percent off' : '₱ off each unit (or kg, L)'}
         </Label>
         <Input
           id={`${prefix}-value`}
           inputMode="decimal"
           autoComplete="off"
-          placeholder={kind === 'percent' ? '10' : '5.00'}
-          className={inputClass}
+          placeholder={kind === 'percent' ? 'e.g. 10' : 'e.g. 5.00'}
           value={value}
           onChange={(event) => setValue(event.target.value)}
           aria-invalid={!!errors.value || undefined}
@@ -324,23 +277,34 @@ function DiscountForm({
           </p>
         )}
       </div>
-      <Segmented
-        label="Applies to"
-        fit
-        options={TARGETS}
-        value={target}
-        onChange={(next) => setTarget(next as DiscountTarget)}
-      />
+      <div>
+        <Label asChild className="text-[13px]">
+          <span aria-hidden>Applies to</span>
+        </Label>
+        <Segmented
+          label="Applies to"
+          fit
+          options={TARGETS}
+          value={target}
+          onChange={(next) => setTarget(next as DiscountTarget)}
+        />
+      </div>
       {target === 'categories' && <CategoryChoice chosen={categoryIds} onChange={setCategoryIds} />}
       {target === 'products' && <ProductChoice chosen={productIds} onChange={setProductIds} />}
       {errors.targets && <p className="text-[13px] text-danger-fg">{errors.targets}</p>}
       {error && <Alert variant="danger">{error}</Alert>}
       <SheetActions className="sticky bottom-[-22px] z-10 -mx-[16px] -mb-[22px] px-[16px] bg-bg pt-[10px] pb-[22px]">
-        <Button type="button" variant="secondary" size="lg" disabled={saving} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={saving || switching}
+          onClick={onCancel}
+        >
           Cancel
         </Button>
-        <Button needsInternet type="submit" size="lg" disabled={saving}>
-          {saving ? 'Saving…' : rule ? 'Save discount' : 'Add discount'}
+        <Button needsInternet type="submit" size="lg" disabled={saving || switching}>
+          {saving ? 'Saving…' : rule ? 'Save' : 'Add discount'}
         </Button>
       </SheetActions>
     </form>
@@ -404,7 +368,6 @@ function ProductChoice({
         aria-label="Search products"
         placeholder="Search name or SKU"
         autoComplete="off"
-        className={inputClass}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />

@@ -16,7 +16,6 @@ import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 const sectionClass =
   'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
 const headingClass = 'font-body text-[15px] font-bold';
-const inputClass = 'min-h-[48px] bg-bg text-[15px]';
 
 /** The daily rate used in the example under "Late deduction". Only an illustration. */
 const EXAMPLE_RATE = 600;
@@ -28,12 +27,15 @@ function Field({
   id,
   label,
   hint,
+  quiet = false,
   error,
   children,
 }: {
   id: string;
   label: string;
   hint?: ReactNode;
+  /** Read out only: the group's (i) already shows it. */
+  quiet?: boolean;
   error?: string;
   children: ReactNode;
 }) {
@@ -44,7 +46,7 @@ function Field({
         <Label htmlFor={id} className="mb-0 text-[13px]">
           {label}
         </Label>
-        {hint && (
+        {hint && !quiet && (
           <InfoTip label={`About ${label.toLowerCase()}`} className="-my-[8px]">
             {hint}
           </InfoTip>
@@ -128,18 +130,15 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
 
   const lateDeduction = useWatch({ control, name: 'lateDeduction' });
   const paidHours = Number(useWatch({ control, name: 'paidHours' }));
-  const latePenalty = Number(useWatch({ control, name: 'latePenalty' }));
 
   const example =
     lateDeduction === 'none'
-      ? 'Lateness is recorded, and nothing is deducted.'
+      ? null
       : lateDeduction === 'minutes'
         ? paidHours >= 1
-          ? `Example: with a ${peso(EXAMPLE_RATE)} daily rate, ${EXAMPLE_MINUTES} minutes late deducts ${peso((EXAMPLE_RATE / (paidHours * 60)) * EXAMPLE_MINUTES)}.`
+          ? `Example: ${EXAMPLE_MINUTES} minutes late, ${peso(EXAMPLE_RATE)} a day: −${peso((EXAMPLE_RATE / (paidHours * 60)) * EXAMPLE_MINUTES)}`
           : null
-        : Number.isFinite(latePenalty)
-          ? `Each late day deducts ${peso(latePenalty)}, however few minutes late.`
-          : null;
+        : null;
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
@@ -166,16 +165,21 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[14px]">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[16px]">
       {error && <Alert variant="danger">{error}</Alert>}
 
       <section className={sectionClass} aria-labelledby="shifts-heading">
         <h2 id="shifts-heading" className={headingClass}>
-          Shifts
+          Shifts{' '}
+          <InfoTip label="About shifts">
+            Late: a time in after the start plus the grace minutes. The minutes late count from the
+            start. Out before “Earliest time out” is early out; after it is overtime.
+          </InfoTip>
         </h2>
         <div className="grid grid-cols-2 items-end gap-x-[12px] gap-y-[14px]">
           <Field
             id="att-morning"
+            quiet
             label="Morning start"
             hint="After this plus the grace period, a morning start is late."
             error={errors.morningClockIn?.message}
@@ -184,7 +188,6 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
               id="att-morning"
               type="time"
               step={60}
-              className={inputClass}
               aria-invalid={!!errors.morningClockIn || undefined}
               aria-describedby={describedBy('att-morning', errors.morningClockIn)}
               {...register('morningClockIn')}
@@ -192,6 +195,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           </Field>
           <Field
             id="att-afternoon"
+            quiet
             label="Afternoon start"
             hint="Latest time in for an afternoon half day, plus the grace period."
             error={errors.afternoonClockIn?.message}
@@ -200,7 +204,6 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
               id="att-afternoon"
               type="time"
               step={60}
-              className={inputClass}
               aria-invalid={!!errors.afternoonClockIn || undefined}
               aria-describedby={describedBy('att-afternoon', errors.afternoonClockIn)}
               {...register('afternoonClockIn')}
@@ -208,14 +211,14 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           </Field>
           <TimeField
             id="att-afternoon-line"
-            label="Half day if in from"
+            label="Half day: in from"
             hint="Time in from this time on counts as an afternoon half day."
             error={errors.afternoonLine?.message}
             register={register('afternoonLine')}
           />
           <TimeField
             id="att-morning-out"
-            label="Half day if out before"
+            label="Half day: out before"
             hint="A morning start that clocks out before this is a morning half day."
             error={errors.morningOutLine?.message}
             register={register('morningOutLine')}
@@ -229,6 +232,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           />
           <Field
             id="att-grace"
+            quiet
             label="Grace (minutes)"
             hint="A clock-in up to this long after the shift time is on time. After that it is late, and the minutes late count from the shift time."
             error={errors.graceMinutes?.message}
@@ -237,7 +241,6 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
               id="att-grace"
               inputMode="numeric"
               autoComplete="off"
-              className={inputClass}
               aria-invalid={!!errors.graceMinutes || undefined}
               aria-describedby={describedBy('att-grace', errors.graceMinutes)}
               {...register('graceMinutes')}
@@ -274,7 +277,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
               id="att-hours"
               inputMode="decimal"
               autoComplete="off"
-              className={`${inputClass} max-w-[140px]`}
+              className="max-w-[140px]"
               aria-invalid={!!errors.paidHours || undefined}
               aria-describedby={describedBy('att-hours', errors.paidHours)}
               {...register('paidHours')}
@@ -285,15 +288,15 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           <>
             <Field
               id="att-penalty"
-              label="Amount per late day (₱)"
-              hint="Deducted once for each late day."
+              label="Each late day (₱)"
+              hint="Deducted once for each late day, however few minutes late."
               error={errors.latePenalty?.message}
             >
               <Input
                 id="att-penalty"
                 inputMode="decimal"
                 autoComplete="off"
-                className={`${inputClass} max-w-[160px]`}
+                className="max-w-[160px]"
                 aria-invalid={!!errors.latePenalty || undefined}
                 aria-describedby={describedBy('att-penalty', errors.latePenalty)}
                 {...register('latePenalty')}
@@ -315,18 +318,16 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
 
       <section className={sectionClass} aria-labelledby="pay-heading">
         <h2 id="pay-heading" className={headingClass}>
-          Day credit and who clocks in
+          Other rules
         </h2>
         <div>
-          <Label className="text-[13px]">
-            A day that starts with the afternoon shift counts as
-          </Label>
+          <Label className="text-[13px]">Afternoon start counts as</Label>
           <Controller
             control={control}
             name="afternoonDayCredit"
             render={({ field }) => (
               <Segmented
-                label="A day that starts with the afternoon shift counts as"
+                label="Afternoon start counts as"
                 options={[
                   { value: '0.5', label: 'Half day' },
                   { value: '1', label: 'Full day' },
@@ -338,15 +339,15 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
           />
         </div>
         <div>
-          <Label className="text-[13px]">The Admin clocks in too</Label>
+          <Label className="text-[13px]">Admin clocks in too</Label>
           <Controller
             control={control}
             name="ownerClocksIn"
             render={({ field }) => (
               <Segmented
-                label="The Admin clocks in too"
+                label="Admin clocks in too"
                 options={[
-                  { value: 'no', label: 'No, staff only' },
+                  { value: 'no', label: 'No' },
                   { value: 'yes', label: 'Yes' },
                 ]}
                 value={field.value}
@@ -362,10 +363,11 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[52px] w-full"
+          aria-label="Save attendance rules"
+          className="min-h-[56px] w-full text-[16px]"
           disabled={isSubmitting || !isDirty}
         >
-          {isSubmitting ? 'Saving…' : 'Save attendance rules'}
+          {isSubmitting ? 'Saving…' : 'Save'}
         </Button>
         {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
@@ -388,12 +390,11 @@ function TimeField({
   register: UseFormRegisterReturn;
 }) {
   return (
-    <Field id={id} label={label} hint={hint} error={error}>
+    <Field id={id} label={label} hint={hint} quiet error={error}>
       <Input
         id={id}
         type="time"
         step={60}
-        className={inputClass}
         aria-invalid={!!error || undefined}
         aria-describedby={describedBy(id, error)}
         {...register}

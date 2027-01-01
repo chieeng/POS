@@ -9,7 +9,18 @@ import {
   type StaffPerson,
   type ViewRange,
 } from './data';
-import { Amount, CARD, Counts, LINE, RangePicker, SUB, TALL, ViewerPage, Warn } from './parts';
+import {
+  Amount,
+  CARD,
+  Counts,
+  LateAbsent,
+  LINE,
+  RangePicker,
+  SUB,
+  TALL,
+  ViewerPage,
+  Warn,
+} from './parts';
 import { useRange } from './range';
 
 function Times({ person, range }: { person: StaffPerson; range: ViewRange }) {
@@ -20,8 +31,7 @@ function Times({ person, range }: { person: StaffPerson; range: ViewRange }) {
         {(person.daysIn > 0 || person.state !== 'none') && (
           <span className={SUB}>{countText(person.daysIn, 'day')} in</span>
         )}
-        {person.late > 0 && <Warn>{person.late} late</Warn>}
-        {person.absent > 0 && <Warn>{person.absent} absent</Warn>}
+        <LateAbsent late={person.late} absent={person.absent} />
       </>
     );
   }
