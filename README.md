@@ -30,6 +30,7 @@ supabase/
   config.toml             local stack: sign-up off, TOTP, Turnstile, 10-character passwords
   migrations/             tables, Row Level Security, database functions (SQL)
   functions/admin-users/  Admin-only Edge Function (Deno) and its tests
+  functions/sheet-sync/   The Google Sheet copy (docs/GOOGLE-SHEET.md) and its tests
   tests/                  pgTAP tests for every table, role and function
   seed.sql                local development accounts only
 scripts/                  local helpers
@@ -84,14 +85,14 @@ expires after an hour, and making a new link for the same person cancels the old
 
 ## Checks
 
-| Command                  | What it does                                                          |
-| ------------------------ | --------------------------------------------------------------------- |
-| `npm run lint`           | ESLint and Prettier                                                   |
-| `npm run typecheck`      | TypeScript for the web app and scripts; `deno check` for the function |
-| `npm test`               | Web unit tests (Vitest)                                               |
-| `npm run test:db`        | pgTAP tests: RLS and database functions (needs the local stack)       |
-| `npm run test:functions` | Deno tests for `admin-users` (needs the local stack and internet)     |
-| `npm run build`          | Builds the web app                                                    |
+| Command                  | What it does                                                           |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `npm run lint`           | ESLint and Prettier                                                    |
+| `npm run typecheck`      | TypeScript for the web app and scripts; `deno check` for the function  |
+| `npm test`               | Web unit tests (Vitest)                                                |
+| `npm run test:db`        | pgTAP tests: RLS and database functions (needs the local stack)        |
+| `npm run test:functions` | Deno tests for the Edge Functions (needs the local stack and internet) |
+| `npm run build`          | Builds the web app                                                     |
 
 CI runs all of them on every pull request against a fresh local stack, plus `npm audit` on
 production dependencies. The function tests create accounts that are never deleted (users
