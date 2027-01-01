@@ -113,6 +113,30 @@ select is(
   'the service role is granted explicitly, and only what the server code needs'
 );
 
+select is(
+  (select string_agg(tablename, ' ' order by tablename) from pg_tables where schemaname = 'private'),
+  'daily_counts session_use sheet_files sheet_rows',
+  'private holds exactly the expected tables'
+);
+
+select is(
+  (select count(*) from information_schema.role_table_grants where table_schema = 'private' and table_name like 'sheet%'
+    and grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC')),
+  0::bigint,
+  'nobody reads or writes the sheet tables directly (SYS-05)'
+);
+
+select is(
+  (
+    select string_agg(n.nspname || '.' || p.proname, ' ' order by n.nspname, p.proname)
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where p.proname like 'sheet\_%' and n.nspname in ('public', 'private')
+      and has_function_privilege('service_role', p.oid, 'execute')
+  ),
+  'private.sheet_batch private.sheet_sent public.sheet_batch public.sheet_sent',
+  'the server function has two sheet calls, and no way to connect another file'
+);
+
 -- Security Advisor: no SECURITY DEFINER function in an API schema is callable by a client.
 select is(
   (
