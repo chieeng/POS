@@ -88,6 +88,20 @@ describe('the sentences that were raw codes (found Dec 12, 2026)', () => {
     });
   });
 
+  it('a person moved to the other store (ATT-17)', () => {
+    expect(
+      describeAudit(
+        {
+          ...entry,
+          action: 'user.setPlace',
+          before: { store: null },
+          after: { store: 'Second store' },
+        },
+        'Ana',
+      ),
+    ).toMatchObject({ what: 'changed the store of Ana', change: 'Main store → Second store' });
+  });
+
   it('an own latest time in, set and cleared', () => {
     const action = 'user.setOwnClockIn';
     expect(
