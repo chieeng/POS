@@ -77,8 +77,9 @@ const create: Handler = async (context, raw) => {
     p_email: input.email,
     p_display_name: input.displayName,
     p_role: input.role,
-    p_user_code: input.userCode,
+    p_user_code: input.userCode ?? null,
     p_device_tag: input.deviceTag ?? null,
+    ...(input.placeId ? { p_place_id: input.placeId } : {}),
   });
   if (profileError) {
     // Do not leave a half-made account behind.
