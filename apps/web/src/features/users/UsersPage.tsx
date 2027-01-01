@@ -8,7 +8,8 @@ import { ROLE_LABELS, type Role } from '@/features/auth/roles';
 import { ListHead } from '@/features/catalog/ListParts';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { useSession } from '@/stores/session';
-import { sortUsers, useUsers } from './data';
+import { useWorkPlaces } from '@/features/store/places';
+import { sortUsers, useUsers, type UserRecord } from './data';
 import { ReloadNotice } from '@/components/page-chrome';
 
 const ROLE_TAG: Record<Role, 'accent' | 'accent-2' | 'neutral'> = {
@@ -35,6 +36,9 @@ export function DeactivatedTag() {
 export function UsersPage() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const users = useUsers(branchId);
+  const places = useWorkPlaces();
+  const storeOf = (user: UserRecord) =>
+    places.data.find((place) => place.id === user.placeId)?.name;
   const navigate = useNavigate();
   const sorted = sortUsers(users.data);
   // Two people may share a name: only then does the list need the e-mail to tell them apart.
@@ -72,7 +76,7 @@ export function UsersPage() {
                   <span className="min-w-0 flex-1 leading-[1.3] [overflow-wrap:anywhere]">
                     <span className="block text-[15px] font-semibold">{user.displayName}</span>
                     <span className="block text-[13px] text-neutral-700">
-                      {ROLE_LABELS[user.role]}
+                      {[ROLE_LABELS[user.role], storeOf(user)].filter(Boolean).join(' · ')}
                       {shared(user.displayName) && ` · ${user.email}`}
                     </span>
                   </span>

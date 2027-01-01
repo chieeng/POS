@@ -55,7 +55,10 @@ export function OwnDays({
       const answer = data as { days: Json[]; requests: Json[] };
       return {
         days: answer.days.map(toDayRow),
-        waiting: answer.requests.map(toRequest).filter((request) => request.status === 'pending'),
+        // Oldest first, so a later request for the same day takes the place of an earlier one.
+        requests: answer.requests
+          .map(toRequest)
+          .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0)),
       };
     },
     { version: `${version}-${withdrawn}` },
@@ -64,8 +67,14 @@ export function OwnDays({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const waiting = own.data?.waiting ?? [];
   const dayOf = (request: ApprovalRequest) => String(request.after.workDate ?? '');
+  const last = [...new Map((own.data?.requests ?? []).map((each) => [dayOf(each), each])).values()];
+  const waiting = last.filter((request) => request.status === 'pending');
+  const rejected = new Map(
+    last
+      .filter((request) => request.status === 'rejected')
+      .map((request) => [dayOf(request), request.ownerNote ?? '']),
+  );
 
   const withdraw = async () => {
     if (!open) return;
@@ -96,6 +105,7 @@ export function OwnDays({
         onAskFix={onAskFix}
         onToday={onToday}
         asked={waiting.map(dayOf)}
+        rejected={rejected}
         askedMark={(day) => (
           <Button
             variant="secondary"

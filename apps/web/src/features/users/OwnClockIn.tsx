@@ -3,18 +3,13 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { hourText } from '@/features/attendance/clock';
 import { useBranch } from '@/features/store/data';
+import type { WorkPlace } from '@/features/store/places';
 import { useFeature } from '@/features/switches/data';
 import { getDeviceTag } from '@/lib/device';
 import { supabase } from '@/lib/supabase';
 import type { UserRecord } from './data';
-
-/** "08:00" as "8:00 AM". */
-const clockText = (hhmm: string) => {
-  const [h = 0, m = 0] = hhmm.split(':').map(Number);
-  const hour = ((h + 11) % 12) + 1;
-  return `${hour}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-};
 
 async function saveOwnClockIn(uid: string, time: string | null) {
   const { error } = await supabase.rpc('set_own_clock_in', {
@@ -32,9 +27,12 @@ async function saveOwnClockIn(uid: string, time: string | null) {
  */
 export function OwnClockIn({
   user,
+  place,
   onDone,
 }: {
   user: UserRecord;
+  /** The second store they work in, for its hours. */
+  place?: WorkPlace;
   /** The page shows the result: this box starts again when the saved time arrives. */
   onDone: (text: string) => void;
 }) {
@@ -44,19 +42,20 @@ export function OwnClockIn({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!on || user.role === 'owner' || user.role === 'viewer' || !branch) return null;
+  const hours = place ?? branch;
 
   const save = async (time: string | null) => {
     setBusy(true);
     setError(null);
     try {
       await saveOwnClockIn(user.uid, time);
-      onDone(time ? `Latest time in is now ${clockText(time)}.` : `Uses the store's time again.`);
+      onDone(time ? `Latest time in is now ${hourText(time)}.` : `Uses the store's time again.`);
       if (!time) setValue('');
     } catch (caught) {
       const code = (caught as { message?: string }).message;
       setError(
         code === 'invalid_input'
-          ? `Choose a morning time before ${clockText(branch.afternoonLine)}.`
+          ? `Choose a morning time before ${hourText(hours.afternoonLine)}.`
           : 'That didn’t save. Try again.',
       );
     } finally {
@@ -80,7 +79,7 @@ export function OwnClockIn({
           Own latest time in
         </Label>
         <span id="own-clock-in-hint" className="text-[13px] text-neutral-700">
-          Store: {clockText(branch.morningClockIn)}
+          Store: {hourText(hours.morningClockIn)}
         </span>
       </div>
       <div className="flex items-center gap-[10px]">

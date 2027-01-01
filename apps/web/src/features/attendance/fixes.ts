@@ -105,7 +105,7 @@ export const WEEKDAYS = [
 
 /**
  * The staff, deactivated ones too (their days stay in history), for the Admin. Not the view-only
- * Owner: they are not staff (AUTH-06).
+ * Owner: they are not staff (AUTH-06). Of every store: `placeId` says which.
  */
 export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; error: boolean } {
   const [state, setState] = useState<{ data: Person[]; loading: boolean; error: boolean }>({
@@ -117,8 +117,8 @@ export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; err
     let cancelled = false;
     void supabase
       .from('profiles')
-      .select('id, display_name, role, active, rest_weekday, created_at')
-      .in('role', ['sales', 'special_sales'])
+      .select('id, display_name, role, active, rest_weekday, created_at, place_id')
+      .in('role', ['sales', 'special_sales', 'attendance'])
       .order('display_name')
       .then(({ data, error }) => {
         if (cancelled) return;
@@ -129,6 +129,7 @@ export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; err
             id: String(row.id),
             name: String(row.display_name ?? ''),
             active: row.active === true,
+            placeId: typeof row.place_id === 'string' ? row.place_id : null,
             since: row.created_at ? manilaDay(new Date(String(row.created_at))) : '',
             restWeekday:
               row.rest_weekday === null || row.rest_weekday === undefined

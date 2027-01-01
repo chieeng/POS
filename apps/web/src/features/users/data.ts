@@ -9,6 +9,8 @@ export interface UserRecord {
   role: Role;
   userCode: string;
   active: boolean;
+  /** ATT-17: the second store they work in; empty is the main store. */
+  placeId?: string | null;
   /** ATT-08: "HH:MM", this person's own latest time in, or null for the store's. */
   ownClockIn?: string | null;
 }
@@ -50,6 +52,7 @@ const toUser = (row: Row): UserRecord => ({
   role: row.role as Role,
   userCode: String(row.user_code ?? ''),
   active: row.active === true,
+  placeId: typeof row.place_id === 'string' ? row.place_id : null,
   ownClockIn: typeof row.clock_in_override === 'string' ? row.clock_in_override.slice(0, 5) : null,
 });
 
@@ -81,7 +84,7 @@ export function useUsers(branchId: string) {
     load: () =>
       supabase
         .from('profiles')
-        .select('id, display_name, email, role, user_code, active, clock_in_override')
+        .select('id, display_name, email, role, user_code, active, clock_in_override, place_id')
         .eq('branch_id', branchId)
         .limit(100),
     map: toUser,

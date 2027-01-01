@@ -198,11 +198,14 @@ type Action = (typeof ACTIONS)[number]['value'];
  * and sets each person's usual rest day.
  */
 export function OwnerFixPanel({
+  placeId = null,
   initialPerson = '',
   initialDay = '',
   initialAction = 'times',
   onSaved,
 }: {
+  /** The store picked in the box: only its people are listed. */
+  placeId?: string | null;
   /** From the board's Fix button. */
   initialPerson?: string;
   initialDay?: string;
@@ -216,7 +219,10 @@ export function OwnerFixPanel({
   const [person, setPerson] = useState(initialPerson);
   const [day, setDay] = useState(initialDay || daysAgo(0));
   // A deactivated person's last days may still need a fix: shown when the board points at one.
-  const members = staff.data.filter((member) => member.active || member.id === initialPerson);
+  const members = staff.data.filter(
+    (member) =>
+      (member.placeId ?? null) === placeId && (member.active || member.id === initialPerson),
+  );
   const [action, setAction] = useState<Action>(initialAction);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');

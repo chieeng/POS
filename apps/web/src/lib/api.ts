@@ -55,7 +55,7 @@ function call<Input extends object, Output>(action: Action) {
 
 export const api = {
   createUser: call<
-    { email: string; displayName: string; role: Role; userCode: string },
+    { email: string; displayName: string; role: Role; userCode?: string; placeId?: string },
     { uid: string; resetLink: string }
   >('create'),
   updateUser: call<{ uid: string; displayName?: string; userCode?: string }, { uid: string }>(

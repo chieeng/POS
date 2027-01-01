@@ -9,8 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso } from '@/lib/money';
-import { describeSaveError, updateBranchSettings, useBranch, type BranchSettings } from './data';
+import { describeSaveError, updateBranchSettings, useBranch } from './data';
 import { attendanceSchema, LATE_DEDUCTION_OPTIONS, type AttendanceValues } from './schemas';
+import { saveWorkPlace, usePickedPlace, usePlaceChoice, type WorkPlace } from './places';
+import { StoreBox } from './StoreBox';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 
 const sectionClass =
@@ -70,7 +72,10 @@ function Field({
 
 const describedBy = (id: string, error?: unknown) => (error ? `${id}-error` : `${id}-hint`);
 
-const valuesFrom = (branch: BranchSettings): AttendanceValues => ({
+/** The rules of a store: the main one's row, or the second store's (ATT-17). */
+type Rules = WorkPlace & { ownerClocksIn?: boolean };
+
+const valuesFrom = (branch: Rules): AttendanceValues => ({
   morningClockIn: branch.morningClockIn,
   afternoonClockIn: branch.afternoonClockIn,
   afternoonLine: branch.afternoonLine,
@@ -91,24 +96,46 @@ const valuesFrom = (branch: BranchSettings): AttendanceValues => ({
  */
 export function AttendanceSettingsPage() {
   const { branch, loading, error } = useBranch();
+  const [version, setVersion] = useState(0);
+  const { places, place, choose } = usePickedPlace(version);
+  // The second store was picked on another page: wait for its rules, never show the main store's.
+  const picked = usePlaceChoice((choice) => choice.placeId) !== null;
 
   return (
     <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:py-[22px] xl:py-[28px] xl:pl-[16px]">
       <PageHeader title="Attendance" backTo="/settings" backLabel="Back to settings" />
-      {error ? (
+      {!error && branch && (
+        <StoreBox places={places.data} value={place?.id ?? null} onChange={choose} />
+      )}
+      {error || (places.error && picked) ? (
         <ReloadNotice>Couldn&apos;t load the attendance settings</ReloadNotice>
-      ) : loading || !branch ? (
+      ) : loading || !branch || (places.loading && picked) ? (
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
       ) : (
-        <AttendanceForm branch={branch} />
+        <AttendanceForm
+          key={place?.id ?? 'main'}
+          branch={place ?? branch}
+          placeId={place?.id ?? null}
+          onSaved={() => setVersion((v) => v + 1)}
+        />
       )}
     </div>
   );
 }
 
-function AttendanceForm({ branch }: { branch: BranchSettings }) {
+function AttendanceForm({
+  branch,
+  placeId,
+  onSaved,
+}: {
+  branch: Rules;
+  /** null: the main store. */
+  placeId: string | null;
+  /** The second store's row isn't live: load it again. */
+  onSaved: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const {
@@ -144,7 +171,7 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
     setError(null);
     setSaved(false);
     try {
-      await updateBranchSettings({
+      const rules = {
         morning_clock_in: values.morningClockIn,
         afternoon_clock_in: values.afternoonClockIn,
         afternoon_line: values.afternoonLine,
@@ -154,9 +181,14 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
         late_deduction: values.lateDeduction,
         late_penalty: Number(values.latePenalty),
         paid_minutes_per_day: Math.round(Number(values.paidHours) * 60),
-        afternoon_day_credit: values.afternoonDayCredit === '1' ? 1 : 0.5,
-        owner_clocks_in: values.ownerClocksIn === 'yes',
-      });
+        afternoon_day_credit: values.afternoonDayCredit === '1' ? (1 as const) : (0.5 as const),
+      };
+      if (placeId) {
+        await saveWorkPlace(placeId, rules);
+        onSaved();
+      } else {
+        await updateBranchSettings({ ...rules, owner_clocks_in: values.ownerClocksIn === 'yes' });
+      }
       reset(values);
       setSaved(true);
     } catch (caught) {
@@ -338,24 +370,27 @@ function AttendanceForm({ branch }: { branch: BranchSettings }) {
             )}
           />
         </div>
-        <div>
-          <Label className="text-[13px]">Admin clocks in too</Label>
-          <Controller
-            control={control}
-            name="ownerClocksIn"
-            render={({ field }) => (
-              <Segmented
-                label="Admin clocks in too"
-                options={[
-                  { value: 'no', label: 'No' },
-                  { value: 'yes', label: 'Yes' },
-                ]}
-                value={field.value}
-                onChange={field.onChange}
-              />
-            )}
-          />
-        </div>
+        {/* The Admin works in the main store. */}
+        {!placeId && (
+          <div>
+            <Label className="text-[13px]">Admin clocks in too</Label>
+            <Controller
+              control={control}
+              name="ownerClocksIn"
+              render={({ field }) => (
+                <Segmented
+                  label="Admin clocks in too"
+                  options={[
+                    { value: 'no', label: 'No' },
+                    { value: 'yes', label: 'Yes' },
+                  ]}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          </div>
+        )}
       </section>
 
       <p className="text-[13px] text-neutral-700">Applies from the next clock-in.</p>

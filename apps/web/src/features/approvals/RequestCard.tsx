@@ -19,6 +19,10 @@ interface RequestProps {
   asker?: string;
 }
 
+/** ATT-17: a fix from the second store says which; the main store says nothing. */
+const storeOf = (request: ApprovalRequest) =>
+  typeof request.after.store === 'string' ? request.after.store : null;
+
 /** What it is ("Return") and what it is about: the receipt, product, customer or day. */
 function useWords({ request, context, asker }: RequestProps) {
   const { label, to } = context.title(request);
@@ -80,7 +84,9 @@ export function WaitingCard({
       <div className="flex items-start justify-between gap-[10px]">
         <div className="min-w-0">
           <h3 className="font-body text-[17px] leading-[1.3] font-bold">{head}</h3>
-          <Small>{[asker, formatWhen(request.createdAt)].filter(Boolean).join(' · ')}</Small>
+          <Small>
+            {[asker, storeOf(request), formatWhen(request.createdAt)].filter(Boolean).join(' · ')}
+          </Small>
         </div>
         {outdated && <StatusTag status={request.status} outdated />}
       </div>
@@ -125,7 +131,7 @@ export function AnsweredRow({ answered, ...props }: RequestProps & { answered?: 
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[14.5px] font-semibold">{head}</span>
           <Small>
-            {[subject, asker].filter(Boolean).map((part) => `${part} · `)}
+            {[subject, asker, storeOf(request)].filter(Boolean).map((part) => `${part} · `)}
             <span className="whitespace-nowrap">{formatDay(request.createdAt)}</span>
           </Small>
           {request.ownerNote && (

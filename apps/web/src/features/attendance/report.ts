@@ -157,6 +157,8 @@ export const dayName = (day: string) =>
 // ---- One person's day -----------------------------------------------------------------------------
 
 export interface Person {
+  /** The second store they work in; empty is the main store (ATT-17). */
+  placeId?: string | null;
   id: string;
   name: string;
   active: boolean;

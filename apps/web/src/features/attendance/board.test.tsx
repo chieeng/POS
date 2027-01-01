@@ -105,6 +105,15 @@ vi.mock('@/lib/supabase', () => ({
     },
   },
 }));
+// One store only: the second one has its own tests (store/places.test.tsx).
+vi.mock('@/features/store/places', async (importOriginal) => {
+  const places = { data: [], loading: false, error: false };
+  return {
+    ...(await importOriginal<typeof import('@/features/store/places')>()),
+    useWorkPlaces: () => places,
+    usePickedPlace: () => ({ places, place: null, choose: () => undefined }),
+  };
+});
 vi.mock('@/lib/realtime', () => ({
   watchTable: (
     _table: string,

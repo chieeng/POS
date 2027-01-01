@@ -194,6 +194,38 @@ describe('the Attendance role in the app (AUTH-07)', () => {
     await waitFor(() => expect(screen.queryByText('Asked')).toBeNull());
   });
 
+  it('a rejected fix shows on its day with the Admin’s note, until they ask again', async () => {
+    const asked = (id: string, status: string, hour: string, note: string | null) => ({
+      id,
+      type: 'attendance_fix',
+      status,
+      owner_note: note,
+      created_at: `${today}T0${hour}:00:00Z`,
+      after: { workDate: yesterday, in: '08:00:00', out: null },
+    });
+    server.own.days = [workedDay(yesterday, { out_at: null, flags: ['no_out'] })];
+    server.own.requests = [
+      asked('r1', 'rejected', '1', 'Older answer'),
+      asked('r2', 'rejected', '2', 'You were not here'),
+    ];
+    const { unmount } = render(
+      <MemoryRouter>
+        <AttendancePage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Rejected: You were not here')).toBeInTheDocument();
+    expect(screen.queryByText(/Older answer/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: `Ask to fix ${dayName(yesterday)}` }),
+    ).toBeInTheDocument();
+    unmount();
+
+    server.own.requests.push(asked('r3', 'pending', '3', null));
+    show(<AttendancePage />);
+    expect(await screen.findByText('Asked')).toBeInTheDocument();
+    expect(screen.queryByText(/Rejected/)).toBeNull();
+  });
+
   it('keeps the store’s lock time from the clock’s answer', async () => {
     expect(storeIdleMinutes('u9')).toBeNull();
     show(<AttendancePage />);

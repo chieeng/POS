@@ -15,6 +15,8 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { manilaDay } from '@/features/attendance/clock';
 import { parsePeso } from '@/features/drawer/data';
 import { PesoInput } from '@/features/drawer/PesoInput';
+import { usePickedPlace } from '@/features/store/places';
+import { StoreBox } from '@/features/store/StoreBox';
 import { useFeature } from '@/features/switches/data';
 import { useUsers, type UserRecord } from '@/features/users/data';
 import { formatPeso } from '@/lib/money';
@@ -33,8 +35,9 @@ import { card, field, heading, page, rowLink } from './look';
 import { PayrollOff } from './PayrollOff';
 import { PayRunsCard } from './PayRuns';
 
-/** Staff who can be paid: Sales and Special Sales (ATT-10). */
-const isStaff = (user: UserRecord) => user.role === 'sales' || user.role === 'special_sales';
+/** Staff who can be paid: Sales, Special Sales (ATT-10) and Attendance (PAY-10). */
+const isStaff = (user: UserRecord) =>
+  user.role === 'sales' || user.role === 'special_sales' || user.role === 'attendance';
 
 type Editing =
   | { kind: 'rate'; user: UserRecord; current: number | null }
@@ -56,7 +59,18 @@ export function PayrollPage() {
 function PayrollOn() {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const [version, setVersion] = useState(0);
-  const users = useUsers(branchId);
+  const all = useUsers(branchId);
+  const { places, place, choose } = usePickedPlace();
+  const placeId = place?.id ?? null;
+  // PAY-10: one store at a time. Without the list of stores, nobody is shown in the wrong one.
+  const users = useMemo(
+    () => ({
+      data: all.data.filter((user) => (user.placeId ?? null) === placeId),
+      loading: all.loading || places.loading,
+      error: all.error || places.error,
+    }),
+    [all, places.loading, places.error, placeId],
+  );
   const rates = usePayRates(branchId, version);
   const advances = useCashAdvances(branchId, version);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -96,9 +110,10 @@ function PayrollOn() {
     () => new Map(rates.data.map((rate) => [rate.userId, rate.dailyRate])),
     [rates.data],
   );
-  const open = advances.data.filter((advance) => !advance.cancelledAt && advance.left > 0);
-  const paidBack = advances.data.filter((advance) => !advance.cancelledAt && advance.left <= 0);
-  const cancelled = advances.data.filter((advance) => advance.cancelledAt);
+  const vale = advances.data.filter((advance) => names.has(advance.userId));
+  const open = vale.filter((advance) => !advance.cancelledAt && advance.left > 0);
+  const paidBack = vale.filter((advance) => !advance.cancelledAt && advance.left <= 0);
+  const cancelled = vale.filter((advance) => advance.cancelledAt);
 
   const editRate = (user: UserRecord, current: number | null) => {
     setDone(null);
@@ -120,7 +135,15 @@ function PayrollOn() {
       {failed && <PageNotice variant="danger">Couldn&apos;t load payroll. Try again.</PageNotice>}
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
 
-      <PayRunsCard />
+      <StoreBox
+        places={places.data}
+        value={placeId}
+        onChange={(next) => {
+          setDone(null);
+          choose(next);
+        }}
+      />
+      {!places.loading && !places.error && <PayRunsCard key={placeId} placeId={placeId} />}
 
       {/* What didn't load is not shown as "none": the notice at the top says it. */}
       {!users.error && !rates.error && (
@@ -131,7 +154,7 @@ function PayrollOn() {
           {users.loading || rates.loading ? (
             <p className="pb-[12px] text-neutral-700">Loading…</p>
           ) : staff.length === 0 ? (
-            <p className="pb-[12px] text-neutral-700">No active Sales or Special Sales staff.</p>
+            <p className="pb-[12px] text-neutral-700">No active staff.</p>
           ) : (
             <RateList people={staff} rateOf={rateOf} onEdit={editRate} />
           )}
@@ -162,7 +185,7 @@ function PayrollOn() {
               Add
             </Button>
           </div>
-          {advances.loading ? (
+          {advances.loading || users.loading ? (
             <p className="pb-[12px] text-neutral-700">Loading…</p>
           ) : open.length === 0 ? (
             <p className="pb-[12px] text-neutral-700">No open advances.</p>

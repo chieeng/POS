@@ -69,6 +69,15 @@ const DEVICES: DeviceRecord[] = [
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: { rpc } }));
+// One store only: the second one has its own tests (store/places.test.tsx).
+vi.mock('@/features/store/places', async (importOriginal) => {
+  const places = { data: [], loading: false, error: false };
+  return {
+    ...(await importOriginal<typeof import('@/features/store/places')>()),
+    useWorkPlaces: () => places,
+    usePickedPlace: () => ({ places, place: null, choose: () => undefined }),
+  };
+});
 vi.mock('@/lib/api', () => ({
   api: {
     createUser: vi.fn(),
@@ -181,7 +190,7 @@ describe('AddUserPage (AUTH-02, SEC-01)', () => {
     expect(mocked.createUser).toHaveBeenCalledWith(expect.objectContaining({ role: 'owner' }));
   });
 
-  test('has no password field and offers the four roles', () => {
+  test('has no password field and offers the five roles', () => {
     renderAt('/settings/users/new');
     expect(screen.queryByLabelText(/password/i)).toBeNull();
     expect(screen.getAllByRole('radio').map((radio) => radio.parentElement?.textContent)).toEqual([
@@ -189,6 +198,7 @@ describe('AddUserPage (AUTH-02, SEC-01)', () => {
       'Special Sales',
       'Owner',
       'Admin',
+      'Attendance',
     ]);
   });
 

@@ -19,6 +19,15 @@ import { storeDetailsSchema } from './schemas';
 import { StoreSettingsPage } from './StoreSettingsPage';
 
 vi.mock('@/lib/supabase', () => ({ env: {}, supabase: {} }));
+// One store only: the second one has its own tests (store/places.test.tsx).
+vi.mock('@/features/store/places', async (importOriginal) => {
+  const places = { data: [], loading: false, error: false };
+  return {
+    ...(await importOriginal<typeof import('@/features/store/places')>()),
+    useWorkPlaces: () => places,
+    usePickedPlace: () => ({ places, place: null, choose: () => undefined }),
+  };
+});
 const accounts = vi.hoisted(() => ({ data: [] as PaymentAccount[] }));
 
 vi.mock('./data', async (importOriginal) => ({
@@ -78,6 +87,9 @@ function renderPage(branch: BranchSettings = BRANCH) {
 }
 
 const save = vi.mocked(updateBranchSettings);
+/** The second store has the same location fields, in its own form. */
+const inForm = (name: string) => within(screen.getByRole('form', { name }));
+const location = () => inForm('Store location');
 
 function fakeLocation(result: { lat: number; lng: number; accuracy: number } | { code: number }) {
   Object.defineProperty(navigator, 'geolocation', {
@@ -180,7 +192,7 @@ describe('Settings > Store (SYS-01)', () => {
 
   test('shows field errors and sends nothing', async () => {
     const user = renderPage();
-    await user.clear(screen.getByLabelText('Store name'));
+    await user.clear(inForm('Store details').getByLabelText('Store name'));
     await user.click(screen.getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('Enter the store name.')).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
@@ -197,14 +209,14 @@ describe('Settings > Store (SYS-01)', () => {
   test('reminds the Admin while the store location is not set (ATT-02)', () => {
     renderPage();
     expect(screen.getByText('Location not set: clock-in doesn’t check it')).toBeInTheDocument();
-    expect(screen.getByLabelText('Allowed distance (m)')).toHaveValue('100');
+    expect(location().getByLabelText('Allowed distance (m)')).toHaveValue('100');
   });
 
   test('"Use my location" fills the coordinates; saving sends them with the radius', async () => {
     fakeLocation({ lat: 14.5995123, lng: 120.9842111, accuracy: 12 });
     const user = renderPage();
-    await user.click(screen.getByRole('button', { name: 'Use my location' }));
-    expect(screen.getByLabelText('Coordinates')).toHaveValue('14.599512, 120.984211');
+    await user.click(location().getByRole('button', { name: 'Use my location' }));
+    expect(location().getByLabelText('Coordinates')).toHaveValue('14.599512, 120.984211');
     expect(screen.getByText(/accurate to about ±12 m/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save location' }));
@@ -218,14 +230,14 @@ describe('Settings > Store (SYS-01)', () => {
   test('warns when the reading is too rough to trust', async () => {
     fakeLocation({ lat: 14.6, lng: 120.98, accuracy: 85 });
     const user = renderPage();
-    await user.click(screen.getByRole('button', { name: 'Use my location' }));
+    await user.click(location().getByRole('button', { name: 'Use my location' }));
     expect(screen.getByText(/Accurate to about ±85 m only/)).toBeInTheDocument();
   });
 
   test('explains a refused location permission', async () => {
     fakeLocation({ code: 1 });
     const user = renderPage();
-    await user.click(screen.getByRole('button', { name: 'Use my location' }));
+    await user.click(location().getByRole('button', { name: 'Use my location' }));
     expect(screen.getByText(/Location is blocked/)).toBeInTheDocument();
   });
 
@@ -237,7 +249,7 @@ describe('Settings > Store (SYS-01)', () => {
       'https://www.google.com/maps/search/?api=1&query=14.6,120.98',
     );
 
-    const field = screen.getByLabelText('Coordinates');
+    const field = location().getByLabelText('Coordinates');
     await user.clear(field);
     await user.click(screen.getByRole('button', { name: 'Save location' }));
     expect(save).toHaveBeenCalledWith({ store_lat: null, store_lng: null, radius_m: 150 });
@@ -245,9 +257,9 @@ describe('Settings > Store (SYS-01)', () => {
 
   test('refuses malformed coordinates and a radius out of range', async () => {
     const user = renderPage();
-    await user.type(screen.getByLabelText('Coordinates'), 'Manila');
-    await user.clear(screen.getByLabelText('Allowed distance (m)'));
-    await user.type(screen.getByLabelText('Allowed distance (m)'), '5');
+    await user.type(location().getByLabelText('Coordinates'), 'Manila');
+    await user.clear(location().getByLabelText('Allowed distance (m)'));
+    await user.type(location().getByLabelText('Allowed distance (m)'), '5');
     await user.click(screen.getByRole('button', { name: 'Save location' }));
     expect(await screen.findByText(/Enter latitude and longitude/)).toBeInTheDocument();
     expect(screen.getByText('Use 10 to 2000 metres.')).toBeInTheDocument();

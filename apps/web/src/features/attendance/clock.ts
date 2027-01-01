@@ -132,6 +132,12 @@ export function clockText(minutes: number): string {
   return `${hour}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** "8:00 AM" from "08:00", as the settings keep a time. */
+export function hourText(hhmm: string): string {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return clockText(h * 60 + m);
+}
+
 export const timeText = (at: Date) =>
   at.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 
