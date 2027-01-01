@@ -1,5 +1,8 @@
-/** As stored. People see `owner` as "Admin" and `viewer`, who only looks, as "Owner" (AUTH-06). */
-export const ROLES = ['owner', 'special_sales', 'sales', 'viewer'] as const;
+/**
+ * As stored. People see `owner` as "Admin" and `viewer`, who only looks, as "Owner" (AUTH-06).
+ * `attendance` only clocks in and out and sees its own vale (AUTH-07).
+ */
+export const ROLES = ['owner', 'special_sales', 'sales', 'viewer', 'attendance'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -7,9 +10,10 @@ export const ROLE_LABELS: Record<Role, string> = {
   special_sales: 'Special Sales',
   sales: 'Sales',
   viewer: 'Owner',
+  attendance: 'Attendance',
 };
 
-/** Everyone who works in the app: all but the view-only Owner. */
+/** Everyone who sells: not the view-only Owner, and not Attendance. */
 export const WORKING_ROLES: Role[] = ['owner', 'special_sales', 'sales'];
 
 export const ROLE_HOME: Record<Role, string> = {
@@ -18,6 +22,7 @@ export const ROLE_HOME: Record<Role, string> = {
   special_sales: '/sell',
   sales: '/sell',
   viewer: '/store',
+  attendance: '/attendance',
 };
 
 export interface Access {

@@ -60,8 +60,10 @@ export function FixRequestForm({
   initialDay,
   anyDay = false,
   missing = 'in',
+  onSent,
 }: {
   initialDay: string;
+  onSent?: () => void;
   /** "Fix another day": the day is picked here. */
   anyDay?: boolean;
   /** The time that is missing on that day: its box is ready to type. */
@@ -91,6 +93,7 @@ export function FixRequestForm({
       await requestFix(day, timeIn, timeOut, reason);
       setNotice('Request sent. The Admin will decide.');
       setOpen(false);
+      onSent?.();
     } catch (caught) {
       // The only invalid_input left after the checks above: no time in, recorded or given.
       // Say just that (the owner's note, Nov 24, 2026), not every rule at once.

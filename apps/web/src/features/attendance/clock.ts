@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { currentLocation, OFFLINE_READING, ONLINE_READING, type Fix } from '@/features/store/geo';
 import { useOnline } from '@/hooks/useOnline';
 import { getDeviceTag } from '@/lib/device';
@@ -339,6 +339,26 @@ function readCache(uid: string): AttendanceToday | null {
   }
 }
 
+const KEPT = 'pos-clock-kept';
+
+/** The store's lock time from the clock's last answer: Attendance can't read the settings (AUTH-07). */
+export function storeIdleMinutes(uid: string): number | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(cacheKey(uid)) ?? 'null') as Json | null;
+    return typeof kept?.idleLockMinutes === 'number' ? kept.idleLockMinutes : null;
+  } catch {
+    return null;
+  }
+}
+
+const watchKept = (onChange: () => void) => {
+  window.addEventListener(KEPT, onChange);
+  return () => window.removeEventListener(KEPT, onChange);
+};
+
+export const useStoreIdleMinutes = (uid: string | undefined) =>
+  useSyncExternalStore(watchKept, () => (uid ? storeIdleMinutes(uid) : null));
+
 export interface ClockState {
   /** The store day this state is for ("YYYY-MM-DD"); it turns over at midnight. */
   day: string;
@@ -396,6 +416,7 @@ export function useClockState(uid: string | undefined, isOwner: boolean): ClockS
         setServer(toToday(data));
         try {
           localStorage.setItem(cacheKey(uid), JSON.stringify(data));
+          window.dispatchEvent(new Event(KEPT));
         } catch {
           // A private window: the screen still works online.
         }

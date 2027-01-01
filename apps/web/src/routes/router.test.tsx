@@ -228,6 +228,49 @@ test.each([
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/store'), 20_000);
 });
 
+test('Attendance lands on My attendance, with two places to go (AUTH-07)', async () => {
+  useSession.setState({ status: 'signedIn', user: userWith('attendance') });
+  const router = renderAt('/');
+  expect(await screen.findByRole('heading', { name: 'My attendance' })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/attendance');
+  const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!;
+  expect(
+    within(tabs)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Attendance', 'Vale']);
+});
+
+test.each([
+  '/owner',
+  '/approvals',
+  '/reports',
+  '/payroll',
+  '/settings/users',
+  '/stock-in',
+  '/products',
+  '/drawer',
+  '/sell',
+  '/customers',
+  '/sales',
+  '/sales/s1',
+  '/requests',
+  '/my-payslips',
+  '/payslips/p1',
+  '/store',
+  '/staff',
+])('Attendance is sent from %s to My attendance (AUTH-07)', async (path) => {
+  useSession.setState({ status: 'signedIn', user: userWith('attendance') });
+  const router = renderAt(path);
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/attendance'), 20_000);
+});
+
+test.each(['sales', 'special_sales', 'owner'] as const)('%s has no My vale page', async (role) => {
+  useSession.setState({ status: 'signedIn', user: userWith(role) });
+  const router = renderAt('/my-vale');
+  await vi.waitFor(() => expect(router.state.location.pathname).not.toBe('/my-vale'));
+});
+
 test.each(['/store', '/store/stock', '/live-sales', '/staff', '/staff/u1'])(
   'staff cannot open %s',
   async (path) => {

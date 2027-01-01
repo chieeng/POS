@@ -366,9 +366,9 @@ function OwnerFilters({
 }) {
   const branchId = useSession((s) => s.user?.branchId ?? '');
   const users = useUsers(branchId);
-  // Everyone who can sell, the Admin too; the view-only Owner can't (AUTH-06).
+  // Everyone who can sell, the Admin too; the view-only Owner and Attendance can't (AUTH-06, AUTH-07).
   const staff = users.data
-    .filter((user) => user.role !== 'viewer')
+    .filter((user) => user.role !== 'viewer' && user.role !== 'attendance')
     .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en', { sensitivity: 'base' }));
   // Round 3, set 6: the day and the person on one line.
   return (

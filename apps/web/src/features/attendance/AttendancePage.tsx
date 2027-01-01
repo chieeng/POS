@@ -21,6 +21,7 @@ import { DayMore, DayTags } from './DayBadges';
 import { dayParts, lateWords, useMore, type DayParts } from './dayRow';
 import { FixRequestForm } from './FixForms';
 import { OwnerAttendance } from './OwnerAttendance';
+import { OwnDays } from './OwnDays';
 import { RecentDays } from './RecentDays';
 import type { DayRow } from './report';
 import {
@@ -67,6 +68,9 @@ function useNow(): Date {
 export function AttendancePage() {
   const user = useSession((s) => s.user);
   const isOwner = user?.role === 'owner';
+  // AUTH-07: this role reads its days through one function; the tables refuse it.
+  const clocksOnly = user?.role === 'attendance';
+  const [fixesSent, setFixesSent] = useState(0);
   const state = useClockState(user?.uid, isOwner);
   // "Fix" on a day, or "Fix another day", opens the request form for that day.
   const [ask, setAsk] = useState<{
@@ -91,10 +95,16 @@ export function AttendancePage() {
   }, [todayRow, record, canClock, reload]);
   // The days they already asked to fix and the Owner hasn't answered (their own requests only:
   // Row Level Security). The menu keeps the same live feed open, so this adds no Realtime load.
-  const requests = useApprovalRequests(1);
+  const requests = useApprovalRequests(1, clocksOnly);
   const asked = requests.data
     .filter((request) => request.type === 'attendance_fix' && request.status === 'pending')
     .map((request) => String(request.after.workDate ?? ''));
+  // A tap that reached the server changes today's line.
+  const version = `${state.record?.inAt?.getTime() ?? ''}-${state.record?.outAt?.getTime() ?? ''}`;
+  const onAskFix = state.canClock
+    ? (day: string, anyDay = false, missing: 'in' | 'out' = 'in') =>
+        setAsk((before) => ({ day, anyDay, missing, n: (before?.n ?? 0) + 1 }))
+    : undefined;
   return (
     <div
       className={cn(
@@ -115,18 +125,21 @@ export function AttendancePage() {
               <ClockPanel state={state} day={todayRow} />
             </div>
           )}
-          {!isOwner && user && (
+          {clocksOnly && user && (
+            <OwnDays
+              uid={user.uid}
+              version={`${version}-${fixesSent}`}
+              person={state.person}
+              onAskFix={onAskFix}
+              onToday={setTodayRow}
+            />
+          )}
+          {!isOwner && !clocksOnly && user && (
             <RecentDays
               uid={user.uid}
-              // A tap that reached the server changes today's line.
-              version={`${state.record?.inAt?.getTime() ?? ''}-${state.record?.outAt?.getTime() ?? ''}`}
+              version={version}
               person={state.person}
-              onAskFix={
-                state.canClock
-                  ? (day, anyDay = false, missing = 'in') =>
-                      setAsk((before) => ({ day, anyDay, missing, n: (before?.n ?? 0) + 1 }))
-                  : undefined
-              }
+              onAskFix={onAskFix}
               asked={asked}
               onToday={state.canClock ? setTodayRow : undefined}
             />
@@ -137,6 +150,7 @@ export function AttendancePage() {
               initialDay={ask.day}
               anyDay={ask.anyDay}
               missing={ask.missing}
+              onSent={() => setFixesSent((n) => n + 1)}
             />
           )}
           {isOwner && <OwnerAttendance />}
