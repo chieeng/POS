@@ -62,17 +62,17 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 
 ## Open pull requests (Dec 14, 2026)
 
-| PR      | What                                                                                | When to merge                                           |
-| ------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| #205    | Live updates missed after a 2-step sign-in                                          | On the owner's OK, before the release                   |
-| #206    | A waiting cash return shows the cash really given back                              | On the owner's OK, before the release                   |
-| this PR | Attendance: correct a wrong store for a new person, and the amount given in My vale | After Hand-off has tested it                            |
-| #256    | Utang wording: what the store owes                                                  | When green and tested                                   |
-| #119    | Dependabot: @hookform/resolvers 7.0.7 (the forms)                                   | After the switch, then check sign-in and settings forms |
-| #200    | Dependabot: dev-tooling group (tests and lint only)                                 | After the release                                       |
-| #118    | Dependabot: @testing-library/jest-dom 8 (tests only)                                | After the release                                       |
-| #116    | Dependabot: runtime group (supabase-js, router, icons)                              | After the switch                                        |
-| #120    | Dependabot: Supabase CLI 3.2.0                                                      | HOLD until backup and deploy are tested with it         |
+| PR      | What                                                   | When to merge                                                        |
+| ------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| #205    | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                                |
+| #206    | A waiting cash return shows the cash really given back | On the owner's OK, before the release                                |
+| this PR | Attendance role, part A2: My attendance and My vale    | After Hand-off has tested it and the owner has seen the real screens |
+| #256    | Utang wording: what the store owes                     | When green and tested                                                |
+| #119    | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms              |
+| #200    | Dependabot: dev-tooling group (tests and lint only)    | After the release                                                    |
+| #118    | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                                    |
+| #116    | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                                     |
+| #120    | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it                      |
 
 **Design polish round (Dec 19, 2026), look and wording only:** #211 drawer report, #212 Reports,
 #213 whole names, #215 stock-in pages and #216 small fixes go into `dev`. #217 (payroll) waits for
@@ -142,7 +142,7 @@ yet.
 ## Next, in order
 
 **Approved on Jan 1, 2027, built one part at a time:** (A) the Attendance role and a second store
-(SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, merged), A2 staff screens, A3 Admin screens; then (B) a Google
+(SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, #282, merged), A2 staff screens, A3 Admin screens; then (B) a Google
 Sheet copy of the store's data, filled by the app: B1 database, B2 server function, B3 the Settings
 row. Each part waits for a test, and the screens for the owner to see them.
 
