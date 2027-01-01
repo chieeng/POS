@@ -21,6 +21,11 @@ const KEY = JSON.stringify({
 });
 
 const COLUMNS: Record<number, [string, string][]> = {
+  1: [
+    ['Total', 'text'],
+    ['Today', 'any'],
+    ['This month', 'any'],
+  ],
   6: [
     ['Receipt', 'text'],
     ['Date', 'date'],
@@ -31,11 +36,12 @@ const COLUMNS: Record<number, [string, string][]> = {
     ['Name', 'text'],
   ],
 };
-const NAMES: Record<number, string> = { 6: 'Sales', 8: 'Products' };
+const NAMES: Record<number, string> = { 1: 'Summary', 6: 'Sales', 8: 'Products' };
 
 /** The database's side, as its own tests hold it to (630_sheet_rows.sql). */
 class FakeDatabase implements Database {
   ready = false;
+  tabs = [6, 8];
   rows: Row[] = [];
   reports: (string | null)[] = [];
   claimed = 0;
@@ -48,7 +54,7 @@ class FakeDatabase implements Database {
         kind: 'store',
         ready: this.ready,
         spreadsheet: 'STOREFILE000000000000000',
-        tabs: [6, 8].map((tab) => ({
+        tabs: this.tabs.map((tab) => ({
           tab,
           name: NAMES[tab],
           columns: COLUMNS[tab],
@@ -97,8 +103,9 @@ async function run(db: FakeDatabase, google: FakeGoogle, key: string | undefined
   return { status: response.status, body: await response.text(), last: db.reports.at(-1) };
 }
 
-async function filled() {
+async function filled(...more: number[]) {
   const db = new FakeDatabase();
+  db.tabs = [...more, ...db.tabs];
   const google = new FakeGoogle();
   db.put(6, 2, ['R-1', 46388, 150]);
   db.put(6, 3, ['R-2', 46388, 75.5]);
@@ -150,6 +157,24 @@ Deno.test(
     assert(google.tabs.every((t) => t.widths.every((w) => w >= 80)));
   },
 );
+
+Deno.test('Summary: money with two decimals, its two counts whole, all on the right', async () => {
+  const { db, google } = await filled(1);
+  const shown = () =>
+    [2, 3, 4, 5, 12, 13].map((row) =>
+      [2, 3].map((column) => google.pattern('Summary', row, column)),
+    );
+  const money = ['#,##0.00', '#,##0.00'];
+  const count = ['#,##0', '#,##0'];
+  // Line 4 is "Number of sales", line 13 "Sale lines without a cost" (630_sheet_rows.sql).
+  assertEquals(shown(), [money, money, count, money, money, count]);
+  assertEquals(google.tab('Summary').sides, ['LEFT', 'RIGHT', 'RIGHT']);
+  // A file from before gets it too.
+  google.notes = [];
+  google.tab('Summary').patterns = [];
+  await run(db, google);
+  assertEquals(shown(), [money, money, count, money, money, count]);
+});
 
 Deno.test('a file from before gets its looks once, also with nothing new to write', async () => {
   const { db, google } = await filled();

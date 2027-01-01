@@ -67,23 +67,34 @@ const FORMATS: Record<string, unknown> = {
   money: { type: 'NUMBER', pattern: '#,##0.00' },
 };
 
+/** How the numbers of one column show, from one line on or on that line only. */
+const showAs = (tab: Tab, column: number, numberFormat: unknown, line = 2, only = false) => ({
+  repeatCell: {
+    range: {
+      sheetId: tab.tab,
+      startRowIndex: line - 1,
+      ...(only && { endRowIndex: line }),
+      startColumnIndex: column,
+      endColumnIndex: column + 1,
+    },
+    cell: { userEnteredFormat: { numberFormat } },
+    fields: 'userEnteredFormat(numberFormat)',
+  },
+});
+
 /** Dates and money are shown as such on every line the tab has now. */
 const formats = (tab: Tab) =>
+  tab.columns.flatMap(([, type], i) => (FORMATS[type] ? [showAs(tab, i, FORMATS[type])] : []));
+
+/** Summary is money, but for two counts: "Number of sales" and "Sale lines without a cost". */
+const COUNT_LINES = [4, 13];
+const COUNT = { type: 'NUMBER', pattern: '#,##0' };
+const summaryFormats = (tab: Tab) =>
   tab.columns.flatMap(([, type], i) =>
-    FORMATS[type]
+    type === 'any'
       ? [
-          {
-            repeatCell: {
-              range: {
-                sheetId: tab.tab,
-                startRowIndex: 1,
-                startColumnIndex: i,
-                endColumnIndex: i + 1,
-              },
-              cell: { userEnteredFormat: { numberFormat: FORMATS[type] } },
-              fields: 'userEnteredFormat(numberFormat)',
-            },
-          },
+          showAs(tab, i, FORMATS.money),
+          ...COUNT_LINES.map((line) => showAs(tab, i, COUNT, line, true)),
         ]
       : [],
   );
@@ -117,6 +128,7 @@ const TEXT_WIDTHS: Record<string, number> = {
 
 /** Every column wide enough, with its heading on the same side as its cells. */
 const looks = (tabs: Tab[]): unknown[] => [
+  ...tabs.flatMap(summaryFormats),
   ...tabs.flatMap((tab) =>
     tab.columns.flatMap(([name, type], i) => [
       {

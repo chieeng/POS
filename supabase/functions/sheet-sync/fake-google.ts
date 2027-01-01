@@ -10,6 +10,8 @@ interface Tab {
   cells: Map<string, Cell>;
   widths: number[];
   sides: string[];
+  /** How numbers show, by the lines and the column they were asked for. */
+  patterns: { from: number; to: number; column: number; pattern: string }[];
 }
 
 /** The changes to tabs that the function asks for, as far as the fake follows them. */
@@ -32,8 +34,15 @@ interface Change {
     properties: { pixelSize?: number };
   };
   repeatCell?: {
-    range: { sheetId: number; startColumnIndex: number };
-    cell: { userEnteredFormat: { horizontalAlignment?: string } };
+    range: {
+      sheetId: number;
+      startRowIndex?: number;
+      endRowIndex?: number;
+      startColumnIndex: number;
+    };
+    cell: {
+      userEnteredFormat: { horizontalAlignment?: string; numberFormat?: { pattern: string } };
+    };
   };
   createDeveloperMetadata?: { developerMetadata: { metadataKey: string } };
 }
@@ -50,6 +59,7 @@ export class FakeGoogle {
       cells: new Map(),
       widths: [],
       sides: [],
+      patterns: [],
     },
   ];
   /** Notes an app leaves on a file; people do not see them. */
@@ -62,6 +72,13 @@ export class FakeGoogle {
     const tab = this.tabs.find((t) => t.title === title);
     if (!tab) throw new Error(`no tab ${title}`);
     return tab;
+  }
+
+  /** How a number in this cell shows: what was asked last wins. */
+  pattern(title: string, row: number, column: number): string | undefined {
+    return this.tab(title).patterns.findLast(
+      (p) => p.column === column && p.from <= row && row <= p.to,
+    )?.pattern;
   }
 
   row(title: string, row: number): Cell[] {
@@ -93,6 +110,7 @@ export class FakeGoogle {
           cells: new Map(),
           widths: [],
           sides: [],
+          patterns: [],
         });
       } else if (request.deleteSheet) {
         const { sheetId } = request.deleteSheet;
@@ -115,6 +133,15 @@ export class FakeGoogle {
         const tab = this.tabs.find((t) => t.sheetId === range.sheetId)!;
         const side = cell.userEnteredFormat.horizontalAlignment;
         if (side) tab.sides[range.startColumnIndex] = side;
+        const pattern = cell.userEnteredFormat.numberFormat?.pattern;
+        if (pattern) {
+          tab.patterns.push({
+            from: (range.startRowIndex ?? 0) + 1,
+            to: range.endRowIndex ?? Infinity,
+            column: range.startColumnIndex + 1,
+            pattern,
+          });
+        }
       } else if (request.createDeveloperMetadata) {
         this.notes.push(request.createDeveloperMetadata.developerMetadata.metadataKey);
       }

@@ -133,6 +133,11 @@ declare v jsonb;
 begin perform tests.as('owner'); v := public.owner_report(p_from, p_to); perform tests.as_admin(); return v; end $$;
 create function pg_temp.summary(p_column int) returns jsonb language sql as
   $$ select jsonb_object_agg(x ->> 0, x -> p_column) from jsonb_array_elements(pg_temp.lines('Summary')) x $$;
+-- sheet-sync shows these two as whole numbers by their line (the headings are line 1).
+select is((select jsonb_object_agg(r.cells ->> 0, r.row_no) from private.sheet_rows r
+  join private.sheet_files f on f.id = r.file_id and f.branch_id = 'tmain' and f.year = (select year from t)
+  where r.tab = 1 and r.cells ->> 0 in ('Number of sales', 'Sale lines without a cost')),
+  '{"Number of sales": 4, "Sale lines without a cost": 13}'::jsonb, 'the two counts keep their lines');
 select is(pg_temp.summary(c.col) - 'Day', jsonb_build_object(
     'Net sales', r.r #> '{totals,net}', 'Number of sales', r.r #> '{totals,count}', 'Sales', r.r #> '{totals,sales}',
     'Discounts', r.r #> '{totals,discounts}', 'Refunds', r.r #> '{totals,refunds}',
