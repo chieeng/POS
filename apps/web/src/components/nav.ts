@@ -30,6 +30,7 @@ export type NavKey =
   | 'requests'
   | 'attendance'
   | 'payroll'
+  | 'vale'
   | 'reports'
   | 'settings';
 
@@ -83,6 +84,8 @@ export const NAV_ORDER: Record<Role, readonly NavKey[]> = {
   sales: ['sell', 'sales', 'drawer', 'attendance', 'customers', 'products', 'requests', 'payroll'],
   // AUTH-06: the view-only Owner has three pages and nothing else.
   viewer: ['store', 'live', 'staff'],
+  // AUTH-07: clock in and out, and their own vale.
+  attendance: ['attendance', 'vale'],
 };
 
 const GROUPS: Record<Role, Partial<Record<NavKey, NavGroup>>> = {
@@ -98,6 +101,7 @@ const GROUPS: Record<Role, Partial<Record<NavKey, NavGroup>>> = {
   special_sales: { products: 'Stock', requests: 'Mine', payroll: 'Mine' },
   sales: { products: 'Stock', requests: 'Mine', payroll: 'Mine' },
   viewer: {},
+  attendance: {},
 };
 
 /**
@@ -109,6 +113,7 @@ export const PHONE_PRIORITY: Record<Role, readonly NavKey[]> = {
   special_sales: ['sell', 'sales', 'drawer', 'attendance'],
   sales: ['sell', 'sales', 'drawer', 'attendance'],
   viewer: ['store', 'live', 'staff'],
+  attendance: ['attendance', 'vale'],
 };
 
 /** The phone bar holds five places; past that it shows four and a More tab. */
@@ -176,6 +181,7 @@ export function navItems(
       role === 'owner'
         ? { to: '/payroll', label: 'Payroll', short: 'Payroll', icon: Banknote }
         : { to: '/my-payslips', label: 'My payslips', short: 'Payslips', icon: Banknote },
+    vale: { to: '/my-vale', label: 'My vale', short: 'Vale', icon: Wallet },
     settings: { to: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
   };
   const available: Record<Role, readonly NavKey[]> = {
@@ -213,6 +219,7 @@ export function navItems(
       ...(features.payroll ? (['payroll'] as const) : []),
     ],
     viewer: ['store', 'live', 'staff'],
+    attendance: ['attendance', 'vale'],
   };
   return NAV_ORDER[role]
     .filter((key) => available[role].includes(key) && built[key])

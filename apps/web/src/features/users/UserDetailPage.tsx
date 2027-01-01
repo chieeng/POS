@@ -155,7 +155,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
   );
 
   // The role of an Admin, of the view-only Owner and one's own never change here: only a tag.
-  const canChangeRole = user.role !== 'owner' && user.role !== 'viewer' && !isSelf;
+  const canChangeRole = (user.role === 'sales' || user.role === 'special_sales') && !isSelf;
 
   return (
     <>

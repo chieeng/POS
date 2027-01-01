@@ -56,7 +56,7 @@ const TYPES: RequestType[] = [
   'credit_refund',
 ];
 
-const toRequest = (row: Row): ApprovalRequest => ({
+export const toRequest = (row: Row): ApprovalRequest => ({
   id: String(row.id ?? ''),
   type: TYPES.includes(row.type as RequestType) ? (row.type as RequestType) : 'product_edit',
   targetId: String(row.target_id ?? ''),

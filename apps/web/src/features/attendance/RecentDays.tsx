@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadMore } from '@/components/ui/load-more';
 import { manilaDay, type ClockState } from './clock';
 import { DayLine } from './DayLine';
+import type { QueryState } from '@/hooks/useLiveRows';
 import { addDays, dayName, daysBetween, lateCost, stateOf, useDays, type DayRow } from './report';
 
 const WEEK = 7;
-const MONTH = 30;
+export const MONTH = 30;
 
 /**
  * Whether today's line says something the card above it doesn't: a late deduction in pesos, or
@@ -32,15 +33,17 @@ function addsToCard(row: DayRow | null): boolean {
  * was made are "No record" (Q-ATT-1, Nov 25, 2026). The list is live: a fix or a mark shows at once.
  */
 export function RecentDays({
-  uid,
   version,
-  person,
-  onAskFix,
-  asked = [],
-  onToday,
-}: {
+  ...list
+}: { version: string } & Omit<DaysListProps, 'rows'>) {
+  const today = manilaDay(new Date());
+  const rows = useDays(addDays(today, 1 - MONTH), today, { userId: list.uid, version, live: true });
+  return <DaysList rows={rows} {...list} />;
+}
+
+interface DaysListProps {
+  rows: QueryState<DayRow>;
   uid: string;
-  version: string;
   /** From the clock's answer; null until the server answered once (then no day is absent). */
   person: ClockState['person'];
   /** Opens the fix request for a day (a day with no time in or no time out, or any day). */
@@ -49,10 +52,22 @@ export function RecentDays({
   asked?: readonly string[];
   /** Given, the card above shows today's row whole, so a worked today isn't listed again. */
   onToday?: (row: DayRow | null) => void;
-}) {
+  /** What an asked day shows instead of "Fix asked" (Attendance withdraws it there). */
+  askedMark?: (day: string) => ReactNode;
+}
+
+/** The list itself, for days read either way. */
+export function DaysList({
+  rows,
+  uid,
+  person,
+  onAskFix,
+  asked = [],
+  onToday,
+  askedMark,
+}: DaysListProps) {
   const today = manilaDay(new Date());
   const from = addDays(today, 1 - MONTH);
-  const rows = useDays(from, today, { userId: uid, version, live: true });
   const [shown, setShown] = useState(WEEK);
   const todayRow = rows.data.find((row) => row.workDate === today) ?? null;
   useEffect(() => onToday?.(todayRow), [onToday, todayRow]);
@@ -117,7 +132,11 @@ export function RecentDays({
               row={row}
               fix={
                 asked.includes(day) ? (
-                  <span className="text-[13px] whitespace-nowrap text-neutral-700">Fix asked</span>
+                  (askedMark?.(day) ?? (
+                    <span className="text-[13px] whitespace-nowrap text-neutral-700">
+                      Fix asked
+                    </span>
+                  ))
                 ) : onAskFix && ((state === 'absent' && !row) || state === 'no_out') ? (
                   <Button
                     variant="secondary"

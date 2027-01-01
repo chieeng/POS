@@ -6,6 +6,7 @@ import { ProductDetailPage } from '@/features/catalog/ProductDetailPage';
 import { ProductsPage } from '@/features/catalog/ProductsPage';
 import { CustomerPage } from '@/features/credit/CustomerPage';
 import { CustomersPage } from '@/features/credit/CustomersPage';
+import { MyValePage } from '@/features/payroll/MyValePage';
 import { MyPayslipsPage, PayslipPage } from '@/features/payroll/Payslips';
 import { EnrollTotpPage } from '@/features/auth/EnrollTotpPage';
 import { ROLE_HOME, WORKING_ROLES } from '@/features/auth/roles';
@@ -111,7 +112,17 @@ const pages: RouteObject[] = [
                 ],
               },
               {
-                // Everyone who works in the app; the view-only Owner goes back to Store.
+                // ATT-01: everyone who clocks in (the Admin sees a note unless they do).
+                element: <RequireRole role={[...WORKING_ROLES, 'attendance']} />,
+                children: [{ path: '/attendance', element: <AttendancePage /> }],
+              },
+              {
+                // AUTH-07: Attendance's other page.
+                element: <RequireRole role="attendance" />,
+                children: [{ path: '/my-vale', element: <MyValePage /> }],
+              },
+              {
+                // Everyone who sells; the others go back to their own first page.
                 element: <RequireRole role={WORKING_ROLES} />,
                 children: [
                   {
@@ -143,8 +154,6 @@ const pages: RouteObject[] = [
                   },
                   // POS-01, SRS 6.1: every role sells. Staff start here.
                   { path: '/sell', element: <SellPage /> },
-                  // ATT-01: every role reaches its own clock (the Owner sees a note unless they clock in).
-                  { path: '/attendance', element: <AttendancePage /> },
                   // The staff homes before build step 9, kept for bookmarks and installed apps.
                   { path: '/special-sales', element: <Navigate to="/sell" replace /> },
                   // CRED-01 to CRED-05, behind the Utang switch: every role (SRS 6.1).
