@@ -1,6 +1,6 @@
 import { ChevronDown, CircleAlert, Download, TriangleAlert } from 'lucide-react';
 import { minutesText } from '@/lib/duration';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,8 @@ import {
   type Totals,
 } from './report';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
+import { usePickedPlace } from '@/features/store/places';
+import { StoreBox } from '@/features/store/StoreBox';
 
 /** Two views (Round 3): Today and Days. Fixing a day opens from a row's "Fix ›" or "Fix a day". */
 const TABS = [
@@ -72,11 +74,14 @@ const LOOK_BACK = 30;
 /**
  * The Owner's attendance (SRS ATT-11, ATT-14): today's board, each person's history, a summary
  * for any dates with CSV, and fixing a day. The tab, person and dates live in the address, so
- * a board row opens that person's history and Back returns to the board.
+ * a board row opens that person's history and Back returns to the board. With a second store
+ * (ATT-17), the box at the top picks whose people, days and CSVs are shown; the two never mix.
  */
 export function OwnerAttendance() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get('tab'));
+  const staff = useStaff();
+  const { places, place, choose } = usePickedPlace();
   const navigate = useNavigate();
   const location = useLocation();
   // "Fix" or "Mark" on a row: once saved, back to that row with the result at the top.
@@ -95,8 +100,23 @@ export function OwnerAttendance() {
     next.set('tab', key);
     setParams(next);
   };
+  const ready = !staff.loading && !places.loading;
+  const failed = staff.error || places.error;
+  // Someone opened by a link or a row is shown in their own store, whatever the box said before.
+  const asked = params.get('person');
+  const shownId =
+    asked && asked !== EVERYONE
+      ? (staff.data.find((each) => each.id === asked)?.placeId ?? null)
+      : (place?.id ?? null);
+  const pick = (placeId: string | null) => {
+    choose(placeId);
+    const next = new URLSearchParams(params);
+    for (const key of ['person', 'day', 'mark']) next.delete(key);
+    setParams(next, { replace: true });
+  };
   return (
     <div className="flex min-w-0 flex-col gap-[16px]">
+      {ready && !failed && <StoreBox places={places.data} value={shownId} onChange={pick} />}
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
       <div className="flex flex-wrap items-center gap-[10px]">
         <FilterChips label="Attendance views" className="mx-0 px-0">
@@ -117,10 +137,15 @@ export function OwnerAttendance() {
           </Button>
         )}
       </div>
-      {tab === 'fix' ? (
+      {failed ? (
+        <NeedsInternet />
+      ) : !ready ? (
+        <Loading />
+      ) : tab === 'fix' ? (
         <div className="w-full max-w-[560px]">
           <OwnerFixPanel
-            key={`${params.get('person')}|${params.get('day')}`}
+            key={`${shownId}|${params.get('person')}|${params.get('day')}`}
+            placeId={shownId}
             initialPerson={params.get('person') ?? ''}
             initialDay={params.get('day') ?? ''}
             initialAction={params.get('mark') === '1' ? 'absent' : 'times'}
@@ -135,7 +160,12 @@ export function OwnerAttendance() {
           />
         </div>
       ) : (
-        <Loaded tab={tab} />
+        <Loaded
+          tab={tab}
+          everyone={staff.data}
+          placeId={shownId}
+          store={places.data.find((each) => each.id === shownId)?.name ?? ''}
+        />
       )}
     </div>
   );
@@ -154,20 +184,46 @@ function NeedsInternet() {
 }
 
 /** What every view needs before it can tell "absent" from "no record". */
-function Loaded({ tab }: { tab: 'today' | 'days' }) {
-  const staff = useStaff();
+function Loaded({
+  tab,
+  everyone,
+  placeId,
+  store,
+}: {
+  tab: 'today' | 'days';
+  everyone: Person[];
+  placeId: string | null;
+  store: string;
+}) {
   const first = useFirstClockIns();
-  if (staff.error || first.error) return <NeedsInternet />;
-  if (staff.loading || first.loading) return <Loading />;
+  const staff = useMemo(
+    () => everyone.filter((each) => (each.placeId ?? null) === placeId),
+    [everyone, placeId],
+  );
+  const ours = useMemo(() => {
+    const here = new Set(staff.map((each) => each.id));
+    const all = new Set(everyone.map((each) => each.id));
+    // An Admin who clocks in is not on the staff list: they belong to the main store.
+    return (row: DayRow) => here.has(row.userId) || (placeId === null && !all.has(row.userId));
+  }, [everyone, staff, placeId]);
+  if (first.error) return <NeedsInternet />;
+  if (first.loading) return <Loading />;
   const props = {
-    staff: staff.data,
+    staff,
+    ours,
+    store: store && `${slug(store)}-`,
     firstIns: new Map(first.data.map((each) => [each.userId, each.day])),
   };
   return tab === 'today' ? <Board {...props} /> : <Days {...props} />;
 }
 
 interface ViewProps {
+  /** The people of the picked store. */
   staff: Person[];
+  /** Whether a day belongs to the picked store. */
+  ours: (row: DayRow) => boolean;
+  /** The second store's name as the CSV names say it; empty for the main store. */
+  store: string;
   firstIns: ReadonlyMap<string, string>;
 }
 
@@ -185,20 +241,21 @@ function order({ state, row }: PersonDay): number {
   return { in: 1, done: 2, no_out: 2, not_in: 3, absent: 4, rest: 5, none: 6 }[state];
 }
 
-function BoardOf({ today, staff, firstIns }: ViewProps & { today: string }) {
+function BoardOf({ today, staff, ours, firstIns }: ViewProps & { today: string }) {
   const todays = useDays(today, today, { live: true });
   const before = useDays(addDays(today, -LOOK_BACK), addDays(today, -1), { openOnly: true });
   if (todays.error || before.error) return <NeedsInternet />;
   if (todays.loading || before.loading) return <Loading />;
 
+  const rows = todays.data.filter(ours);
   const days = personDays(
-    peopleIn(staff, todays.data),
-    todays.data,
+    peopleIn(staff, rows),
+    rows,
     { from: today, to: today },
     today,
     firstIns,
   ).sort((a, b) => order(a) - order(b));
-  const noOut = [...before.data].reverse();
+  const noOut = before.data.filter(ours).reverse();
   const flagged = days.filter(({ row }) => toReview(row).length > 0);
   const count = (test: (day: PersonDay) => boolean) => days.filter(test).length;
   const late = count(({ row }) => !!row && row.lateMinutes > 0);
@@ -493,7 +550,7 @@ const EVERYONE = 'all';
  * "Everyone" is the Summary, one row per person with both CSVs; a person shows their totals
  * and then their days in the same row as the staff page, with "Fix ›" where a day needs it.
  */
-function Days({ staff, firstIns }: ViewProps) {
+function Days({ staff, ours, store, firstIns }: ViewProps) {
   const payroll = useFeature('payroll');
   const [params, setParams] = useSearchParams();
   const me = useSession((s) => s.user);
@@ -532,7 +589,7 @@ function Days({ staff, firstIns }: ViewProps) {
             id="att-person"
             value={person}
             onChange={(event) => set('person', event.target.value)}
-            className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
+            className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface pr-[12px] pl-[15px] text-[15px]"
           >
             <option value={EVERYONE}>Everyone</option>
             {/* The Owner is on the board only with "Owner clocks in too". */}
@@ -550,7 +607,7 @@ function Days({ staff, firstIns }: ViewProps) {
           aria-expanded={datesOpen}
           aria-label={`Dates: ${shortName(from)} to ${shortName(to)}`}
           onClick={() => setDatesOpen((was) => !was)}
-          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-neutral-600 bg-surface px-[12px] text-[14px] font-bold whitespace-nowrap md:hidden"
+          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-neutral-600 bg-surface pr-[12px] pl-[15px] text-[14px] font-bold whitespace-nowrap md:hidden"
         >
           {shortName(from)} – {shortName(to)}
           <ChevronDown
@@ -594,14 +651,17 @@ function Days({ staff, firstIns }: ViewProps) {
         <Alert variant="danger">{problem}</Alert>
       ) : person === EVERYONE ? (
         payroll ? (
-          <SummaryWithPay key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+          <SummaryWithPay
+            key={`${from}|${to}`}
+            {...{ staff, ours, store, firstIns, today, from, to }}
+          />
         ) : (
-          <Summary key={`${from}|${to}`} {...{ staff, firstIns, today, from, to }} />
+          <Summary key={`${from}|${to}`} {...{ staff, ours, store, firstIns, today, from, to }} />
         )
       ) : (
         <PersonDays
           key={`${person}|${from}|${to}`}
-          {...{ staff, firstIns, today, from, to, person }}
+          {...{ staff, ours, store, firstIns, today, from, to, person }}
         />
       )}
     </>
@@ -708,6 +768,8 @@ function SummaryWithPay(props: RangeProps) {
 
 function Summary({
   staff,
+  ours,
+  store,
   firstIns,
   today,
   from,
@@ -718,8 +780,9 @@ function Summary({
   const rows = useDays(from, to);
   if (rows.error) return <NeedsInternet />;
   if (rows.loading) return <Loading />;
-  const people = peopleIn(staff, rows.data);
-  const days = personDays(people, rows.data, { from, to }, today, firstIns);
+  const mine = rows.data.filter(ours);
+  const people = peopleIn(staff, mine);
+  const days = personDays(people, mine, { from, to }, today, firstIns);
   const totals = people.map((person) => totalsFor(person, days));
   const pay =
     rates &&
@@ -744,7 +807,7 @@ function Summary({
         pay={pay}
         totals={totals}
         days={days}
-        name=""
+        name={store}
         from={from}
         to={to}
       />
@@ -849,7 +912,7 @@ function Summary({
         pay={pay}
         totals={totals}
         days={days}
-        name=""
+        name={store}
         from={from}
         to={to}
       />
@@ -923,7 +986,15 @@ function Num({
   );
 }
 
-function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & { person: string }) {
+function PersonDays({
+  staff,
+  store,
+  firstIns,
+  today,
+  from,
+  to,
+  person,
+}: RangeProps & { person: string }) {
   const rows = useDays(from, to, { userId: person });
   const [shown, setShown] = useState(DAYS_SHOWN);
   if (rows.error) return <NeedsInternet />;
@@ -942,7 +1013,7 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
         className="max-md:hidden"
         totals={[totals]}
         days={days}
-        name={`${slug(who.name)}-`}
+        name={`${store}${slug(who.name)}-`}
         from={from}
         to={to}
       />
@@ -1010,7 +1081,7 @@ function PersonDays({ staff, firstIns, today, from, to, person }: RangeProps & {
         className="md:hidden"
         totals={[totals]}
         days={days}
-        name={`${slug(who.name)}-`}
+        name={`${store}${slug(who.name)}-`}
         from={from}
         to={to}
       />

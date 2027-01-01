@@ -193,6 +193,8 @@ export const WITH_YEAR = new Date('1970-01-01T12:00:00+08:00');
 
 export interface PayRun {
   id: string;
+  /** PAY-10: the second store it pays; null is the main store. */
+  placeId: string | null;
   periodStart: string;
   periodEnd: string;
   status: 'draft' | 'finalized';
@@ -215,7 +217,7 @@ export interface Payslip {
   id: string;
   userId: string;
   userName: string;
-  role: 'sales' | 'special_sales';
+  role: 'sales' | 'special_sales' | 'attendance';
   dailyRate: number | null;
   wholeDays: number;
   halfDays: number;
@@ -238,6 +240,7 @@ export interface Payslip {
 
 const toRun = (row: Row): PayRun => ({
   id: String(row.id ?? ''),
+  placeId: typeof row.place_id === 'string' ? row.place_id : null,
   periodStart: String(row.period_start ?? ''),
   periodEnd: String(row.period_end ?? ''),
   status: row.status === 'finalized' ? 'finalized' : 'draft',
@@ -259,7 +262,7 @@ export const toPayslip = (row: Row): Payslip => ({
   id: String(row.id ?? ''),
   userId: String(row.user_id ?? ''),
   userName: String(row.user_name ?? ''),
-  role: row.role === 'special_sales' ? 'special_sales' : 'sales',
+  role: row.role === 'special_sales' || row.role === 'attendance' ? row.role : 'sales',
   dailyRate:
     row.daily_rate === null || row.daily_rate === undefined ? null : Number(row.daily_rate),
   wholeDays: Number(row.whole_days ?? 0),
@@ -291,7 +294,9 @@ export function usePayRuns(branchId: string, version: number) {
     load: () =>
       supabase
         .from('payroll_runs')
-        .select('id, period_start, period_end, status, calculated_at, finalized_at, reopened_at')
+        .select(
+          'id, place_id, period_start, period_end, status, calculated_at, finalized_at, reopened_at',
+        )
         .eq('branch_id', branchId)
         .order('period_end', { ascending: false })
         .limit(60),
@@ -308,7 +313,9 @@ export function usePayRun(runId: string, version: number) {
     load: () =>
       supabase
         .from('payroll_runs')
-        .select('id, period_start, period_end, status, calculated_at, finalized_at, reopened_at')
+        .select(
+          'id, place_id, period_start, period_end, status, calculated_at, finalized_at, reopened_at',
+        )
         .eq('id', runId)
         .limit(1),
     map: toRun,
@@ -343,11 +350,17 @@ export function nextRunStart(runs: readonly PayRun[]): string | null {
   return next.toISOString().slice(0, 10);
 }
 
-export async function createPayRun(start: string, end: string): Promise<string> {
+/** `placeId` null: for the main store. */
+export async function createPayRun(
+  start: string,
+  end: string,
+  placeId: string | null = null,
+): Promise<string> {
   const { data, error } = await supabase.rpc('create_payroll_run', {
     p_start: start,
     p_end: end,
     p_device_tag: getDeviceTag(),
+    ...(placeId ? { p_place: placeId } : {}),
   });
   if (error) throw error;
   return String(data);

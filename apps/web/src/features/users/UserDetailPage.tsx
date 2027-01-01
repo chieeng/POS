@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { ROLE_LABELS, type Role } from '@/features/auth/roles';
+import { ChoiceChips } from '@/components/ui/choice-chips';
+import { MAIN_STORE, setPersonPlace, useCanMove, useWorkPlaces } from '@/features/store/places';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { api, describeApiError } from '@/lib/api';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -24,7 +26,12 @@ import { useSession } from '@/stores/session';
 import { describeLastSeen, useDevices, useUsers, type DeviceRecord, type UserRecord } from './data';
 import { OwnClockIn } from './OwnClockIn';
 import { ResetLinkPanel } from './ResetLinkPanel';
-import { editUserSchema, STAFF_ROLE_OPTIONS, type EditUserValues } from './schemas';
+import {
+  editAttendanceSchema,
+  editUserSchema,
+  STAFF_ROLE_OPTIONS,
+  type EditUserValues,
+} from './schemas';
 import { DeactivatedTag, RoleTag } from './UsersPage';
 import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 import { OpenMore } from '@/components/ui/open-more';
@@ -32,10 +39,18 @@ import { OpenMore } from '@/components/ui/open-more';
 /** A white card: things that belong together. */
 const CARD = 'flex flex-col gap-[14px] rounded-card bg-surface p-[16px]';
 
+const placeError = (error: unknown): string => {
+  const { message } = (error ?? {}) as { message?: unknown };
+  return message === 'has_records'
+    ? 'Has days or vale here. Can’t move.'
+    : 'Couldn’t save. Check the connection.';
+};
+
 type StaffRole = (typeof STAFF_ROLE_OPTIONS)[number]['value'];
 
 type Pending =
   | { kind: 'role'; role: Role }
+  | { kind: 'place'; id: string | null; name: string }
   | { kind: 'signOut' }
   | { kind: 'deactivate' }
   | { kind: 'reactivate' }
@@ -97,6 +112,10 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const places = useWorkPlaces();
+  const attends = user.role === 'attendance';
+  const hasStore = attends && places.data.length > 0;
+  const canMove = useCanMove(user.uid, hasStore);
   // The full name everywhere a button or dialog names the person: two staff may share a first
   // name (the Nov 29, 2026 test: a role change went to the wrong "Test").
 
@@ -106,7 +125,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
     reset,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<EditUserValues>({
-    resolver: zodResolver(editUserSchema),
+    resolver: zodResolver(attends ? editAttendanceSchema : editUserSchema),
     defaultValues: { displayName: user.displayName, userCode: user.userCode },
   });
 
@@ -116,7 +135,11 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
   }, [reset, user.displayName, user.userCode]);
 
   /** Runs one Owner action, then closes the dialog and reports the result. */
-  const run = async (action: () => Promise<unknown>, done: string | null) => {
+  const run = async (
+    action: () => Promise<unknown>,
+    done: string | null,
+    describe = describeApiError,
+  ) => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -126,14 +149,22 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
       setNotice(done);
     } catch (caught) {
       setPending(null);
-      setError(describeApiError(caught));
+      setError(describe(caught));
     } finally {
       setBusy(false);
     }
   };
 
   const saveDetails = handleSubmit((values) =>
-    run(() => api.updateUser({ uid: user.uid, ...values }), 'Saved.'),
+    run(
+      () =>
+        api.updateUser({
+          uid: user.uid,
+          displayName: values.displayName,
+          ...(attends ? {} : { userCode: values.userCode }),
+        }),
+      'Saved.',
+    ),
   );
 
   const requestResetLink = async () => {
@@ -154,6 +185,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
     (a, b) => (b.lastSeenAt?.getTime() ?? 0) - (a.lastSeenAt?.getTime() ?? 0),
   );
 
+  const kept = attends ? 'Their days are kept.' : 'Their sales are kept.';
   // The role of an Admin, of the view-only Owner and one's own never change here: only a tag.
   const canChangeRole = (user.role === 'sales' || user.role === 'special_sales') && !isSelf;
 
@@ -190,7 +222,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               <UserCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
               Reactivate
             </Button>
-            <p className="text-[13px] text-neutral-700">Their sales are kept.</p>
+            <p className="text-[13px] text-neutral-700">{kept}</p>
           </div>
         )
       ) : (
@@ -209,7 +241,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               </div>
             )}
             <form onSubmit={saveDetails} noValidate className="flex flex-col gap-[10px]">
-              <div className="grid grid-cols-[1fr_120px] gap-[10px]">
+              <div className={cn('grid gap-[10px]', !attends && 'grid-cols-[1fr_120px]')}>
                 <div>
                   <Label htmlFor="edit-name">Full name</Label>
                   <Input
@@ -220,18 +252,20 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                     {...register('displayName')}
                   />
                 </div>
-                <div>
-                  <Label htmlFor="edit-code">User code</Label>
-                  <Input
-                    id="edit-code"
-                    autoComplete="off"
-                    maxLength={6}
-                    size="touch"
-                    className="font-semibold uppercase"
-                    aria-invalid={!!errors.userCode || undefined}
-                    {...register('userCode')}
-                  />
-                </div>
+                {!attends && (
+                  <div>
+                    <Label htmlFor="edit-code">User code</Label>
+                    <Input
+                      id="edit-code"
+                      autoComplete="off"
+                      maxLength={6}
+                      size="touch"
+                      className="font-semibold uppercase"
+                      aria-invalid={!!errors.userCode || undefined}
+                      {...register('userCode')}
+                    />
+                  </div>
+                )}
               </div>
               {(errors.displayName || errors.userCode) && (
                 <p className="text-[13px] text-danger-fg">
@@ -250,8 +284,39 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
                 </Button>
               )}
             </form>
+            {/* A wrong store picked at Add user; the server refuses once they have a day or vale. */}
+            {hasStore && !canMove && (
+              <div>
+                <p className="mb-[2px] text-[13px] text-text/70">Store</p>
+                <p className="text-[15px] font-semibold">
+                  {places.data.find((place) => place.id === user.placeId)?.name ?? MAIN_STORE}
+                </p>
+              </div>
+            )}
+            {hasStore && canMove && (
+              <ChoiceChips
+                label="Store"
+                options={[
+                  { value: '', label: MAIN_STORE },
+                  ...places.data.map((place) => ({ value: place.id, label: place.name })),
+                ]}
+                value={user.placeId ?? ''}
+                onChange={(id) =>
+                  setPending({
+                    kind: 'place',
+                    id: id || null,
+                    name: places.data.find((place) => place.id === id)?.name ?? MAIN_STORE,
+                  })
+                }
+              />
+            )}
           </section>
-          <OwnClockIn key={`${user.uid}-${user.ownClockIn ?? ''}`} user={user} onDone={setNotice} />
+          <OwnClockIn
+            key={`${user.uid}-${user.ownClockIn ?? ''}`}
+            user={user}
+            place={places.data.find((place) => place.id === user.placeId)}
+            onDone={setNotice}
+          />
         </>
       )}
 
@@ -361,6 +426,36 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
           </DialogContent>
         )}
 
+        {pending?.kind === 'place' && (
+          <DialogContent>
+            <DialogTitle>
+              Move {user.displayName} to {pending.name}?
+            </DialogTitle>
+            <DialogDescription>Only before their first day or vale.</DialogDescription>
+            <DialogActions>
+              <DialogClose asChild>
+                <Button variant="secondary" size="md" disabled={busy}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button
+                needsInternet
+                size="md"
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    () => setPersonPlace(user.uid, pending.id),
+                    `${user.displayName} is now in ${pending.name}.`,
+                    placeError,
+                  )
+                }
+              >
+                {busy ? 'Moving…' : 'Move'}
+              </Button>
+            </DialogActions>
+          </DialogContent>
+        )}
+
         {pending?.kind === 'signOut' && (
           <DialogContent>
             <DialogTitle>Sign {user.displayName} out of all devices?</DialogTitle>
@@ -394,7 +489,7 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
           <DialogContent>
             <DialogTitle>Deactivate {user.displayName}?</DialogTitle>
             <DialogDescription>
-              They can’t sign in until you reactivate them. Their sales are kept.
+              They can’t sign in until you reactivate them. {kept}
             </DialogDescription>
             <div>
               <Label htmlFor="deactivate-reason">Reason (optional)</Label>

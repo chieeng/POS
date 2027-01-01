@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { manilaDay } from '@/features/attendance/clock';
 import { parsePeso } from '@/features/drawer/data';
 import { PesoInput } from '@/features/drawer/PesoInput';
+import { useWorkPlaces } from '@/features/store/places';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -61,9 +62,11 @@ const MONEY = 'rounded-[16px] bg-surface px-[16px] py-[12px]';
  * PAY-01: the Payroll page's "Pay runs" card. The open draft, if any; otherwise a new run for
  * a range of days, starting the day after the last run's end.
  */
-export function PayRunsCard() {
+export function PayRunsCard({ placeId = null }: { placeId?: string | null }) {
   const branchId = useSession((s) => s.user?.branchId ?? '');
-  const runs = usePayRuns(branchId, 0);
+  const all = usePayRuns(branchId, 0);
+  // PAY-10: one draft per store, and a run starts after that store's last one.
+  const runs = { ...all, data: all.data.filter((run) => run.placeId === placeId) };
   const [open, setOpen] = useState(false);
   // The sheet can't be closed while the draft is being made.
   const [busy, setBusy] = useState(false);
@@ -117,7 +120,14 @@ export function PayRunsCard() {
       )}
       <Sheet open={open} onOpenChange={(next) => (next || !busy) && setOpen(next)}>
         <SheetContent aria-describedby={undefined}>
-          {open && <NewRunForm runs={runs.data} onCancel={() => setOpen(false)} onBusy={setBusy} />}
+          {open && (
+            <NewRunForm
+              runs={runs.data}
+              placeId={placeId}
+              onCancel={() => setOpen(false)}
+              onBusy={setBusy}
+            />
+          )}
         </SheetContent>
       </Sheet>
     </section>
@@ -126,10 +136,12 @@ export function PayRunsCard() {
 
 function NewRunForm({
   runs,
+  placeId,
   onCancel,
   onBusy,
 }: {
   runs: readonly PayRun[];
+  placeId: string | null;
   onCancel: () => void;
   onBusy: (busy: boolean) => void;
 }) {
@@ -156,7 +168,7 @@ function NewRunForm({
     }
     setBusy(true);
     try {
-      const id = await createPayRun(start, end);
+      const id = await createPayRun(start, end, placeId);
       onBusy(false);
       navigate(`/payroll/runs/${id}`, {
         state: { done: 'Draft made. Check each payslip.' },
@@ -261,6 +273,9 @@ function PayRunView({ runId }: { runId: string }) {
   const [pendingFixes, setPendingFixes] = useState(0);
   const run = runs.data.find((r) => r.id === runId);
   const draft = run?.status === 'draft';
+  const places = useWorkPlaces();
+  // PAY-10: a run of the second store says so; the main store's look as before.
+  const store = places.data.find((place) => place.id === run?.placeId)?.name;
 
   // PAY-05: fix requests still waiting for a day in the run (a draft only).
   useEffect(() => {
@@ -426,7 +441,9 @@ function PayRunView({ runId }: { runId: string }) {
       {!slips.error && (
         <section className={card} aria-label="Totals">
           <div>
-            <h2 className="font-body text-[15px] font-semibold">{period}</h2>
+            <h2 className="font-body text-[15px] font-semibold">
+              {store ? `${store} · ${period}` : period}
+            </h2>
             <p className="font-heading text-[34px] leading-[1.25] tabular-nums">{netText(total)}</p>
             <p className="text-[14px] text-neutral-700">
               Net pay, {plural(slips.data.length, 'person', 'people')}

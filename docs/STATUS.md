@@ -66,7 +66,7 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 | ------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | #205    | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                                |
 | #206    | A waiting cash return shows the cash really given back | On the owner's OK, before the release                                |
-| this PR | Attendance role, part A2: My attendance and My vale    | After Hand-off has tested it and the owner has seen the real screens |
+| this PR | Attendance role, part A3: the Admin's screens          | After Hand-off has tested it and the owner has seen the real screens |
 | #256    | Utang wording: what the store owes                     | When green and tested                                                |
 | #119    | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms              |
 | #200    | Dependabot: dev-tooling group (tests and lint only)    | After the release                                                    |
@@ -142,9 +142,10 @@ yet.
 ## Next, in order
 
 **Approved on Jan 1, 2027, built one part at a time:** (A) the Attendance role and a second store
-(SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, #282, merged), A2 staff screens, A3 Admin screens; then (B) a Google
-Sheet copy of the store's data, filled by the app: B1 database, B2 server function, B3 the Settings
-row. Each part waits for a test, and the screens for the owner to see them.
+(SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, #282) and A2 staff screens (#283) merged,
+A3 Admin screens (this PR); then (B) a Google Sheet copy of the store's data, filled by the app:
+B1 database, B2 server function, B3 the Settings row. Each part waits for a test, and the screens
+for the owner to see them.
 
 **v1.4.0 is released (Dec 22, 2026)** and the production Owner exists. The owner's after-release
 queue, one small PR at a time, each tested by Hand-off before merging: (1) Settings > Features

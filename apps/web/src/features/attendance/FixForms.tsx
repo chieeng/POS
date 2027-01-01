@@ -198,11 +198,14 @@ type Action = (typeof ACTIONS)[number]['value'];
  * and sets each person's usual rest day.
  */
 export function OwnerFixPanel({
+  placeId = null,
   initialPerson = '',
   initialDay = '',
   initialAction = 'times',
   onSaved,
 }: {
+  /** The store picked in the box: only its people are listed. */
+  placeId?: string | null;
   /** From the board's Fix button. */
   initialPerson?: string;
   initialDay?: string;
@@ -216,7 +219,10 @@ export function OwnerFixPanel({
   const [person, setPerson] = useState(initialPerson);
   const [day, setDay] = useState(initialDay || daysAgo(0));
   // A deactivated person's last days may still need a fix: shown when the board points at one.
-  const members = staff.data.filter((member) => member.active || member.id === initialPerson);
+  const members = staff.data.filter(
+    (member) =>
+      (member.placeId ?? null) === placeId && (member.active || member.id === initialPerson),
+  );
   const [action, setAction] = useState<Action>(initialAction);
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
@@ -329,7 +335,8 @@ export function OwnerFixPanel({
               id="owner-fix-person"
               value={chosen}
               onChange={(event) => setPerson(event.target.value)}
-              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
+              // Its words start where the words of the boxes under it do.
+              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface pr-[12px] pl-4 text-[15px]"
             >
               {members.map((member) => (
                 <option key={member.id} value={member.id}>

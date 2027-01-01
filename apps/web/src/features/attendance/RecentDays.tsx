@@ -54,6 +54,8 @@ interface DaysListProps {
   onToday?: (row: DayRow | null) => void;
   /** What an asked day shows instead of "Fix asked" (Attendance withdraws it there). */
   askedMark?: (day: string) => ReactNode;
+  /** The Admin's note of each day whose last fix request was rejected. */
+  rejected?: ReadonlyMap<string, string>;
 }
 
 /** The list itself, for days read either way. */
@@ -65,6 +67,7 @@ export function DaysList({
   asked = [],
   onToday,
   askedMark,
+  rejected,
 }: DaysListProps) {
   const today = manilaDay(new Date());
   const from = addDays(today, 1 - MONTH);
@@ -121,7 +124,8 @@ export function DaysList({
             day === today &&
             state !== 'rest' &&
             !(onToday ? row && row.kind !== 'worked' : addsToCard(row)) &&
-            !asked.includes(day)
+            !asked.includes(day) &&
+            !rejected?.has(day)
           )
             return null;
           return (
@@ -130,6 +134,7 @@ export function DaysList({
               day={day}
               state={state}
               row={row}
+              rejected={rejected?.get(day)}
               fix={
                 asked.includes(day) ? (
                   (askedMark?.(day) ?? (

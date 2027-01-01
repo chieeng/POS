@@ -16,12 +16,15 @@ export function DayLine({
   state,
   row,
   fix,
+  rejected,
 }: {
   day: string;
   state: DayState;
   row: DayRow | null;
   /** The row's "Fix" (a button or a link), only for a day that needs it. */
   fix?: ReactNode;
+  /** What the Admin answered to a rejected fix; empty when no note was written. */
+  rejected?: string;
 }) {
   const parts = dayParts({ state, row });
   const text = dayText({ state, row });
@@ -55,6 +58,11 @@ export function DayLine({
             {sub && <span className="text-[13px] text-neutral-700">{sub}</span>}
             <DayTags parts={parts} open={more.open} onToggle={more.toggle} label={dayName(day)} />
           </span>
+          {rejected !== undefined && (
+            <span className="text-[13px] text-danger-fg [overflow-wrap:anywhere]">
+              {rejected ? `Rejected: ${rejected}` : 'Rejected'}
+            </span>
+          )}
         </span>
         {fix && <span className="flex flex-none justify-end">{fix}</span>}
       </div>

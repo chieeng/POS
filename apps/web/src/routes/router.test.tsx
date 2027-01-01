@@ -67,6 +67,14 @@ vi.mock('@/features/store/data', async (importOriginal) => ({
   useBranchQuery: () => ({ data: [], loading: false, error: false }),
   usePaymentAccounts: () => ({ data: [], loading: false, error: false }),
 }));
+vi.mock('@/features/store/places', async (importOriginal) => {
+  const places = { data: [], loading: false, error: false };
+  return {
+    ...(await importOriginal<typeof import('@/features/store/places')>()),
+    useWorkPlaces: () => places,
+    usePickedPlace: () => ({ places, place: null, choose: () => undefined }),
+  };
+});
 vi.mock('@/features/deals/data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/deals/data')>()),
   useDeals: () => ({ data: [], loading: false, error: false }),

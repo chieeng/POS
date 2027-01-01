@@ -9,6 +9,8 @@ import { RowArrow } from '@/components/ui/row-arrow';
 import { Segmented } from '@/components/ui/segmented';
 import { manilaDay } from '@/features/attendance/clock';
 import { download } from '@/features/catalog/export';
+import { usePickedPlace } from '@/features/store/places';
+import { StoreBox } from '@/features/store/StoreBox';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -16,13 +18,15 @@ import { useSession } from '@/stores/session';
 import { netText, periodText, plural } from './data';
 import { PaidWords } from './PaidWords';
 import { PayrollOff } from './PayrollOff';
-import { card, field, heading, listCard, page, rowLink } from './look';
+import { card, heading, listCard, page, picker, rowLink } from './look';
 import { byPerson, historyCsv, payTotals, usePayHistory, type HistoryRun } from './history';
 
 const VIEWS = [
   { value: 'period', label: 'By period' },
   { value: 'person', label: 'By person' },
 ] as const;
+
+const fileWords = (name: string) => name.trim().replace(/[^\p{L}\p{N}]+/gu, '-');
 
 /** No pay run can be older than the app. */
 const FIRST_YEAR = 2026;
@@ -49,7 +53,15 @@ function PayHistory() {
   const year = years.includes(asked) ? asked : thisYear;
   const view = params.get('by') === 'person' ? 'person' : 'period';
   const personId = view === 'person' ? params.get('person') : null;
-  const history = usePayHistory(branchId, year);
+  const all = usePayHistory(branchId, year);
+  const { places, place, choose } = usePickedPlace();
+  const placeId = place?.id ?? null;
+  const history = {
+    // One person's slips are all theirs, whatever store the box is on.
+    data: personId ? all.data : all.data.filter((run) => (run.placeId ?? null) === placeId),
+    loading: all.loading || places.loading,
+    error: all.error || places.error,
+  };
 
   const go = (next: { year?: number; by?: string; person?: string }) =>
     setParams(
@@ -71,14 +83,15 @@ function PayHistory() {
 
   const back = person ? `/payroll/history?year=${year}&by=person` : '/payroll';
   const fileName = person
-    ? `payroll-${year}-${person.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-')}.csv`
-    : `payroll-${year}.csv`;
+    ? `payroll-${year}-${fileWords(person.name)}.csv`
+    : `payroll-${place ? `${fileWords(place.name)}-` : ''}${year}.csv`;
 
   return (
     <div className={page}>
       <PageTitle backTo={back} backLabel={person ? 'Back to everyone' : 'Back to Payroll'}>
         {person ? person.name : 'Pay history'}
       </PageTitle>
+      {!person && <StoreBox places={places.data} value={placeId} onChange={choose} />}
       <div className="flex items-center gap-[10px]">
         <Label htmlFor="history-year" className="sr-only">
           Year
@@ -87,7 +100,7 @@ function PayHistory() {
           id="history-year"
           value={year}
           onChange={(event) => go({ year: Number(event.target.value), person: person?.userId })}
-          className={cn(field, 'min-h-[48px]', !person && 'w-[96px] flex-none')}
+          className={cn(picker, !person && 'w-[100px] flex-none')}
         >
           {years.map((option) => (
             <option key={option} value={option}>

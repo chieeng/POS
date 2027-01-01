@@ -18,13 +18,15 @@ import { ChoiceChips } from '@/components/ui/choice-chips';
 import { initialsOf } from '@/features/auth/roles';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { api, describeApiError } from '@/lib/api';
+import { MAIN_STORE, useWorkPlaces } from '@/features/store/places';
 import { ResetLinkPanel } from './ResetLinkPanel';
 import { addUserSchema, NEW_ROLE_OPTIONS, type AddUserValues } from './schemas';
 
-/** What the two roles that are easily mixed up may do (AUTH-06). */
+/** What the roles that are easily mixed up may do (AUTH-06, AUTH-07). */
 const ROLE_HINT: Partial<Record<AddUserValues['role'], string>> = {
   viewer: 'Only looks',
   owner: 'Can do everything',
+  attendance: 'Clock in and vale only',
 };
 
 /** Settings > Users > Add user (AUTH-02, SEC-01): the only way an account is created. */
@@ -32,6 +34,7 @@ export function AddUserPage() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ name: string; link: string } | null>(null);
   // A new Admin gets every right, so it is asked once more.
+  const places = useWorkPlaces();
   const [newAdmin, setNewAdmin] = useState<AddUserValues | null>(null);
   const {
     register,
@@ -39,10 +42,11 @@ export function AddUserPage() {
     handleSubmit,
     setValue,
     getValues,
+    setError: setFieldError,
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<AddUserValues>({
     resolver: zodResolver(addUserSchema),
-    defaultValues: { displayName: '', email: '', role: 'sales', userCode: '' },
+    defaultValues: { displayName: '', email: '', role: 'sales', userCode: '', store: '' },
   });
 
   const [busy, setBusy] = useState(false);
@@ -50,7 +54,17 @@ export function AddUserPage() {
     setError(null);
     setBusy(true);
     try {
-      const result = await api.createUser(values);
+      const { displayName, email, role: newRole, userCode, store } = values;
+      const result = await api.createUser({
+        displayName,
+        email,
+        role: newRole,
+        ...(newRole === 'attendance'
+          ? store && store !== 'main'
+            ? { placeId: store }
+            : {}
+          : { userCode }),
+      });
       setCreated({ name: values.displayName, link: result.resetLink });
     } catch (caught) {
       setError(describeApiError(caught));
@@ -59,9 +73,17 @@ export function AddUserPage() {
       setNewAdmin(null);
     }
   };
-  const onSubmit = handleSubmit((values) =>
-    values.role === 'owner' ? setNewAdmin(values) : add(values),
-  );
+  const onSubmit = handleSubmit((values) => {
+    if (values.role === 'owner') return setNewAdmin(values);
+    if (values.role === 'attendance') {
+      // Their pay follows the store, and it is fixed after the first day: never guessed.
+      if (places.loading || places.error) return setError('Couldn’t load the stores. Try again.');
+      if (places.data.length > 0 && !values.store) {
+        return setFieldError('store', { message: 'Pick the store.' });
+      }
+    }
+    return add(values);
+  });
   const role = useWatch({ control, name: 'role' });
 
   // Suggest the initials as the user code until the Owner types their own.
@@ -151,25 +173,48 @@ export function AddUserPage() {
               )}
             </div>
 
-            <div>
-              <Label htmlFor="userCode" className="text-[13px]">
-                User code
-              </Label>
-              <Input
-                id="userCode"
-                autoComplete="off"
-                autoCapitalize="characters"
-                maxLength={6}
-                className="min-h-[48px] text-[15px] font-semibold uppercase"
-                aria-invalid={!!errors.userCode || undefined}
-                aria-describedby="userCode-hint"
-                {...register('userCode')}
-              />
-              <p id="userCode-hint" className="mt-[5px] text-[13px] text-neutral-700">
-                {role === 'viewer' ? '2 to 6 letters or digits' : 'Shows on their receipts'}
-              </p>
-              {fieldError(errors.userCode?.message)}
-            </div>
+            {role === 'attendance' && places.data.length > 0 && (
+              <div>
+                <Controller
+                  control={control}
+                  name="store"
+                  render={({ field }) => (
+                    <ChoiceChips
+                      label="Store"
+                      options={[
+                        { value: 'main', label: MAIN_STORE },
+                        ...places.data.map((place) => ({ value: place.id, label: place.name })),
+                      ]}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+                {fieldError(errors.store?.message)}
+              </div>
+            )}
+
+            {role !== 'attendance' && (
+              <div>
+                <Label htmlFor="userCode" className="text-[13px]">
+                  User code
+                </Label>
+                <Input
+                  id="userCode"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  maxLength={6}
+                  className="min-h-[48px] text-[15px] font-semibold uppercase"
+                  aria-invalid={!!errors.userCode || undefined}
+                  aria-describedby="userCode-hint"
+                  {...register('userCode')}
+                />
+                <p id="userCode-hint" className="mt-[5px] text-[13px] text-neutral-700">
+                  {role === 'viewer' ? '2 to 6 letters or digits' : 'Shows on their receipts'}
+                </p>
+                {fieldError(errors.userCode?.message)}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-[2fr_3fr] gap-[10px]">

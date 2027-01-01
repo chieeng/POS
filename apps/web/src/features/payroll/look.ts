@@ -7,6 +7,8 @@ export const listCard =
 export const heading = 'font-heading text-[16px] leading-[1.3]';
 export const field =
   'min-h-[48px] w-full min-w-0 rounded-[12px] border border-neutral-600 bg-surface px-[12px] text-[15px]';
+/** A picker that stands on the page: 15 px, so its words line up with the words in the cards. */
+export const picker = `${field} pl-[15px]`;
 /** A row that opens a page or a pop-up: the whole width, with an arrow at its right end. */
 export const rowLink =
   'flex min-h-[56px] w-full items-center gap-[10px] py-[8px] text-left text-text no-underline hover:bg-text/5';

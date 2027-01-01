@@ -76,6 +76,12 @@ export const storeLocationSchema = z.object({
 });
 export type StoreLocationValues = z.infer<typeof storeLocationSchema>;
 
+/** ATT-17: the second store's name and location. */
+export const secondStoreSchema = storeLocationSchema.extend({
+  name: z.string().trim().min(1, 'Enter the store name.').max(60, 'Use 60 characters or fewer.'),
+});
+export type SecondStoreValues = z.infer<typeof secondStoreSchema>;
+
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter a time, for example 06:00.');
 
 export const LATE_DEDUCTION_OPTIONS = [
