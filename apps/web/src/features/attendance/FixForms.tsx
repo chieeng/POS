@@ -335,7 +335,8 @@ export function OwnerFixPanel({
               id="owner-fix-person"
               value={chosen}
               onChange={(event) => setPerson(event.target.value)}
-              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
+              // Its words start where the words of the boxes under it do.
+              className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface pr-[12px] pl-4 text-[15px]"
             >
               {members.map((member) => (
                 <option key={member.id} value={member.id}>

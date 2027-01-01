@@ -18,7 +18,7 @@ import { useSession } from '@/stores/session';
 import { netText, periodText, plural } from './data';
 import { PaidWords } from './PaidWords';
 import { PayrollOff } from './PayrollOff';
-import { card, field, heading, listCard, page, rowLink } from './look';
+import { card, heading, listCard, page, picker, rowLink } from './look';
 import { byPerson, historyCsv, payTotals, usePayHistory, type HistoryRun } from './history';
 
 const VIEWS = [
@@ -100,7 +100,7 @@ function PayHistory() {
           id="history-year"
           value={year}
           onChange={(event) => go({ year: Number(event.target.value), person: person?.userId })}
-          className={cn(field, 'min-h-[48px]', !person && 'w-[96px] flex-none')}
+          className={cn(picker, !person && 'w-[100px] flex-none')}
         >
           {years.map((option) => (
             <option key={option} value={option}>

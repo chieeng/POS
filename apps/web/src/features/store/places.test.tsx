@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -142,6 +142,7 @@ beforeEach(() => {
       person('o1', 'Rosario Santos', 'owner'),
       person('s1', 'Jun Reyes', 'sales'),
       person('a1', 'Ana Lim', 'attendance', MARKET),
+      person('a2', 'Ben Torres', 'attendance', MARKET),
     ],
     attendance: [day('s1', 'Jun Reyes'), day('a1', 'Ana Lim')],
     pay_rates: [
@@ -212,7 +213,7 @@ describe('Attendance, one store at a time (ATT-17)', () => {
       within(who)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Ana Lim']);
+    ).toEqual(['Ana Lim', 'Ben Torres']);
   });
 
   it('a link to someone opens in their own store', async () => {
@@ -341,6 +342,14 @@ describe('Settings of the second store (ATT-17)', () => {
     });
   });
 
+  it('stores that do not load are said at the top, not in the card', async () => {
+    db.failing = ['work_places'];
+    show(<StoreSettingsPage />);
+    const notice = await screen.findByText('Couldn’t load the second store');
+    expect((await fold()).contains(notice)).toBe(false);
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
+
   it('a name already used is said', async () => {
     db.rows.work_places = [];
     db.rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'name_taken' } });
@@ -418,27 +427,42 @@ describe('People of the second store (AUTH-07)', () => {
 
   it('the Users list says the store', async () => {
     show(<UsersPage />);
-    expect(await screen.findByText('Attendance · Market branch')).toBeInTheDocument();
+    expect(await screen.findAllByText('Attendance · Market branch')).toHaveLength(2);
   });
 
   it('a wrong store is corrected after one more question', async () => {
-    const { user } = show(<UserDetailPage />, '/settings/users/a1', '/settings/users/:uid');
+    const { user } = show(<UserDetailPage />, '/settings/users/a2', '/settings/users/:uid');
     const main = await screen.findByRole('radio', { name: 'Main store' });
     expect(screen.queryByLabelText('User code')).toBeNull();
     await user.click(main);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Move Ana Lim to Main store?');
+    expect(dialog).toHaveTextContent('Move Ben Torres to Main store?');
     expect(db.rpc).not.toHaveBeenCalledWith('set_person_place', expect.anything());
     await user.click(within(dialog).getByRole('button', { name: 'Move' }));
     expect(db.rpc).toHaveBeenCalledWith(
       'set_person_place',
-      expect.objectContaining({ p_user: 'a1', p_place: null }),
+      expect.objectContaining({ p_user: 'a2', p_place: null }),
     );
   });
 
-  it('someone with days stays in their store, and the page says why', async () => {
+  it.each(['attendance', 'approval_requests', 'cash_advances', 'payslips'])(
+    'someone with a record in %s shows their store as plain text',
+    async (table) => {
+      for (const each of ['attendance', 'approval_requests', 'cash_advances', 'payslips']) {
+        db.rows[each] = [];
+      }
+      const column = table === 'approval_requests' ? 'requested_by' : 'user_id';
+      db.rows[table] = [{ id: 'x', [column]: 'a2' }];
+      show(<UserDetailPage />, '/settings/users/a2', '/settings/users/:uid');
+      expect(await screen.findByText('Market branch')).toBeInTheDocument();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.queryByRole('radio', { name: 'Main store' })).toBeNull();
+    },
+  );
+
+  it('a record made meanwhile: the server refuses, and the page says why', async () => {
     db.rpc.mockResolvedValue({ data: null, error: { message: 'has_records' } });
-    const { user } = show(<UserDetailPage />, '/settings/users/a1', '/settings/users/:uid');
+    const { user } = show(<UserDetailPage />, '/settings/users/a2', '/settings/users/:uid');
     await user.click(await screen.findByRole('radio', { name: 'Main store' }));
     await user.click(await screen.findByRole('button', { name: 'Move' }));
     expect(await screen.findByText('Has days or vale here. Can’t move.')).toBeInTheDocument();

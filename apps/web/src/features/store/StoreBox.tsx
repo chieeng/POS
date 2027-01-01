@@ -1,5 +1,4 @@
-import { field } from '@/features/payroll/look';
-import { cn } from '@/lib/utils';
+import { picker } from '@/features/payroll/look';
 import { MAIN_STORE, type WorkPlace } from './places';
 
 /** The store box at the top of Attendance, Payroll and Settings > Attendance. */
@@ -19,8 +18,7 @@ export function StoreBox({
       aria-label="Store"
       value={value ?? ''}
       onChange={(event) => onChange(event.target.value || null)}
-      // 15 px, so its words line up with the words in the cards below.
-      className={cn(field, 'pl-[15px]')}
+      className={picker}
     >
       <option value="">{MAIN_STORE}</option>
       {places.map((place) => (

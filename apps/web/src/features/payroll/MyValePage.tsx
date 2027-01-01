@@ -62,20 +62,17 @@ export function MyValePage() {
                   <span className="flex-none tabular-nums">{formatPeso(Number(item.left))}</span>
                 </div>
                 <div className={`flex items-baseline justify-between gap-[10px] ${grey}`}>
-                  <span className="min-w-0">
-                    {/* A narrow phone breaks after the date, never inside the amount. */}
-                    <span className="whitespace-nowrap">{dayText(item.givenOn)} ·</span>{' '}
-                    <span className="whitespace-nowrap">
-                      {item.perRun === null
-                        ? 'All next pay run'
-                        : `${formatPeso(Number(item.perRun))} each pay run`}
-                    </span>
-                  </span>
+                  <span>{dayText(item.givenOn)}</span>
                   {/* Without it, a smaller amount has no reason (once a pay run took a part). */}
                   {Number(item.left) < Number(item.amount) && (
                     <span className="flex-none">left of {formatPeso(Number(item.amount))}</span>
                   )}
                 </div>
+                <p className={`m-0 ${grey}`}>
+                  {item.perRun === null
+                    ? 'All next pay run'
+                    : `${formatPeso(Number(item.perRun))} each pay run`}
+                </p>
               </li>
             ))}
           </ul>

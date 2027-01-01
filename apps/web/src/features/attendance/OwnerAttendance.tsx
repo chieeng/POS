@@ -589,7 +589,7 @@ function Days({ staff, ours, store, firstIns }: ViewProps) {
             id="att-person"
             value={person}
             onChange={(event) => set('person', event.target.value)}
-            className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface px-[12px] text-[15px]"
+            className="min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-surface pr-[12px] pl-[15px] text-[15px]"
           >
             <option value={EVERYONE}>Everyone</option>
             {/* The Owner is on the board only with "Owner clocks in too". */}
@@ -607,7 +607,7 @@ function Days({ staff, ours, store, firstIns }: ViewProps) {
           aria-expanded={datesOpen}
           aria-label={`Dates: ${shortName(from)} to ${shortName(to)}`}
           onClick={() => setDatesOpen((was) => !was)}
-          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-neutral-600 bg-surface px-[12px] text-[14px] font-bold whitespace-nowrap md:hidden"
+          className="flex min-h-[48px] cursor-pointer items-center gap-[6px] rounded-[12px] border border-neutral-600 bg-surface pr-[12px] pl-[15px] text-[14px] font-bold whitespace-nowrap md:hidden"
         >
           {shortName(from)} – {shortName(to)}
           <ChevronDown

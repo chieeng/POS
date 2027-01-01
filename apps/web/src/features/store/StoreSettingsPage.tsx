@@ -700,20 +700,17 @@ function SecondStoreFold() {
   return (
     <>
       {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
+      {places.error && <ReloadNotice>Couldn’t load the second store</ReloadNotice>}
       <Fold title="Second store" sub={sub}>
-        {places.error ? (
-          <p className="m-0 text-[13.5px] text-neutral-700">Reload the page to try again.</p>
-        ) : (
-          !places.loading && (
-            <SecondStoreForm
-              key={place?.id ?? 'new'}
-              place={place}
-              onSaved={(message) => {
-                setDone(message);
-                setVersion((v) => v + 1);
-              }}
-            />
-          )
+        {!places.error && !places.loading && (
+          <SecondStoreForm
+            key={place?.id ?? 'new'}
+            place={place}
+            onSaved={(message) => {
+              setDone(message);
+              setVersion((v) => v + 1);
+            }}
+          />
         )}
       </Fold>
     </>

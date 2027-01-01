@@ -246,10 +246,10 @@ describe('My vale (PAY-10)', () => {
     expect(await screen.findByText('You owe the store')).toBeInTheDocument();
     expect(screen.getByText('₱1,300.00')).toBeInTheDocument();
     const [medicine, rent] = screen.getAllByRole('listitem');
-    expect(medicine).toHaveTextContent(/Medicine₱300\.00Dec 26(, 2026)? · All next pay run/);
+    expect(medicine).toHaveTextContent(/Medicine₱300\.00Dec 26(, 2026)?All next pay run/);
     expect(medicine).not.toHaveTextContent('left of');
     expect(rent).toHaveTextContent(
-      /Rent₱1,000\.00Dec 3(, 2026)? · ₱500\.00 each pay runleft of ₱1,500\.00/,
+      /Rent₱1,000\.00Dec 3(, 2026)?left of ₱1,500\.00₱500\.00 each pay run/,
     );
     expect(screen.queryByRole('button')).toBeNull();
     expect(server.tables).toEqual([]);

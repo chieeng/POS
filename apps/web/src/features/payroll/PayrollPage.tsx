@@ -197,9 +197,8 @@ function PayrollOn() {
                   <li key={advance.id} className="flex items-start gap-[10px] py-[12px]">
                     <div className="min-w-0 flex-1 text-[13px] break-words text-neutral-700">
                       <p className="text-[15px] font-semibold text-text">{name}</p>
-                      <p>
-                        {dayText(advance.givenOn)} · {advance.note}
-                      </p>
+                      <p>{dayText(advance.givenOn)}</p>
+                      <p>{advance.note}</p>
                       <p>
                         {advance.perRun === null
                           ? 'All next pay run'
@@ -305,9 +304,8 @@ function PastAdvances({
         <li key={advance.id} className="flex items-baseline gap-[10px] text-[14px]">
           <div className="min-w-0 flex-1 break-words">
             <p>{names.get(advance.userId) ?? 'Former staff'}</p>
-            <p className="text-[13px] text-neutral-700">
-              {dayText(advance.givenOn)} · {detail(advance)}
-            </p>
+            <p className="text-[13px] text-neutral-700">{dayText(advance.givenOn)}</p>
+            <p className="text-[13px] text-neutral-700">{detail(advance)}</p>
           </div>
           <p className="flex-none tabular-nums">{formatPeso(advance.amount)}</p>
         </li>

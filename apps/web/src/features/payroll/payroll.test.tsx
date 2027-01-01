@@ -215,9 +215,8 @@ describe('cash advances (PAY-04)', () => {
     const day = (d: string) => (y === '2026' ? d : `${d}, 2026`);
     expect(within(section).getByText('₱500.00 each pay run')).toBeInTheDocument();
     expect(within(section).getByText(summary('Cancelled · 1'))).toBeInTheDocument();
-    const gone = within(section)
-      .getByText(`${day('Dec 1')} · Duplicate`)
-      .closest('li')!;
+    const gone = within(section).getByText('Duplicate').closest('li')!;
+    expect(within(gone).getByText(day('Dec 1'))).toBeInTheDocument();
     expect(within(gone).getByText('Test Special 5')).toBeInTheDocument();
     expect(within(gone).getByText('₱250.75')).toBeInTheDocument();
     expect(gone.closest('details')).not.toBeNull();
@@ -270,9 +269,7 @@ describe('cash advances (PAY-04)', () => {
     const [openList] = within(section).getAllByRole('list') as [HTMLElement];
     expect(within(openList).queryByText('₱250.75')).not.toBeInTheDocument();
     expect(within(section).getByText(summary('Paid back · 1'))).toBeInTheDocument();
-    const back = within(section)
-      .getByText(/ · Medicine$/)
-      .closest('li')!;
+    const back = within(section).getByText('Medicine').closest('li')!;
     expect(within(back).getByText('Test Special 5')).toBeInTheDocument();
     expect(within(back).getByText('₱250.75')).toBeInTheDocument();
     expect(back.closest('details')).not.toBeNull();

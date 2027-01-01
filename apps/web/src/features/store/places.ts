@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { useLiveRows } from '@/hooks/useLiveRows';
 import { getDeviceTag } from '@/lib/device';
@@ -76,6 +77,35 @@ export async function saveWorkPlace(
     p_device_tag: getDeviceTag(),
   });
   if (error) throw error;
+}
+
+/**
+ * Whether the person's store can still be corrected: nothing is kept about them yet, the same
+ * four records the server checks. False until known, so a move is never offered in vain.
+ */
+export function useCanMove(uid: string, ask: boolean): boolean {
+  const [free, setFree] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ask) return;
+    let gone = false;
+    const any = (table: string, column = 'user_id') =>
+      supabase.from(table).select('id').eq(column, uid).limit(1);
+    void Promise.all([
+      any('attendance'),
+      any('approval_requests', 'requested_by'),
+      any('cash_advances'),
+      any('payslips'),
+    ]).then(
+      (answers) => {
+        if (!gone && answers.every(({ data, error }) => !error && data?.length === 0)) setFree(uid);
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [uid, ask]);
+  return free === uid;
 }
 
 /** AUTH-07: corrects a wrong store, only while nothing is kept about the person. */

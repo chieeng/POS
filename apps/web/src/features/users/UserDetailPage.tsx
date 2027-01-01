@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { ROLE_LABELS, type Role } from '@/features/auth/roles';
 import { ChoiceChips } from '@/components/ui/choice-chips';
-import { MAIN_STORE, setPersonPlace, useWorkPlaces } from '@/features/store/places';
+import { MAIN_STORE, setPersonPlace, useCanMove, useWorkPlaces } from '@/features/store/places';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { api, describeApiError } from '@/lib/api';
 import { cn, ICON_STROKE } from '@/lib/utils';
@@ -114,6 +114,8 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
   const [reason, setReason] = useState('');
   const places = useWorkPlaces();
   const attends = user.role === 'attendance';
+  const hasStore = attends && places.data.length > 0;
+  const canMove = useCanMove(user.uid, hasStore);
   // The full name everywhere a button or dialog names the person: two staff may share a first
   // name (the Nov 29, 2026 test: a role change went to the wrong "Test").
 
@@ -283,7 +285,15 @@ function UserDetail({ user, isSelf, devices }: UserDetailProps) {
               )}
             </form>
             {/* A wrong store picked at Add user; the server refuses once they have a day or vale. */}
-            {attends && places.data.length > 0 && (
+            {hasStore && !canMove && (
+              <div>
+                <p className="mb-[2px] text-[13px] text-text/70">Store</p>
+                <p className="text-[15px] font-semibold">
+                  {places.data.find((place) => place.id === user.placeId)?.name ?? MAIN_STORE}
+                </p>
+              </div>
+            )}
+            {hasStore && canMove && (
               <ChoiceChips
                 label="Store"
                 options={[
