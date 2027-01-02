@@ -4,7 +4,42 @@ What each production release changes for the store, in plain words. The release 
 (`dev` to `main`) copies its section. How to release is in [GO-LIVE.md](GO-LIVE.md),
 "Release".
 
-## v1.5.0: easier screens, and new parts to switch on (date set by the owner)
+## v1.6.0: simpler screens, two new roles and the Google Sheet (date set by the owner)
+
+**Simpler screens, for everyone:**
+
+- Every screen and pop-up starts with the one thing that matters; the details are one tap away. Buttons,
+  boxes to type in and choices each have their own look.
+- Warnings are one line at the top, under the page's title.
+- **Cash drawer:** the drawer and its report are one screen. What should be in the drawer stays hidden until
+  the Admin taps Show. Any earlier day opens from the date.
+- **Payment** says how much is still short.
+- On the Dashboard, "Sales today" is after returns.
+
+**New names and roles:**
+
+- The role with full access is now called **Admin**. Only the name changed: the same people keep the same
+  rights.
+- **Owner** is a new role that only looks: today's sales, stock and staff, in large text. It changes nothing,
+  and never sees pay, customers' debts, settings or costs. It does see the profit. It needs its own new account.
+- **Attendance** is a new role for a second store's staff: clock in and out, their own days, and their vale.
+  Nothing else opens.
+
+**Second store** (used only after the Admin adds it in Settings > Store): its own location, work hours and
+late rules. Attendance, Payroll and their CSV files then ask which store.
+
+**Google Sheet copy** (off until the Admin connects it, see [GOOGLE-SHEET.md](GOOGLE-SHEET.md)):
+
+- The records go by themselves into two Google files, about every 5 minutes. One is for the store; the private
+  one has profit, costs, debts and pay.
+- Long lists fold by month. An old month closes by itself, and its line keeps the totals.
+- The Dashboard and Settings say so when the copy stops. Selling never waits for it.
+- It is a copy to read, not a backup.
+
+**For the release:** 10 database migrations and one new Edge Function (`sheet-sync`). Nothing in the old records
+changes. In production the Google Sheet needs its own robot account and its own two files.
+
+## v1.5.0: easier screens, and new parts to switch on (Wed Dec 30, 2026)
 
 The new parts are built in and **switched OFF**; the Owner turns each one on in Settings > Features.
 

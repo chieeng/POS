@@ -102,6 +102,7 @@ the months. On staging:
 - The long lists are in months. Each month has one line on light blue, with its name and totals. Press the
   **+** beside it to open the month and the **−** to close it. The month of now is open. When a new month
   starts, the app closes the old one, once. After that it stays as you leave it.
+- When you press **+** or **−**, Google asks "Edit anyway?". Press **OK**: no record changes.
 - **Somebody who may only view cannot open a closed month in the phone app.** An editor can. What an
   editor opens in the file stays open.
 - **Refunded** is empty on a month's line in **Sales**: the tab **By month** has the month's refunds.
