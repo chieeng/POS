@@ -4,8 +4,7 @@
 // only with inheritFromBefore, stays closed, and the new line is not hidden.
 type Cell = string | number;
 // deno-lint-ignore no-explicit-any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Json = any;
+type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Look {
   numberFormat?: { pattern: string };
   horizontalAlignment?: string;
