@@ -1,70 +1,52 @@
 // A Google Sheets small enough to read, for the tests only (never deployed: index.ts does not
-// import it). It keeps to what the real one does where it matters here: cells past the grid are
-// refused, a tab is found by its name, trailing empty cells are left out, RAW text stays text.
+// import it). It keeps to what the real one does where it matters here; what its pages do not say
+// (a new line beside a closed group) was tried on a real file on Jan 2, 2027: the group widens
+// only with inheritFromBefore, stays closed, and the new line is not hidden.
 type Cell = string | number;
+// deno-lint-ignore no-explicit-any
+type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+interface Look {
+  numberFormat?: { pattern: string };
+  horizontalAlignment?: string;
+  textFormat?: { bold: boolean };
+}
+interface Line {
+  cells: Cell[];
+  looks: Look[];
+  hidden: boolean;
+}
+interface Group {
+  start: number;
+  end: number;
+  collapsed: boolean;
+}
 interface Tab {
   sheetId: number;
   title: string;
-  rowCount: number;
   columnCount: number;
-  cells: Map<string, Cell>;
+  lines: Line[];
   widths: number[];
-  sides: string[];
-  /** How numbers show, by the lines and the column they were asked for. */
-  patterns: { from: number; to: number; column: number; pattern: string }[];
-}
-
-/** The changes to tabs that the function asks for, as far as the fake follows them. */
-interface Change {
-  addSheet?: {
-    properties: {
-      sheetId: number;
-      title: string;
-      gridProperties: { rowCount: number; columnCount: number };
-    };
-  };
-  deleteSheet?: { sheetId: number };
-  updateCells?: {
-    start: { sheetId: number };
-    rows: { values: { userEnteredValue: { stringValue: string } }[] }[];
-  };
-  appendDimension?: { sheetId: number; length: number };
-  updateDimensionProperties?: {
-    range: { sheetId: number; startIndex: number };
-    properties: { pixelSize?: number };
-  };
-  repeatCell?: {
-    range: {
-      sheetId: number;
-      startRowIndex?: number;
-      endRowIndex?: number;
-      startColumnIndex: number;
-    };
-    cell: {
-      userEnteredFormat: { horizontalAlignment?: string; numberFormat?: { pattern: string } };
-    };
-  };
-  createDeveloperMetadata?: { developerMetadata: { metadataKey: string } };
+  groups: Group[];
 }
 
 const column = (letters: string) => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+const line = (): Line => ({ cells: [], looks: [], hidden: false });
+const empty = (sheetId: number, title: string, rows: number, columnCount: number): Tab => ({
+  sheetId,
+  title,
+  columnCount,
+  lines: Array.from({ length: rows }, line),
+  widths: [],
+  groups: [],
+});
 
 export class FakeGoogle {
-  tabs: Tab[] = [
-    {
-      sheetId: 0,
-      title: 'Sheet1',
-      rowCount: 1000,
-      columnCount: 26,
-      cells: new Map(),
-      widths: [],
-      sides: [],
-      patterns: [],
-    },
-  ];
+  tabs: Tab[] = [empty(0, 'Sheet1', 1000, 26)];
   /** Notes an app leaves on a file; people do not see them. */
-  notes: string[] = [];
+  notes: Record<string, string> = {};
   calls: string[] = [];
+  /** The last changes asked for. */
+  asked: Json[] = [];
   /** What the next calls that match answer instead. */
   fail: { match: RegExp; status: number; body?: unknown; after?: boolean } | null = null;
 
@@ -74,19 +56,22 @@ export class FakeGoogle {
     return tab;
   }
 
-  /** How a number in this cell shows: what was asked last wins. */
-  pattern(title: string, row: number, column: number): string | undefined {
-    return this.tab(title).patterns.findLast(
-      (p) => p.column === column && p.from <= row && row <= p.to,
-    )?.pattern;
-  }
-
+  /** The cells of a line, counted from 1 as people see it. */
   row(title: string, row: number): Cell[] {
     const tab = this.tab(title);
-    return Array.from(
-      { length: tab.columnCount },
-      (_, c) => tab.cells.get(`${row}:${c + 1}`) ?? '',
-    );
+    return Array.from({ length: tab.columnCount }, (_, c) => tab.lines[row - 1].cells[c] ?? '');
+  }
+
+  /** The lines with something in them, without their number. */
+  shown(title: string): Cell[][] {
+    const { lines, columnCount } = this.tab(title);
+    return lines
+      .filter((l) => l.cells.some((c) => c !== undefined && c !== ''))
+      .map((_, i) => this.row(title, i + 1).slice(0, columnCount - 1));
+  }
+
+  look(title: string, row: number, c: number): Look {
+    return this.tab(title).lines[row - 1].looks[c - 1] ?? {};
   }
 
   #range(a1: string) {
@@ -94,59 +79,122 @@ export class FakeGoogle {
     const tab = match && this.tabs.find((t) => t.title === match[1]);
     if (!match || !tab) return null;
     const range = { tab, c1: column(match[2]), r1: +match[3], c2: column(match[4]), r2: +match[5] };
-    return range.r2 > tab.rowCount || range.c2 > tab.columnCount ? null : range;
+    return range.r2 > tab.lines.length || range.c2 > tab.columnCount ? null : range;
   }
 
-  #batchUpdate(requests: Change[]): boolean {
-    for (const request of requests) {
-      if (request.addSheet) {
-        const p = request.addSheet.properties;
-        if (this.tabs.some((t) => t.title === p.title || t.sheetId === p.sheetId)) return false;
-        this.tabs.push({
-          sheetId: p.sheetId,
-          title: p.title,
-          rowCount: p.gridProperties.rowCount,
-          columnCount: p.gridProperties.columnCount,
-          cells: new Map(),
-          widths: [],
-          sides: [],
-          patterns: [],
-        });
-      } else if (request.deleteSheet) {
-        const { sheetId } = request.deleteSheet;
-        this.tabs = this.tabs.filter((t) => t.sheetId !== sheetId);
-      } else if (request.updateCells) {
-        const { start, rows } = request.updateCells;
-        const tab = this.tabs.find((t) => t.sheetId === start.sheetId)!;
-        rows[0].values.forEach((v, i: number) =>
-          tab.cells.set(`1:${i + 1}`, v.userEnteredValue.stringValue),
-        );
-      } else if (request.appendDimension) {
-        const { sheetId, length } = request.appendDimension;
-        this.tabs.find((t) => t.sheetId === sheetId)!.rowCount += length;
-      } else if (request.updateDimensionProperties) {
-        const { range, properties } = request.updateDimensionProperties;
-        const tab = this.tabs.find((t) => t.sheetId === range.sheetId)!;
-        if (properties.pixelSize) tab.widths[range.startIndex] = properties.pixelSize;
-      } else if (request.repeatCell) {
-        const { range, cell } = request.repeatCell;
-        const tab = this.tabs.find((t) => t.sheetId === range.sheetId)!;
-        const side = cell.userEnteredFormat.horizontalAlignment;
-        if (side) tab.sides[range.startColumnIndex] = side;
-        const pattern = cell.userEnteredFormat.numberFormat?.pattern;
-        if (pattern) {
-          tab.patterns.push({
-            from: (range.startRowIndex ?? 0) + 1,
-            to: range.endRowIndex ?? Infinity,
-            column: range.startColumnIndex + 1,
-            pattern,
-          });
-        }
-      } else if (request.createDeveloperMetadata) {
-        this.notes.push(request.createDeveloperMetadata.developerMetadata.metadataKey);
+  /** One change; false when Google would refuse it, and then all of them. */
+  #change(request: Json): boolean {
+    const [kind] = Object.keys(request);
+    const asked = request[kind];
+    const of = (sheetId: number) => this.tabs.find((t) => t.sheetId === sheetId)!;
+    switch (kind) {
+      case 'addSheet': {
+        const { sheetId, title, gridProperties: grid } = asked.properties;
+        if (this.tabs.some((t) => t.title === title || t.sheetId === sheetId)) return false;
+        this.tabs.push(empty(sheetId, title, grid.rowCount, grid.columnCount));
+        return true;
       }
+      case 'deleteSheet':
+        this.tabs = this.tabs.filter((t) => t.sheetId !== asked.sheetId);
+        return true;
+      case 'updateCells': {
+        const { start, rows, fields } = asked;
+        const tab = of(start.sheetId);
+        if (start.rowIndex + rows.length > tab.lines.length) return false;
+        rows.forEach(({ values }: Json, r: number) =>
+          values.forEach((v: Json, c: number) => {
+            const at = tab.lines[start.rowIndex + r];
+            const given = v.userEnteredValue;
+            // A formula would be worked out here: the tests must never see that.
+            if (given?.formulaValue !== undefined) throw new Error('a formula');
+            at.cells[c] = given?.stringValue ?? given?.numberValue ?? '';
+            if (fields.includes('userEnteredFormat')) at.looks[c] = v.userEnteredFormat;
+          }),
+        );
+        return true;
+      }
+      case 'insertDimension': {
+        const { startIndex: at, endIndex: end, sheetId } = asked.range;
+        const tab = of(sheetId);
+        const count = end - at;
+        if (at > tab.lines.length || (asked.inheritFromBefore && !at)) return false;
+        const beside = tab.lines[asked.inheritFromBefore ? at - 1 : at];
+        tab.lines.splice(
+          at,
+          0,
+          ...Array.from({ length: count }, () => ({
+            ...line(),
+            looks: [...(beside?.looks ?? [])],
+          })),
+        );
+        for (const g of tab.groups) {
+          if (g.start >= at) g.start += count;
+          if (g.end > at || (g.end === at && asked.inheritFromBefore)) g.end += count;
+        }
+        return true;
+      }
+      case 'addDimensionGroup': {
+        const { startIndex: start, endIndex: end, sheetId } = asked.range;
+        const tab = of(sheetId);
+        // Here groups never touch or cover each other.
+        if (end <= start || tab.groups.some((g) => start <= g.end && g.start <= end)) return false;
+        tab.groups.push({ start, end, collapsed: false });
+        tab.groups.sort((a, b) => a.start - b.start);
+        return true;
+      }
+      case 'updateDimensionGroup': {
+        const { range, collapsed, depth } = asked.dimensionGroup;
+        const tab = of(range.sheetId);
+        const group = tab.groups.find(
+          (g) => g.start === range.startIndex && g.end === range.endIndex,
+        );
+        if (!group || depth !== 1) return false;
+        group.collapsed = collapsed;
+        for (let i = group.start; i < group.end; i++) tab.lines[i].hidden = collapsed;
+        return true;
+      }
+      case 'updateDimensionProperties': {
+        const { range, properties } = asked;
+        const tab = of(range.sheetId);
+        if (range.dimension === 'ROWS') {
+          for (let i = range.startIndex; i < range.endIndex; i++) {
+            tab.lines[i].hidden = properties.hiddenByUser;
+          }
+        } else if (properties.pixelSize) tab.widths[range.startIndex] = properties.pixelSize;
+        return true;
+      }
+      case 'repeatCell': {
+        const { range: r, cell, fields } = asked;
+        if (fields !== 'userEnteredFormat') throw new Error('only whole looks');
+        for (let i = r.startRowIndex; i < r.endRowIndex; i++) {
+          for (let c = r.startColumnIndex; c < r.endColumnIndex; c++) {
+            of(r.sheetId).lines[i].looks[c] = cell.userEnteredFormat;
+          }
+        }
+        return true;
+      }
+      case 'createDeveloperMetadata':
+        this.notes[asked.developerMetadata.metadataKey] = asked.developerMetadata.metadataValue;
+        return true;
+      case 'updateDeveloperMetadata': {
+        const key = asked.dataFilters[0].developerMetadataLookup.metadataKey;
+        if (!(key in this.notes)) return false;
+        this.notes[key] = asked.developerMetadata.metadataValue;
+        return true;
+      }
+      case 'addProtectedRange':
+        return true;
+      default:
+        throw new Error(`the fake does not know ${kind}`);
     }
-    return true;
+  }
+
+  /** All or nothing. */
+  #batchUpdate(requests: Json[]): boolean {
+    const before = structuredClone({ tabs: this.tabs, notes: this.notes });
+    if (requests.every((r) => this.#change(r))) return true;
+    Object.assign(this, before);
+    return false;
   }
 
   fetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -172,49 +220,50 @@ export class FakeGoogle {
       if (ranges.includes(null)) return bad();
       return Response.json({
         valueRanges: ranges.map((r) => {
-          const values: Cell[][] = [];
-          for (let row = r!.r1; row <= r!.r2; row++) {
-            const cells: Cell[] = [];
-            for (let c = r!.c1; c <= r!.c2; c++) cells.push(r!.tab.cells.get(`${row}:${c}`) ?? '');
+          const values = r!.tab.lines.slice(r!.r1 - 1, r!.r2).map((l) => {
+            const cells = Array.from(
+              { length: r!.c2 - r!.c1 + 1 },
+              (_, c) => l.cells[r!.c1 - 1 + c] ?? '',
+            );
             while (cells.length && cells.at(-1) === '') cells.pop();
-            values.push(cells);
-          }
+            return cells;
+          });
           while (values.length && !values.at(-1)!.length) values.pop();
           return values.length ? { values } : {};
         }),
       });
     }
-    const body = JSON.parse(String(init?.body ?? '{}'));
-    if (url.pathname.endsWith('/values:batchUpdate')) {
-      // A formula would be worked out here: the tests must never see that.
-      if (body.valueInputOption !== 'RAW') throw new Error('not RAW');
-      const all = body.data.map((d: { range: string }) => this.#range(d.range));
-      if (all.includes(null)) return bad();
-      body.data.forEach((d: { values: Cell[][] }, i: number) =>
-        d.values.forEach((cells, r) =>
-          cells.forEach((cell, c) => {
-            const key = `${all[i].r1 + r}:${all[i].c1 + c}`;
-            if (cell === '') all[i].tab.cells.delete(key);
-            else all[i].tab.cells.set(key, cell);
-          }),
-        ),
-      );
-      return Response.json({});
-    }
     if (url.pathname.endsWith(':batchUpdate')) {
-      return this.#batchUpdate(body.requests) ? Response.json({}) : bad();
+      this.asked = JSON.parse(String(init?.body)).requests;
+      return this.#batchUpdate(this.asked) ? Response.json({}) : bad();
     }
+    const notes = Object.entries(this.notes);
     return Response.json({
-      // Google leaves an empty list out.
-      ...(this.notes.length && {
-        developerMetadata: this.notes.map((metadataKey) => ({ metadataKey })),
+      // Google leaves an empty list, a zero and a no out.
+      ...(notes.length && {
+        developerMetadata: notes.map(([metadataKey, metadataValue]) => ({
+          metadataKey,
+          metadataValue,
+        })),
       }),
       sheets: this.tabs.map((t) => ({
         properties: {
-          sheetId: t.sheetId,
+          ...(t.sheetId && { sheetId: t.sheetId }),
           title: t.title,
-          gridProperties: { rowCount: t.rowCount, columnCount: t.columnCount },
+          gridProperties: { rowCount: t.lines.length },
         },
+        ...(t.groups.length && {
+          rowGroups: t.groups.map((g) => ({
+            range: {
+              sheetId: t.sheetId,
+              dimension: 'ROWS',
+              startIndex: g.start,
+              endIndex: g.end,
+            },
+            depth: 1,
+            ...(g.collapsed && { collapsed: true }),
+          })),
+        }),
       })),
     });
   }

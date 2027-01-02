@@ -79,7 +79,8 @@ Use the **laptop** for all of it. One step at a time.
 
 An update of the app can add tabs or columns. The files of before then stop: nothing is written in them,
 and the app says **Google Sheet stopped updating**. This is right, and nothing is lost. The first time is
-the update that brings everything of the CSV files (20 tabs in all). On staging:
+the update that brings everything of the CSV files (20 tabs in all), and the second is the one that folds
+the months. On staging:
 
 1. Laptop: open `drive.google.com` and the folder of the files. Rename the two old files: put `OLD` in
    front of their names.
@@ -98,7 +99,13 @@ the update that brings everything of the CSV files (20 tabs in all). On staging:
 
 ## Looking at it
 
-- **Do not sort, move or delete lines, and do not rename tabs.** Each row has its own line. To sort, use
+- The long lists are in months. Each month has one line on light blue, with its name and totals. Press the
+  **+** beside it to open the month and the **−** to close it. The month of now is open. When a new month
+  starts, the app closes the old one, once. After that it stays as you leave it.
+- **Somebody who may only view cannot open a closed month in the phone app.** An editor can. What an
+  editor opens in the file stays open.
+- **Refunded** is empty on a month's line in **Sales**: the tab **By month** has the month's refunds.
+- **Do not sort, move or delete lines, and do not rename tabs.** Each row has its own number. To sort, use
   **Data**, **Filter views**, or make a copy of the file (**File**, **Make a copy**).
 - What you type in a tab may be written over. Make your own notes in a copy.
 - It is a copy to read, not a backup.
@@ -115,21 +122,22 @@ The app keeps every row until Google takes it, so nothing is lost. See why:
 select f.year, h.kind, h.good_at, h.problem from private.sheet_health h join private.sheet_files f on f.id = h.file_id;
 ```
 
-| `problem`     | What happened                                     | What to do                                                                             |
-| ------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| (empty)       | The last try was fine                             | Nothing. If `good_at` is over an hour old, the timer is not running: do Part 3, step 3 |
-| `lines_moved` | The tab was sorted, or a line or column was moved | In the file: **File**, **Version history**, go back to before the change               |
-| `tab_renamed` | A tab has another name                            | Give it its old name                                                                   |
-| `tab_missing` | A tab was deleted, or the app has new tabs        | **Version history**, go back to before. After an update: **New files**, above          |
-| `no_access`   | The robot was removed from the file               | Share the file with the robot's email again, as **Editor**                             |
-| `not_found`   | The file was deleted for good                     | Make a new empty file for both, then Part 2 and Part 3, step 2                         |
-| `not_empty`   | A new file had something in it                    | Empty it, with one tab only                                                            |
-| `api_off`     | The Google Sheets API is off                      | Part 1, step 3                                                                         |
-| `no_key`      | No key in Supabase                                | Part 1, steps 7 to 10                                                                  |
-| `key_refused` | The key is wrong or was deleted at Google         | Part 1, steps 7 to 10                                                                  |
-| `google_down` | Google is busy or down                            | Wait: it tries again every 5 minutes                                                   |
-| `refused`     | Google did not accept something else              | Tell the developer. First check that the file is a Google Sheet, not an Excel file     |
-| `app_error`   | A fault on the app's own side                     | Tell the developer                                                                     |
+| `problem`     | What happened                                    | What to do                                                                             |
+| ------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| (empty)       | The last try was fine                            | Nothing. If `good_at` is over an hour old, the timer is not running: do Part 3, step 3 |
+| `lines_moved` | A tab was sorted, or a line was added or deleted | In the file: **File**, **Version history**, go back to before the change               |
+| `old_form`    | The file is from before the months fold          | **New files in the middle of a year**, above                                           |
+| `tab_renamed` | A tab has another name                           | Give it its old name                                                                   |
+| `tab_missing` | A tab was deleted, or the app has new tabs       | **Version history**, go back to before. After an update: **New files**, above          |
+| `no_access`   | The robot was removed from the file              | Share the file with the robot's email again, as **Editor**                             |
+| `not_found`   | The file was deleted for good                    | Make a new empty file for both, then Part 2 and Part 3, step 2                         |
+| `not_empty`   | A new file had something in it                   | Empty it, with one tab only                                                            |
+| `api_off`     | The Google Sheets API is off                     | Part 1, step 3                                                                         |
+| `no_key`      | No key in Supabase                               | Part 1, steps 7 to 10                                                                  |
+| `key_refused` | The key is wrong or was deleted at Google        | Part 1, steps 7 to 10                                                                  |
+| `google_down` | Google is busy or down                           | Wait: it tries again every 5 minutes                                                   |
+| `refused`     | Google did not accept something else             | Tell the developer. First check that the file is a Google Sheet, not an Excel file     |
+| `app_error`   | A fault on the app's own side                    | Tell the developer                                                                     |
 
 It goes on by itself within about 5 minutes after the cause is gone. If going back to an older version is
 not possible, make two new empty files and connect those: everything of the year is written again.

@@ -66,12 +66,13 @@ insert into public.payslips (run_id, branch_id, user_id, user_name, role, daily_
 values ('00000000-0000-4000-8000-0000000000aa', 'tmain', tests.uid('clerk'), 'Clerk', 'attendance', 612.55, 2, 1225.10, 0, 0, 200, 1025.10);
 
 -- ---- Helpers ------------------------------------------------------------------------------------------
--- A tab's rows as they wait to be sent, in this year's file, by line.
+-- A tab's rows as they wait to be sent, in this year's file, by line; without the months' own
+-- lines (650_sheet_months.sql).
 create function pg_temp.lines(p_tab text) returns jsonb language sql as $$
   select coalesce(jsonb_agg(r.cells order by r.row_no), '[]') from private.sheet_rows r
   join private.sheet_files f on f.id = r.file_id and f.branch_id = 'tmain' and f.year = (select year from t)
   join private.sheet_layout() l on l.tab = r.tab and l.name = p_tab
-  where r.cells is not null;
+  where r.cells is not null and r.row_no % 1000000 <> 0;
 $$;
 create function pg_temp.waiting() returns bigint language sql as
   $$ select count(*) from private.sheet_rows where cells is not null $$;
@@ -90,7 +91,7 @@ create function pg_temp.day(p_day date) returns int language sql as $$ select p_
 create function pg_temp.drawer() returns table (line text) language sql as $$
   select concat_ws(' | ', c ->> 2, c ->> 3, c ->> 4, c ->> 5) from jsonb_array_elements((
     select jsonb_agg(r.cells) from private.sheet_rows r join private.sheet_files f on f.id = r.file_id, t
-    where f.year = t.year and f.branch_id = 'tmain' and r.day = t.today and r.cells is not null
+    where f.year = t.year and f.branch_id = 'tmain' and r.day = t.today and r.cells is not null and r.row_no % 1000000 <> 0
       and r.tab = (select l.tab from private.sheet_layout() l where l.name = 'Drawer details'))) c;
 $$;
 
@@ -217,7 +218,6 @@ create temp table first_lines as select file_id, tab, day, row_key, row_no from 
 select is(jsonb_array_length(public.sheet_batch(pg_temp.file(), 'store', 3)), 3, 'a batch is as big as asked');
 select is((select count(*) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x join private.sheet_layout() l on l.tab = (x ->> 'tab')::int where l.kind <> 'store'),
   0::bigint, 'the store file never gets a private row');
-select is((select bool_and((x ->> 'new')::boolean) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x), true, 'all of them new to Google');
 select pg_temp.send();
 select is(pg_temp.waiting(), 0::bigint, 'taken: nothing waits');
 select private.sheet_refresh();
@@ -235,7 +235,6 @@ select is((select count(*) from private.sheet_rows r join first_lines o using (f
 
 -- The answer comes late: the row changed again meanwhile, so it still waits.
 create temp table slow as select jsonb_agg(x - 'cells') as rows from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x;
-select is((select bool_or((x ->> 'new')::boolean) from jsonb_array_elements(public.sheet_batch(pg_temp.file(), 'store', 5000)) x), false, 'a line Google has is not new');
 insert into public.returns (branch_id, sale_id, items, refund_amount, refund_method, cash_refund, session_id, reason, device_tag, created_by, created_by_name)
 values ('tmain', '00000000-0000-4000-8000-0000000f0001', '[{"lineNo": 1, "name": "Cola", "unit": "bottle", "refund": 75, "qty": 1, "unitCost": 60, "condition": "stock"}]', 75, 'cash', 75,
   '00000000-0000-4000-8000-0000000000e1', 'Changed mind', 'S1S1', tests.uid('sales'), 'Sales');
@@ -363,6 +362,12 @@ select is(pg_temp.try(format('select private.sheet_start(%L)', u)), 'invalid_inp
 from unnest(array['https://evil.example', 'http://abcdefghijklmnopqrst.supabase.co', 'https://abcdefghijklmnopqrst.supabase.co.evil.example', '']) u;
 select is(pg_temp.try($$select private.sheet_start('https://abcdefghijklmnopqrst.supabase.co/')$$), 'ok', 'started');
 select is((select schedule || ' ' || command from cron.job where jobname = 'sheet'), '*/5 * * * * select private.sheet_tick()', 'every 5 minutes');
+-- What Google has: the last line of every month, and of a tab without months.
+select pg_temp.send();
+create temp table had as select l.name, jsonb_agg(distinct x.top order by x.top) as lines
+from private.sheet_layout() l join (
+  select r.tab, max(r.row_no) as top from private.sheet_rows r where r.file_id = pg_temp.file() group by r.tab, r.row_no / 1000000
+) x using (tab) group by l.name;
 select private.sheet_tick();
 create temp table call as select url, convert_from(body, 'utf8')::jsonb as body, headers from net.http_request_queue;
 select is((select url from call), 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/sheet-sync', 'one call, to the server function');
@@ -371,7 +376,13 @@ select is((select encode(ticket, 'hex') = body ->> 'ticket' from private.sheet_t
 select is(public.sheet_claim('wrong'), null, 'a wrong ticket is refused');
 create temp table claimed as select public.sheet_claim(body ->> 'ticket') as j from call;
 select is((select jsonb_agg(x ->> 'kind') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file()), '["store", "private"]'::jsonb, 'the ticket says what to do');
+select is((select count(*) from claimed, jsonb_array_elements(j) x, jsonb_array_elements(x -> 'tabs') z left join had h on h.name = z ->> 'name'
+  where (x ->> 'file')::int = pg_temp.file() and z -> 'lines' <> coalesce(h.lines, '[]')), 0::bigint, 'with the last line Google has of each month');
 select is((select jsonb_array_length(x -> 'tabs') from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file() and x ->> 'kind' = 'private'), 8, 'with the tabs of that file');
+select is((select x -> 'month' from claimed, jsonb_array_elements(j) x where (x ->> 'file')::int = pg_temp.file() and x ->> 'kind' = 'store'),
+  to_jsonb(extract(month from private.manila_today())::int), 'with the month that stays open');
+select is((select string_agg(z ->> 'name', ', ') from claimed, jsonb_array_elements(j) x, jsonb_array_elements(x -> 'tabs') z
+  where (x ->> 'file')::int = pg_temp.file() and (z ->> 'months')::boolean), 'By seller, By payment, Items sold, Sales, Attendance, Items cost, Drawer details, Attendance pay', 'and the lists kept by month');
 select is((select public.sheet_claim(body ->> 'ticket') from call), null, 'and works once');
 select private.sheet_tick();
 update private.sheet_timer set ticket_until = now() - interval '1 second';
