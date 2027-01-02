@@ -28,10 +28,10 @@ Last updated: Dec 12, 2026.
 | --------------------- | ------------------------------------------------------------------------------------------ |
 | Repository            | `chieeng/POS` (public). `dev` = staging, `main` = production                               |
 | Staging               | https://dev.pos-duz.pages.dev (Supabase project `pos-staging`)                             |
-| Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)             |
+| Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.5.0                         |
 | Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                                       |
 | Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                                   |
-| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0)                                              |
+| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.6.0 is next)                                      |
 | Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)            |
 | Feature checklist     | [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md) (every SRS requirement against what is built) |
 | Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions)           |
