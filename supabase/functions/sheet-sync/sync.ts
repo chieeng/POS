@@ -1,6 +1,7 @@
 import {
   type Cell,
   type GoogleTab,
+  type Group,
   type Problem,
   SheetProblem,
   signIn,
@@ -8,28 +9,33 @@ import {
 } from './google.ts';
 
 // SYS-05: writes the waiting rows to the store's Google files. The database keeps the lines and
-// what waits (20270102000100_sheet_rows.sql); this only looks, then writes each row on its line.
+// what waits (20270102000100_sheet_rows.sql, 20270102000500_sheet_months.sql); this only looks,
+// then sends all changes of one look in a single request, which Google does whole or not at all.
 
 export interface Row {
   tab: number;
+  /** The line's own number, for good. In a list with months: the month times a million, plus its
+   * place in that month; 0 is the month's own line, with its name and totals. */
   row: number;
   hash: string;
-  /** Google has not had this line yet. */
-  new: boolean;
   cells: Cell[];
 }
 export interface Tab {
   tab: number;
   name: string;
   columns: [string, string][];
-  /** The lowest line Google has; 0 for none. */
-  last: number;
+  /** A long list, where each month folds open and closed under its own line. */
+  months: boolean;
+  /** The last line the database knows Google has: of each month, or the only one. */
+  lines: number[];
 }
 export interface Job {
   file: number;
   kind: string;
   ready: boolean;
   spreadsheet: string;
+  /** The month that stays open; 13 when all months of the file are over. */
+  month: number;
   tabs: Tab[];
 }
 export interface Database {
@@ -45,6 +51,35 @@ const BATCH = 2000;
 const STOP_AFTER_MS = 60_000;
 const MARK = 'Line';
 
+// ---- Where a line stands ------------------------------------------------------------------------
+
+const MONTH = 1_000_000;
+const monthOf = (row: number) => Math.floor(row / MONTH);
+/** The first number of its month; without months the first line stands under the headings. */
+const firstOf = (row: number) => monthOf(row) * MONTH || 2;
+
+/** The line of the sheet, from 1, when `lines` are the last numbers of the months there. */
+function placeOf(lines: number[], row: number): number {
+  const above = lines.filter((last) => monthOf(last) < monthOf(row));
+  return above.reduce((sum, last) => sum + last - firstOf(last) + 1, 2) + row - firstOf(row);
+}
+
+/** What the file says about itself, in a note that changes in the same request as its lines. So
+ * after a lost answer the file still tells what it has. */
+interface Note {
+  /** The last month this app closed. It closes each month once; then it is up to people. */
+  closed: number;
+  /** The last line of each month, by tab. */
+  lines: Record<string, number[]>;
+}
+const NOTE = 'pos-lines';
+
+interface File {
+  tabs: Map<number, GoogleTab>;
+  note: Note;
+}
+const linesOf = (file: File, tab: Tab) => file.note.lines[tab.tab] ?? [];
+
 /** 1 → A, 27 → AA. */
 function letter(column: number): string {
   let out = '';
@@ -53,55 +88,80 @@ function letter(column: number): string {
   }
   return out;
 }
-
-const range = (tab: Tab, from: number, first: number, to: number, last: number) =>
-  `'${tab.name}'!${letter(from)}${first}:${letter(to)}${last}`;
 /** The hidden column after the last one, where every line keeps its own number. */
-const markColumn = (tab: Tab) => tab.columns.length + 1;
-const marks = (tab: Tab, first: number, last: number) =>
-  range(tab, markColumn(tab), first, markColumn(tab), last);
+const marks = (tab: Tab, first: number, last: number) => {
+  const column = letter(tab.columns.length + 1);
+  return `'${tab.name}'!${column}${first}:${column}${last}`;
+};
+
+// ---- Looks --------------------------------------------------------------------------------------
 
 const FORMATS: Record<string, unknown> = {
   date: { type: 'DATE', pattern: 'mmm d, yyyy' },
   month: { type: 'DATE', pattern: 'mmm yyyy' },
   money: { type: 'NUMBER', pattern: '#,##0.00' },
+  // Summary is money, but for two counts: "Number of sales" and "Sale lines without a cost".
+  any: { type: 'NUMBER', pattern: '#,##0.00' },
 };
+const SUMMARY = 1;
+const COUNT_LINES = [4, 13];
+const COUNT = { type: 'NUMBER', pattern: '#,##0' };
+const LIGHT_BLUE = { rgbColor: { red: 0.85, green: 0.92, blue: 1 } };
 
-/** How the numbers of one column show, from one line on or on that line only. */
-const showAs = (tab: Tab, column: number, numberFormat: unknown, line = 2, only = false) => ({
+const rowsOf = (tab: Tab, from: number, count: number) => ({
+  sheetId: tab.tab,
+  dimension: 'ROWS' as const,
+  startIndex: from,
+  endIndex: from + count,
+});
+
+/** One look for these lines (from 0) of one column, or of all. */
+const look = (tab: Tab, from: number, count: number, format: unknown, column?: number) => ({
   repeatCell: {
     range: {
       sheetId: tab.tab,
-      startRowIndex: line - 1,
-      ...(only && { endRowIndex: line }),
-      startColumnIndex: column,
-      endColumnIndex: column + 1,
+      startRowIndex: from,
+      endRowIndex: from + count,
+      startColumnIndex: column ?? 0,
+      endColumnIndex: (column ?? tab.columns.length) + 1,
     },
-    cell: { userEnteredFormat: { numberFormat } },
-    fields: 'userEnteredFormat(numberFormat)',
+    cell: { userEnteredFormat: format },
+    fields: 'userEnteredFormat',
   },
 });
 
-/** Dates and money are shown as such on every line the tab has now. */
-const formats = (tab: Tab) =>
-  tab.columns.flatMap(([, type], i) => (FORMATS[type] ? [showAs(tab, i, FORMATS[type])] : []));
-
-/** Summary is money, but for two counts: "Number of sales" and "Sale lines without a cost". */
-const COUNT_LINES = [4, 13];
-const COUNT = { type: 'NUMBER', pattern: '#,##0' };
-const summaryFormats = (tab: Tab) =>
-  tab.columns.flatMap(([, type], i) =>
-    type === 'any'
-      ? [
-          showAs(tab, i, FORMATS.money),
-          ...COUNT_LINES.map((line) => showAs(tab, i, COUNT, line, true)),
-        ]
-      : [],
-  );
-
-/** Left on a file that has the looks below. Change the number when they change: every file then
- * gets them once more. In between, a width somebody set by hand stays. */
-const LOOKS = 'pos-looks-2';
+/** Dates and money shown as such, on the side of their heading. A new line says everything about
+ * its looks: Google gives it those of a line beside it, which can be a month's. */
+function formats(tab: Tab, from: number, count: number, rest: Record<string, unknown> = {}) {
+  return [
+    look(tab, from, count, rest),
+    ...tab.columns.map(([, type], i) =>
+      look(
+        tab,
+        from,
+        count,
+        {
+          ...rest,
+          // A month's name stands left, also over dates.
+          horizontalAlignment: type === 'text' || ('textFormat' in rest && !i) ? 'LEFT' : 'RIGHT',
+          ...(FORMATS[type] !== undefined && { numberFormat: FORMATS[type] }),
+        },
+        i,
+      ),
+    ),
+    ...(tab.tab === SUMMARY
+      ? COUNT_LINES.filter((line) => line > from && line <= from + count).flatMap((line) =>
+          tab.columns.flatMap(([, type], i) =>
+            type === 'any'
+              ? [look(tab, line - 1, 1, { horizontalAlignment: 'RIGHT', numberFormat: COUNT }, i)]
+              : [],
+          ),
+        )
+      : []),
+  ];
+}
+const monthLook = (tab: Tab, at: number) =>
+  formats(tab, at, 1, { textFormat: { bold: true }, backgroundColorStyle: LIGHT_BLUE });
 
 /** In pixels, with room for the usual longest cell and for the heading in bold. */
 const WIDTHS: Record<string, number> = { date: 110, month: 90, money: 110, number: 90, any: 120 };
@@ -138,31 +198,73 @@ const TEXT_WIDTHS: Record<string, number> = {
 export const widthOf = (name: string, type: string) =>
   type in WIDTHS ? Math.max(WIDTHS[type], name.length * 7 + 24) : (TEXT_WIDTHS[name] ?? 170);
 
-/** Every column wide enough, with its heading on the same side as its cells. */
-const looks = (tabs: Tab[]): unknown[] => [
-  ...tabs.flatMap(summaryFormats),
-  ...tabs.flatMap((tab) =>
-    tab.columns.flatMap(([name, type], i) => [
+// ---- A new file ---------------------------------------------------------------------------------
+
+/** The month's line has its name in the column of the dates. */
+const heading = (tab: Tab, i: number) =>
+  tab.months && !i && tab.columns[0][0] === 'Date' ? 'Month / Date' : tab.columns[i][0];
+
+/** The tabs of a new file and its note, in one request: all of them or none. */
+const newTabs = (tabs: Tab[], old: GoogleTab, note: Note): unknown[] => [
+  ...tabs.flatMap((tab, index) => {
+    const sheetId = tab.tab;
+    const count = tab.columns.length;
+    const column = (i: number, properties: Record<string, unknown>) => ({
+      updateDimensionProperties: {
+        range: { sheetId, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 },
+        properties,
+        fields: Object.keys(properties)[0],
+      },
+    });
+    return [
       {
-        updateDimensionProperties: {
-          range: { sheetId: tab.tab, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 },
-          properties: { pixelSize: widthOf(name, type) },
-          fields: 'pixelSize',
+        addSheet: {
+          properties: {
+            sheetId,
+            title: tab.name,
+            index,
+            gridProperties: {
+              rowCount: 1000,
+              columnCount: count + 1,
+              frozenRowCount: 1,
+              // The + and − stand at the month's line, which is above its lines.
+              rowGroupControlAfter: false,
+            },
+          },
         },
       },
       {
-        repeatCell: {
-          range: { sheetId: tab.tab, startColumnIndex: i, endColumnIndex: i + 1 },
-          cell: { userEnteredFormat: { horizontalAlignment: type === 'text' ? 'LEFT' : 'RIGHT' } },
-          fields: 'userEnteredFormat(horizontalAlignment)',
+        updateCells: {
+          start: { sheetId, rowIndex: 0, columnIndex: 0 },
+          fields: 'userEnteredValue,userEnteredFormat',
+          rows: [
+            {
+              values: [...tab.columns.map((_, i) => heading(tab, i)), MARK].map(
+                (stringValue, i) => ({
+                  userEnteredValue: { stringValue },
+                  userEnteredFormat: {
+                    textFormat: { bold: true },
+                    horizontalAlignment: tab.columns[i]?.[1] === 'text' ? 'LEFT' : 'RIGHT',
+                  },
+                }),
+              ),
+            },
+          ],
         },
       },
-    ]),
-  ),
+      // Once: a width somebody sets by hand stays.
+      ...tab.columns.map(([, type], i) => column(i, { pixelSize: widthOf(heading(tab, i), type) })),
+      column(count, { hiddenByUser: true }),
+      // Google asks "are you sure?" before somebody types in it or sorts it.
+      { addProtectedRange: { protectedRange: { range: { sheetId }, warningOnly: true } } },
+    ];
+  }),
+  { deleteSheet: { sheetId: old.sheetId } },
   {
     createDeveloperMetadata: {
       developerMetadata: {
-        metadataKey: LOOKS,
+        metadataKey: NOTE,
+        metadataValue: JSON.stringify(note),
         location: { spreadsheet: true },
         visibility: 'DOCUMENT',
       },
@@ -170,155 +272,201 @@ const looks = (tabs: Tab[]): unknown[] => [
   },
 ];
 
-/** The tabs of a new file, in one request: all of them or none. */
-function newTabs(tabs: Tab[], old: GoogleTab): unknown[] {
-  return [
-    ...tabs.flatMap((tab, index) => {
-      const sheetId = tab.tab;
-      return [
-        {
-          addSheet: {
-            properties: {
-              sheetId,
-              title: tab.name,
-              index,
-              gridProperties: { rowCount: 1000, columnCount: markColumn(tab), frozenRowCount: 1 },
-            },
-          },
-        },
-        {
-          updateCells: {
-            start: { sheetId, rowIndex: 0, columnIndex: 0 },
-            fields: 'userEnteredValue,userEnteredFormat.textFormat.bold',
-            rows: [
-              {
-                values: [...tab.columns.map(([name]) => name), MARK].map((stringValue) => ({
-                  userEnteredValue: { stringValue },
-                  userEnteredFormat: { textFormat: { bold: true } },
-                })),
-              },
-            ],
-          },
-        },
-        ...formats(tab),
-        {
-          updateDimensionProperties: {
-            range: {
-              sheetId,
-              dimension: 'COLUMNS',
-              startIndex: tab.columns.length,
-              endIndex: tab.columns.length + 1,
-            },
-            properties: { hiddenByUser: true },
-            fields: 'hiddenByUser',
-          },
-        },
-        // Google asks "are you sure?" before somebody types in it or sorts it.
-        { addProtectedRange: { protectedRange: { range: { sheetId }, warningOnly: true } } },
-      ];
-    }),
-    { deleteSheet: { sheetId: old.sheetId } },
-  ];
-}
-
 /** Finds our tabs by number and name; makes them in a file that is still empty. */
-async function openTabs(sheet: Spreadsheet, job: Job): Promise<Map<number, GoogleTab>> {
-  let there = await sheet.tabs();
-  const ours = () => job.tabs.filter((t) => there.some((g) => g.sheetId === t.tab));
+async function open(sheet: Spreadsheet, job: Job): Promise<File> {
+  let there = await sheet.look(NOTE);
+  const ours = () => job.tabs.filter((t) => there.tabs.some((g) => g.sheetId === t.tab));
   // None of ours in a new file. (All of them: they were made and the answer was lost.)
   if (!job.ready && !ours().length) {
-    const only = there[0];
-    if (there.length !== 1) throw new SheetProblem('not_empty');
+    const only = there.tabs[0];
+    if (there.tabs.length !== 1) throw new SheetProblem('not_empty');
     const title = only.title.replaceAll("'", "''");
     const [cells] = await sheet.read([`'${title}'!A1:Z${Math.min(only.rowCount, 1000)}`]);
     if (cells.some((r) => r.some((c) => c !== ''))) throw new SheetProblem('not_empty');
-    await sheet.change(newTabs(job.tabs, only));
-    there = await sheet.tabs();
+    await sheet.change(newTabs(job.tabs, only, { closed: job.month - 1, lines: {} }));
+    there = await sheet.look(NOTE);
   }
   if (ours().length < job.tabs.length) throw new SheetProblem('tab_missing');
-  const found = new Map(there.map((g) => [g.sheetId, g]));
-  if (job.tabs.some((t) => found.get(t.tab)!.title !== t.name)) {
+  const tabs = new Map(there.tabs.map((g) => [g.sheetId, g]));
+  if (job.tabs.some((t) => tabs.get(t.tab)!.title !== t.name)) {
     throw new SheetProblem('tab_renamed');
   }
-  return found;
+  // Made before the months: its lines stand elsewhere.
+  if (there.note === null) throw new SheetProblem('old_form');
+  return { tabs, note: JSON.parse(there.note) };
 }
 
-/** Every line must still carry its own number: a sorted sheet is left alone. */
-async function checkLines(sheet: Spreadsheet, tabs: Tab[]): Promise<void> {
-  const ranges = tabs.flatMap((t) => [
-    marks(t, 1, 1),
-    ...(t.last ? [marks(t, t.last, t.last)] : []),
-  ]);
-  const cells = (await sheet.read(ranges)).map((r) => r[0]?.[0] ?? '');
-  const expected = tabs.flatMap((t) => [MARK, ...(t.last ? [t.last] : [])]);
-  if (expected.some((value, i) => cells[i] !== value)) throw new SheetProblem('lines_moved');
-}
+// ---- One look and one request -------------------------------------------------------------------
 
-async function writeRows(
-  sheet: Spreadsheet,
-  tabs: { tab: Tab; rows: Row[] }[],
-  found: Map<number, GoogleTab>,
-): Promise<void> {
-  const grow = tabs.flatMap(({ tab, rows }) => {
-    const grid = found.get(tab.tab)!;
-    const need = rows[rows.length - 1].row - grid.rowCount;
-    if (need <= 0) return [];
-    // Some room to spare, so this is not needed every time.
-    const length = need + 1000;
-    grid.rowCount += length;
-    return [{ appendDimension: { sheetId: tab.tab, dimension: 'ROWS', length } }, ...formats(tab)];
-  });
-  if (grow.length) await sheet.change(grow);
-
-  // The numbers of the lines about to be written. A new line is empty, or has its own number when
-  // Google took it before and the answer was lost.
-  const now = await sheet.read(
-    tabs.map(({ tab, rows }) => marks(tab, rows[0].row, rows[rows.length - 1].row)),
-  );
-  tabs.forEach(({ rows }, i) => {
-    for (const row of rows) {
-      const mark = now[i][row.row - rows[0].row]?.[0] ?? '';
-      if (mark !== row.row && !(row.new && mark === '')) throw new SheetProblem('lines_moved');
+/** Every line must still carry its own number, or nothing is written: a sorted sheet is left
+ * alone. Looked at are the headings, both sides of each place where a month ends, and every line
+ * about to be written over. */
+async function check(sheet: Spreadsheet, job: Job, file: File, batch: Row[]): Promise<void> {
+  const ranges: string[] = [];
+  const wanted: ((cells: Cell[]) => boolean)[] = [];
+  for (const tab of job.tabs) {
+    const lines = linesOf(file, tab);
+    // The file must have at least what it took before.
+    if (tab.lines.some((l) => !lines.some((h) => monthOf(h) === monthOf(l) && h >= l))) {
+      throw new SheetProblem('lines_moved');
     }
-  });
-
-  await sheet.write(
-    tabs.flatMap(({ tab, rows }) => {
-      // Lines that follow each other go as one block.
-      const blocks: Row[][] = [];
-      for (const row of rows) {
-        const block = blocks[blocks.length - 1];
-        if (block && block[block.length - 1].row === row.row - 1) block.push(row);
-        else blocks.push([row]);
-      }
-      return blocks.map((block) => ({
-        range: range(tab, 1, block[0].row, markColumn(tab), block[block.length - 1].row),
-        values: block.map((row) => [...row.cells, row.row]),
-      }));
-    }),
-  );
+    ranges.push(marks(tab, 1, 1));
+    wanted.push(([cell]) => cell === MARK);
+    lines.forEach((last, i) => {
+      const at = placeOf(lines, last);
+      const more = at < file.tabs.get(tab.tab)!.rowCount;
+      ranges.push(marks(tab, at, more ? at + 1 : at));
+      const next = i + 1 < lines.length ? firstOf(lines[i + 1]) : '';
+      wanted.push((cells) => cells[0] === last && (cells[1] ?? '') === next);
+      const over = batch.filter(
+        (r) => r.tab === tab.tab && monthOf(r.row) === monthOf(last) && r.row <= last,
+      );
+      if (!over.length) return;
+      const [first, end] = [over[0].row, over[over.length - 1].row];
+      ranges.push(marks(tab, placeOf(lines, first), placeOf(lines, end)));
+      wanted.push((cells) => over.every((r) => cells[r.row - first] === r.row));
+    });
+  }
+  const found = await sheet.read(ranges);
+  if (!wanted.every((right, i) => right(found[i].map((r) => r[0] ?? '')))) {
+    throw new SheetProblem('lines_moved');
+  }
 }
 
-async function copyRows(
-  db: Database,
+/** Closes the months that are over, each once. The month of now is never closed here. */
+function closeMonths(job: Job, file: File): unknown[] {
+  const over = job.tabs.flatMap((tab) => {
+    const lines = linesOf(file, tab);
+    return lines
+      .filter((last) => monthOf(last) > file.note.closed && monthOf(last) < job.month)
+      .map((last) => groupAt(file.tabs.get(tab.tab)!, placeOf(lines, last) - 1))
+      .filter((g) => g !== undefined && !g.collapsed) as Group[];
+  });
+  return over.map((group) => {
+    group.collapsed = true;
+    return fold(group.range);
+  });
+}
+const fold = (range: Group['range']) => ({
+  updateDimensionGroup: {
+    dimensionGroup: { range, depth: 1, collapsed: true },
+    fields: 'collapsed',
+  },
+});
+/** The month's group around this line, from 0. None when somebody took it away. */
+const groupAt = (tab: GoogleTab, at: number) =>
+  tab.groups.find((g) => g.depth === 1 && g.range.startIndex <= at && at < g.range.endIndex);
+
+/** New lines go in at the end of their month; Google moves what is below. From the last month to
+ * the first, so that no place moves before its turn. */
+function addLines(
   job: Job,
-  sheet: Spreadsheet,
-  found: Map<number, GoogleTab>,
-  started: number,
-): Promise<void> {
-  while (Date.now() - started < STOP_AFTER_MS) {
-    const batch = await db.batch(job.file, job.kind, BATCH);
-    if (!batch.length) return;
-    const tabs = job.tabs
-      .map((tab) => ({ tab, rows: batch.filter((r) => r.tab === tab.tab) }))
-      .filter((t) => t.rows.length);
-    await writeRows(sheet, tabs, found);
-    await db.sent(
-      job.file,
-      batch.map(({ tab, row, hash }) => ({ tab, row, hash })),
-    );
-    if (batch.length < BATCH) return;
+  file: File,
+  tab: Tab,
+  rows: Row[],
+): { requests: unknown[]; lines: number[] } {
+  const had = linesOf(file, tab);
+  const lastOf = (month: number) => had.find((l) => monthOf(l) === month);
+  const months = new Map<number, Row[]>();
+  for (const row of rows) {
+    const month = monthOf(row.row);
+    if (row.row <= (lastOf(month) ?? 0)) continue;
+    months.set(month, [...(months.get(month) ?? []), row]);
   }
+  const requests = [...months]
+    .sort(([a], [b]) => b - a)
+    .flatMap(([month, fresh]) => {
+      const first = fresh[0].row;
+      const count = fresh.length;
+      const expected = (lastOf(month) ?? firstOf(first) - 1) + 1;
+      if (fresh.some((r, i) => r.row !== expected + i)) throw new Error('a line is missing');
+      const at = placeOf(had, first) - 1;
+      const withMonth = tab.months && first === firstOf(first);
+      // Lines after other lines of the month join their group. Google widens it only when the new
+      // lines take after the line before them, and shows them even when the group is closed.
+      const group =
+        tab.months && first > firstOf(first) + 1
+          ? groupAt(file.tabs.get(tab.tab)!, at - 1)
+          : undefined;
+      const out: unknown[] = [
+        { insertDimension: { range: rowsOf(tab, at, count), inheritFromBefore: !!group } },
+        ...formats(tab, at, count),
+        ...(withMonth ? monthLook(tab, at) : []),
+      ];
+      if (group?.collapsed) {
+        out.push({
+          updateDimensionProperties: {
+            range: rowsOf(tab, at, count),
+            properties: { hiddenByUser: true },
+            fields: 'hiddenByUser',
+          },
+        });
+      }
+      // The month's first lines: they make the group, closed when the month is over.
+      const inside = count - (withMonth ? 1 : 0);
+      if (tab.months && first <= firstOf(first) + 1 && inside) {
+        const range = rowsOf(tab, at + count - inside, inside);
+        out.push({ addDimensionGroup: { range } });
+        if (month < job.month) out.push(fold(range));
+      }
+      return out;
+    });
+  const lines = [
+    ...had.filter((l) => !months.has(monthOf(l))),
+    ...[...months.values()].map((fresh) => fresh[fresh.length - 1].row),
+  ].sort((a, b) => a - b);
+  return { requests, lines };
+}
+
+/** As values, never as formulas: what starts with = stays that text. An empty one clears. */
+const value = (cell: Cell) =>
+  cell === ''
+    ? {}
+    : {
+        userEnteredValue: typeof cell === 'number' ? { numberValue: cell } : { stringValue: cell },
+      };
+
+function writeCells(tab: Tab, lines: number[], rows: Row[]): unknown[] {
+  // Lines that follow each other go as one block.
+  const blocks: { at: number; rows: Row[] }[] = [];
+  for (const row of rows) {
+    const at = placeOf(lines, row.row) - 1;
+    const block = blocks[blocks.length - 1];
+    if (block && block.at + block.rows.length === at) block.rows.push(row);
+    else blocks.push({ at, rows: [row] });
+  }
+  return blocks.map((block) => ({
+    updateCells: {
+      start: { sheetId: tab.tab, rowIndex: block.at, columnIndex: 0 },
+      fields: 'userEnteredValue',
+      rows: block.rows.map((row) => ({ values: [...row.cells, row.row].map(value) })),
+    },
+  }));
+}
+
+/** Everything one look leads to. The note goes with it, so the file always says what it has. */
+function changes(job: Job, file: File, batch: Row[]): unknown[] {
+  const note: Note = {
+    closed: Math.max(file.note.closed, job.month - 1),
+    lines: { ...file.note.lines },
+  };
+  const requests = closeMonths(job, file);
+  for (const tab of job.tabs) {
+    const rows = batch.filter((r) => r.tab === tab.tab);
+    if (!rows.length) continue;
+    const added = addLines(job, file, tab, rows);
+    note.lines[tab.tab] = added.lines;
+    requests.push(...added.requests, ...writeCells(tab, added.lines, rows));
+  }
+  if (!requests.length && note.closed === file.note.closed) return [];
+  requests.push({
+    updateDeveloperMetadata: {
+      dataFilters: [{ developerMetadataLookup: { metadataKey: NOTE } }],
+      developerMetadata: { metadataValue: JSON.stringify(note) },
+      fields: 'metadataValue',
+    },
+  });
+  return requests;
 }
 
 async function syncFile(
@@ -329,12 +477,22 @@ async function syncFile(
   started: number,
 ): Promise<void> {
   const sheet = new Spreadsheet(job.spreadsheet, token, send);
-  const found = await openTabs(sheet, job);
-  if (!job.ready) await db.markReady(job.file, job.kind);
-  await checkLines(sheet, job.tabs);
-  await copyRows(db, job, sheet, found, started);
-  // After the rows, so that looks never hold one back.
-  if (!sheet.notes.includes(LOOKS)) await sheet.change(looks(job.tabs));
+  while (true) {
+    const file = await open(sheet, job);
+    if (!job.ready) await db.markReady(job.file, job.kind);
+    job.ready = true;
+    const batch = await db.batch(job.file, job.kind, BATCH);
+    await check(sheet, job, file, batch);
+    const requests = changes(job, file, batch);
+    if (requests.length) await sheet.change(requests);
+    if (batch.length) {
+      await db.sent(
+        job.file,
+        batch.map(({ tab, row, hash }) => ({ tab, row, hash })),
+      );
+    }
+    if (batch.length < BATCH || Date.now() - started >= STOP_AFTER_MS) return;
+  }
 }
 
 export async function handle(

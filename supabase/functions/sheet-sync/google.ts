@@ -10,6 +10,7 @@ export type Problem =
   | 'tab_missing'
   | 'tab_renamed'
   | 'lines_moved'
+  | 'old_form'
   | 'google_down'
   | 'refused'
   // Our own side, not Google's.
@@ -93,10 +94,17 @@ export async function signIn(key: string | undefined, send: typeof fetch): Promi
 }
 
 export type Cell = string | number;
+/** Lines that fold together, counted from 0 and without the last one. */
+export interface Group {
+  range: { sheetId: number; dimension: 'ROWS'; startIndex: number; endIndex: number };
+  depth: number;
+  collapsed: boolean;
+}
 export interface GoogleTab {
   sheetId: number;
   title: string;
   rowCount: number;
+  groups: Group[];
 }
 
 /** One Google Sheets file. */
@@ -134,26 +142,37 @@ export class Spreadsheet {
     throw new SheetProblem(response.status === 404 ? 'not_found' : 'refused');
   }
 
-  /** The names of the notes this app left on the file. People do not see them. */
-  notes: string[] = [];
-
-  async tabs(): Promise<GoogleTab[]> {
+  /** The tabs, and the note this app keeps on the file under `key`. People do not see that note. */
+  async look(key: string): Promise<{ tabs: GoogleTab[]; note: string | null }> {
     const fields =
-      'developerMetadata.metadataKey,sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))';
+      'developerMetadata(metadataKey,metadataValue),sheets(properties(sheetId,title,gridProperties(rowCount)),rowGroups)';
     const answer = await this.#call(`?fields=${encodeURIComponent(fields)}`);
-    this.notes = (answer.developerMetadata ?? []).map(
-      (note: { metadataKey: string }) => note.metadataKey,
+    const note = (answer.developerMetadata ?? []).find(
+      (n: { metadataKey: string }) => n.metadataKey === key,
     );
-    return (answer.sheets ?? []).map(
-      (s: {
-        properties: { sheetId?: number; title: string; gridProperties?: { rowCount?: number } };
-      }) => ({
-        // Google leaves a zero out.
-        sheetId: s.properties.sheetId ?? 0,
-        title: s.properties.title,
-        rowCount: s.properties.gridProperties?.rowCount ?? 0,
-      }),
-    );
+    return {
+      note: note?.metadataValue ?? null,
+      tabs: (answer.sheets ?? []).map(
+        (s: {
+          properties: { sheetId?: number; title: string; gridProperties?: { rowCount?: number } };
+          rowGroups?: (Omit<Group, 'collapsed'> & { collapsed?: boolean })[];
+        }) => ({
+          // Google leaves a zero and a no out.
+          sheetId: s.properties.sheetId ?? 0,
+          title: s.properties.title,
+          rowCount: s.properties.gridProperties?.rowCount ?? 0,
+          groups: (s.rowGroups ?? []).map((g) => ({
+            range: {
+              ...g.range,
+              sheetId: g.range.sheetId ?? 0,
+              startIndex: g.range.startIndex ?? 0,
+            },
+            depth: g.depth,
+            collapsed: g.collapsed ?? false,
+          })),
+        }),
+      ),
+    };
   }
 
   /** The cells of each range, row by row; empty ones at the end are missing. */
@@ -166,12 +185,7 @@ export class Spreadsheet {
     return ranges.map((_, i) => answer.valueRanges?.[i]?.values ?? []);
   }
 
-  /** RAW: Google keeps what it is given and never works out a formula. All or nothing. */
-  async write(data: { range: string; values: Cell[][] }[]): Promise<void> {
-    await this.#call('/values:batchUpdate', { valueInputOption: 'RAW', data });
-  }
-
-  /** Changes to the tabs themselves. All or nothing. */
+  /** All or nothing, in this order. */
   async change(requests: unknown[]): Promise<void> {
     await this.#call(':batchUpdate', { requests });
   }
