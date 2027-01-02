@@ -1,10 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession, type SessionUser } from '@/stores/session';
 import { parsePeso } from './data';
 import { DrawerPage } from './DrawerPage';
+import { manilaDay } from './format';
 
 type Json = Record<string, unknown>;
 
@@ -56,6 +57,25 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+// What the Owner's screen reads on its own (Row Level Security: the Owner only).
+vi.mock('./report', async (importOriginal) => {
+  const { toDrawerToday } = await import('./data');
+  const none = { data: [], loading: false, error: false };
+  return {
+    ...(await importOriginal<typeof import('./report')>()),
+    useDrawerDay: () => {
+      const session = toDrawerToday(server.today).session;
+      return { ...none, data: session ? [{ ...session, prefillDifference: null }] : [] };
+    },
+    useDrawerEntries: () => none,
+    useDrawerEvents: () => none,
+    useDrawerSales: () => none,
+    useLatestDrawer: () => none,
+    useWaitingSales: () => 0,
+    useDrawerSaleList: () => ({ list: null, loading: true, error: false, more: 'idle' }),
+  };
+});
+
 const called = (fn: string) => server.calls.filter((call) => call.fn === fn);
 
 function signInAs(role: SessionUser['role']) {
@@ -89,6 +109,11 @@ function renderPage() {
   );
   return userEvent.setup();
 }
+
+// The Owner's screen is a part of its own: loaded once here, so no test waits for it.
+beforeAll(async () => {
+  await import('./OwnerDrawer');
+}, 30_000);
 
 beforeEach(() => {
   server.calls = [];
@@ -145,7 +170,7 @@ describe('opening the drawer (SHIFT-01)', () => {
     expect(called('open_drawer')).toHaveLength(0);
   });
 
-  it('is blind: nothing about the last count shows before the count, the Owner included', async () => {
+  it('is blind: nothing about the last count shows before the count, the Admin included', async () => {
     signInAs('owner');
     server.lastCount = {
       amount: 2000,
@@ -314,16 +339,36 @@ describe('cash in and out (SHIFT-02)', () => {
     await user.click(await screen.findByRole('button', { name: 'Cash out' }));
     await user.type(within(screen.getByRole('dialog')).getByLabelText('Amount'), '350');
     expect(called('drawer_expected_cash')).toHaveLength(0);
-    expect(screen.queryByText(/Expected cash/)).toBeNull();
+    expect(screen.queryByText(/Cash after/)).toBeNull();
   });
 
-  it('shows the Owner the expected cash after the entry', async () => {
+  it('gives the Admin the expected cash after the entry only while Show is on', async () => {
     signInAs('owner');
+    // Only today's drawer takes cash in and out.
+    server.today.session = { ...OPEN_SESSION, business_date: manilaDay(new Date()) };
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Cash out' }));
-    const sheet = within(screen.getByRole('dialog'));
-    await user.type(sheet.getByLabelText('Amount'), '350');
-    expect(await sheet.findByText('Expected cash after: ₱1,650.00')).toBeInTheDocument();
+    const enter = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Cash out' }));
+      const sheet = within(screen.getByRole('dialog'));
+      await user.type(sheet.getByLabelText('Amount'), '350');
+      return sheet;
+    };
+
+    await enter();
+    // Hidden: not on the page, and not even asked for.
+    expect(called('drawer_expected_cash')).toHaveLength(0);
+    expect(document.body).not.toHaveTextContent(/Cash after|1,650/);
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Show the cash' }));
+    expect((await (await enter()).findByText('Cash after')).textContent).toBe(
+      'Cash after ₱1,650.00',
+    );
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Hide the cash' }));
+    await enter();
+    expect(document.body).not.toHaveTextContent(/Cash after|1,650/);
   });
 });
 
@@ -346,16 +391,14 @@ describe('parsePeso', () => {
   });
 });
 
-describe('the Owner’s drawer report link', () => {
-  it('shows for the Owner only', async () => {
-    signInAs('owner');
+describe('staff and the Admin’s report', () => {
+  it.each(['sales', 'special_sales'] as const)('%s keep the plain drawer', async (role) => {
+    signInAs(role);
+    server.today.session = OPEN_SESSION;
     renderPage();
-    expect(await screen.findByRole('link', { name: 'Drawer report' })).toBeInTheDocument();
-  });
-
-  it('is not there for staff', async () => {
-    renderPage();
-    await screen.findByLabelText('Opening cash');
-    expect(screen.queryByRole('link', { name: 'Drawer report' })).toBeNull();
+    expect(await screen.findByText(/since 7:52 AM/)).toBeInTheDocument();
+    expect(screen.queryByText(/should be here/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Sold' })).toBeNull();
+    expect(server.calls.map((call) => call.fn)).toEqual(['drawer_today']);
   });
 });

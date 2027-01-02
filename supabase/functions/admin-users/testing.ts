@@ -47,7 +47,7 @@ export function nextCode(): string {
 /** An Auth account, with a profile unless `role` is null. */
 export async function seedUser(
   name: string,
-  role: 'owner' | 'special_sales' | 'sales' | null,
+  role: 'owner' | 'special_sales' | 'sales' | 'viewer' | null,
   branchId?: string,
 ): Promise<TestUser> {
   const email = `${name}.${RUN}@fn.test`;

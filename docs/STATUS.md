@@ -12,7 +12,7 @@ Last updated: Dec 12, 2026.
 - **The owner** (of this repository) decides, merges into `main`, creates release tags and
   approves production deploys. They test each step on staging with a separate reviewer,
   who can't see the repository or the chat (see the hand-off rules in CLAUDE.md).
-- **The store owner** runs the store and uses the app as the Owner role. The owner demos the
+- **The store owner** runs the store and uses the app as the Admin role (called "Owner" until Dec 30, 2026). The owner demos the
   app to them; dates after the demo may move.
 - **Claude** builds in small pull requests into `dev` and, since Nov 23, 2026, merges its own
   and Dependabot's into `dev` (CLAUDE.md, "Autonomous mode"). Never `main`, tags or releases.
@@ -28,10 +28,10 @@ Last updated: Dec 12, 2026.
 | --------------------- | ------------------------------------------------------------------------------------------ |
 | Repository            | `chieeng/POS` (public). `dev` = staging, `main` = production                               |
 | Staging               | https://dev.pos-duz.pages.dev (Supabase project `pos-staging`)                             |
-| Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.3.0 (steps 0-5)             |
+| Production            | https://pos-duz.pages.dev (Supabase project `pos-prod`), at v1.5.0                         |
 | Requirements          | [SRS.md](SRS.md) (WHAT the app does)                                                       |
 | Go-live checklist     | [GO-LIVE.md](GO-LIVE.md)                                                                   |
-| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.4.0)                                              |
+| Release notes         | [RELEASE-NOTES.md](RELEASE-NOTES.md) (v1.6.0 is next)                                      |
 | Demo checklist        | [DEMO-CHECKLIST.md](DEMO-CHECKLIST.md) (the store owner, Sat Dec 5 - Sun Dec 6)            |
 | Feature checklist     | [FEATURE-CHECKLIST.md](FEATURE-CHECKLIST.md) (every SRS requirement against what is built) |
 | Plan after go-live    | [PLAN-AFTER-GO-LIVE.md](PLAN-AFTER-GO-LIVE.md) (with the owner's open questions)           |
@@ -62,16 +62,17 @@ Also after go-live, before step 12: **sale corrections** and the **archive of ol
 
 ## Open pull requests (Dec 14, 2026)
 
-| PR   | What                                                   | When to merge                                           |
-| ---- | ------------------------------------------------------ | ------------------------------------------------------- |
-| #205 | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                   |
-| #206 | A waiting cash return shows the cash really given back | On the owner's OK, before the release                   |
-| #256 | Utang wording: what the store owes                     | When green and tested                                   |
-| #119 | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms |
-| #200 | Dependabot: dev-tooling group (tests and lint only)    | After the release                                       |
-| #118 | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                       |
-| #116 | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                        |
-| #120 | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it         |
+| PR      | What                                                   | When to merge                                                        |
+| ------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| #205    | Live updates missed after a 2-step sign-in             | On the owner's OK, before the release                                |
+| #206    | A waiting cash return shows the cash really given back | On the owner's OK, before the release                                |
+| this PR | Attendance role, part A3: the Admin's screens          | After Hand-off has tested it and the owner has seen the real screens |
+| #256    | Utang wording: what the store owes                     | When green and tested                                                |
+| #119    | Dependabot: @hookform/resolvers 7.0.7 (the forms)      | After the switch, then check sign-in and settings forms              |
+| #200    | Dependabot: dev-tooling group (tests and lint only)    | After the release                                                    |
+| #118    | Dependabot: @testing-library/jest-dom 8 (tests only)   | After the release                                                    |
+| #116    | Dependabot: runtime group (supabase-js, router, icons) | After the switch                                                     |
+| #120    | Dependabot: Supabase CLI 3.2.0                         | HOLD until backup and deploy are tested with it                      |
 
 **Design polish round (Dec 19, 2026), look and wording only:** #211 drawer report, #212 Reports,
 #213 whole names, #215 stock-in pages and #216 small fixes go into `dev`. #217 (payroll) waits for
@@ -139,6 +140,17 @@ Days already recorded are not recalculated by these fixes. Production has no att
 yet.
 
 ## Next, in order
+
+**Approved on Jan 1, 2027, built one part at a time:** (A) the Attendance role and a second store
+(SRS AUTH-07, ATT-17, PAY-10): A1 database (#281, #282) and A2 staff screens (#283) merged,
+A3 Admin screens (#284) merged; then (B) a Google Sheet copy of the store's data, filled by the app:
+B1 database (#285) merged, B2 server function (#286) merged (SRS SYS-05; it sleeps until the steps in
+[GOOGLE-SHEET.md](GOOGLE-SHEET.md) are done), B3 the Settings row (#287) merged.
+It works with the real Google on staging since Jan 1, 2027. Column widths and
+headings (#288) merged. "Google Sheet stopped" on the Dashboard (#289) merged. Everything the
+CSV downloads hold is in the sheet too, with costs, pay and customer details only in the private file
+(#290) merged. Now (this PR): in the long lists each month folds open and closed under one line with
+its totals (the owner's decision of Jan 2, 2027); after the merge staging needs two new TEST files. Each part waits for a test, and the screens for the owner to see them.
 
 **v1.4.0 is released (Dec 22, 2026)** and the production Owner exists. The owner's after-release
 queue, one small PR at a time, each tested by Hand-off before merging: (1) Settings > Features

@@ -4,8 +4,11 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Whole } from '@/components/ui/whole';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
+import { OfflineHintContext } from '@/components/ui/offline-hint';
+import { RowArrow } from '@/components/ui/row-arrow';
 import { Tag } from '@/components/ui/tag';
 import { formatPeso } from '@/lib/money';
 import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
@@ -101,40 +104,33 @@ export function ProductsPage() {
             placeholder="Name or SKU"
             value={search}
             onChange={(event) => setParam('q', event.target.value)}
-            className="min-h-[48px] bg-surface pl-[40px] text-[15px]"
+            className="pl-[40px]"
           />
         </div>
         <Button
           variant="secondary"
           aria-expanded={filtersOpen}
           aria-controls="product-filters"
-          className="relative size-[48px] flex-none border-transparent bg-neutral-200 p-0"
+          className="relative min-h-[48px] flex-none px-[14px]"
           onClick={() => setFiltersOpen((open) => !open)}
         >
           <SlidersHorizontal size={17} strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="sr-only">Filter</span>
+          Filter
           {activeFilters > 0 && (
             <span className="absolute -top-[5px] -right-[5px] grid size-[20px] place-items-center rounded-full bg-accent text-[12px] font-bold text-bg">
               {activeFilters}
             </span>
           )}
         </Button>
-        {(role === 'owner' || role === 'special_sales') && (
-          <Button needsInternet asChild className="size-[48px] flex-none p-0">
-            <Link to="/products/new" aria-label="Add product">
-              <Plus size={20} strokeWidth={ICON_STROKE} aria-hidden />
-            </Link>
-          </Button>
-        )}
       </div>
       {filtersOpen && (
         <div
           id="product-filters"
-          className="flex flex-col gap-[10px] rounded-[12px] bg-surface p-[12px]"
+          className="flex flex-col gap-[10px] rounded-[12px] bg-surface p-[16px]"
         >
           <select
             aria-label="Category"
-            className={cn(selectClass, 'min-h-[44px] w-full bg-neutral-200 text-[14px]')}
+            className={selectClass}
             value={categoryId}
             onChange={(event) => setParam('category', event.target.value)}
           >
@@ -147,24 +143,18 @@ export function ProductsPage() {
                 </option>
               ))}
           </select>
-          <label className="flex min-h-[40px] items-center gap-[10px] text-[14.5px]">
-            <input
-              type="checkbox"
+          <div className="grid grid-cols-2 gap-[8px]">
+            <CheckboxField
+              label="Low stock only"
               checked={lowOnly}
-              onChange={(event) => setParam('low', event.target.checked ? '1' : '')}
-              className="size-[20px] accent-accent"
+              onCheckedChange={(checked) => setParam('low', checked === true ? '1' : '')}
             />
-            Low stock only
-          </label>
-          <label className="flex min-h-[40px] items-center gap-[10px] text-[14.5px]">
-            <input
-              type="checkbox"
+            <CheckboxField
+              label="Show inactive"
               checked={showInactive}
-              onChange={(event) => setParam('inactive', event.target.checked ? '1' : '')}
-              className="size-[20px] accent-accent"
+              onCheckedChange={(checked) => setParam('inactive', checked === true ? '1' : '')}
             />
-            Show inactive
-          </label>
+          </div>
           {role === 'owner' && (
             <Button
               variant="secondary"
@@ -192,6 +182,28 @@ export function ProductsPage() {
       {products.savedAt && (
         <PageNotice variant="offline">Offline. List of {formatWhen(products.savedAt)}</PageNotice>
       )}
+      {/* How many, and the one Add at the right, as on Categories and Suppliers (SRS 7.2). */}
+      {(canAdd || (!products.error && matching.length > 0)) && (
+        <div className="flex items-center gap-[10px]">
+          <span className="flex-1 text-[14px] text-neutral-700">
+            {!products.error &&
+              !products.loading &&
+              matching.length > 0 &&
+              `${matching.length.toLocaleString('en-PH')} ${matching.length === 1 ? 'product' : 'products'}`}
+          </span>
+          {canAdd && (
+            // Offline, the grey line at the top says why it can't be tapped.
+            <OfflineHintContext.Provider value={false}>
+              <Button needsInternet asChild className="min-h-[46px] px-[18px]">
+                <Link to="/products/new" aria-label="Add product">
+                  <Plus size={18} strokeWidth={ICON_STROKE} aria-hidden />
+                  Add
+                </Link>
+              </Button>
+            </OfflineHintContext.Provider>
+          )}
+        </div>
+      )}
       {products.error ? (
         <ReloadNotice>Couldn&apos;t load the products</ReloadNotice>
       ) : products.loading ? (
@@ -199,24 +211,17 @@ export function ProductsPage() {
           Loading…
         </p>
       ) : products.data.length === 0 ? (
-        <p className="text-neutral-700">
-          {/* The add button is the "+" at the top right (QA row 3). */}
-          No products yet.{canAdd ? ' Add the first one with “+” at the top.' : ''}
-        </p>
+        <p className="text-neutral-700">No products yet.</p>
       ) : matching.length === 0 ? (
         <p className="text-neutral-700">No products match.</p>
       ) : (
         <>
-          <p className="text-[12.5px] text-neutral-700">
-            {matching.length.toLocaleString('en-PH')}{' '}
-            {matching.length === 1 ? 'product' : 'products'}
-          </p>
-          <ul className="m-0 flex list-none flex-col p-0">
+          <ul className="m-0 flex list-none flex-col border-t border-divider p-0">
             {shown.map((product) => {
               const low = isLowStock(product);
               const out = product.active && product.stockQty <= 0;
               return (
-                <li key={product.id} className="border-b border-divider last:border-b-0">
+                <li key={product.id} className="border-b border-divider">
                   <Link
                     to={product.id}
                     state={{ listSearch: location.search }}
@@ -263,6 +268,7 @@ export function ProductsPage() {
                         <span className="font-body text-[12.5px] font-normal">/{product.unit}</span>
                       )}
                     </span>
+                    <RowArrow className="text-neutral-700" />
                   </Link>
                 </li>
               );

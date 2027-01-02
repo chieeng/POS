@@ -72,7 +72,7 @@ beforeEach(() => {
 });
 
 describe('who counts the drawer (SHIFT-03)', () => {
-  it('offers Close drawer to Special Sales and the Owner, not to Sales', async () => {
+  it('offers Close drawer to Special Sales and the Admin, not to Sales', async () => {
     renderAt(<DrawerPage />);
     expect(await screen.findByRole('link', { name: 'Close drawer' })).toHaveAttribute(
       'href',
@@ -111,7 +111,7 @@ describe('counting by denomination, blind (SHIFT-03)', () => {
     await user.type(await screen.findByRole('spinbutton', { name: 'Number of ₱1,000' }), '2');
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱100' }), '1');
     await user.type(screen.getByRole('spinbutton', { name: 'Number of ₱20' }), '2');
-    await user.type(screen.getByLabelText('Note for the Owner (optional)'), 'Counted twice');
+    await user.type(screen.getByLabelText('Note for the Admin (optional)'), 'Counted twice');
     await user.click(screen.getByRole('button', { name: 'Close drawer' }));
 
     const dialog = within(screen.getByRole('dialog'));
@@ -182,11 +182,11 @@ describe('a drawer left open overnight (the owner’s decision, Nov 13, 2026)', 
     );
   });
 
-  it('Sales are told to ask the Owner or Special Sales', async () => {
+  it('Sales are told to ask the Admin or Special Sales', async () => {
     signInAs('sales');
     renderAt(<DrawerPage />);
     expect(
-      await screen.findByText(/Ask the Owner or Special Sales to count it first/),
+      await screen.findByText(/Ask the Admin or Special Sales to count it first/),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: /Count and close/ })).toBeNull();
   });

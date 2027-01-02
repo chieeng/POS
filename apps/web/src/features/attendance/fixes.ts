@@ -63,7 +63,8 @@ export async function setRestDay(userId: string, weekday: number | null) {
   if (error) throw error;
 }
 
-export function describeFixError(error: unknown): string {
+/** `admin` false: worded for staff, who can't reopen a pay run. */
+export function describeFixError(error: unknown, admin = true): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   switch (message) {
     case 'invalid_input':
@@ -71,11 +72,13 @@ export function describeFixError(error: unknown): string {
     case 'out_before_in':
       return 'The time out must be after the time in.';
     case 'payroll_locked':
-      return 'Day is in a finalized pay run. Reopen it.';
+      return admin
+        ? 'Day is in a finalized pay run. Reopen it.'
+        : 'That day’s pay is final. Ask the Admin.';
     case 'future_time':
       return 'That time hasn’t happened yet.';
     case 'too_old':
-      return 'Over 30 days ago. Ask the Owner.';
+      return 'Over 30 days ago. Ask the Admin.';
     case 'request_pending':
       return 'You already asked to fix this day.';
     case 'has_times':
@@ -100,7 +103,10 @@ export const WEEKDAYS = [
   'Saturday',
 ];
 
-/** The staff, deactivated ones too (their days stay in history), for the Owner. */
+/**
+ * The staff, deactivated ones too (their days stay in history), for the Admin. Not the view-only
+ * Owner: they are not staff (AUTH-06). Of every store: `placeId` says which.
+ */
 export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; error: boolean } {
   const [state, setState] = useState<{ data: Person[]; loading: boolean; error: boolean }>({
     data: [],
@@ -111,8 +117,8 @@ export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; err
     let cancelled = false;
     void supabase
       .from('profiles')
-      .select('id, display_name, role, active, rest_weekday, created_at')
-      .neq('role', 'owner')
+      .select('id, display_name, role, active, rest_weekday, created_at, place_id')
+      .in('role', ['sales', 'special_sales', 'attendance'])
       .order('display_name')
       .then(({ data, error }) => {
         if (cancelled) return;
@@ -123,6 +129,7 @@ export function useStaff(reloadKey = 0): { data: Person[]; loading: boolean; err
             id: String(row.id),
             name: String(row.display_name ?? ''),
             active: row.active === true,
+            placeId: typeof row.place_id === 'string' ? row.place_id : null,
             since: row.created_at ? manilaDay(new Date(String(row.created_at))) : '',
             restWeekday:
               row.rest_weekday === null || row.rest_weekday === undefined

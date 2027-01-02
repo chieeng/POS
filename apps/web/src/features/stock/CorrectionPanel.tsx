@@ -1,22 +1,19 @@
 import { REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
-import { SheetActions } from '@/components/ui/sheet';
+import { OpenMore } from '@/components/ui/open-more';
+import { Sheet, SheetActions, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  describeApprovalError,
-  useApprovalRequests,
-  withdrawRequest,
-} from '@/features/approvals/data';
+import { describeApprovalError, useApprovalRequests } from '@/features/approvals/data';
 import type { Product, Supplier } from '@/features/catalog/data';
 import { selectClass } from '@/features/catalog/helpers';
-import { formatQty, MAX_QTY, parseQty, qtyInputMode, qtyRule } from '@/lib/quantity';
+import { formatQty, MAX_QTY, parseQty, qtyInputMode, qtyRule, qtyWithUnit } from '@/lib/quantity';
 import {
   correctStockIn,
   describeStockError,
@@ -24,6 +21,7 @@ import {
   type StockReceipt,
 } from './data';
 import { COST } from './lines';
+import { WaitingRequest } from './WaitingRequest';
 
 interface LineDraft {
   productId: string;
@@ -69,7 +67,7 @@ export function CorrectionPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const start = () => {
+  const start = (toDelete: boolean) => {
     setSupplierId(receipt.supplierId ?? '');
     setReference(receipt.reference ?? '');
     setLines(
@@ -79,7 +77,7 @@ export function CorrectionPanel({
         cost: line.unitCost.toFixed(2),
       })),
     );
-    setDeleting(false);
+    setDeleting(toDelete);
     setReason('');
     setError(null);
     setNotice(null);
@@ -109,13 +107,13 @@ export function CorrectionPanel({
           return;
         }
         if (!COST.test(line.cost.trim()) || Number(line.cost) < 0.01) {
-          setError(`${nameOf(line.productId)}: enter the unit cost in pesos, at least ₱0.01.`);
+          setError(`${nameOf(line.productId)}: enter a cost of ₱0.01 or more.`);
           return;
         }
       }
     }
     if (!isOwner && !reason.trim()) {
-      setError('Give a reason for the Owner.');
+      setError('Give a reason for the Admin.');
       return;
     }
     const correction = {
@@ -137,7 +135,7 @@ export function CorrectionPanel({
       } else {
         await requestStockInCorrection(receipt.id, correction);
         setOpen(false);
-        setNotice('Request sent. The Owner will decide.');
+        setNotice('Request sent. The Admin will decide.');
       }
     } catch (caught) {
       const { message } = (caught ?? {}) as { message?: unknown };
@@ -151,204 +149,215 @@ export function CorrectionPanel({
     }
   };
 
+  // Stays its full time when the waiting request takes the buttons' place.
+  const doneLine = notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>;
+
   if (pending) {
     return (
-      <Card asChild size="panel" className="gap-[8px] py-[14px]">
-        <section aria-label="Your correction request">
-          <p className="text-[15px] font-semibold">
-            Your{' '}
-            {pending.after.delete === true
-              ? 'request to delete this stock-in'
-              : 'correction request'}{' '}
-            is waiting for the Owner.
-          </p>
-          {error && <Alert variant="danger">{error}</Alert>}
-          <div className="flex flex-wrap items-center gap-[12px]">
-            <Button
-              needsInternet
-              variant="secondary"
-              size="md"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await withdrawRequest(pending.id);
-                } catch (caught) {
-                  setError(describeApprovalError(caught));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Withdraw
-            </Button>
-            <Link to="/requests" className="text-[14px]">
-              All my requests
-            </Link>
-          </div>
-        </section>
-      </Card>
+      <>
+        {doneLine}
+        <WaitingRequest
+          label="Your correction request"
+          title={pending.after.delete === true ? 'Deletion asked' : 'Correction asked'}
+          requestId={pending.id}
+        />
+      </>
     );
   }
 
-  if (!open) {
-    return (
-      <div className="flex flex-col gap-[6px]">
-        {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-        <Button needsInternet variant="secondary" size="md" className="self-start" onClick={start}>
-          {isOwner ? 'Correct this stock-in' : 'Request a correction'}
-        </Button>
-      </div>
-    );
-  }
+  const title = deleting
+    ? isOwner
+      ? 'Delete this stock-in?'
+      : 'Ask to delete'
+    : isOwner
+      ? 'Correct stock-in'
+      : 'Ask to correct';
 
   return (
-    <Card asChild size="panel" className="gap-[12px] py-[16px]">
-      <form
-        onSubmit={(event) => void submit(event)}
-        noValidate
-        aria-label={isOwner ? 'Correct this stock-in' : 'Request a correction'}
-      >
-        <h2 className="text-[18px]">
-          {isOwner ? 'Correct this stock-in' : 'Request a correction'}
-        </h2>
-        <p className="text-[13.5px] text-neutral-700">
-          Saved as a new, linked stock-in. Stock and cost follow it.
-          {!isOwner && ' Nothing changes until the Owner approves.'}
-        </p>
-        {deleting && <Alert variant="warn">Every quantity on it comes back out of stock</Alert>}
-        {!deleting && (
-          <>
-            <div className="grid gap-[12px] sm:grid-cols-2">
-              <div>
-                <Label htmlFor="correct-supplier">Supplier</Label>
-                <select
-                  id="correct-supplier"
-                  className={selectClass}
-                  value={supplierId}
-                  onChange={(event) => setSupplierId(event.target.value)}
-                >
-                  <option value="">No supplier</option>
-                  {choices.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.name}
-                      {supplier.active ? '' : ' (inactive)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="correct-reference">DR / invoice number</Label>
-                <Input
-                  id="correct-reference"
-                  value={reference}
-                  maxLength={60}
-                  autoComplete="off"
-                  onChange={(event) => setReference(event.target.value)}
-                  size="touch"
-                  className="bg-bg"
-                />
-              </div>
-            </div>
-            <ol className="flex flex-col gap-[8px]">
-              {lines.map((line, index) => {
-                const name = nameOf(line.productId);
-                return (
-                  <Card
-                    asChild
-                    tone="inset"
-                    key={line.productId}
-                    className="grid grid-cols-2 items-end sm:grid-cols-[1fr_120px_150px]"
-                  >
-                    <li>
-                      {/* As tall as the inputs, so the name lines up with them, not with their labels. */}
-                      <span className="col-span-2 flex items-center text-[15px] font-semibold sm:col-span-1 sm:min-h-[48px]">
-                        {name}
-                      </span>
-                      <div>
-                        <Label htmlFor={`correct-qty-${index}`}>
-                          Qty ({unitOf(line.productId)})
-                        </Label>
-                        <Input
-                          id={`correct-qty-${index}`}
-                          aria-label={`Quantity of ${name}`}
-                          inputMode={qtyInputMode(unitOf(line.productId))}
-                          value={line.qty}
-                          onChange={(event) =>
-                            setLines((current) =>
-                              current.map((row, i) =>
-                                i === index ? { ...row, qty: event.target.value } : row,
-                              ),
-                            )
-                          }
-                          size="touch"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor={`correct-cost-${index}`}>Unit cost ₱</Label>
-                        <Input
-                          id={`correct-cost-${index}`}
-                          aria-label={`Unit cost of ${name}`}
-                          inputMode="decimal"
-                          value={line.cost}
-                          onChange={(event) =>
-                            setLines((current) =>
-                              current.map((row, i) =>
-                                i === index ? { ...row, cost: event.target.value } : row,
-                              ),
-                            )
-                          }
-                          size="touch"
-                        />
-                      </div>
-                    </li>
-                  </Card>
-                );
-              })}
-            </ol>
-            <p className="text-[12.5px] text-neutral-700">Type 0 to take a product off.</p>
-          </>
-        )}
-        <ReasonField
-          id="correct-reason"
-          label={`Reason${isOwner ? ' (optional)' : ''}`}
-          options={USUAL.stockInCorrection}
-          value={reason}
-          onChange={setReason}
-          inputClassName="min-h-[48px] bg-bg"
-        />
-        {error && <Alert variant="danger">{error}</Alert>}
-        <SheetActions>
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            disabled={busy}
-            onClick={() => setOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button needsInternet type="submit" size="md" disabled={busy}>
-            {busy
-              ? 'Saving…'
-              : isOwner
-                ? deleting
-                  ? 'Delete stock-in'
-                  : 'Save correction'
-                : 'Send request'}
-          </Button>
-        </SheetActions>
+    <>
+      {doneLine}
+      <div className="grid grid-cols-2 gap-[10px]">
         <Button
-          type="button"
-          variant="quiet"
-          size="touch"
-          className={deleting ? undefined : 'text-danger-fg'}
-          disabled={busy}
-          onClick={() => setDeleting(!deleting)}
+          needsInternet
+          variant="secondary"
+          className="min-h-[48px]"
+          aria-label={isOwner ? 'Correct this stock-in' : 'Ask to correct this stock-in'}
+          onClick={() => start(false)}
         >
-          {deleting ? 'Keep it, correct it instead' : 'Delete this stock-in instead'}
+          {isOwner ? 'Correct' : 'Ask to correct'}
         </Button>
-      </form>
-    </Card>
+        <Button
+          needsInternet
+          variant="danger"
+          className="min-h-[48px]"
+          aria-label={isOwner ? 'Delete this stock-in' : 'Ask to delete this stock-in'}
+          onClick={() => start(true)}
+        >
+          {isOwner ? 'Delete' : 'Ask to delete'}
+        </Button>
+      </div>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
+        }}
+      >
+        <SheetContent aria-describedby={undefined}>
+          {open && (
+            <form
+              onSubmit={(event) => void submit(event)}
+              noValidate
+              className="flex flex-col gap-[14px]"
+            >
+              <div className="flex flex-col gap-[4px]">
+                <SheetTitle>{title}</SheetTitle>
+                <p className="text-[13.5px] text-neutral-700">
+                  {isOwner
+                    ? deleting
+                      ? 'This comes back out of stock:'
+                      : 'Stock and cost change with it.'
+                    : deleting
+                      ? 'Leaves the stock once the Admin approves:'
+                      : 'Nothing changes until the Admin approves.'}
+                </p>
+              </div>
+              {deleting ? (
+                <Card asChild size="panel" className="gap-0 py-[4px]">
+                  <ul aria-label="Comes back out of stock">
+                    {receipt.lines.map((line) => (
+                      <li
+                        key={line.lineNo}
+                        className="flex min-h-[44px] items-center gap-[12px] border-b border-divider py-[8px] text-[15px] last:border-b-0"
+                      >
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                          {nameOf(line.productId)}
+                        </span>
+                        <span className="flex-none font-semibold tabular-nums">
+                          −{qtyWithUnit(line.qty, unitOf(line.productId))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              ) : (
+                <>
+                  <Card asChild size="panel" className="gap-0 py-0">
+                    <ol>
+                      {lines.map((line, index) => {
+                        const name = nameOf(line.productId);
+                        return (
+                          <li
+                            key={line.productId}
+                            className="grid grid-cols-2 gap-x-[10px] gap-y-[8px] border-b border-divider py-[14px] last:border-b-0"
+                          >
+                            <span className="col-span-2 text-[15px] font-semibold [overflow-wrap:anywhere]">
+                              {name}
+                            </span>
+                            <div>
+                              <Label htmlFor={`correct-qty-${index}`}>
+                                Qty ({unitOf(line.productId)})
+                              </Label>
+                              <Input
+                                id={`correct-qty-${index}`}
+                                aria-label={`Quantity of ${name}`}
+                                inputMode={qtyInputMode(unitOf(line.productId))}
+                                value={line.qty}
+                                onChange={(event) =>
+                                  setLines((current) =>
+                                    current.map((row, i) =>
+                                      i === index ? { ...row, qty: event.target.value } : row,
+                                    ),
+                                  )
+                                }
+                              />
+                            </div>
+                            <div>
+                              <Label htmlFor={`correct-cost-${index}`}>Unit cost ₱</Label>
+                              <Input
+                                id={`correct-cost-${index}`}
+                                aria-label={`Unit cost of ${name}`}
+                                inputMode="decimal"
+                                value={line.cost}
+                                onChange={(event) =>
+                                  setLines((current) =>
+                                    current.map((row, i) =>
+                                      i === index ? { ...row, cost: event.target.value } : row,
+                                    ),
+                                  )
+                                }
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </Card>
+                  <p className="-mt-[6px] text-[13px] text-neutral-700">
+                    Type 0 to take a product off.
+                  </p>
+                  <OpenMore title="Supplier and DR number" className="border-t">
+                    <div>
+                      <Label htmlFor="correct-supplier">Supplier</Label>
+                      <select
+                        id="correct-supplier"
+                        className={selectClass}
+                        value={supplierId}
+                        onChange={(event) => setSupplierId(event.target.value)}
+                      >
+                        <option value="">No supplier</option>
+                        {choices.map((supplier) => (
+                          <option key={supplier.id} value={supplier.id}>
+                            {supplier.name}
+                            {supplier.active ? '' : ' (inactive)'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <Label htmlFor="correct-reference">DR / invoice number</Label>
+                      <Input
+                        id="correct-reference"
+                        value={reference}
+                        maxLength={60}
+                        autoComplete="off"
+                        onChange={(event) => setReference(event.target.value)}
+                      />
+                    </div>
+                  </OpenMore>
+                </>
+              )}
+              <ReasonField
+                id="correct-reason"
+                label={`Reason${isOwner ? ' (optional)' : ''}`}
+                options={USUAL.stockInCorrection}
+                value={reason}
+                onChange={setReason}
+              />
+              {error && <Alert variant="danger">{error}</Alert>}
+              <SheetActions>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  disabled={busy}
+                  onClick={() => setOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button needsInternet type="submit" size="lg" disabled={busy}>
+                  {busy
+                    ? 'Saving…'
+                    : isOwner
+                      ? deleting
+                        ? 'Delete stock-in'
+                        : 'Save correction'
+                      : 'Send request'}
+                </Button>
+              </SheetActions>
+            </form>
+          )}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

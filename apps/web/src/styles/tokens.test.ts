@@ -53,6 +53,8 @@ describe('design tokens', () => {
       // Round 3: Close drawer sits inside the open drawer's card.
       'features/drawer/DrawerPage.tsx',
       'features/drawer/OpenDrawerForm.tsx',
+      // The Owner's drawer: Close, as in the approved draft (Dec 30, 2026).
+      'features/drawer/OwnerDrawer.tsx',
       'features/sales/PaymentSheet.tsx',
       'features/sales/SellPage.tsx',
     ]);

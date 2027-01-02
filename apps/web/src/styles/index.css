@@ -362,3 +362,23 @@ select:not([multiple]) {
     color: var(--color-on-money);
   }
 }
+
+/* A box to fill in always looks like one: white inside with a clear edge, on a card or on the page
+   (the owner, Dec 30, 2026). Outside the layers, so no screen's own class can grey it. */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], .sr-only),
+select,
+textarea {
+  background-color: var(--color-surface);
+}
+input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='file'],
+    [aria-invalid='true'],
+    .sr-only
+  ):not(:focus-visible),
+select:not([aria-invalid='true'], :focus-visible),
+textarea:not([aria-invalid='true'], :focus-visible) {
+  border-color: var(--color-neutral-600);
+}

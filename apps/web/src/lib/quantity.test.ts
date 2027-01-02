@@ -64,6 +64,6 @@ describe('quantities (PROD-01)', () => {
   test('the rule says what to type', () => {
     expect(qtyRule('pc')).toBe('enter a whole quantity of at least 1.');
     expect(qtyRule('pc', { zeroAllowed: true })).toBe('enter a whole quantity (0 takes it off).');
-    expect(qtyRule('L')).toBe('enter a quantity in L, up to 3 decimals, for example 1.25.');
+    expect(qtyRule('L')).toBe('use L, up to 3 decimals.');
   });
 });

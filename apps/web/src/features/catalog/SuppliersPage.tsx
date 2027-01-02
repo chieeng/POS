@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { OpenMore } from '@/components/ui/open-more';
 import { EditRow, ListHead } from './ListParts';
 import { useSession } from '@/stores/session';
 import {
@@ -27,41 +28,49 @@ import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
 const EMPTY: SupplierFields = { name: '', contact_person: '', phone: '', address: '' };
 
 const FIELDS: { key: keyof SupplierFields; label: string; max: number; type?: string }[] = [
-  { key: 'name', label: 'Supplier name', max: 120 },
+  { key: 'name', label: 'Name', max: 120 },
   { key: 'contact_person', label: 'Contact person', max: 80 },
   { key: 'phone', label: 'Phone', max: 40, type: 'tel' },
   { key: 'address', label: 'Address', max: 200 },
 ];
 
+/** The name first; the contact details, rarely needed for a new one, behind one row. */
 function SupplierFieldset({
   idPrefix,
   values,
   onChange,
+  fold = false,
 }: {
   idPrefix: string;
   values: SupplierFields;
   onChange: (values: SupplierFields) => void;
+  fold?: boolean;
 }) {
+  const field = ({ key, label, max, type }: (typeof FIELDS)[number]) => (
+    <div key={key}>
+      <Label htmlFor={`${idPrefix}-${key}`}>{label}</Label>
+      <Input
+        id={`${idPrefix}-${key}`}
+        type={type ?? 'text'}
+        inputMode={type === 'tel' ? 'tel' : undefined}
+        value={values[key]}
+        maxLength={max}
+        autoComplete="off"
+        onChange={(event) => onChange({ ...values, [key]: event.target.value })}
+      />
+    </div>
+  );
+  const [name, ...contact] = FIELDS.map(field);
   return (
     <>
-      {FIELDS.map(({ key, label, max, type }) => (
-        <div key={key}>
-          <Label htmlFor={`${idPrefix}-${key}`} className="text-[13px]">
-            {label}
-            {key !== 'name' && <span className="text-neutral-700"> (optional)</span>}
-          </Label>
-          <Input
-            id={`${idPrefix}-${key}`}
-            type={type ?? 'text'}
-            inputMode={type === 'tel' ? 'tel' : undefined}
-            value={values[key]}
-            maxLength={max}
-            autoComplete="off"
-            onChange={(event) => onChange({ ...values, [key]: event.target.value })}
-            className="min-h-[48px] bg-bg text-[15px]"
-          />
-        </div>
-      ))}
+      {name}
+      {fold ? (
+        <OpenMore title="Contact details" value="Optional">
+          {contact}
+        </OpenMore>
+      ) : (
+        contact
+      )}
     </>
   );
 }
@@ -148,7 +157,7 @@ export function SuppliersPage() {
   return (
     <div className="flex flex-col gap-[14px]">
       <ListHead
-        count={rows.filter((row) => row.active).length}
+        count={suppliers.error ? null : rows.filter((row) => row.active).length}
         one="supplier"
         many="suppliers"
         onAdd={() => {
@@ -160,11 +169,6 @@ export function SuppliersPage() {
       />
 
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-      {!isOwner && (
-        <p className="text-[13px] text-neutral-700">
-          To change or deactivate a supplier, ask the Owner.
-        </p>
-      )}
 
       {suppliers.error ? (
         <ReloadNotice>Couldn&apos;t load the suppliers</ReloadNotice>
@@ -198,7 +202,7 @@ export function SuppliersPage() {
             className="flex flex-col gap-[12px]"
           >
             <DialogTitle>New supplier</DialogTitle>
-            <SupplierFieldset idPrefix="new-supplier" values={draft} onChange={setDraft} />
+            <SupplierFieldset fold idPrefix="new-supplier" values={draft} onChange={setDraft} />
             {addError && <Alert variant="danger">{addError}</Alert>}
             <DialogActions>
               <DialogClose asChild>
@@ -237,9 +241,8 @@ export function SuppliersPage() {
               <Button
                 needsInternet
                 type="button"
-                variant="quiet"
-                size="touch"
-                className={editing.active ? 'text-danger-fg' : undefined}
+                variant={editing.active ? 'danger' : 'secondary'}
+                className="min-h-[48px]"
                 disabled={busy}
                 onClick={() =>
                   void save(
@@ -248,7 +251,7 @@ export function SuppliersPage() {
                   )
                 }
               >
-                {editing.active ? 'Deactivate this supplier' : 'Reactivate this supplier'}
+                {editing.active ? 'Deactivate supplier' : 'Reactivate supplier'}
               </Button>
             </form>
           </DialogContent>

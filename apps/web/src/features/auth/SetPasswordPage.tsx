@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, KeyRound } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { passwordLinkFailed, passwordLinkToken } from '@/lib/supabase';
 import { ICON_STROKE } from '@/lib/utils';
 import { SplashScreen } from '@/routes/ProtectedLayout';
 import { useSession } from '@/stores/session';
+import { AUTH_CARD } from './authCard';
 import { AuthLayout } from './AuthLayout';
 import { describeAuthError, errorCodeOf, type AuthErrorMessage } from './authErrors';
 import {
@@ -29,8 +30,8 @@ function describePasswordError(error: unknown): AuthErrorMessage {
   if (code === 'weak_password') {
     return {
       kind: 'unknown',
-      title: 'That password is too easy to guess.',
-      detail: `Use at least ${PASSWORD_MIN_LENGTH} characters, and not one you use elsewhere.`,
+      title: 'Too easy to guess.',
+      detail: 'Choose another password.',
     };
   }
   if (code === 'same_password') {
@@ -113,13 +114,10 @@ export function SetPasswordPage() {
   if (link === 'waiting' || link === 'using') {
     return (
       <AuthLayout>
-        <div className="flex flex-1 flex-col gap-[16px]">
-          <div className="mt-[24px] grid size-[84px] place-items-center rounded-full bg-accent-2-100 text-accent-2-800 md:mt-0">
-            <KeyRound size={38} strokeWidth={ICON_STROKE} aria-hidden />
-          </div>
-          <h1 className="text-[32px] leading-[1.1]">Set your password</h1>
+        <div className="flex flex-col gap-[16px]">
+          <h1 className="text-[28px] leading-[1.1]">Set your password</h1>
           <p className="text-[15px] leading-[1.5] text-neutral-800">
-            This link works only once. Continue when you are ready to choose your password.
+            This link works only once. Have a password ready.
           </p>
           <Button needsInternet size="lg" onClick={continueWithLink} disabled={link === 'using'}>
             {link === 'using' ? 'Checking the link…' : 'Continue'}
@@ -136,10 +134,11 @@ export function SetPasswordPage() {
     if (link !== 'failed' && !passwordLinkFailed) return <Navigate to="/sign-in" replace />;
     return (
       <AuthLayout>
-        <div className="flex flex-1 flex-col gap-[16px]">
-          <h1 className="mt-[24px] text-[32px] leading-[1.1] md:mt-0">This link no longer works</h1>
-          <Alert variant="danger">Expired or used. Ask the Owner for a new one.</Alert>
-          <div className="flex-1 md:hidden" />
+        <div className="flex flex-col gap-[16px]">
+          <h1 className="text-[28px] leading-[1.1]">This link no longer works</h1>
+          <p role="alert" className="text-[15px] leading-[1.5] text-neutral-800">
+            Expired or used. Ask the Admin for a new one.
+          </p>
           <Button size="lg" asChild>
             <a href="/sign-in">Go to sign in</a>
           </Button>
@@ -171,14 +170,13 @@ export function SetPasswordPage() {
 
   return (
     <AuthLayout>
-      <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col gap-[16px]">
-        <div className="mt-[24px] grid size-[84px] place-items-center rounded-full bg-accent-2-100 text-accent-2-800 md:mt-0">
-          <KeyRound size={38} strokeWidth={ICON_STROKE} aria-hidden />
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[16px]">
+        <div>
+          <h1 className="text-[28px] leading-[1.1]">Choose your password</h1>
+          <p className="mt-[4px] text-[15px] [overflow-wrap:anywhere] text-neutral-800">
+            {user.email}
+          </p>
         </div>
-        <h1 className="text-[32px] leading-[1.1]">Choose your password</h1>
-        <p className="text-[15px] leading-[1.5] text-neutral-800">
-          This is for <b>{user.email}</b>. Don’t share it.
-        </p>
 
         {error && (
           <Alert variant="danger">
@@ -186,45 +184,47 @@ export function SetPasswordPage() {
           </Alert>
         )}
 
-        <div>
-          <Label htmlFor="new-password" className="text-[13px]">
-            New password
-          </Label>
-          <div className="relative">
-            <Input
-              id="new-password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              className="min-h-[52px] pr-[52px] text-[16px]"
-              aria-invalid={!!errors.password || undefined}
-              aria-describedby={errors.password ? 'new-password-error' : 'new-password-hint'}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((shown) => !shown)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              aria-pressed={showPassword}
-              className="absolute top-[4px] right-[4px] grid size-[44px] place-items-center rounded-full text-neutral-700 hover:bg-text/7"
-            >
-              <PasswordIcon size={19} strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
+        <div className={AUTH_CARD}>
+          <div>
+            <Label htmlFor="new-password" className="text-[13px]">
+              New password
+            </Label>
+            <div className="relative">
+              <Input
+                id="new-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                className="min-h-[52px] pr-[52px] text-[16px]"
+                aria-invalid={!!errors.password || undefined}
+                aria-describedby={errors.password ? 'new-password-error' : 'new-password-hint'}
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((shown) => !shown)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute top-[4px] right-[4px] grid size-[44px] place-items-center rounded-full text-neutral-700 hover:bg-text/7"
+              >
+                <PasswordIcon size={19} strokeWidth={ICON_STROKE} aria-hidden />
+              </button>
+            </div>
+            {errors.password ? (
+              <p id="new-password-error" className="mt-[5px] text-[13px] text-danger-fg">
+                {errors.password.message}
+              </p>
+            ) : (
+              <p id="new-password-hint" className="mt-[5px] text-[13px] text-neutral-700">
+                At least {PASSWORD_MIN_LENGTH} characters. Don’t share it.
+              </p>
+            )}
           </div>
-          {errors.password ? (
-            <p id="new-password-error" className="mt-[5px] text-[13px] text-danger-fg">
-              {errors.password.message}
-            </p>
-          ) : (
-            <p id="new-password-hint" className="mt-[5px] text-[13px] text-neutral-700">
-              At least {PASSWORD_MIN_LENGTH} characters.
-            </p>
-          )}
-        </div>
 
-        <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : 'Save password'}
-        </Button>
-        <Button variant="quiet" size="touch" className="self-center" onClick={() => signOutUser()}>
+          <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving…' : 'Save password'}
+          </Button>
+        </div>
+        <Button variant="secondary" className="min-h-[48px]" onClick={() => signOutUser()}>
           Sign out
         </Button>
       </form>

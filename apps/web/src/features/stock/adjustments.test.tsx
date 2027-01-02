@@ -122,13 +122,13 @@ const panel = (isOwner: boolean) => {
 };
 
 describe('Adjust stock (INV-04)', () => {
-  test('the Owner writes off damaged stock directly', async () => {
+  test('the Admin writes off damaged stock directly', async () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     await user.click(screen.getByRole('radio', { name: 'Damage' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '2');
     await user.type(screen.getByLabelText('Note (optional)'), 'Crushed in delivery');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(adjustStock).toHaveBeenCalledWith('p1', 'damage', -2, 'Crushed in delivery');
     expect(await screen.findByText('Stock adjusted: −2 pack.')).toBeInTheDocument();
   });
@@ -142,12 +142,12 @@ describe('Adjust stock (INV-04)', () => {
         .getAllByRole('radio')
         .map((radio) => radio.closest('label')?.textContent);
     expect(why()).toEqual(['Damage', 'Loss', 'Expiry', 'Store use', 'Other']);
-    await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
+    await user.click(screen.getByRole('radio', { name: 'Add' }));
     expect(why()).toEqual(['Found', 'Other']);
     await user.click(screen.getByRole('radio', { name: 'Found' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '3');
     await user.type(screen.getByLabelText('Note (optional)'), 'Behind the shelf');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(adjustStock).toHaveBeenCalledWith('p1', 'found', 3, 'Behind the shelf');
   });
 
@@ -155,11 +155,11 @@ describe('Adjust stock (INV-04)', () => {
     const user = panel(true);
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     await user.click(screen.getByRole('radio', { name: 'Store use' }));
-    await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
+    await user.click(screen.getByRole('radio', { name: 'Add' }));
     expect(screen.queryByRole('radio', { name: 'Store use' })).toBeNull();
     expect(screen.getByRole('radio', { name: 'Found' })).not.toBeChecked();
     await user.click(screen.getByRole('radio', { name: 'Other' }));
-    await user.click(screen.getByRole('radio', { name: 'Take out of stock' }));
+    await user.click(screen.getByRole('radio', { name: 'Take out' }));
     expect(screen.getByRole('radio', { name: 'Other' })).toBeChecked();
   });
 
@@ -183,7 +183,7 @@ describe('Adjust stock (INV-04)', () => {
     await user.click(screen.getByRole('radio', { name: 'Damage' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
     await user.type(screen.getByLabelText('Note (optional)'), 'Crushed');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Stock adjusted: −1 pack.')).toBeInTheDocument();
   });
@@ -193,7 +193,7 @@ describe('Adjust stock (INV-04)', () => {
     const user = panel(false);
     await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
     expect(screen.getByRole('dialog', { name: 'Ask to adjust stock' })).toBeInTheDocument();
-    expect(screen.getByText(/Nothing changes until the Owner approves/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing changes until the Admin approves/)).toBeInTheDocument();
   });
 
   // Hand-off's test of #237, Dec 22, 2026: the request's live row replaced the panel with the
@@ -209,7 +209,7 @@ describe('Adjust stock (INV-04)', () => {
       );
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(screen.getByRole('button', { name: 'Ask to adjust stock' }));
-      await user.click(screen.getByRole('radio', { name: 'Add to stock' }));
+      await user.click(screen.getByRole('radio', { name: 'Add' }));
       await user.click(screen.getByRole('radio', { name: 'Found' }));
       await user.type(screen.getByLabelText('Quantity (pack)'), '1');
       await user.type(screen.getByLabelText('Note (optional)'), 'Behind the shelf');
@@ -238,9 +238,8 @@ describe('Adjust stock (INV-04)', () => {
           <AdjustStockPanel product={CHIPS} isOwner={false} />
         </MemoryRouter>,
       );
-      expect(
-        screen.getByText(/Your adjustment request is waiting for the Owner/),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Adjustment asked')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for the Admin')).toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(3000));
       expect(screen.getByText(/Request sent/)).toBeInTheDocument();
     } finally {
@@ -255,7 +254,7 @@ describe('Adjust stock (INV-04)', () => {
       expect(screen.getByRole('radio', { name })).not.toBeChecked();
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
     await user.type(screen.getByLabelText('Note (optional)'), 'Snack for the meeting');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Choose why.')).toBeInTheDocument();
     expect(adjustStock).not.toHaveBeenCalled();
   });
@@ -267,7 +266,7 @@ describe('Adjust stock (INV-04)', () => {
     await user.click(screen.getByRole('radio', { name: 'Loss' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
     await user.type(screen.getByLabelText('Note (optional)'), 'Missing');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('The reason doesn’t fit. Choose again.')).toBeInTheDocument();
   });
 
@@ -276,18 +275,18 @@ describe('Adjust stock (INV-04)', () => {
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
     await user.click(screen.getByRole('radio', { name: 'Loss' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1.5');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Enter a whole quantity of at least 1.')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Quantity (pack)'));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(adjustStock).toHaveBeenCalledWith('p1', 'loss', -1, 'Loss');
 
     vi.mocked(adjustStock).mockClear();
     await user.click(await screen.findByRole('button', { name: 'Adjust stock' }));
     await user.click(screen.getByRole('radio', { name: 'Other' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '1');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Say what happened.')).toBeInTheDocument();
     expect(adjustStock).not.toHaveBeenCalled();
   });
@@ -301,19 +300,17 @@ describe('Adjust stock (INV-04)', () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
-    expect(screen.getByText('Now 5 kg in stock.')).toBeInTheDocument();
+    expect(screen.getByText('5 kg')).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Damage' }));
     const qty = screen.getByLabelText('Quantity (kg)');
     expect(qty).toHaveAttribute('inputmode', 'decimal');
     await user.type(qty, '0.0005');
     await user.type(screen.getByLabelText('Note (optional)'), 'Spilled');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
-    expect(
-      screen.getByText('Enter a quantity in kg, up to 3 decimals, for example 1.25.'),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Use kg, up to 3 decimals.')).toBeInTheDocument();
     await user.clear(qty);
     await user.type(qty, '0.25');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(adjustStock).toHaveBeenCalledWith('p9', 'damage', -0.25, 'Spilled');
     expect(await screen.findByText('Stock adjusted: −0.25 kg.')).toBeInTheDocument();
   });
@@ -328,10 +325,8 @@ describe('Adjust stock (INV-04)', () => {
     await user.click(screen.getByRole('radio', { name: 'Loss' }));
     await user.type(screen.getByLabelText('Quantity (pack)'), '11');
     await user.type(screen.getByLabelText('Note (optional)'), 'Missing');
-    await user.click(screen.getByRole('button', { name: 'Save adjustment' }));
-    expect(
-      await screen.findByText('Chips Classic: only 10 in stock; this would leave -1.'),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Chips Classic: only 10 in stock.')).toBeInTheDocument();
   });
 
   test('Special Sales sends a request instead', async () => {
@@ -365,9 +360,9 @@ describe('Adjust stock (INV-04)', () => {
       },
     ];
     panel(false);
-    expect(
-      screen.getByText(/Your adjustment request is waiting for the Owner/),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Adjustment asked')).toBeInTheDocument();
+    expect(screen.getByText('Expiry −2 packs')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for the Admin')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument();
   });
 });
@@ -382,7 +377,7 @@ function renderReceipt(id = 'r1', state?: object) {
 }
 
 describe('Correct a stock-in (INV-04)', () => {
-  test('the Owner corrects the cost; the correction opens', async () => {
+  test('the Admin corrects the cost; the correction opens', async () => {
     const { router, user } = renderReceipt();
     await user.click(screen.getByRole('button', { name: 'Correct this stock-in' }));
     const cost = screen.getByLabelText('Unit cost of Chips Classic');
@@ -400,10 +395,11 @@ describe('Correct a stock-in (INV-04)', () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/stock-in/r2'));
   });
 
-  test('the Owner deletes a stock-in', async () => {
+  test('the Admin deletes a stock-in', async () => {
     const { user } = renderReceipt();
-    await user.click(screen.getByRole('button', { name: 'Correct this stock-in' }));
-    await user.click(screen.getByRole('button', { name: 'Delete this stock-in instead' }));
+    await user.click(screen.getByRole('button', { name: 'Delete this stock-in' }));
+    const back = screen.getByRole('list', { name: 'Comes back out of stock' });
+    expect(within(back).getByText('−10 packs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete stock-in' }));
     expect(correctStockIn).toHaveBeenCalledWith('r1', expect.objectContaining({ delete: true }));
   });
@@ -411,12 +407,12 @@ describe('Correct a stock-in (INV-04)', () => {
   test('Special Sales requests a correction, with a reason', async () => {
     signInAs('special_sales');
     const { user } = renderReceipt();
-    await user.click(screen.getByRole('button', { name: 'Request a correction' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to correct this stock-in' }));
     const qty = screen.getByLabelText('Quantity of Chips Classic');
     await user.clear(qty);
     await user.type(qty, '12');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(screen.getByText('Give a reason for the Owner.')).toBeInTheDocument();
+    expect(screen.getByText('Give a reason for the Admin.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Reason'), 'Two more packs');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(requestStockInCorrection).toHaveBeenCalledWith(
@@ -431,7 +427,7 @@ describe('Correct a stock-in (INV-04)', () => {
     signInAs('special_sales');
     const { router, user } = renderReceipt('r1', { saved: true });
     expect(screen.getByText('Stock-in saved. The stock is updated.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Request a correction' }));
+    await user.click(screen.getByRole('button', { name: 'Ask to correct this stock-in' }));
     await user.type(screen.getByLabelText('Reason'), 'Two more packs');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(await screen.findByText(/Request sent/)).toBeInTheDocument();
@@ -466,7 +462,8 @@ describe('Correct a stock-in (INV-04)', () => {
       { ...RECEIPT, id: 'r2', correctsReceiptId: 'r1', correctedByName: 'Rosario' },
     ];
     renderReceipt('r2');
-    expect(screen.getByText('Correction')).toBeInTheDocument();
+    expect(screen.getByText('Corrects an earlier stock-in')).toBeInTheDocument();
+    expect(screen.getByText('Rosario')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the original stock-in' })).toHaveAttribute(
       'href',
       '/stock-in/r1',
@@ -492,6 +489,28 @@ describe('Correct a stock-in (INV-04)', () => {
     );
     expect(screen.getAllByText(/corrected by Rosario/)).toHaveLength(1);
     expect(screen.queryByText(/corrected by Maria/)).toBeNull();
+  });
+
+  test('the list tells a deleted stock-in from a corrected one', () => {
+    state.receipts = [
+      {
+        ...RECEIPT,
+        id: 'r2',
+        reference: 'DR 32',
+        isDeletion: true,
+        correctsReceiptId: 'r1',
+        lines: [],
+      },
+      RECEIPT,
+    ];
+    render(
+      <MemoryRouter>
+        <StockInListPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Deletion')).toBeInTheDocument();
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.queryByText('Corrected')).toBeNull();
   });
 
   test('errors read as sentences', () => {
@@ -627,8 +646,11 @@ describe('the new request types on the Approvals page', () => {
       />,
     );
     expect(screen.getByText('XYZ Foods')).toBeInTheDocument();
-    expect(screen.getByText('10 pack @ ₱30.00')).toBeInTheDocument();
-    expect(screen.getByText('10 pack @ ₱20.00')).toBeInTheDocument();
+    // Only the cost changed, so only the cost is listed.
+    expect(screen.getByText(/, cost each$/).closest('li')).toHaveTextContent(
+      /₱30\.00 → to₱20\.00$/,
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
   test('a deletion request says so', () => {
@@ -650,7 +672,7 @@ describe('the new request types on the Approvals page', () => {
         outdated={false}
       />,
     );
-    expect(screen.getByText(/Delete this stock-in/)).toBeInTheDocument();
+    expect(screen.getByText('Its stock comes back out.')).toBeInTheDocument();
     expect(screen.getByText('removed')).toBeInTheDocument();
   });
 });

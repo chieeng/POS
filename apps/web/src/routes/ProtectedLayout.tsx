@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { IdleLock } from '@/features/auth/IdleLock';
+import { useStoreIdleMinutes } from '@/features/attendance/clock';
 import { IDLE_LOCK_MINUTES_DEFAULT } from '@/features/auth/idleStorage';
 import { useIdleLock } from '@/features/auth/useIdleLock';
 import { SignOutBlockedDialog } from '@/features/outbox/SignOutBlockedDialog';
@@ -15,14 +16,22 @@ import { SET_PASSWORD_PATH, TWO_STEP_SETUP_PATH } from './paths';
 export function ProtectedLayout() {
   const status = useSession((s) => s.status);
   const user = useSession((s) => s.user);
-  const locked = useSession((s) => s.locked);
+  // AUTH-06: the view-only Owner has no idle lock and reads no store settings (the server
+  // refuses them), so neither is started.
+  const looksOnly = user?.role === 'viewer';
+  // AUTH-07: Attendance can't read the settings either; its lock time comes with the clock.
+  const clocksOnly = user?.role === 'attendance';
+  const locked = useSession((s) => s.locked) && !looksOnly;
   const passwordSetup = useSession((s) => s.passwordSetup);
   const location = useLocation();
   // SYS-01: the signed-in user's branch, live, shared with every screen below. Its idle lock
   // time applies on every device; until it loads, the default applies.
-  const branch = useBranchQuery(status === 'signedIn' ? user?.branchId : undefined);
-  const idleMinutes = branch.data[0]?.idleLockMinutes ?? IDLE_LOCK_MINUTES_DEFAULT;
-  useIdleLock(idleMinutes, status === 'signedIn');
+  const branch = useBranchQuery(
+    status === 'signedIn' && !looksOnly && !clocksOnly ? user?.branchId : undefined,
+  );
+  const clockMinutes = useStoreIdleMinutes(clocksOnly ? user.uid : undefined);
+  const idleMinutes = branch.data[0]?.idleLockMinutes ?? clockMinutes ?? IDLE_LOCK_MINUTES_DEFAULT;
+  useIdleLock(idleMinutes, status === 'signedIn' && !looksOnly);
 
   // SYS-02: record this device under the signed-in user and keep its "last seen" fresh.
   const canRegister = status === 'signedIn' && (user?.role !== 'owner' || user.secondFactor);

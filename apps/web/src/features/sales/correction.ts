@@ -312,7 +312,7 @@ export function moneyMoves(
         : {
             label: 'Refund',
             value: formatPeso(-amount),
-            note: `${METHOD_LABELS[method]}, sent back by the Owner`,
+            note: `${METHOD_LABELS[method]}, sent back by the Admin`,
           },
     );
   }
@@ -375,7 +375,7 @@ export function describeCorrectionError(error: unknown): string {
   }
   switch (message) {
     case 'feature_off':
-      return 'Corrections are off. Ask the Owner.';
+      return 'Corrections are off. Ask the Admin.';
     case 'customer_required':
       return 'Choose whose utang this is.';
     case 'customer_not_found':

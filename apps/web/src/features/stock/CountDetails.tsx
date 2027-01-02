@@ -32,43 +32,28 @@ function Differences({ countId }: { countId: string }) {
   const same = items.data.length - different.length;
   return (
     <div className="col-span-2">
-      <table className="w-full border-collapse text-left text-[14px]">
-        <thead>
-          <tr className="text-[12px] text-neutral-700">
-            <th scope="col" className="py-[4px] pr-[8px] font-semibold">
-              Different
-            </th>
-            <th
-              scope="col"
-              className="py-[4px] pr-[8px] text-right whitespace-nowrap font-semibold"
-            >
-              On record
-            </th>
-            <th scope="col" className="py-[4px] pr-[8px] text-right font-semibold">
-              Counted
-            </th>
-            <th scope="col" className="py-[4px] text-right font-semibold">
-              Change
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {different.map((item) => (
-            <tr key={item.productId} className="border-t border-text/8 align-top tabular-nums">
-              <th scope="row" className="py-[6px] pr-[8px] font-normal [overflow-wrap:anywhere]">
+      <ul aria-label="Different from the record" className="m-0 list-none p-0">
+        {different.map((item) => (
+          <li
+            key={item.productId}
+            className="flex items-center gap-[12px] border-b border-divider py-[8px] first:border-t tabular-nums"
+          >
+            <span className="min-w-0 flex-1 leading-[1.35]">
+              <span className="block text-[14.5px] font-semibold [overflow-wrap:anywhere]">
                 {item.name}
-              </th>
-              <td className="py-[6px] pr-[8px] text-right">{formatQty(item.expected)}</td>
-              <td className="py-[6px] pr-[8px] text-right">{formatQty(item.counted)}</td>
-              <td
-                className={`py-[6px] text-right font-bold ${item.difference < 0 ? 'text-danger-fg' : 'text-accent-2-800'}`}
-              >
-                {signedQty(item.difference)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </span>
+              <span className="block text-[13px] text-neutral-700">
+                Record {formatQty(item.expected)} · Counted {formatQty(item.counted)}
+              </span>
+            </span>
+            <span
+              className={`flex-none text-[16px] font-bold ${item.difference < 0 ? 'text-danger-fg' : 'text-accent-2-800'}`}
+            >
+              {signedQty(item.difference)}
+            </span>
+          </li>
+        ))}
+      </ul>
       {same > 0 && (
         <p className="mt-[4px] mb-0 text-[13px] text-neutral-700">{products(same)} as on record.</p>
       )}

@@ -56,7 +56,7 @@ from unnest(array['sales', 'special']) as caller;
 -- ---- The Owner ---------------------------------------------------------------------------
 select is(
   tests.rows('owner', 'select * from public.profiles'),
-  5::bigint,
+  6::bigint,
   'the Owner lists every profile of their branch, deactivated ones included'
 );
 select is(

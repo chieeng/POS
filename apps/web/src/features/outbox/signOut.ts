@@ -19,7 +19,5 @@ export async function requestSignOut(): Promise<void> {
 }
 
 export function unsentMessage(count: number): string {
-  return count === 1
-    ? "1 sale hasn't been sent yet. Connect to the internet first."
-    : `${count} sales haven't been sent yet. Connect to the internet first.`;
+  return `${count} not sent yet. Connect to the internet first.`;
 }

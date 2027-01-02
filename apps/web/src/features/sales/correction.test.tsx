@@ -198,7 +198,7 @@ describe('what each corrected line takes off', () => {
     }),
   );
 
-  it('keeps an untouched discount even when the Owner switched it off since', () => {
+  it('keeps an untouched discount even when the Admin switched it off since', () => {
     const pricing = priceEdit(sale, editLines(sale), new Map(), [{ ...PROMO, active: false }], []);
     expect(pricing.perLine.get('chips')).toEqual({
       kind: 'preset',
@@ -281,7 +281,7 @@ describe('the money in words', () => {
         },
         false,
       ),
-    ).toEqual([{ label: 'Refund', value: '₱45.00', note: 'GCash, sent back by the Owner' }]);
+    ).toEqual([{ label: 'Refund', value: '₱45.00', note: 'GCash, sent back by the Admin' }]);
   });
 
   it('a wrong payment method only moves the records: nothing is collected', () => {
@@ -328,18 +328,21 @@ describe('the money in words', () => {
 });
 
 describe('Correct this sale (POS-11)', () => {
-  it('staff change a quantity, compare, and send it to the Owner with a reason', async () => {
+  it('staff change a quantity, compare, and send it to the Admin with a reason', async () => {
     const user = show();
     await user.click(await screen.findByRole('button', { name: 'More chips' }));
     await user.click(screen.getByRole('button', { name: 'Check it' }));
     const sheet = within(await screen.findByRole('dialog'));
-    const total = sheet.getByRole('row', { name: /Total/ });
-    expect(total).toHaveTextContent('₱90.00₱135.00');
+    const changed = within(sheet.getByRole('list', { name: 'What changed' }));
+    // Only what is different: the quantity and the total, not the payment.
+    expect(changed.getAllByRole('listitem')).toHaveLength(2);
+    expect(changed.getByText('Chips').closest('li')).toHaveTextContent('2 → , now 3');
+    expect(changed.getByText('Total').closest('li')).toHaveTextContent('₱90.00 → , now ₱135.00');
     expect(sheet.getByText('Collect').closest('li')).toHaveTextContent('₱45.00');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByRole('alert')).toHaveTextContent('Say what was wrong.');
     await user.type(sheet.getByLabelText('What was wrong'), ' Sold 3, not 2 ');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     await waitFor(() => expect(calls('request_sale_correction')).toHaveLength(1));
     expect(calls('request_sale_correction')[0]!.args).toMatchObject({
       p_sale_id: 's1',
@@ -366,8 +369,8 @@ describe('Correct this sale (POS-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Check it' }));
     sheet = within(await screen.findByRole('dialog'));
     await user.type(sheet.getByLabelText('What was wrong'), 'Sold 3');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
-    const line = (await screen.findByText(/Request sent\. The Owner will decide/)).closest(
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
+    const line = (await screen.findByText(/Request sent\. The Admin will decide/)).closest(
       '[role="status"]',
     );
     expect(line).not.toBeNull();
@@ -441,10 +444,10 @@ describe('Correct this sale (POS-11)', () => {
     const money = within(sheet.getByRole('list', { name: 'Money' }));
     expect(money.getByText('Drawer').closest('li')).toHaveTextContent('−₱90.00');
     expect(sheet.queryByText('Cash back')).toBeNull();
-    expect(sheet.queryByText(/Wait for the Owner/)).toBeNull();
+    expect(sheet.queryByText(/Wait for the Admin/)).toBeNull();
   });
 
-  it('the Owner corrects directly, with the reference of a GCash refund', async () => {
+  it('the Admin corrects directly, with the reference of a GCash refund', async () => {
     signInAs('owner');
     server.detail = detail({
       payments: [{ method: 'gcash', amount: 90, reference: 'GC1', accountLabel: null }],
@@ -457,10 +460,13 @@ describe('Correct this sale (POS-11)', () => {
     });
     const user = show();
     await user.click(await screen.findByRole('button', { name: 'Less chips' }));
+    // Paid one way, so there is nothing to choose: the total card says it.
+    expect(screen.getByText('Give back by GCash').nextSibling).toHaveTextContent('₱45.00');
+    expect(screen.queryByRole('radiogroup', { name: 'Give back by' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Check it' }));
     const sheet = within(await screen.findByRole('dialog'));
     await user.type(sheet.getByLabelText('What was wrong'), 'One only');
-    await user.type(sheet.getByLabelText(/Reference of the ₱45.00/), 'BACK1234');
+    await user.type(sheet.getByLabelText('GCash refund reference'), 'BACK1234');
     await user.click(sheet.getByRole('button', { name: 'Correct the sale' }));
     await waitFor(() => expect(calls('correct_sale')).toHaveLength(1));
     expect(calls('correct_sale')[0]!.args).toMatchObject({
@@ -469,6 +475,19 @@ describe('Correct this sale (POS-11)', () => {
     });
     expect(calls('request_sale_correction')).toHaveLength(0);
     expect(await screen.findByText('Sale corrected.')).toBeVisible();
+  });
+
+  it('the discount list opens only when asked for, and closes once picked', async () => {
+    settings.discounts = [PROMO];
+    const user = show();
+    const link = await screen.findByRole('button', { name: 'Add discount, Chips' });
+    expect(screen.queryByLabelText('Discount on Chips')).toBeNull();
+    await user.click(link);
+    await user.selectOptions(screen.getByLabelText('Discount on Chips'), 'promo');
+    expect(screen.queryByLabelText('Discount on Chips')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change discount, Chips' })).toBeInTheDocument();
+    expect(screen.getByText('Promo 10% −₱9.00')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'New total' })).toHaveTextContent('₱81.00');
   });
 
   it('shows why the server refused, and keeps the work', async () => {
@@ -505,7 +524,7 @@ describe('the sale’s page', () => {
       id: 's2',
       receiptNo: 'TT-20261219-KY96-1-C',
       at: '2026-12-19T15:00:00+08:00',
-      by: 'Owner',
+      by: 'Admin',
       reason: 'Sold 3',
     };
     server.detail = detail({
@@ -529,7 +548,7 @@ describe('the sale’s page', () => {
         id: 's0',
         receiptNo: 'TT-1',
         at: '2026-12-19T15:00:00+08:00',
-        by: 'Owner',
+        by: 'Admin',
         reason: 'x',
       },
     });

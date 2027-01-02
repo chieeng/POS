@@ -1,20 +1,12 @@
-import {
-  ArrowLeft,
-  Banknote,
-  CircleCheck,
-  HandCoins,
-  NotebookPen,
-  Plus,
-  Smartphone,
-  Split,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, CircleCheck, HandCoins, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { choiceClass, choiceGrid } from '@/components/ui/choice';
+import { ChoiceDot } from '@/components/ui/choice-dot';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useCustomers, utangAllowed } from '@/features/credit/data';
 import { UtangPart } from '@/features/credit/UtangPart';
@@ -41,12 +33,12 @@ import { quickCash, saleTotals, type SalePaymentInput } from './totals';
 
 type Method = 'cash' | PaymentProvider | 'credit' | 'split';
 
-const METHODS: { value: Method; label: string; icon: LucideIcon }[] = [
-  { value: 'cash', label: 'Cash', icon: Banknote },
-  { value: 'gcash', label: 'GCash', icon: Smartphone },
-  { value: 'maya', label: 'Maya', icon: Smartphone },
-  { value: 'credit', label: 'Utang', icon: NotebookPen },
-  { value: 'split', label: 'Split', icon: Split },
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'gcash', label: 'GCash' },
+  { value: 'maya', label: 'Maya' },
+  { value: 'credit', label: 'Utang' },
+  { value: 'split', label: 'Split' },
 ];
 
 const PESO = /^\d{1,7}(\.\d{1,2})?$/;
@@ -163,17 +155,26 @@ export function PaymentSheet({
     return null;
   };
 
+  const remaining = Math.max(
+    totals.cashDue - (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
+    0,
+  );
+
   const complete = async () => {
     if (!user) return;
     setProblem(null);
     setReferenceProblem(null);
     if (usesCredit) {
+      if (!creditOn) {
+        setProblem('Utang is off. Choose another way to pay.');
+        return;
+      }
       if (!customer) {
-        setProblem('Choose whose utang this is.');
+        setProblem('Choose the customer.');
         return;
       }
       if (!utangAllowed(customer, creditAmount, user.role === 'owner')) {
-        setProblem('Over the limit. Ask the Owner first.');
+        setProblem('Over the limit. Ask the Admin first.');
         return;
       }
     }
@@ -214,15 +215,11 @@ export function PaymentSheet({
         return;
       }
       if (totals.problem === 'cash_needed' || totals.problem === 'cash_short') {
-        setProblem(`${formatPeso(totals.cashDue)} is still to be paid.`);
+        setProblem(`${formatPeso(remaining)} is still to be paid.`);
         return;
       }
       if (totals.problem === 'cash_not_needed') {
-        setProblem(
-          usesCredit
-            ? 'Already covered. Remove the cash line.'
-            : 'Already covered. Remove the cash line.',
-        );
+        setProblem('Already covered. Remove the cash line.');
         return;
       }
     } else if (method !== 'credit') {
@@ -272,10 +269,16 @@ export function PaymentSheet({
     }
   };
 
-  const remaining = Math.max(
-    totals.cashDue - (pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0),
-    0,
-  );
+  // Cash still missing from what was typed; nothing while the box is empty or not an amount.
+  const received = pesoValue(tendered);
+  const short =
+    received === null ? 0 : Math.max(Math.round((totals.cashDue - received) * 100) / 100, 0);
+  // More than the total was typed, in a split.
+  const cashTyped = pesoValue(rows.find((r) => r.method === 'cash')?.amount ?? '') ?? 0;
+  const over =
+    totals.problem === 'more_than_total' || totals.problem === 'cash_not_needed'
+      ? Math.round((totals.nonCash + cashTyped - totals.total) * 100) / 100
+      : 0;
   const emptyRow = rows.find((row) => row.amount === '');
   const rowsCovered = method === 'split' && totals.problem === null && rows.length > 0;
 
@@ -310,49 +313,24 @@ export function PaymentSheet({
         </div>
         {method === 'cash' && totals.rounding !== 0 && (
           <p className="-mt-[10px] text-right text-[13px] text-neutral-700">
-            {formatPeso(totals.cashPart)} rounded to the peso for cash
+            Rounded from {formatPeso(totals.cashPart)}
           </p>
         )}
 
-        <div
-          role="radiogroup"
-          aria-label="Payment method"
-          className={cn(
-            'grid gap-[2px] rounded-[12px] bg-neutral-200 p-[3px]',
-            creditOn ? 'grid-cols-5' : 'grid-cols-4',
-          )}
-        >
-          {shownMethods.map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={method === value}
-              onClick={() => choose(value)}
-              className={cn(
-                'flex h-[46px] items-center justify-center gap-[6px] rounded-[9px] text-[14.5px]',
-                method === value
-                  ? 'bg-accent font-bold text-bg'
-                  : 'text-neutral-700 hover:text-text',
-              )}
-            >
-              {/* Five words fit a phone only without their icons. */}
-              <Icon
-                size={17}
-                strokeWidth={ICON_STROKE}
-                className={creditOn ? 'hidden md:block' : undefined}
-                aria-hidden
-              />
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          fit
+          label="Payment method"
+          options={shownMethods}
+          value={method}
+          onChange={choose}
+          className="font-semibold"
+        />
 
         {method === 'cash' && (
           <>
             <div>
               <Label htmlFor="pay-cash" className="text-[13px]">
-                Amount received
+                Cash received
               </Label>
               {/* QA rows 7 and 40 (Dec 21): the box looks empty until cash is typed (a plain
                   grey hint, not an amount), and a typed amount has its peso sign. */}
@@ -360,7 +338,7 @@ export function PaymentSheet({
                 {tendered !== '' && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-[18px] -translate-y-1/2 font-heading text-[30px]"
+                    className="pointer-events-none absolute top-1/2 left-[16px] -translate-y-1/2 font-heading text-[30px]"
                   >
                     ₱
                   </span>
@@ -369,16 +347,16 @@ export function PaymentSheet({
                   id="pay-cash"
                   inputMode="decimal"
                   autoComplete="off"
-                  placeholder="Type the cash, or tap below"
+                  placeholder="Type or tap below"
                   value={tendered}
                   onChange={(event) => {
                     setTendered(event.target.value);
                     setProblem(null);
                   }}
                   className={cn(
-                    'min-h-[64px] rounded-[12px] border-transparent bg-neutral-200 px-[18px] font-heading text-[30px]',
+                    'min-h-[64px] px-[16px] font-heading text-[30px]',
                     'placeholder:font-body placeholder:text-[15px] placeholder:font-normal placeholder:text-neutral-700 placeholder:[font-variation-settings:normal]',
-                    tendered !== '' && 'pl-[44px]',
+                    tendered !== '' && 'pl-[42px]',
                   )}
                 />
               </div>
@@ -386,27 +364,44 @@ export function PaymentSheet({
             {/* One row of quick amounts, ₱1,000 included (QA row 40). */}
             <div className="flex gap-[6px]">
               {quickCash(totals.cashDue).map((amount, index) => (
-                <button
+                <Button
                   key={amount}
-                  type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={() => {
                     setTendered(amount.toFixed(2));
                     setProblem(null);
                   }}
-                  className="flex h-[44px] flex-auto items-center justify-center rounded-[10px] bg-neutral-200 px-[5px] text-[14px] font-semibold whitespace-nowrap hover:bg-neutral-300"
+                  className="flex-auto px-[4px] whitespace-nowrap"
                 >
                   {index === 0 ? 'Exact' : formatPeso(amount).replace('.00', '')}
-                </button>
+                </Button>
               ))}
             </div>
-            <div className="flex min-h-[68px] items-center justify-between rounded-[16px] bg-accent-2-100 px-[20px] py-[16px] text-accent-2-800">
+            <div
+              className={cn(
+                'flex min-h-[68px] items-center justify-between rounded-[16px] py-[16px]',
+                // Empty until cash is typed: a plain line, so it never looks like a button.
+                tendered === ''
+                  ? 'text-neutral-700'
+                  : short > 0
+                    ? 'bg-warn-bg px-[16px] text-warn-fg'
+                    : 'bg-accent-2-100 px-[16px] text-accent-2-800',
+              )}
+            >
               <span className="flex items-center gap-[8px] text-[15px] font-bold">
                 <HandCoins size={20} strokeWidth={ICON_STROKE} aria-hidden />
-                Change
+                {short > 0 ? 'Short' : 'Change'}
               </span>
-              {/* Nothing until an amount is typed: no "₱0.00" before the cash (QA row 40). */}
-              <span className="font-heading text-[36px] leading-none" aria-label="Change">
-                {tendered === '' ? '' : formatPeso(totals.problem === null ? totals.change : 0)}
+              {/* Nothing until an amount is typed: no "₱0.00" before the cash (QA row 40). Too
+                  little says what is missing, never "Change ₱0.00" (the owner, Dec 30, 2026). */}
+              <span
+                className="font-heading text-[36px] leading-none"
+                aria-label={short > 0 ? 'Short' : 'Change'}
+              >
+                {tendered === ''
+                  ? ''
+                  : formatPeso(short > 0 ? short : totals.problem === null ? totals.change : 0)}
               </span>
             </div>
           </>
@@ -462,7 +457,7 @@ export function PaymentSheet({
                       );
                       setProblem(null);
                     }}
-                    className="min-h-[48px] w-[110px] rounded-[12px] border border-divider bg-bg px-[12px] text-[15px] font-bold"
+                    className="min-h-[48px] w-[110px] rounded-[12px] border px-[12px] text-[15px] font-bold"
                   >
                     <option value="cash">Cash</option>
                     <option value="gcash">GCash</option>
@@ -483,7 +478,7 @@ export function PaymentSheet({
                       );
                       setProblem(null);
                     }}
-                    className="min-h-[48px] flex-1 bg-bg text-[17px] font-semibold"
+                    className="flex-1 text-[17px] font-semibold"
                   />
                   <Button
                     variant="ghost"
@@ -525,8 +520,9 @@ export function PaymentSheet({
             ))}
             {rows.length < 4 && (
               <Button
-                variant="ghost"
-                className="min-h-[44px] self-start text-accent-700"
+                variant="secondary"
+                size="md"
+                className="w-full"
                 onClick={() =>
                   setRows((current) => [
                     ...current,
@@ -543,14 +539,15 @@ export function PaymentSheet({
                 }
               >
                 <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden />
-                Add another method
+                Add method
               </Button>
             )}
             <div
               role="status"
               className={cn(
-                'flex items-center justify-between rounded-[16px] px-[18px] py-[14px] font-bold',
-                rowsCovered ? 'bg-accent-2-100 text-accent-2-800' : 'bg-neutral-200 text-text',
+                'flex min-h-[52px] items-center gap-[10px] font-bold',
+                rowsCovered && 'rounded-[16px] bg-accent-2-100 px-[16px] text-accent-2-800',
+                over > 0 && 'rounded-[16px] bg-warn-bg px-[16px] text-warn-fg',
               )}
             >
               {rowsCovered ? (
@@ -559,16 +556,22 @@ export function PaymentSheet({
                     <CircleCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
                     Fully covered
                   </span>
-                  <span>
-                    {totals.change > 0 ? `Change ${formatPeso(totals.change)}` : 'Remaining ₱0.00'}
-                  </span>
+                  {totals.change > 0 && (
+                    <span className="ml-auto text-[18px]">Change {formatPeso(totals.change)}</span>
+                  )}
                 </>
               ) : (
                 <>
-                  <span>Remaining {formatPeso(remaining)}</span>
+                  <span className="flex-1">
+                    {over > 0 ? 'Over by' : 'Left to pay'}{' '}
+                    <span className="font-heading text-[20px] whitespace-nowrap">
+                      {formatPeso(over > 0 ? over : remaining)}
+                    </span>
+                  </span>
                   {emptyRow && remaining > 0 && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="md"
                       onClick={() => {
                         setRows((current) =>
                           current.map((r) =>
@@ -577,10 +580,9 @@ export function PaymentSheet({
                         );
                         setProblem(null);
                       }}
-                      className="-my-[6px] min-h-[44px] rounded-[10px] bg-accent px-[14px] text-[14px] text-bg"
                     >
                       Put on {METHODS.find((m) => m.value === emptyRow.method)?.label}
-                    </button>
+                    </Button>
                   )}
                 </>
               )}
@@ -591,7 +593,7 @@ export function PaymentSheet({
           </div>
         )}
 
-        {usesCredit && online && (
+        {usesCredit && creditOn && online && (
           <UtangPart
             customers={customers.data}
             loading={customers.loading}
@@ -648,7 +650,7 @@ export function AccountPicker({
     <div
       role="radiogroup"
       aria-label={`${PROVIDER_LABELS[provider]} account`}
-      className="flex flex-wrap gap-[8px]"
+      className={choiceGrid}
     >
       {accounts.map((account) => (
         <button
@@ -657,14 +659,12 @@ export function AccountPicker({
           role="radio"
           aria-checked={value === account.id}
           onClick={() => onChange(account.id)}
-          className={cn(
-            'flex min-h-[44px] flex-col items-start justify-center rounded-[18px] px-[14px] py-[6px] text-left text-[13.5px]',
-            value === account.id ? 'bg-text text-bg' : 'border border-divider hover:bg-text/7',
-          )}
+          className={choiceClass(value === account.id)}
         >
-          <b>{account.label}</b>
-          <span className={value === account.id ? undefined : 'text-neutral-700'}>
-            {account.number}
+          <ChoiceDot on={value === account.id} />
+          <span className="min-w-0 flex-1">
+            <b className="block break-words">{account.label}</b>
+            <span className="block text-[13px]">{account.number}</span>
           </span>
         </button>
       ))}
@@ -688,7 +688,7 @@ export function ReferenceField({
   return (
     <div>
       <Label htmlFor={id} className="text-[13px]">
-        {PROVIDER_LABELS[provider]} reference no. <span className="text-danger-fg">· required</span>
+        {PROVIDER_LABELS[provider]} reference no.
       </Label>
       <Input
         id={id}
@@ -701,13 +701,10 @@ export function ReferenceField({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={!!problem || undefined}
         aria-describedby={problem ? `${id}-error` : undefined}
-        className={cn(
-          'min-h-[56px] rounded-[12px] border-transparent bg-neutral-200 px-[18px] text-[19px] font-semibold tracking-[0.04em]',
-          problem && 'border-2 border-danger',
-        )}
+        className="min-h-[56px] text-[19px] font-semibold tracking-[0.04em]"
       />
       {problem && (
-        <p id={`${id}-error`} className="mt-[8px] text-[14px] text-danger-fg">
+        <p id={`${id}-error`} role="alert" className="mt-[5px] mb-0 text-[13px] text-danger-fg">
           {problem}
         </p>
       )}

@@ -350,7 +350,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
     await user.type(screen.getByLabelText('SKU'), 'rice-kg');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
     await user.type(screen.getByLabelText('Price (₱)'), '52');
-    const reorder = screen.getByLabelText('Low stock at (pc)');
+    const reorder = screen.getByLabelText('Low stock at (0 = off)');
     await user.clear(reorder);
     await user.type(reorder, '2.5');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
@@ -359,7 +359,7 @@ describe('Add product (PROD-02, PROD-03)', () => {
 
     await user.selectOptions(unit, 'kg');
     expect(screen.getByLabelText('Price per kg (₱)')).toBeInTheDocument();
-    expect(screen.getByLabelText('Low stock at (kg)')).toHaveAttribute('inputmode', 'decimal');
+    expect(screen.getByLabelText('Low stock at (0 = off)')).toHaveAttribute('inputmode', 'decimal');
     await user.click(screen.getByRole('button', { name: 'Add product' }));
     expect(createProduct).toHaveBeenCalledWith(
       expect.objectContaining({ unit: 'kg', reorder_level: 2.5 }),
@@ -390,7 +390,7 @@ describe('Product page', () => {
     // Round 3, pop-up set 3: one "History" row opens the pop-up, on Price first.
     await user.click(screen.getByRole('button', { name: /History/ }));
     const sheet = within(screen.getByRole('dialog'));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic · ₱45.00 · 0 packs left');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Chips Classic');
     expect(sheet.getByRole('radio', { name: 'Price' })).toBeChecked();
     const rows = sheet.getAllByRole('listitem').map((row) => row.textContent);
     expect(rows[0]).toContain('₱45.00 → ₱48.50');
@@ -399,7 +399,7 @@ describe('Product page', () => {
     expect(rows[1]).toContain('first price');
   });
 
-  test('the Owner edits the product', async () => {
+  test('the Admin edits the product', async () => {
     const { user } = renderAt('/products/p1');
     await user.click(screen.getByRole('button', { name: 'Edit product' }));
     const price = screen.getByLabelText('Price (₱)');
@@ -423,23 +423,23 @@ describe('Product page', () => {
     ];
     vi.mocked(updateProduct).mockRejectedValue({ code: '22023', message: 'stock_fractional' });
     const { user } = renderAt('/products/p9');
-    expect(screen.getByText('per kg · sold by weight or volume')).toBeInTheDocument();
+    expect(screen.getByText('per kg')).toBeInTheDocument();
     expect(screen.getByText('12.5 kg')).toBeInTheDocument();
     expect(screen.getByText('2.5 kg')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit product' }));
     await user.selectOptions(screen.getByLabelText('Unit'), 'pack');
-    await user.clear(screen.getByLabelText('Low stock at (pack)'));
-    await user.type(screen.getByLabelText('Low stock at (pack)'), '3');
+    await user.clear(screen.getByLabelText('Low stock at (0 = off)'));
+    await user.type(screen.getByLabelText('Low stock at (0 = off)'), '3');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(
       await screen.findByText(/Make stock and “Low stock at” whole first/),
     ).toBeInTheDocument();
   });
 
-  test('the Owner deactivates after confirming', async () => {
+  test('the Admin deactivates after confirming', async () => {
     const { user } = renderAt('/products/p1');
-    // A quiet link at the bottom of the page (the owner's look, Dec 3).
-    await user.click(screen.getByRole('button', { name: 'Deactivate this product' }));
+    // The last row under the buttons.
+    await user.click(screen.getByRole('button', { name: 'Deactivate product' }));
     expect(screen.getByText(/It leaves Sell/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!);
     expect(updateProduct).toHaveBeenCalledWith('p1', { active: false });
@@ -530,7 +530,7 @@ describe('Product page', () => {
     expect(adjust.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('the Owner sees the average cost and the stock history', async () => {
+  test('the Admin sees the average cost and the stock history', async () => {
     const { user } = renderAt('/products/p1');
     expect(screen.getByText('₱33.00 / pack')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /History/ }));

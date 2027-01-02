@@ -203,7 +203,7 @@ describe('marking paid on a finalized run (PAY-07)', () => {
     db.slips = [GONE, SLIP];
     const user = userEvent.setup();
     render(shell('/payroll/runs/r1'));
-    expect(await screen.findByText('Locked · 0 of 1 paid')).toBeInTheDocument();
+    expect(await screen.findByText('Net pay, 2 people · 0 of 1 paid')).toBeInTheDocument();
     const gone = screen.getByRole('listitem', { name: 'Gone One, net ₱0.00' });
     expect(within(gone).queryByRole('button', { name: 'Mark paid' })).not.toBeInTheDocument();
 
@@ -236,7 +236,7 @@ describe('marking paid on a finalized run (PAY-07)', () => {
     db.slips = [{ ...SLIP, paid_on: '2026-10-16', paid_method: 'cash', paid_reference: null }];
     const user = userEvent.setup();
     render(shell('/payroll/runs/r1'));
-    expect(await screen.findByText('Locked · 1 of 1 paid')).toBeInTheDocument();
+    expect(await screen.findByText('Net pay, 1 person · 1 of 1 paid')).toBeInTheDocument();
     const slip = screen.getByRole('listitem', { name: 'Test Two, net ₱1,350.00' });
     expect(slip).toHaveTextContent(`Paid ${in26('Oct 16')} · Cash`);
     await user.click(within(slip).getByRole('button', { name: 'Undo paid' }));
@@ -279,9 +279,9 @@ describe('the payslip (PAY-08)', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     const user = userEvent.setup();
     render(shell('/payslips/s1'));
-    await user.click(await screen.findByRole('button', { name: 'Print or save as PDF' }));
+    await user.click(await screen.findByRole('button', { name: 'Print or PDF' }));
     expect(print).toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Share as image' }));
+    await user.click(screen.getByRole('button', { name: 'Share image' }));
     expect(
       await screen.findByText('Couldn’t make the image. Print it instead.'),
     ).toBeInTheDocument();

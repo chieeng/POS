@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown, ExternalLink, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,7 +11,10 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/features/settings/PageHeader';
 import { formatPeso, vatPart } from '@/lib/money';
-import { ICON_STROKE } from '@/lib/utils';
+import { cn, ICON_STROKE } from '@/lib/utils';
+import { saveWorkPlace, usePlaceChoice, useWorkPlaces, type WorkPlace } from './places';
+import { RowArrow } from '@/components/ui/row-arrow';
+import { hourText } from '@/features/attendance/clock';
 import { PaymentAccountsSection } from './PaymentAccountsSection';
 import { DiscountsSection } from '@/features/discounts/DiscountsSection';
 import { DealsSection } from '@/features/deals/DealsSection';
@@ -26,17 +30,17 @@ import {
 import {
   checkoutSchema,
   storeDetailsSchema,
+  secondStoreSchema,
   storeLocationSchema,
   type CheckoutValues,
   type StoreDetailsValues,
+  type SecondStoreValues,
   type StoreLocationValues,
 } from './schemas';
 import { DoneNotice, PageNotice, ReloadNotice } from '@/components/page-chrome';
 
-const sectionClass =
-  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const headingClass = 'font-body text-[15px] font-bold';
-const inputClass = 'min-h-[48px] bg-bg text-[15px]';
+const formClass = 'flex flex-col gap-[14px]';
+const saveClass = 'min-h-[56px] w-full text-[16px]';
 
 // Above this, a phone's reading is probably not good enough to set the store's location.
 const GOOD_ACCURACY_M = 30;
@@ -102,7 +106,7 @@ const checkoutFrom = (branch: BranchSettings): CheckoutValues => ({
   roundCash: branch.roundCash,
 });
 
-const locationFrom = (branch: BranchSettings): StoreLocationValues => ({
+const locationFrom = (branch: Located): StoreLocationValues => ({
   coordinates:
     branch.storeLat === null || branch.storeLng === null
       ? ''
@@ -125,23 +129,23 @@ export function StoreSettingsPage() {
         </p>
       ) : (
         <>
-          <div className="flex flex-col border-t border-divider">
+          <div className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[2px] shadow-[var(--shadow-md)]">
             <Fold title="Store details" sub={branch.name}>
               <StoreDetailsForm branch={branch} />
             </Fold>
             <Fold
               title="VAT and cash rounding"
-              sub={`${branch.vatRegistered ? `VAT ${branch.vatRate}%` : 'No VAT'} · ${branch.roundCash ? 'cash rounded to the peso' : 'no rounding'}`}
+              sub={`${branch.vatRegistered ? `VAT ${branch.vatRate}%` : 'No VAT'} · ${branch.roundCash ? 'cash rounded' : 'no rounding'}`}
             >
               <CheckoutForm branch={branch} />
             </Fold>
-            <Fold title="GCash and Maya accounts" sub="Where customers pay">
+            <Fold title="GCash and Maya accounts">
               <PaymentAccountsSection />
             </Fold>
-            <Fold title="Discounts" sub="What staff can pick">
+            <Fold title="Discounts">
               <DiscountsSection />
             </Fold>
-            <Fold title="Package deals" sub="3 for ₱60, bundles">
+            <Fold title="Package deals">
               <DealsSection />
             </Fold>
             <Fold
@@ -150,6 +154,7 @@ export function StoreSettingsPage() {
             >
               <StoreLocationForm branch={branch} />
             </Fold>
+            <SecondStoreFold />
           </div>
         </>
       )}
@@ -158,13 +163,13 @@ export function StoreSettingsPage() {
 }
 
 /** One setting group: a row that says what it is set to, and opens in place. */
-function Fold({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+function Fold({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
-    <details className="group border-b border-divider">
-      <summary className="flex min-h-[64px] cursor-pointer list-none items-center gap-[10px] [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
-          <span className="text-[15.5px] font-bold">{title}</span>
-          <span className="text-[13px] text-neutral-700">{sub}</span>
+    <details className="group border-b border-divider last:border-b-0">
+      <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-[10px] [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-col gap-[1px] py-[8px] leading-[1.35]">
+          <h2 className="font-body text-[15px] font-semibold">{title}</h2>
+          {sub && <span className="text-[13px] text-neutral-700">{sub}</span>}
         </span>
         <ChevronDown
           size={18}
@@ -173,7 +178,7 @@ function Fold({ title, sub, children }: { title: string; sub: string; children: 
           className="-mr-[3.5px] flex-none text-neutral-700 group-open:rotate-180"
         />
       </summary>
-      <div className="pb-[16px]">{children}</div>
+      <div className="pt-[4px] pb-[16px]">{children}</div>
     </details>
   );
 }
@@ -218,17 +223,13 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className={sectionClass} aria-labelledby="details-heading">
-      <h2 id="details-heading" className={headingClass}>
-        Store details
-      </h2>
+    <form onSubmit={onSubmit} noValidate className={formClass} aria-label="Store details">
       {error && <Alert variant="danger">{error}</Alert>}
 
       <Field id="store-name" label="Store name" error={errors.name?.message}>
         <Input
           id="store-name"
           autoComplete="organization"
-          className={inputClass}
           aria-invalid={!!errors.name || undefined}
           aria-describedby={describedBy('store-name', errors.name, false)}
           {...register('name')}
@@ -238,101 +239,85 @@ function StoreDetailsForm({ branch }: { branch: BranchSettings }) {
         <Input
           id="store-address"
           autoComplete="street-address"
-          className={inputClass}
           aria-invalid={!!errors.address || undefined}
           aria-describedby={describedBy('store-address', errors.address, false)}
           {...register('address')}
         />
       </Field>
-      <Field
-        id="store-contact"
-        label="Contact number"
-        hint="Shown on receipts."
-        error={errors.contact?.message}
-      >
+      <Field id="store-contact" label="Contact number" error={errors.contact?.message}>
         <Input
           id="store-contact"
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          className={inputClass}
           aria-invalid={!!errors.contact || undefined}
-          aria-describedby={describedBy('store-contact', errors.contact)}
+          aria-describedby={describedBy('store-contact', errors.contact, false)}
           {...register('contact')}
         />
       </Field>
-      <Field
-        id="store-tin"
-        label="TIN"
-        hint="Optional, for example 123-456-789-000."
-        error={errors.tin?.message}
-      >
+      <Field id="store-tin" label="TIN" error={errors.tin?.message}>
         <Input
           id="store-tin"
+          placeholder="e.g. 123-456-789-000"
           inputMode="numeric"
           autoComplete="off"
-          className={inputClass}
           aria-invalid={!!errors.tin || undefined}
-          aria-describedby={describedBy('store-tin', errors.tin)}
+          aria-describedby={describedBy('store-tin', errors.tin, false)}
           {...register('tin')}
         />
       </Field>
-      <Field
-        id="store-footer"
-        label="Receipt footer"
-        hint="A short line at the bottom of every slip, for example “Thank you, come again!”"
-        error={errors.receiptFooter?.message}
-      >
+      <Field id="store-footer" label="Receipt footer" error={errors.receiptFooter?.message}>
         <Input
           id="store-footer"
+          placeholder="e.g. Thank you, come again!"
           autoComplete="off"
-          className={inputClass}
           aria-invalid={!!errors.receiptFooter || undefined}
-          aria-describedby={describedBy('store-footer', errors.receiptFooter)}
+          aria-describedby={describedBy('store-footer', errors.receiptFooter, false)}
           {...register('receiptFooter')}
         />
       </Field>
-      <Field
-        id="store-idle"
-        label="Lock after (minutes idle)"
-        hint="The app asks for the password again after this long without use, on every device."
-        error={errors.idleLockMinutes?.message}
-      >
-        <Input
+      <div className="grid grid-cols-2 items-end gap-[12px]">
+        <Field
           id="store-idle"
-          inputMode="numeric"
-          autoComplete="off"
-          className={`${inputClass} max-w-[140px]`}
-          aria-invalid={!!errors.idleLockMinutes || undefined}
-          aria-describedby={describedBy('store-idle', errors.idleLockMinutes)}
-          {...register('idleLockMinutes')}
-        />
-      </Field>
-      <Field
-        id="store-returns"
-        label="Returns allowed for (days after the sale)"
-        hint="After this, only a defective item can be returned, with your approval and a reason."
-        error={errors.returnWindowDays?.message}
-      >
-        <Input
+          label="Lock after (min)"
+          hint="The app asks for the password again after this long without use, on every device."
+          error={errors.idleLockMinutes?.message}
+        >
+          <Input
+            id="store-idle"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-invalid={!!errors.idleLockMinutes || undefined}
+            aria-describedby={describedBy('store-idle', errors.idleLockMinutes)}
+            {...register('idleLockMinutes')}
+          />
+        </Field>
+        <Field
           id="store-returns"
-          inputMode="numeric"
-          autoComplete="off"
-          className={`${inputClass} max-w-[140px]`}
-          aria-invalid={!!errors.returnWindowDays || undefined}
-          aria-describedby={describedBy('store-returns', errors.returnWindowDays)}
-          {...register('returnWindowDays')}
-        />
-      </Field>
+          label="Returns for (days)"
+          hint="Days after the sale. Later, only a defective item can be returned, with your approval and a reason."
+          error={errors.returnWindowDays?.message}
+        >
+          <Input
+            id="store-returns"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-invalid={!!errors.returnWindowDays || undefined}
+            aria-describedby={describedBy('store-returns', errors.returnWindowDays)}
+            {...register('returnWindowDays')}
+          />
+        </Field>
+      </div>
 
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button
           needsInternet
           type="submit"
-          className="min-h-[52px] w-full"
+          aria-label="Save details"
+          className={saveClass}
           disabled={isSubmitting || !isDirty}
         >
-          {isSubmitting ? 'Saving…' : 'Save details'}
+          {isSubmitting ? 'Saving…' : 'Save'}
         </Button>
         {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
@@ -382,15 +367,7 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
   });
 
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className={sectionClass}
-      aria-labelledby="checkout-heading"
-    >
-      <h2 id="checkout-heading" className={headingClass}>
-        Checkout
-      </h2>
+    <form onSubmit={onSubmit} noValidate className={formClass} aria-label="VAT and cash rounding">
       {error && <Alert variant="danger">{error}</Alert>}
 
       <SwitchRow
@@ -426,7 +403,7 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
             id="store-vat-rate"
             inputMode="decimal"
             autoComplete="off"
-            className={`${inputClass} max-w-[140px]`}
+            className="max-w-[140px]"
             aria-invalid={!!errors.vatRate || undefined}
             aria-describedby={describedBy('store-vat-rate', errors.vatRate)}
             {...register('vatRate')}
@@ -436,7 +413,7 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
 
       <SwitchRow
         id="store-round"
-        label="Round cash totals to the nearest peso"
+        label="Round cash to the peso"
         hint="The drawer is counted in whole pesos, so a ₱123.75 cash total is charged ₱124.00 and the slip shows “Rounding +₱0.25”. GCash and Maya stay exact."
       >
         <Controller
@@ -457,10 +434,11 @@ function CheckoutForm({ branch }: { branch: BranchSettings }) {
         <Button
           needsInternet
           type="submit"
-          className="min-h-[52px] w-full"
+          aria-label="Save checkout settings"
+          className={saveClass}
           disabled={isSubmitting || !isDirty}
         >
-          {isSubmitting ? 'Saving…' : 'Save checkout settings'}
+          {isSubmitting ? 'Saving…' : 'Save'}
         </Button>
         {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
       </div>
@@ -481,7 +459,7 @@ function SwitchRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-[14px]">
+    <div className="flex min-h-[44px] items-center gap-[14px]">
       <div className="flex flex-1 items-center gap-[6px]">
         <Label htmlFor={id} className="mb-0 text-[15px] font-semibold">
           {label}
@@ -498,32 +476,33 @@ function SwitchRow({
   );
 }
 
-function StoreLocationForm({ branch }: { branch: BranchSettings }) {
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+/**
+ * "Use my location", the coordinates and the allowed distance, the same for both stores. Works
+ * on the form around it, which has `coordinates` and `radius`.
+ */
+function LocationFields({
+  id,
+  disabled,
+  onError,
+  point,
+}: {
+  /** Keeps the two stores' fields apart on the page. */
+  id: string;
+  disabled: boolean;
+  onError: (message: string | null) => void;
+  /** The saved location, for "See on Google Maps". */
+  point: { lat: number; lng: number } | null;
+}) {
   const [locating, setLocating] = useState(false);
   const [fix, setFix] = useState<Fix | null>(null);
   const {
     register,
-    handleSubmit,
-    reset,
     setValue,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm<StoreLocationValues>({
-    resolver: zodResolver(storeLocationSchema),
-    defaultValues: locationFrom(branch),
-  });
-
-  useEffect(() => {
-    if (!isDirty) reset(locationFrom(branch));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branch]);
-
-  const isSet = branch.storeLat !== null && branch.storeLng !== null;
+    formState: { errors, isDirty },
+  } = useFormContext<StoreLocationValues>();
 
   const readMyLocation = async () => {
-    setError(null);
-    setSaved(false);
+    onError(null);
     setLocating(true);
     try {
       const reading = await currentLocation();
@@ -533,63 +512,35 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
         shouldValidate: true,
       });
     } catch (caught) {
-      setError(
-        caught instanceof LocationError ? caught.message : 'The location could not be read.',
-      );
+      onError(caught instanceof LocationError ? caught.message : 'The location could not be read.');
     } finally {
       setLocating(false);
     }
   };
 
-  const onSubmit = handleSubmit(async (values) => {
-    setError(null);
-    setSaved(false);
-    const point = values.coordinates === '' ? null : parseCoordinates(values.coordinates);
-    try {
-      await updateBranchSettings({
-        store_lat: point?.lat ?? null,
-        store_lng: point?.lng ?? null,
-        radius_m: Number(values.radius),
-      });
-      reset(values);
-      setFix(null);
-      setSaved(true);
-    } catch (caught) {
-      setError(describeSaveError(caught));
-    }
-  });
-
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className={sectionClass}
-      aria-labelledby="location-heading"
-    >
-      <h2 id="location-heading" className={headingClass}>
-        Store location for clock-in{' '}
-        <InfoTip label="About the store location">
-          Set this from a phone standing inside the store, with GPS on: a phone’s GPS is much more
-          precise than a laptop, which guesses from Wi-Fi and can be hundreds of metres off.
-        </InfoTip>
-      </h2>
-      {!isSet && (
-        <PageNotice variant="warn">Location not set: clock-in doesn’t check it</PageNotice>
-      )}
-      {error && <Alert variant="danger">{error}</Alert>}
-
-      <p className="m-0 text-[13.5px] text-neutral-700">Set it with a phone, inside the store.</p>
-      <Button
-        type="button"
-        variant="secondary"
-        className="min-h-[46px] self-start px-[18px]"
-        onClick={() => void readMyLocation()}
-        disabled={locating || isSubmitting}
-      >
-        <LocateFixed size={17} strokeWidth={ICON_STROKE} aria-hidden />
-        {locating ? 'Finding your location…' : 'Use my current location'}
-      </Button>
-      {fix && (
+    <>
+      <div className="flex flex-col gap-[8px]">
+        <p className="m-0 text-[13.5px] text-neutral-700">
+          Set it with a phone, inside the store.{' '}
+          <InfoTip label="About the store location">
+            Turn GPS on. A phone’s GPS is precise; a laptop guesses from Wi-Fi and can be hundreds
+            of metres off.
+          </InfoTip>
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-[48px] w-full text-[15px]"
+          onClick={() => void readMyLocation()}
+          disabled={locating || disabled}
+        >
+          <LocateFixed size={17} strokeWidth={ICON_STROKE} aria-hidden />
+          {locating ? 'Finding your location…' : 'Use my location'}
+        </Button>
+      </div>
+      {/* Saved, it says nothing more. */}
+      {fix && isDirty && (
         <p
           role="status"
           className={
@@ -599,67 +550,246 @@ function StoreLocationForm({ branch }: { branch: BranchSettings }) {
           }
         >
           {fix.accuracy > GOOD_ACCURACY_M
-            ? `Accurate to about ±${Math.round(fix.accuracy)} m only. For a better reading, stand inside the store near the entrance with GPS on and try again, or type the coordinates from Google Maps.`
+            ? `Accurate to about ±${Math.round(fix.accuracy)} m only. Turn GPS on and try again near the entrance.`
             : `Found, accurate to about ±${Math.round(fix.accuracy)} m. Save to use it.`}
         </p>
       )}
 
       <Field
-        id="store-coordinates"
-        label="Coordinates (latitude, longitude)"
+        id={`${id}-coordinates`}
+        label="Coordinates"
         hint="For example 14.599512, 120.984219. In Google Maps, press and hold the store to copy them. Leave empty to turn the location check off."
         error={errors.coordinates?.message}
       >
         <Input
-          id="store-coordinates"
+          id={`${id}-coordinates`}
           inputMode="decimal"
           autoComplete="off"
           spellCheck={false}
-          className={inputClass}
           aria-invalid={!!errors.coordinates || undefined}
-          aria-describedby={describedBy('store-coordinates', errors.coordinates)}
+          aria-describedby={describedBy(`${id}-coordinates`, errors.coordinates)}
           {...register('coordinates')}
         />
       </Field>
       <Field
-        id="store-radius"
-        label="Allowed distance (metres)"
+        id={`${id}-radius`}
+        label="Allowed distance (m)"
         hint="Staff can clock in within this distance of the store. 100 m suits most stores."
         error={errors.radius?.message}
       >
         <Input
-          id="store-radius"
+          id={`${id}-radius`}
           inputMode="numeric"
           autoComplete="off"
-          className={`${inputClass} max-w-[140px]`}
+          className="max-w-[140px]"
           aria-invalid={!!errors.radius || undefined}
-          aria-describedby={describedBy('store-radius', errors.radius)}
+          aria-describedby={describedBy(`${id}-radius`, errors.radius)}
           {...register('radius')}
         />
       </Field>
-      {isSet && branch.storeLat !== null && branch.storeLng !== null && (
+      {point && (
         <a
-          href={mapsUrl(branch.storeLat, branch.storeLng)}
+          href={mapsUrl(point.lat, point.lng)}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-[6px] self-start text-[14px]"
+          className={cn(ROW, 'border-t')}
         >
-          Check the saved location on Google Maps
-          <ExternalLink size={14} strokeWidth={ICON_STROKE} aria-hidden />
+          <span className="flex-1">See on Google Maps</span>
+          <ExternalLink size={17} strokeWidth={ICON_STROKE} aria-hidden className="flex-none" />
         </a>
       )}
+    </>
+  );
+}
 
-      <div className="flex flex-wrap items-center gap-[12px]">
+const ROW =
+  'flex min-h-[48px] items-center gap-[10px] border-b border-divider text-[15px] font-semibold text-text no-underline';
+
+type Located = Pick<BranchSettings, 'storeLat' | 'storeLng' | 'radiusM'>;
+
+const pointOf = (store: Located) =>
+  store.storeLat === null || store.storeLng === null
+    ? null
+    : { lat: store.storeLat, lng: store.storeLng };
+
+/** The location as both tables store it; empty turns the clock-in check off. */
+const locationChanges = (values: StoreLocationValues) => {
+  const point = values.coordinates === '' ? null : parseCoordinates(values.coordinates);
+  return {
+    store_lat: point?.lat ?? null,
+    store_lng: point?.lng ?? null,
+    radius_m: Number(values.radius),
+  };
+};
+
+function StoreLocationForm({ branch }: { branch: BranchSettings }) {
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const form = useForm<StoreLocationValues>({
+    resolver: zodResolver(storeLocationSchema),
+    defaultValues: locationFrom(branch),
+  });
+  const { reset } = form;
+  const { isSubmitting, isDirty } = form.formState;
+
+  useEffect(() => {
+    if (!isDirty) reset(locationFrom(branch));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branch]);
+
+  const point = pointOf(branch);
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setError(null);
+    setSaved(false);
+    try {
+      await updateBranchSettings(locationChanges(values));
+      reset(values);
+      setSaved(true);
+    } catch (caught) {
+      setError(describeSaveError(caught));
+    }
+  });
+
+  return (
+    <FormProvider {...form}>
+      <form onSubmit={onSubmit} noValidate className={formClass} aria-label="Store location">
+        {!point && (
+          <PageNotice variant="warn">Location not set: clock-in doesn’t check it</PageNotice>
+        )}
+        {error && <Alert variant="danger">{error}</Alert>}
+        <LocationFields id="store" disabled={isSubmitting} onError={setError} point={point} />
+        <div className="flex flex-wrap items-center gap-[12px]">
+          <Button
+            needsInternet
+            type="submit"
+            aria-label="Save location"
+            className={saveClass}
+            disabled={isSubmitting || !isDirty}
+          >
+            {isSubmitting ? 'Saving…' : 'Save'}
+          </Button>
+          {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
+        </div>
+      </form>
+    </FormProvider>
+  );
+}
+
+const secondFrom = (place: WorkPlace | null): SecondStoreValues => ({
+  name: place?.name ?? '',
+  ...(place ? locationFrom(place) : { coordinates: '', radius: '100' }),
+});
+
+/**
+ * ATT-17: the last fold adds the second store, then changes its name and location. Its hours and
+ * late rules are in Settings > Attendance, with the store box set to it. One second store only.
+ */
+function SecondStoreFold() {
+  const [version, setVersion] = useState(0);
+  const places = useWorkPlaces(version);
+  const [done, setDone] = useState<string | null>(null);
+  const place = places.data[0] ?? null;
+  const sub = places.error
+    ? 'Couldn’t load'
+    : places.loading
+      ? undefined
+      : !place
+        ? 'Not added'
+        : `${place.name} · ${pointOf(place) ? `within ${place.radiusM} m` : 'location not set'}`;
+  return (
+    <>
+      {done && <DoneNotice onGone={() => setDone(null)}>{done}</DoneNotice>}
+      {places.error && <ReloadNotice>Couldn’t load the second store</ReloadNotice>}
+      <Fold title="Second store" sub={sub}>
+        {!places.error && !places.loading && (
+          <SecondStoreForm
+            key={place?.id ?? 'new'}
+            place={place}
+            onSaved={(message) => {
+              setDone(message);
+              setVersion((v) => v + 1);
+            }}
+          />
+        )}
+      </Fold>
+    </>
+  );
+}
+
+function SecondStoreForm({
+  place,
+  onSaved,
+}: {
+  /** null: not added yet. */
+  place: WorkPlace | null;
+  onSaved: (message: string) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const choose = usePlaceChoice((choice) => choice.choose);
+  const form = useForm<SecondStoreValues>({
+    resolver: zodResolver(secondStoreSchema),
+    defaultValues: secondFrom(place),
+  });
+  const { errors, isSubmitting, isDirty } = form.formState;
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setError(null);
+    try {
+      await saveWorkPlace(place?.id ?? null, { name: values.name, ...locationChanges(values) });
+      form.reset(values);
+      onSaved(place ? 'Saved.' : `${values.name} added.`);
+    } catch (caught) {
+      if ((caught as { message?: unknown } | null)?.message === 'name_taken') {
+        form.setError('name', { message: 'This name is already used.' });
+      } else setError(describeSaveError(caught));
+    }
+  });
+
+  return (
+    <FormProvider {...form}>
+      <form onSubmit={onSubmit} noValidate className={formClass} aria-label="Second store">
+        {error && <Alert variant="danger">{error}</Alert>}
+        <Field id="second-name" label="Store name" error={errors.name?.message}>
+          <Input
+            id="second-name"
+            placeholder="e.g. Market branch"
+            autoComplete="off"
+            aria-invalid={!!errors.name || undefined}
+            aria-describedby={describedBy('second-name', errors.name, false)}
+            {...form.register('name')}
+          />
+        </Field>
+        <LocationFields
+          id="second"
+          disabled={isSubmitting}
+          onError={setError}
+          point={place && pointOf(place)}
+        />
+        {place && (
+          <Link
+            to="/settings/attendance"
+            onClick={() => choose(place.id)}
+            // Right under "See on Google Maps": one line between them.
+            className={cn(ROW, pointOf(place) ? '-mt-[14px]' : 'border-t')}
+          >
+            <span className="flex-1">Work hours</span>
+            <span className="text-[13.5px] font-normal text-neutral-700">
+              {hourText(place.morningClockIn)} – {hourText(place.earliestOut)}
+            </span>
+            <RowArrow className="text-neutral-700" />
+          </Link>
+        )}
         <Button
           needsInternet
           type="submit"
-          className="min-h-[52px] w-full"
+          aria-label={place ? 'Save second store' : undefined}
+          className={saveClass}
           disabled={isSubmitting || !isDirty}
         >
-          {isSubmitting ? 'Saving…' : 'Save location'}
+          {isSubmitting ? 'Saving…' : place ? 'Save' : 'Add store'}
         </Button>
-        {saved && !isDirty && <DoneNotice onGone={() => setSaved(false)}>Saved.</DoneNotice>}
-      </div>
-    </form>
+      </form>
+    </FormProvider>
   );
 }

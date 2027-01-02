@@ -41,23 +41,25 @@ export function FeaturesPage() {
       <PageTitle backTo="/settings" backLabel="Back to settings">
         Features
       </PageTitle>
-      <p className="m-0 text-[14px] text-neutral-700">Off means hidden from staff.</p>
       {!online && <PageNotice variant="offline">Needs internet to change.</PageNotice>}
       {problem && <Alert variant="danger">{problem}</Alert>}
       <section
         aria-label="Features"
-        className="flex flex-col gap-[14px] rounded-[12px] bg-surface p-[16px]"
+        className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[2px] shadow-[var(--shadow-md)]"
       >
         {FEATURE_KEYS.map((key) => {
           const { label, detail } = FEATURES[key];
           const id = `feature-${key}`;
           return (
-            <div key={key} className="flex items-start gap-[14px]">
-              <div className="flex-1">
-                <Label htmlFor={id} className="text-[15px] font-semibold text-text">
+            <div
+              key={key}
+              className="flex min-h-[60px] items-center gap-[14px] border-b border-divider py-[8px] last:border-b-0"
+            >
+              <div className="flex-1 leading-[1.35]">
+                <Label htmlFor={id} className="mb-0 text-[15px] font-semibold text-text">
                   {label}
                 </Label>
-                <p id={`${id}-hint`} className="mt-[3px] text-[12.5px] text-neutral-700">
+                <p id={`${id}-hint`} className="m-0 text-[13px] text-neutral-700">
                   {detail}
                 </p>
               </div>

@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OutboxItem } from '@/lib/outbox';
 import { useSession, type SessionUser } from '@/stores/session';
@@ -61,6 +61,14 @@ vi.mock('@/features/users/data', async (importOriginal) => ({
         active: true,
       },
       {
+        uid: 'v1',
+        displayName: 'Lola Ocampo',
+        email: '',
+        role: 'viewer',
+        userCode: 'LO',
+        active: true,
+      },
+      {
         uid: 'u5',
         displayName: 'Test Special 5',
         email: '',
@@ -97,7 +105,7 @@ function signInAs(role: SessionUser['role']) {
     user: {
       uid: role === 'owner' ? 'u1' : 'u2',
       email: 'u@x.co',
-      displayName: role === 'owner' ? 'Owner' : 'Test Two',
+      displayName: role === 'owner' ? 'Admin' : 'Test Two',
       role,
       branchId: 'main',
       secondFactor: role === 'owner',
@@ -105,7 +113,7 @@ function signInAs(role: SessionUser['role']) {
   });
 }
 
-function renderAt(path: string) {
+function renderAt(path: InitialEntry) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -166,8 +174,8 @@ describe('My sales (staff)', () => {
     expect(within(card).getByRole('combobox', { name: 'Days' })).toHaveValue('today');
     expect(card).toHaveTextContent('₱213.75');
     const rows = screen.getAllByRole('link');
-    expect(rows[1]).toHaveTextContent('9:00 AM · 3 items');
-    expect(rows[1]).toHaveTextContent('No. KY96-1 · Cash');
+    expect(rows[1]).toHaveTextContent('9:00 AM');
+    expect(rows[1]).toHaveTextContent('3 items · Cash · No. KY96-1');
     expect(rows[1]).toHaveTextContent('₱213.75');
     expect(rows[1]).toHaveAttribute('href', '/sales/s1');
     expect(within(rows[0]!).getByText('Voided · not counted')).toBeInTheDocument();
@@ -214,7 +222,7 @@ describe('My sales (staff)', () => {
     renderAt('/sales');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
-    expect(await screen.findByText('No. KY96-1 · Cash')).toBeInTheDocument();
+    expect(await screen.findByText(/· Cash · No\. KY96-1$/)).toBeInTheDocument();
     expect(historyCalls()[1]?.args).toMatchObject({ p_before_id: 's2' });
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
@@ -251,7 +259,7 @@ describe('My sales (staff)', () => {
   });
 });
 
-describe('Sales history (the Owner)', () => {
+describe('Sales history (the Admin)', () => {
   it('shows everyone, one day at a time, and one salesperson on request', async () => {
     signInAs('owner');
     server.history = [
@@ -267,6 +275,8 @@ describe('Sales history (the Owner)', () => {
     expect(screen.getByRole('heading', { name: 'Sales history' })).toBeInTheDocument();
     expect(screen.queryByText('Last 30 days')).toBeNull();
     expect(await screen.findByText(/· Test Two/)).toBeInTheDocument();
+    // The view-only Owner never sells (AUTH-06).
+    expect(screen.queryByRole('option', { name: 'Lola Ocampo' })).toBeNull();
     await user.selectOptions(screen.getByLabelText('Salesperson'), 'u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_salesperson: 'u5' });
   });
@@ -286,6 +296,21 @@ describe('Sales history (the Owner)', () => {
     await user.click(await screen.findByRole('link', { name: 'Back to sales history' }));
     expect(await screen.findByLabelText('Salesperson')).toHaveValue('u5');
     expect(historyCalls().at(-1)?.args).toMatchObject({ p_from: before, p_salesperson: 'u5' });
+  });
+
+  it('Back from a sale opened on the Cash drawer returns to that drawer, for the Admin only', async () => {
+    server.detailError = 'not_found';
+    const entry = { pathname: '/sales/s1', state: { drawerDay: '2026-12-29' } };
+    signInAs('owner');
+    renderAt(entry);
+    expect(await screen.findByRole('link', { name: 'Back to the drawer' })).toHaveAttribute(
+      'href',
+      '/drawer?date=2026-12-29',
+    );
+    cleanup();
+    signInAs('sales');
+    renderAt(entry);
+    expect(await screen.findByRole('link', { name: 'Back to my sales' })).toBeInTheDocument();
   });
 
   it('a day that doesn’t exist in the address opens today', async () => {
@@ -341,14 +366,16 @@ describe('one sale', () => {
       payments: [{ method: 'cash', amount: 214, reference: null, accountLabel: null }],
     };
     renderAt('/sales/s1');
-    const items = within(await screen.findByRole('region', { name: 'Items' }));
+    const card = within(await screen.findByRole('region', { name: 'Sale' }));
+    const items = within(card.getByRole('group', { name: 'Items' }));
     expect(screen.getByText('TT-20261114-KY96-1')).toBeInTheDocument();
     expect(items.getByText('Test Chips × 2')).toBeInTheDocument();
     expect(items.getByText('Test Rice × 1.25 kg')).toBeInTheDocument();
     // Round 3, set 6: the total is the big number at the top of the card.
-    expect(items.getByText(/^Total ·/).nextSibling).toHaveTextContent('₱214.00');
-    expect(items.getByText('Cash ₱500.00 · change ₱286.00')).toBeInTheDocument();
-    expect(items.getByText('rounding +₱0.25')).toBeInTheDocument();
+    expect(card.getByText('Total · Cash').parentElement!.nextSibling).toHaveTextContent('₱214.00');
+    expect(items.getByText('Cash received').nextSibling).toHaveTextContent('₱500.00');
+    expect(items.getByText('Change').nextSibling).toHaveTextContent('₱286.00');
+    expect(items.getByText('Rounding').nextSibling).toHaveTextContent('+₱0.25');
     expect(screen.getByRole('link', { name: 'Back to my sales' })).toHaveAttribute(
       'href',
       '/sales',

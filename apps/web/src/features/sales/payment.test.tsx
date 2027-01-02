@@ -249,7 +249,7 @@ describe('faster selling (Dec 26, 2026)', () => {
     const bar = screen.getByRole('button', { name: /^View cart/ }).parentElement!;
     expect(within(bar).queryByRole('button', { name: /^Pay/ })).toBeNull();
     await user.click(within(bar).getByRole('button', { name: 'Check stock' }));
-    expect(within(screen.getByRole('dialog')).getByText(/Count it later/)).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(/will go to -/)).toBeInTheDocument();
   });
 
   test('no change to give: back to Sell with one line, and the slip one tap away', async () => {
@@ -292,7 +292,7 @@ describe('cash (POS-04)', () => {
   test('before any cash is typed the box holds no amount and Change shows nothing (QA row 40)', async () => {
     const user = renderSell();
     const sheet = await cartWithRice(user);
-    const box = within(sheet).getByLabelText('Amount received');
+    const box = within(sheet).getByLabelText('Cash received');
     expect(box).toHaveValue('');
     expect(box.getAttribute('placeholder')).not.toMatch(/₱|\d/);
     expect(within(sheet).getByLabelText('Change')).toHaveTextContent(/^$/);
@@ -300,11 +300,24 @@ describe('cash (POS-04)', () => {
     expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱76.00');
   });
 
+  test('cash below the total says how much is short, not Change ₱0.00', async () => {
+    const user = renderSell();
+    const sheet = await cartWithRice(user);
+    const box = within(sheet).getByLabelText('Cash received');
+    await user.type(box, '120');
+    expect(within(sheet).getByLabelText('Short')).toHaveTextContent('₱4.00');
+    expect(within(sheet).queryByLabelText('Change')).toBeNull();
+    await user.clear(box);
+    await user.type(box, '124');
+    expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱0.00');
+    expect(within(sheet).queryByLabelText('Short')).toBeNull();
+  });
+
   test('₱123.75 is charged ₱124.00; change shows as you type; the slip shows the rounding', async () => {
     const user = renderSell();
     const sheet = await cartWithRice(user);
     expect(within(sheet).getByLabelText('Total to pay ₱124.00')).toBeInTheDocument();
-    expect(within(sheet).getByText('₱123.75 rounded to the peso for cash')).toBeInTheDocument();
+    expect(within(sheet).getByText('Rounded from ₱123.75')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: '₱500' }));
     expect(within(sheet).getByLabelText('Change')).toHaveTextContent('₱376.00');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
@@ -349,7 +362,7 @@ describe('cash (POS-04)', () => {
   test('not enough cash is refused before anything is sent', async () => {
     const user = renderSell();
     const sheet = await cartWithRice(user);
-    await user.type(within(sheet).getByLabelText('Amount received'), '100');
+    await user.type(within(sheet).getByLabelText('Cash received'), '100');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(
       within(sheet).getByText('Enter the cash received: at least ₱124.00.'),
@@ -446,7 +459,7 @@ describe('GCash and Maya (POS-04, POS-13)', () => {
     await user.type(within(sheet).getByLabelText(/GCash reference no/), '1012345678');
     await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
     expect(
-      await within(sheet).findByText('Reference 1012345678 is already used. Check it.'),
+      await within(sheet).findByText('Reference 1012345678 is already used.'),
     ).toBeInTheDocument();
     expect(useCart.getState().lines).toHaveLength(1);
     expect(addToOutbox).not.toHaveBeenCalled();
@@ -485,7 +498,19 @@ describe('split (POS-04)', () => {
     await user.selectOptions(within(sheet).getByLabelText('Method, line 2'), 'maya');
     await user.type(within(sheet).getByLabelText('Amount, line 2'), '50');
     await user.type(within(sheet).getByLabelText(/Maya reference no/), 'MY-7788');
-    expect(within(sheet).getByRole('status')).toHaveTextContent('Remaining ₱74.00');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Left to pay ₱74.00');
+    // Some of the cash typed: the error asks for what is still missing, as the line below says.
+    await user.type(within(sheet).getByLabelText('Amount, line 1'), '30');
+    await user.click(within(sheet).getByRole('button', { name: 'Complete sale' }));
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Left to pay ₱44.00');
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('₱44.00 is still to be paid.');
+    // More than the total, by Maya alone.
+    await user.clear(within(sheet).getByLabelText('Amount, line 2'));
+    await user.type(within(sheet).getByLabelText('Amount, line 2'), '150');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Over by ₱56.25');
+    await user.clear(within(sheet).getByLabelText('Amount, line 2'));
+    await user.type(within(sheet).getByLabelText('Amount, line 2'), '50');
+    await user.clear(within(sheet).getByLabelText('Amount, line 1'));
     await user.type(within(sheet).getByLabelText('Amount, line 1'), '100');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Fully covered');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Change ₱26.00');
@@ -554,13 +579,11 @@ describe('preset discounts (POS-03)', () => {
     const cart = await chipsInCart();
     await user.click(cart.getByRole('button', { name: 'Discount for Chips Classic' }));
     const picker = within(screen.getByRole('dialog'));
-    expect(
-      picker.getByText('Chips Classic · 3 packs · ₱135.00 before discount'),
-    ).toBeInTheDocument();
+    expect(picker.getByText('Chips Classic · 3 packs · ₱135.00')).toBeInTheDocument();
     // Only the presets that fit chips: not the rice one.
     expect(picker.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
       'No discount',
-      'Suki 10%10% off−₱13.50',
+      'Suki 10%−₱13.50',
     ]);
     await user.click(picker.getByRole('radio', { name: /Suki 10%/ }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -590,7 +613,7 @@ describe('preset discounts (POS-03)', () => {
     expect(sheet.getByLabelText('Total to pay ₱122.00')).toBeInTheDocument();
     // The line under it rounds the total after the discount, not the subtotal (the Tester,
     // Nov 29, 2026: it said ₱142.00 for a ₱128.80 total).
-    expect(sheet.getByText('₱121.50 rounded to the peso for cash')).toBeInTheDocument();
+    expect(sheet.getByText('Rounded from ₱121.50')).toBeInTheDocument();
     await user.click(sheet.getByRole('button', { name: 'Exact' }));
     await user.click(sheet.getByRole('button', { name: 'Complete sale' }));
 
@@ -711,7 +734,7 @@ describe('package deals (POS-03)', () => {
     const user = renderSell();
     const cart = within(await screen.findByRole('complementary', { name: 'Cart' }));
     const deals = within(cart.getByRole('region', { name: 'Deals' }));
-    expect(deals.getByText('Deal: Chips 3 for ₱100')).toBeInTheDocument();
+    expect(deals.getByText('Chips 3 for ₱100')).toBeInTheDocument();
     expect(deals.getByText('3 for ₱100.00 · save ₱35.00')).toBeInTheDocument();
     // Never applied by itself.
     expect(cart.getByRole('button', { name: 'Pay ₱180.00' })).toBeInTheDocument();

@@ -18,6 +18,9 @@ import { ROLE_HOME, type Role } from '@/features/auth/roles';
 /** Every destination in the design's Nav, built or not. */
 export type NavKey =
   | 'home'
+  | 'store'
+  | 'live'
+  | 'staff'
   | 'sell'
   | 'sales'
   | 'approvals'
@@ -27,6 +30,7 @@ export type NavKey =
   | 'requests'
   | 'attendance'
   | 'payroll'
+  | 'vale'
   | 'reports'
   | 'settings';
 
@@ -78,6 +82,10 @@ export const NAV_ORDER: Record<Role, readonly NavKey[]> = {
     'payroll',
   ],
   sales: ['sell', 'sales', 'drawer', 'attendance', 'customers', 'products', 'requests', 'payroll'],
+  // AUTH-06: the view-only Owner has three pages and nothing else.
+  viewer: ['store', 'live', 'staff'],
+  // AUTH-07: clock in and out, and their own vale.
+  attendance: ['attendance', 'vale'],
 };
 
 const GROUPS: Record<Role, Partial<Record<NavKey, NavGroup>>> = {
@@ -92,6 +100,8 @@ const GROUPS: Record<Role, Partial<Record<NavKey, NavGroup>>> = {
   },
   special_sales: { products: 'Stock', requests: 'Mine', payroll: 'Mine' },
   sales: { products: 'Stock', requests: 'Mine', payroll: 'Mine' },
+  viewer: {},
+  attendance: {},
 };
 
 /**
@@ -102,6 +112,8 @@ export const PHONE_PRIORITY: Record<Role, readonly NavKey[]> = {
   owner: ['home', 'sell', 'approvals', 'attendance'],
   special_sales: ['sell', 'sales', 'drawer', 'attendance'],
   sales: ['sell', 'sales', 'drawer', 'attendance'],
+  viewer: ['store', 'live', 'staff'],
+  attendance: ['attendance', 'vale'],
 };
 
 /** The phone bar holds five places; past that it shows four and a More tab. */
@@ -120,6 +132,9 @@ export function navItems(
   const stocksIn = role === 'owner' || role === 'special_sales';
   const built: Partial<Record<NavKey, Omit<NavItem, 'key'>>> = {
     home: { to: ROLE_HOME.owner, label: 'Dashboard', short: 'Dashboard', icon: LayoutDashboard },
+    store: { to: ROLE_HOME.viewer, label: 'Store', short: 'Store', icon: LayoutDashboard },
+    live: { to: '/live-sales', label: 'Sales', short: 'Sales', icon: ReceiptText },
+    staff: { to: '/staff', label: 'Staff', short: 'Staff', icon: Users },
     sell: { to: '/sell', label: 'Sell', short: 'Sell', icon: ShoppingCart },
     // Staff see their own sales of the last 30 days; the Owner sees everyone's.
     sales: {
@@ -166,6 +181,7 @@ export function navItems(
       role === 'owner'
         ? { to: '/payroll', label: 'Payroll', short: 'Payroll', icon: Banknote }
         : { to: '/my-payslips', label: 'My payslips', short: 'Payslips', icon: Banknote },
+    vale: { to: '/my-vale', label: 'My vale', short: 'Vale', icon: Wallet },
     settings: { to: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
   };
   const available: Record<Role, readonly NavKey[]> = {
@@ -202,6 +218,8 @@ export function navItems(
       'requests',
       ...(features.payroll ? (['payroll'] as const) : []),
     ],
+    viewer: ['store', 'live', 'staff'],
+    attendance: ['attendance', 'vale'],
   };
   return NAV_ORDER[role]
     .filter((key) => available[role].includes(key) && built[key])

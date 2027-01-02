@@ -183,20 +183,19 @@ const wrap = (credit: boolean, path: string, node: React.ReactNode) => (
 const LINES = [
   { product: { id: 'p1', name: 'Chips', unit: 'pc' as const, sellPrice: 45 }, qty: 2 },
 ];
-const sheet = (credit: boolean, onDone = vi.fn(), lines: SoldLine[] = LINES) =>
-  render(
-    wrap(
-      credit,
-      '/',
-      <PaymentSheet
-        open
-        onOpenChange={() => undefined}
-        lines={lines}
-        settings={DEFAULT_SETTINGS}
-        onDone={onDone}
-      />,
-    ),
+const sheetPage = (credit: boolean, onDone = vi.fn(), lines: SoldLine[] = LINES) =>
+  wrap(
+    credit,
+    '/',
+    <PaymentSheet
+      open
+      onOpenChange={() => undefined}
+      lines={lines}
+      settings={DEFAULT_SETTINGS}
+      onDone={onDone}
+    />,
   );
+const sheet = (...args: Parameters<typeof sheetPage>) => render(sheetPage(...args));
 
 describe('with the Utang switch off', () => {
   it('changes nothing: no menu item, no way to pay, no home card, no call', () => {
@@ -206,12 +205,9 @@ describe('with the Utang switch off', () => {
       expect(navItems(role, 0, { credit: true }).map((item) => item.key)).toContain('customers');
     }
     const { unmount } = sheet(false);
-    expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
-      'Cash',
-      'GCash',
-      'Maya',
-      'Split',
-    ]);
+    expect(
+      screen.getAllByRole<HTMLInputElement>('radio').map((r) => r.labels?.[0]?.textContent),
+    ).toEqual(['Cash', 'GCash', 'Maya', 'Split']);
     unmount();
     render(wrap(false, '/', <OwedCard />));
     expect(screen.queryByText('Utang')).toBeNull();
@@ -243,7 +239,7 @@ describe('the sums', () => {
     expect(limitWords({ balance: 620, creditLimit: 500 })).toBe('₱120.00 over the ₱500.00 limit');
   });
 
-  it('who may go over: the Owner, or staff with an approval big enough', () => {
+  it('who may go over: the Admin, or staff with an approval big enough', () => {
     const approved = { ...toCustomer(BEN), approved: 90 };
     expect(utangAllowed(toCustomer(BEN), 20, false)).toBe(true);
     expect(utangAllowed(toCustomer(BEN), 90, false)).toBe(false);
@@ -304,22 +300,25 @@ describe('customers', () => {
   it('lists who owes, the most first, and marks old utang; staff get no aging report', async () => {
     signIn('sales');
     render(wrap(true, '/customers', null));
-    expect(await screen.findByText('2 owe the store · ₱1,320.00 in total')).toBeTruthy();
+    const total = await screen.findByRole('region', { name: 'Owed to the store' });
+    expect(total).toHaveTextContent('2 customers₱1,320.00');
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
     expect(rows[0]).toContain('Aling Nena Cruz');
     expect(rows[1]).toContain('Over 90 days');
     expect(screen.queryByText('How old the utang is')).toBeNull();
     await userEvent.type(screen.getByRole('searchbox'), '2210');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    // Everyone's total is not beside one customer's row.
+    expect(screen.queryByText('₱1,320.00')).toBeNull();
   });
 
-  it('only the Owner sets a limit', async () => {
+  it('only the Admin sets a limit', async () => {
     signIn('sales');
     const { unmount } = render(wrap(true, '/customers', null));
     await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }));
     expect(screen.queryByLabelText('Utang limit (₱)')).toBeNull();
     await userEvent.type(screen.getByLabelText('Name'), 'Mang Rudy');
-    await userEvent.click(screen.getByRole('button', { name: 'Save customer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(db.rpc).toHaveBeenCalledWith(
         'create_customer',
@@ -341,7 +340,7 @@ describe('customers', () => {
     render(wrap(true, '/customers', null));
     await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }));
     const dialog = within(screen.getByRole('dialog'));
-    const save = dialog.getByRole('button', { name: 'Save customer' });
+    const save = dialog.getByRole('button', { name: 'Save' });
     const cancel = dialog.getByRole('button', { name: 'Cancel' });
     expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.type(dialog.getByLabelText('Name'), 'Mang Rudy');
@@ -397,9 +396,9 @@ describe('paying by utang', () => {
     sheet(true, done);
     await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
     await userEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
-    expect(screen.getByText('Choose whose utang this is.')).toBeTruthy();
+    expect(screen.getByText('Choose the customer.')).toBeTruthy();
     await screen.findByRole('option', { name: 'Aling Nena Cruz' });
-    await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'nena');
+    await userEvent.selectOptions(screen.getByLabelText('Customer'), 'nena');
     await userEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
     await waitFor(() => expect(done).toHaveBeenCalled());
     const [, params] = db.rpc.mock.calls.find(([name]) => name === 'complete_sale')!;
@@ -419,7 +418,7 @@ describe('paying by utang', () => {
       sheet(true, done, [{ ...LINES[0]!, discount }]);
       await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
       await screen.findByRole('option', { name: 'Kuya Ben' });
-      await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'ben');
+      await userEvent.selectOptions(screen.getByLabelText('Customer'), 'ben');
       expect(screen.queryByText(/over the limit/)).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
       await waitFor(() => expect(done).toHaveBeenCalled());
@@ -430,30 +429,44 @@ describe('paying by utang', () => {
     },
   );
 
+  it('Utang switched off while paying: one line says so, and nothing is sent', async () => {
+    signIn('sales');
+    const { rerender } = sheet(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
+    await screen.findByRole('option', { name: 'Kuya Ben' });
+    await userEvent.selectOptions(screen.getByLabelText('Customer'), 'ben');
+    rerender(sheetPage(false));
+    await userEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(screen.getAllByRole('alert').map((each) => each.textContent)).toEqual([
+      'Utang is off. Choose another way to pay.',
+    ]);
+    expect(db.rpc.mock.calls.some(([name]) => name === 'complete_sale')).toBe(false);
+  });
+
   it('a customer the store owes: only that, no room above the limit', async () => {
     people = [{ ...NENA, creditLimit: 500, balance: -200 }];
     signIn('sales');
     sheet(true);
     await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
     await screen.findByRole('option', { name: 'Aling Nena Cruz' });
-    await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'nena');
+    await userEvent.selectOptions(screen.getByLabelText('Customer'), 'nena');
     expect(screen.getByText('The store owes ₱200.00')).toBeInTheDocument();
     expect(screen.queryByText(/left of the/)).toBeNull();
   });
 
-  it('over the limit: staff ask the Owner, the Owner may go on', async () => {
+  it('over the limit: staff ask the Admin, the Admin may go on', async () => {
     signIn('sales');
     const { unmount } = sheet(true);
     await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
     await screen.findByRole('option', { name: 'Kuya Ben' });
-    await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'ben');
+    await userEvent.selectOptions(screen.getByLabelText('Customer'), 'ben');
     expect(screen.getByText(/₱70.00 over the limit/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
     expect(db.rpc.mock.calls.some(([name]) => name === 'complete_sale')).toBe(false);
-    await userEvent.type(screen.getByLabelText('Why should they allow it?'), 'Pays on Friday');
+    await userEvent.type(screen.getByLabelText('Why allow it?'), 'Pays on Friday');
     people = [NENA, { ...BEN, pending: true }];
-    await userEvent.click(screen.getByRole('button', { name: 'Ask the Owner for ₱90.00' }));
-    expect(await screen.findByText(/Waiting for the Owner/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask the Admin' }));
+    expect(await screen.findByText(/Waiting for the Admin/)).toBeTruthy();
     expect(db.rpc).toHaveBeenCalledWith(
       'request_credit_over_limit',
       expect.objectContaining({ p_customer_id: 'ben', p_amount: 90, p_total: 90 }),
@@ -468,7 +481,7 @@ describe('paying by utang', () => {
     sheet(true);
     await userEvent.click(screen.getByRole('radio', { name: 'Utang' }));
     await screen.findByRole('option', { name: 'Kuya Ben' });
-    await userEvent.selectOptions(screen.getByLabelText('Whose utang'), 'ben');
+    await userEvent.selectOptions(screen.getByLabelText('Customer'), 'ben');
     expect(screen.getByText(/over the limit\. You can allow it/)).toBeTruthy();
   });
 
@@ -604,10 +617,10 @@ describe('utang with no answer, then another way to pay', () => {
 });
 
 describe('around it', () => {
-  it('the Owner’s home shows what is owed', async () => {
+  it('the Admin’s home shows what is owed', async () => {
     render(wrap(true, '/', <OwedCard />));
-    expect(await screen.findByText('2 customers owe the store')).toBeTruthy();
-    expect(screen.getByText('₱80.00 is over 90 days old')).toBeTruthy();
+    expect(await screen.findByText('2 customers owe')).toBeTruthy();
+    expect(screen.getByText('₱80.00 over 90 days old')).toBeTruthy();
   });
 
   it('the audit log says it in plain words', () => {
@@ -633,7 +646,7 @@ describe('around it', () => {
   });
 });
 
-describe('the Owner decides on what is owed now, not when staff asked', () => {
+describe('the Admin decides on what is owed now, not when staff asked', () => {
   const asked = (status: string) =>
     ({
       id: 'r1',
@@ -657,7 +670,7 @@ describe('the Owner decides on what is owed now, not when staff asked', () => {
   it('decided: as it was when they asked', () => {
     show('approved');
     expect(screen.getByText('₱0.00 of the ₱100.00 limit')).toBeInTheDocument();
-    expect(screen.getByText('when they asked')).toBeInTheDocument();
+    expect(screen.getByText('Owed then')).toBeInTheDocument();
     expect(db.rpc).not.toHaveBeenCalled();
   });
 });

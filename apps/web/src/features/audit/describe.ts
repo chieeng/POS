@@ -48,11 +48,14 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.update': 'User edits',
   'user.setRole': 'Role changes',
   'user.setOwnClockIn': 'Own latest time in changes',
+  'user.setPlace': 'Store changes of people',
   'user.deactivate': 'Deactivations',
   'user.reactivate': 'Reactivations',
   'user.signOutEverywhere': 'Sign-outs of all devices',
   'user.passwordResetLink': 'Password reset links',
   'branch.update': 'Store settings changes',
+  'place.create': 'Second store added',
+  'place.update': 'Second store changes',
   'branch.setFeature': 'Features turned on or off',
   'category.create': 'Categories added',
   'category.update': 'Category changes',
@@ -116,7 +119,7 @@ const GROUPS: [string, string[]][] = [
   ['Attendance', ['attendance']],
   ['Payroll', ['payroll']],
   ['Users and sign-ins', ['auth', 'user']],
-  ['Settings', ['branch']],
+  ['Settings', ['branch', 'place']],
 ];
 
 /** The actions of the filter under short headings, so one is found without reading them all. */
@@ -180,7 +183,7 @@ export const FIELD_LABELS: Record<string, string> = {
   late_penalty: 'Flat amount',
   paid_minutes_per_day: 'Paid minutes per day',
   afternoon_day_credit: 'Afternoon-start day',
-  owner_clocks_in: 'Owner clocks in',
+  owner_clocks_in: 'Admin clocks in',
   earliest_out: 'Earliest time out',
   afternoon_line: 'Afternoon half day if in at or after',
   morning_out_line: 'Morning half day if out before',
@@ -492,6 +495,20 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           )
           .join(' · '),
       };
+    case 'place.create':
+      return { icon: Store, what: `added the store ${text(after.store)}`, change: '' };
+    case 'place.update':
+      return {
+        icon: Store,
+        what: `changed the settings of ${text(after.store)}`,
+        change: Object.keys(after)
+          .filter((key) => key !== 'store')
+          .map(
+            (key) =>
+              `${FIELD_LABELS[key] ?? key}: ${settingText(key, before[key])} → ${settingText(key, after[key])}`,
+          )
+          .join(' · '),
+      };
     case 'branch.setFeature': {
       const key = Object.keys(after)[0] ?? '';
       const on = after[key] === true;
@@ -510,6 +527,12 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         change: `${time(before.clockIn, 'none')} → ${time(after.clockIn, 'back to the store’s time')}`,
       };
     }
+    case 'user.setPlace':
+      return {
+        icon: UserPen,
+        what: `changed the store of ${target}`,
+        change: `${text(before.store ?? 'Main store')} → ${text(after.store ?? 'Main store')}`,
+      };
     case 'stock.in': {
       const reference = typeof after.reference === 'string' ? ` “${after.reference}”` : '';
       const supplier = typeof after.supplier === 'string' ? ` from ${after.supplier}` : '';
@@ -731,7 +754,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
         change: [
           after.dayType ? String(after.dayType).replace('_', ' ') : 'no time out yet',
           Number(after.lateMinutes) > 0 ? `${text(after.lateMinutes)} min late` : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)
@@ -768,7 +791,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           returnItemsText(after.items),
           refundText(after),
           after.defective === true ? 'defective' : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)
@@ -844,7 +867,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
               `${signed(Number(each.amount ?? 0))} ${providerText(each.method)}${each.reference ? `, ref ${text(each.reference)}` : ''}`,
           ),
           after.credit ? creditText(asObject(after.credit)) : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)
@@ -880,7 +903,7 @@ export function describeAudit(entry: AuditRecord, target: string): AuditLine {
           Number(after.credit ?? 0) > 0
             ? `${formatPeso(Number(after.credit))} off what ${text(after.customer)} owes`
             : null,
-          after.requestId ? 'approved request' : 'by the Owner directly',
+          after.requestId ? 'approved request' : 'by the Admin directly',
           entry.reason ? `Reason: ${entry.reason}` : null,
         ]
           .filter(Boolean)

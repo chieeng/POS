@@ -4,31 +4,29 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PageNotice, PageTitle } from '@/components/page-chrome';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { OpenMore } from '@/components/ui/open-more';
 import { RowArrow } from '@/components/ui/row-arrow';
 import { Segmented } from '@/components/ui/segmented';
 import { manilaDay } from '@/features/attendance/clock';
 import { download } from '@/features/catalog/export';
+import { usePickedPlace } from '@/features/store/places';
+import { StoreBox } from '@/features/store/StoreBox';
 import { useFeature } from '@/features/switches/data';
 import { formatPeso } from '@/lib/money';
-import { ICON_STROKE } from '@/lib/utils';
+import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { netText, periodText, plural } from './data';
 import { PaidWords } from './PaidWords';
+import { PayrollOff } from './PayrollOff';
+import { card, heading, listCard, page, picker, rowLink } from './look';
 import { byPerson, historyCsv, payTotals, usePayHistory, type HistoryRun } from './history';
-
-/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
-const card =
-  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const heading = 'font-heading text-[16px] leading-[1.3]';
-const field =
-  'min-h-[48px] w-full min-w-0 rounded-[12px] border border-divider bg-bg px-[12px] text-[15px]';
-const rowLink =
-  'flex min-h-[60px] items-center gap-[10px] py-[10px] text-text no-underline hover:bg-text/5';
 
 const VIEWS = [
   { value: 'period', label: 'By period' },
   { value: 'person', label: 'By person' },
 ] as const;
+
+const fileWords = (name: string) => name.trim().replace(/[^\p{L}\p{N}]+/gu, '-');
 
 /** No pay run can be older than the app. */
 const FIRST_YEAR = 2026;
@@ -38,16 +36,7 @@ const signed = (sign: '+' | '−', amount: number) => `${sign}${formatPeso(amoun
 /** PAY-09: finalized pay runs per period and per person, with totals and a CSV. Owner only. */
 export function PayHistoryPage() {
   const on = useFeature('payroll');
-  if (!on) {
-    return (
-      <div className="flex flex-col gap-[12px] px-[16px] pt-[4px] pb-[24px]">
-        <PageTitle backTo="/payroll" backLabel="Back to Payroll">
-          Pay history
-        </PageTitle>
-        <p className="text-neutral-700">Payroll is off. Turn it on in Settings &gt; Features.</p>
-      </div>
-    );
-  }
+  if (!on) return <PayrollOff title="Pay history" backTo="/payroll" />;
   return <PayHistory />;
 }
 
@@ -64,7 +53,15 @@ function PayHistory() {
   const year = years.includes(asked) ? asked : thisYear;
   const view = params.get('by') === 'person' ? 'person' : 'period';
   const personId = view === 'person' ? params.get('person') : null;
-  const history = usePayHistory(branchId, year);
+  const all = usePayHistory(branchId, year);
+  const { places, place, choose } = usePickedPlace();
+  const placeId = place?.id ?? null;
+  const history = {
+    // One person's slips are all theirs, whatever store the box is on.
+    data: personId ? all.data : all.data.filter((run) => (run.placeId ?? null) === placeId),
+    loading: all.loading || places.loading,
+    error: all.error || places.error,
+  };
 
   const go = (next: { year?: number; by?: string; person?: string }) =>
     setParams(
@@ -86,15 +83,16 @@ function PayHistory() {
 
   const back = person ? `/payroll/history?year=${year}&by=person` : '/payroll';
   const fileName = person
-    ? `payroll-${year}-${person.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-')}.csv`
-    : `payroll-${year}.csv`;
+    ? `payroll-${year}-${fileWords(person.name)}.csv`
+    : `payroll-${place ? `${fileWords(place.name)}-` : ''}${year}.csv`;
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className={page}>
       <PageTitle backTo={back} backLabel={person ? 'Back to everyone' : 'Back to Payroll'}>
         {person ? person.name : 'Pay history'}
       </PageTitle>
-      <div className="flex flex-col gap-[6px]">
+      {!person && <StoreBox places={places.data} value={placeId} onChange={choose} />}
+      <div className="flex items-center gap-[10px]">
         <Label htmlFor="history-year" className="sr-only">
           Year
         </Label>
@@ -102,7 +100,7 @@ function PayHistory() {
           id="history-year"
           value={year}
           onChange={(event) => go({ year: Number(event.target.value), person: person?.userId })}
-          className={field}
+          className={cn(picker, !person && 'w-[100px] flex-none')}
         >
           {years.map((option) => (
             <option key={option} value={option}>
@@ -110,15 +108,16 @@ function PayHistory() {
             </option>
           ))}
         </select>
+        {!person && (
+          <Segmented
+            label="Show pay history"
+            options={VIEWS}
+            value={view}
+            onChange={(next) => go({ by: next })}
+            className="flex-1"
+          />
+        )}
       </div>
-      {!person && (
-        <Segmented
-          label="Show pay history"
-          options={VIEWS}
-          value={view}
-          onChange={(next) => go({ by: next })}
-        />
-      )}
 
       {history.loading ? (
         <p className="text-neutral-700">Loading…</p>
@@ -130,67 +129,48 @@ function PayHistory() {
         <>
           <section className={card} aria-labelledby="history-totals">
             <div>
-              <div className="flex min-h-[40px] items-center justify-between gap-[10px]">
+              <div className="flex min-h-[44px] items-center justify-between gap-[10px]">
                 <h2 id="history-totals" className={heading}>
                   Net pay {year}
                 </h2>
                 <Button
                   variant="secondary"
-                  className="min-h-[40px] flex-none"
+                  size="md"
+                  className="flex-none"
                   aria-label="Download CSV"
                   onClick={() => download(fileName, historyCsv(shown))}
                 >
                   <Download size={15} strokeWidth={ICON_STROKE} aria-hidden />
-                  CSV
+                  Download
                 </Button>
               </div>
               <p className="font-heading text-[34px] leading-[1.15] tabular-nums">
                 {netText(totals.net)}
               </p>
             </div>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-[10px] gap-y-[4px] text-[14px]">
-              <dt>Days paid</dt>
-              <dd className="text-right tabular-nums">{totals.days}</dd>
-              <dt>Gross pay</dt>
-              <dd className="text-right tabular-nums">{formatPeso(totals.gross)}</dd>
-              {totals.late > 0 && (
-                <>
-                  <dt>Late</dt>
-                  <dd className="text-right tabular-nums">{signed('−', totals.late)}</dd>
-                </>
-              )}
-              {totals.additions > 0 && (
-                <>
-                  <dt>Additions</dt>
-                  <dd className="text-right tabular-nums">{signed('+', totals.additions)}</dd>
-                </>
-              )}
-              {totals.deductions > 0 && (
-                <>
-                  <dt>Deductions</dt>
-                  <dd className="text-right tabular-nums">{signed('−', totals.deductions)}</dd>
-                </>
-              )}
-              {totals.paid > 0 && (
-                <>
-                  <dt>Paid</dt>
-                  <dd className="text-right tabular-nums">{formatPeso(totals.paid)}</dd>
-                </>
-              )}
-              {totals.toPay > 0 && (
-                <>
-                  <dt>Still to pay</dt>
-                  <dd className="text-right tabular-nums">{formatPeso(totals.toPay)}</dd>
-                </>
-              )}
-            </dl>
+            {(totals.paid > 0 || totals.toPay > 0) && (
+              <dl className={sums}>
+                {totals.paid > 0 && <Sum label="Paid" amount={formatPeso(totals.paid)} />}
+                {totals.toPay > 0 && <Sum label="Still to pay" amount={formatPeso(totals.toPay)} />}
+              </dl>
+            )}
+            <OpenMore title="How it adds up" className="-mb-[16px] border-t border-b-0">
+              <dl className={sums}>
+                <Sum label="Days paid" amount={totals.days} />
+                <Sum label="Gross pay" amount={formatPeso(totals.gross)} />
+                {totals.late > 0 && <Sum label="Late" amount={signed('−', totals.late)} />}
+                {totals.additions > 0 && (
+                  <Sum label="Additions" amount={signed('+', totals.additions)} />
+                )}
+                {totals.deductions > 0 && (
+                  <Sum label="Deductions" amount={signed('−', totals.deductions)} />
+                )}
+              </dl>
+            </OpenMore>
           </section>
 
           {person ? (
-            <ul
-              className="flex flex-col divide-y divide-divider border-y border-divider"
-              aria-label={`Payslips of ${person.name}`}
-            >
+            <ul className={listCard} aria-label={`Payslips of ${person.name}`}>
               {person.slips.map(({ run, slip }) => (
                 <li key={slip.id}>
                   <Link to={`/payslips/${slip.id}`} className={rowLink}>
@@ -204,10 +184,7 @@ function PayHistory() {
               ))}
             </ul>
           ) : view === 'person' ? (
-            <ul
-              className="flex flex-col divide-y divide-divider border-y border-divider"
-              aria-label="People"
-            >
+            <ul className={listCard} aria-label="People">
               {people.map((p) => (
                 <li key={p.userId}>
                   <Link
@@ -221,10 +198,7 @@ function PayHistory() {
               ))}
             </ul>
           ) : (
-            <ul
-              className="flex flex-col divide-y divide-divider border-y border-divider"
-              aria-label="Pay runs"
-            >
+            <ul className={listCard} aria-label="Pay runs">
               {runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -233,6 +207,17 @@ function PayHistory() {
         </>
       )}
     </div>
+  );
+}
+
+const sums = 'grid grid-cols-[1fr_auto] gap-x-[10px] gap-y-[6px] text-[14px]';
+
+function Sum({ label, amount }: { label: string; amount: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className="text-right tabular-nums">{amount}</dd>
+    </>
   );
 }
 

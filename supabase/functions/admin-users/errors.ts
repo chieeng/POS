@@ -40,13 +40,15 @@ export class HttpError extends Error {
 export function fromDatabase(error: { message: string }, self = 'change'): HttpError {
   switch (error.message) {
     case 'not_owner':
-      return new HttpError('permission-denied', 'Only the Owner can do this.');
+      return new HttpError('permission-denied', 'Only the Admin can do this.');
     case 'user_not_found':
       return new HttpError('not-found', 'User not found.');
     case 'account_off':
       return new HttpError('failed-precondition', 'This account is turned off.');
     case 'self_forbidden':
       return new HttpError('failed-precondition', `You cannot ${self} your own account.`);
+    case 'role_fixed':
+      return new HttpError('failed-precondition', 'This role can’t be changed. Add a new user.');
     case 'user_code_taken':
       return new HttpError('already-exists', 'This user code is already taken.');
     case 'invalid_input':

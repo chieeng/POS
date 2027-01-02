@@ -120,12 +120,13 @@ const page = () =>
   );
 
 describe('giving utang money back', () => {
-  it('the Owner gives it back in cash, rounded to the peso, and sees the note', async () => {
+  it('the Admin gives it back in cash, rounded to the peso, and sees the note', async () => {
     signIn('owner');
     page();
-    await userEvent.click(await screen.findByRole('button', { name: 'Give money back · ₱150.50' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Give money back' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('Hand over ₱151.00 from today’s drawer.')).toBeInTheDocument();
+    expect(dialog.getByText('₱151.00')).toBeInTheDocument();
+    expect(dialog.getByText('From today’s drawer · ₱150.50 owed')).toBeInTheDocument();
     const give = dialog.getByRole('button', { name: 'Give money back' });
     const cancel = dialog.getByRole('button', { name: 'Cancel' });
     expect(cancel.compareDocumentPosition(give) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -148,7 +149,7 @@ describe('giving utang money back', () => {
   it('GCash or Maya needs the reference of the money sent', async () => {
     signIn('owner');
     page();
-    await userEvent.click(await screen.findByRole('button', { name: 'Give money back · ₱150.50' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Give money back' }));
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('radio', { name: 'GCash' }));
     await userEvent.click(dialog.getByRole('button', { name: 'Give money back' }));
@@ -156,23 +157,23 @@ describe('giving utang money back', () => {
     expect(db.rpc).not.toHaveBeenCalledWith('give_credit_refund', expect.anything());
   });
 
-  it('staff ask the Owner, with a reason, and the green line says so', async () => {
+  it('staff ask the Admin, with a reason, and the green line says so', async () => {
     signIn('sales');
     page();
-    await userEvent.click(await screen.findByRole('button', { name: 'Give money back · ₱150.50' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Give money back' }));
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('radio', { name: 'Maya' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Owner' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Admin' }));
     expect(dialog.getByText('Enter the reason.')).toBeInTheDocument();
     await userEvent.type(dialog.getByLabelText('Reason'), 'The sale was voided');
-    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Owner' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Ask the Admin' }));
     expect(db.rpc).toHaveBeenCalledWith('request_credit_refund', {
       p_customer_id: 'joy',
       p_method: 'maya',
       p_reason: 'The sale was voided',
       p_device_tag: expect.any(String),
     });
-    const line = (await screen.findByText(/Request sent\. The Owner will decide/)).closest(
+    const line = (await screen.findByText(/Request sent\. The Admin will decide/)).closest(
       '[role="status"]',
     );
     expect(line).not.toBeNull();
@@ -190,22 +191,21 @@ describe('giving utang money back', () => {
     pending = { amount: 150.5, method: 'gcash', mine: false };
     signIn('sales');
     page();
-    expect(
-      await screen.findByText('Waiting for the Owner to give ₱150.50 back by GCash.'),
-    ).toBeInTheDocument();
+    const waiting = (await screen.findByText('Waiting for the Admin')).closest('[role="status"]');
+    expect(waiting).toHaveTextContent('₱150.50 back by GCash');
     expect(screen.queryByRole('button', { name: /Give money back/ })).toBeNull();
   });
 
   it('the ledger says who approved it', async () => {
     signIn('sales');
     page();
-    const line = (await screen.findByText('Money given back · cash')).closest('li') as HTMLElement;
-    expect(line.textContent).toContain('approved by Ritchie');
+    const line = (await screen.findByText('Money back · cash')).closest('li') as HTMLElement;
+    expect(line.textContent).toContain('Approved by Ritchie');
     expect(line.textContent).toContain('+₱20.00');
   });
 });
 
-describe('the Owner decides, and the audit log says it', () => {
+describe('the Admin decides, and the audit log says it', () => {
   it('the request shows what is given back and how', () => {
     render(
       <RequestDetails
@@ -223,8 +223,11 @@ describe('the Owner decides, and the audit log says it', () => {
         outdated={false}
       />,
     );
+    // Cash is given in whole pesos, as the pop-up and the drawer say; what is owed stays in sight.
+    expect(screen.getByText('Cash back').closest('li')).toHaveTextContent(
+      'to Ate Joy, from today’s drawer₱151.00',
+    );
     expect(screen.getByText('₱150.50')).toBeInTheDocument();
-    expect(screen.getByText('in cash, from today’s drawer')).toBeInTheDocument();
   });
 
   it('describes the money given back', () => {

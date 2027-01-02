@@ -1,7 +1,7 @@
 import { REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
 import { SheetActions } from '@/components/ui/sheet';
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { Whole } from '@/components/ui/whole';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -40,6 +40,7 @@ import {
 } from './correction';
 import { CorrectionCompare, CorrectionMoney } from './CorrectionCompare';
 import { fetchSaleDetail, METHOD_LABELS, type PayMethod, type SaleDetail } from './history';
+import { MONEY_CARD } from './MoneyLine';
 import { AccountPicker, ReferenceField } from './PaymentSheet';
 import { lineTotalCents } from './totals';
 import { useCheckoutSettings } from './useCheckoutSettings';
@@ -64,7 +65,7 @@ export function CorrectSalePage() {
   }, [saleId]);
 
   return (
-    <div className="flex w-full max-w-[640px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
+    <div className="flex w-full max-w-[640px] flex-col gap-[16px] px-[16px] pt-[4px] pb-[24px] md:px-[26px] md:pt-[22px]">
       <PageTitle backTo={`/sales/${saleId}`} backLabel="Back to the sale">
         Correct sale
       </PageTitle>
@@ -77,7 +78,7 @@ export function CorrectSalePage() {
       ) : sale.correctable !== 'ok' || sale.pendingCorrection ? (
         <PageNotice variant="warn">
           {sale.pendingCorrection
-            ? 'A correction already waits for the Owner.'
+            ? 'A correction already waits for the Admin.'
             : describeCorrectionError({ message: sale.correctable })}
         </PageNotice>
       ) : (
@@ -93,6 +94,8 @@ function Editor({ sale }: { sale: SaleDetail }) {
   const products = useProducts();
   const settings = useCheckoutSettings({ live: false });
   const [lines, setLines] = useState<EditLine[]>(() => editLines(sale));
+  // The one item whose discount list is open.
+  const [discounting, setDiscounting] = useState<string | null>(null);
   // What is typed for weighed items, kept apart so "1." can be typed.
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
@@ -212,21 +215,62 @@ function Editor({ sale }: { sale: SaleDetail }) {
     }
   };
 
+  const wasTotal = sale.subtotal - sale.discountTotal;
+  const nowTotal = Math.max(0, goods) / 100;
+  // The server rounds the cash; the exact amount is on the next step.
+  const unrounded = sale.roundCash && (goods % 100 !== 0 || Math.round(wasTotal * 100) % 100 !== 0);
+  const differenceLabel = `${
+    difference > 0
+      ? how === 'credit'
+        ? 'Add to the utang'
+        : 'Collect'
+      : how === 'credit'
+        ? 'Off the utang'
+        : 'Give back'
+  }${how === 'credit' ? '' : how === 'cash' ? ' cash' : ` by ${METHOD_LABELS[how]}`}`;
+
   return (
     <>
-      <p className="m-0 flex items-center gap-[6px] text-[14px] text-neutral-700">
-        Make it what was really sold.
-        <InfoTip label="About corrections">
-          The items already on the sale keep the price they were sold at. An item you add takes
-          today’s price. The original sale is kept.
-          {isOwner ? '' : ' Nothing changes until the Owner approves.'}
-        </InfoTip>
-      </p>
+      {/* First: what the sale comes to now, and the money that makes. */}
+      <section
+        aria-label="New total"
+        className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] tabular-nums"
+      >
+        <div className="flex items-center justify-between gap-[12px]">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[15px] font-semibold">
+              {difference === 0 ? 'Total' : 'New total'}
+            </span>
+            {difference !== 0 && (
+              <span className="text-[13px] text-neutral-700">was {formatPeso(wasTotal)}</span>
+            )}
+          </span>
+          <span className="flex-none font-heading text-[30px] leading-none">
+            {formatPeso(nowTotal)}
+          </span>
+        </div>
+        {paidBy === 'same' && difference !== 0 && methods.length > 0 && (
+          <div className="flex justify-between gap-[12px] border-t border-divider pt-[10px] text-[15px] font-semibold">
+            <span>{differenceLabel}</span>
+            <span>{formatPeso(Math.abs(difference) / 100)}</span>
+          </div>
+        )}
+        {unrounded && (
+          <span className="text-[13px] text-neutral-700">Before rounding to the peso</span>
+        )}
+      </section>
 
       <section
         aria-label="Items"
-        className="flex flex-col rounded-[16px] bg-surface px-[16px] py-[6px] shadow-[var(--shadow-md)]"
+        className="flex flex-col rounded-[16px] bg-surface px-[16px] pt-[14px] pb-[16px]"
       >
+        <h2 className="m-0 flex items-center gap-[6px] font-body text-[15px] font-bold">
+          Items sold
+          <InfoTip label="About corrections">
+            Items keep the price they were sold at. An item you add takes today’s price. The
+            original sale is kept.
+          </InfoTip>
+        </h2>
         <ul className="m-0 flex list-none flex-col p-0">
           {lines.map((line) => {
             const off = pricing.perLine.get(line.productId);
@@ -237,30 +281,80 @@ function Editor({ sale }: { sale: SaleDetail }) {
             });
             const measured = isSoldByMeasure(line.unit);
             const net = lineTotalCents(line.qty, line.price) / 100 - (off?.amount ?? 0);
+            const isNew = line.lineNo === undefined;
+            const canDiscount = off?.kind !== 'deal' && (rules.length > 0 || off !== undefined);
+            const choosing = canDiscount && discounting === line.productId;
             return (
               <li
                 key={line.productId}
-                className="flex flex-col gap-[8px] border-b border-divider py-[12px] last:border-b-0"
+                className="flex flex-col gap-[4px] border-b border-divider py-[10px]"
               >
                 <div className="flex items-start justify-between gap-[12px]">
-                  <span className="min-w-0 text-[14.5px] font-semibold break-words">
-                    <Whole>{line.name}</Whole>
-                    <span className="block text-[12.5px] font-normal text-neutral-700">
-                      {formatPeso(line.price)} {measured ? `per ${line.unit}` : 'each'}
-                      {line.lineNo === undefined && ' · today’s price'}
+                  <span className="flex min-w-0 flex-col text-[15px] font-semibold break-words">
+                    <span>
+                      <Whole>{line.name}</Whole>
                     </span>
+                    {/* The price of one only when it says something the amount doesn't. */}
+                    {(measured || line.qty !== 1 || isNew) && (
+                      <span className="text-[13px] font-normal text-neutral-700">
+                        {formatPeso(line.price)} {measured ? `per ${line.unit}` : 'each'}
+                        {isNew && ' · today’s price'}
+                      </span>
+                    )}
+                    {off && (
+                      <span className="text-[13px] font-normal text-neutral-700">
+                        {off.name}
+                        {off.amount > 0 && ` −${formatPeso(off.amount)}`}
+                      </span>
+                    )}
                   </span>
-                  <span className="flex-none font-heading text-[16px] tabular-nums">
+                  <span className="flex-none text-[15px] font-semibold tabular-nums">
                     {formatPeso(net)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-[8px]">
+                <div className="flex items-center gap-[4px]">
+                  {off?.kind === 'deal' ? (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() =>
+                        setLines((all) =>
+                          all.map((each) =>
+                            each.dealId === off.id ? { ...each, dealId: undefined } : each,
+                          ),
+                        )
+                      }
+                    >
+                      Remove deal
+                    </Button>
+                  ) : (
+                    canDiscount && (
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        aria-expanded={choosing}
+                        aria-label={`${off ? 'Change' : 'Add'} discount, ${line.name}`}
+                        onClick={() => setDiscounting(choosing ? null : line.productId)}
+                      >
+                        {off ? 'Change discount' : 'Add discount'}
+                      </Button>
+                    )
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="ml-auto text-neutral-700"
+                    aria-label={`Take off ${line.name}`}
+                    onClick={() => takeOff(line.productId)}
+                  >
+                    <Trash2 size={18} strokeWidth={ICON_STROKE} aria-hidden />
+                  </Button>
                   {measured ? (
                     <Input
                       aria-label={`${line.name}: ${line.unit}`}
                       inputMode="decimal"
                       autoComplete="off"
-                      className="w-[110px] text-center"
+                      className="w-[120px] flex-none text-center"
                       value={typed[line.productId] ?? formatQty(line.qty)}
                       onChange={(event) => {
                         const text = event.target.value;
@@ -276,63 +370,34 @@ function Editor({ sale }: { sale: SaleDetail }) {
                       min={1}
                       max={MAX_QTY}
                       editable
-                      on="card"
+                      className="w-[120px] flex-none border-neutral-400"
                       onChange={(qty) => change(line.productId, { qty })}
                     />
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Take off ${line.name}`}
-                    onClick={() => takeOff(line.productId)}
-                  >
-                    <Trash2 size={18} strokeWidth={ICON_STROKE} aria-hidden />
-                  </Button>
                 </div>
-                {off?.kind === 'deal' ? (
-                  <div className="flex items-center justify-between gap-[8px] text-[13px]">
-                    <span>
-                      {off.name}
-                      {off.amount > 0 && ` −${formatPeso(off.amount)}`}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="md"
-                      onClick={() =>
-                        setLines((all) =>
-                          all.map((each) =>
-                            each.dealId === off.id ? { ...each, dealId: undefined } : each,
-                          ),
-                        )
-                      }
-                    >
-                      Take off the deal
-                    </Button>
-                  </div>
-                ) : (
-                  (rules.length > 0 || off) && (
-                    <select
-                      aria-label={`Discount on ${line.name}`}
-                      className={`${selectClass} min-h-[48px] w-full bg-bg text-[15px]`}
-                      value={off?.id ?? ''}
-                      onChange={(event) =>
-                        change(line.productId, {
-                          discountId: event.target.value || undefined,
-                          dealId: undefined,
-                        })
-                      }
-                    >
-                      <option value="">No discount</option>
-                      {off && !rules.some((rule) => rule.id === off.id) && (
-                        <option value={off.id}>{off.name} (as it was)</option>
-                      )}
-                      {rules.map((rule) => (
-                        <option key={rule.id} value={rule.id}>
-                          {rule.name}
-                        </option>
-                      ))}
-                    </select>
-                  )
+                {choosing && (
+                  <select
+                    aria-label={`Discount on ${line.name}`}
+                    className={`${selectClass} mt-[4px]`}
+                    value={off?.id ?? ''}
+                    onChange={(event) => {
+                      change(line.productId, {
+                        discountId: event.target.value || undefined,
+                        dealId: undefined,
+                      });
+                      setDiscounting(null);
+                    }}
+                  >
+                    <option value="">No discount</option>
+                    {off && !rules.some((rule) => rule.id === off.id) && (
+                      <option value={off.id}>{off.name} (as it was)</option>
+                    )}
+                    {rules.map((rule) => (
+                      <option key={rule.id} value={rule.id}>
+                        {rule.name}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </li>
             );
@@ -343,6 +408,44 @@ function Editor({ sale }: { sale: SaleDetail }) {
             No items left. Void or return the sale instead.
           </p>
         )}
+        <div className="flex flex-col pt-[14px]">
+          <Label htmlFor="correct-add" className="text-[13px]">
+            Add an item
+          </Label>
+          <Input
+            id="correct-add"
+            type="search"
+            autoComplete="off"
+            placeholder="Name or SKU"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {search.trim() !== '' && found.length === 0 && (
+            <p className="m-0 pt-[8px] text-[13px] text-neutral-700">
+              {alreadyOn ? `${alreadyOn.name} is already on the sale.` : 'No products match.'}
+            </p>
+          )}
+          {found.length > 0 && (
+            <ul aria-label="Found" className="m-0 flex list-none flex-col p-0">
+              {found.map((product) => (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    onClick={() => add(product)}
+                    className="flex min-h-[48px] w-full items-center gap-[12px] border-b border-divider text-left text-[15px] hover:bg-text/4"
+                  >
+                    {/* The whole name, wrapping between words; "155 g" stays together. */}
+                    <span className="min-w-0 flex-1 py-[8px] font-semibold break-words">
+                      <Whole>{product.name}</Whole>
+                    </span>
+                    <span className="flex-none tabular-nums">{formatPeso(product.sellPrice)}</span>
+                    <Plus size={18} strokeWidth={ICON_STROKE} className="flex-none" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       {pricing.offers.map(({ rule, saving }) => (
@@ -363,131 +466,94 @@ function Editor({ sale }: { sale: SaleDetail }) {
         </Button>
       ))}
 
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="correct-add" className="text-[13px]">
-          Add an item
-        </Label>
-        <Input
-          id="correct-add"
-          type="search"
-          autoComplete="off"
-          placeholder="Name or SKU"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        {search.trim() !== '' && found.length === 0 && (
-          <p className="m-0 text-[13px] text-neutral-700">
-            {alreadyOn ? `${alreadyOn.name} is already on the sale.` : 'No products match.'}
-          </p>
-        )}
-        {found.length > 0 && (
-          <ul aria-label="Found" className="m-0 flex list-none flex-col p-0">
-            {found.map((product) => (
-              <li key={product.id}>
-                <button
-                  type="button"
-                  onClick={() => add(product)}
-                  className="flex min-h-[48px] w-full items-center justify-between gap-[12px] border-b border-divider px-[4px] text-left text-[14.5px] hover:bg-text/4"
-                >
-                  {/* The whole name, wrapping between words; "155 g" stays together. */}
-                  <span className="min-w-0 py-[8px] font-semibold break-words">
-                    <Whole>{product.name}</Whole>
-                  </span>
-                  <span className="flex-none tabular-nums">{formatPeso(product.sellPrice)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-[6px]">
-        <Label htmlFor="correct-paid" className="text-[13px]">
-          How it was paid
-        </Label>
-        <select
-          id="correct-paid"
-          className={`${selectClass} min-h-[48px] w-full bg-surface text-[15px]`}
-          value={paidBy}
-          onChange={(event) => {
-            setPaidBy(event.target.value as typeof paidBy);
-            setAccountId(null);
-          }}
-        >
-          <option value="same">
-            As recorded: {paidWith.map((method) => METHOD_LABELS[method]).join(' + ') || 'nothing'}
-          </option>
-          {(['cash', 'gcash', 'maya', ...(creditOn ? (['credit'] as const) : [])] as const)
-            .filter(
-              (method) => (method !== 'cash' && method !== 'credit') || paidWith.join() !== method,
-            )
-            .map((method) => (
-              <option key={method} value={method}>
-                {paidWith.join() === method
-                  ? `${METHOD_LABELS[method]}, with another reference`
-                  : `It was really ${METHOD_LABELS[method]}`}
-              </option>
-            ))}
-        </select>
-      </div>
-
-      {paidBy === 'same' && difference !== 0 && methods.length > 0 && (
-        <div className="flex flex-col gap-[6px]">
-          <span className="text-[13px] font-semibold">
-            {difference > 0 ? 'Collect the difference by' : 'Give the difference back by'}
-          </span>
-          <Segmented
-            label={difference > 0 ? 'Collect the difference by' : 'Give the difference back by'}
-            options={methods.map((method) => ({ value: method, label: METHOD_LABELS[method] }))}
-            value={how}
-            onChange={(method) => {
-              setDifferenceBy(method);
+      <section
+        aria-label="Payment"
+        className="flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px]"
+      >
+        <div className="flex flex-col">
+          <Label htmlFor="correct-paid" className="text-[13px]">
+            How it was paid
+          </Label>
+          <select
+            id="correct-paid"
+            className={selectClass}
+            value={paidBy}
+            onChange={(event) => {
+              setPaidBy(event.target.value as typeof paidBy);
               setAccountId(null);
             }}
-          />
+          >
+            <option value="same">
+              {paidWith.map((method) => METHOD_LABELS[method]).join(' + ') || 'Nothing'}, as
+              recorded
+            </option>
+            {(['cash', 'gcash', 'maya', ...(creditOn ? (['credit'] as const) : [])] as const)
+              .filter(
+                (method) =>
+                  (method !== 'cash' && method !== 'credit') || paidWith.join() !== method,
+              )
+              .map((method) => (
+                <option key={method} value={method}>
+                  {paidWith.join() === method
+                    ? `${METHOD_LABELS[method]}, new reference`
+                    : `Change to ${METHOD_LABELS[method]}`}
+                </option>
+              ))}
+          </select>
         </div>
-      )}
-      {asksCustomer && (
-        <div className="flex flex-col gap-[6px]">
-          <Label htmlFor="correct-customer" className="text-[13px]">
-            Whose utang
-          </Label>
-          <CustomerSelect
-            id="correct-customer"
-            customers={customers.data}
-            value={customerId}
-            onChange={setCustomerId}
-          />
-          {customers.error && (
-            <p className="m-0 text-[13px] text-danger-fg">Customers need the internet.</p>
-          )}
-        </div>
-      )}
-      {asksReference && ewallet && (
-        <>
-          <AccountPicker
-            provider={ewallet}
-            accounts={accounts}
-            value={accountId}
-            onChange={setAccountId}
-          />
-          <ReferenceField
-            id="correct-reference"
-            provider={ewallet}
-            value={reference}
-            problem={null}
-            onChange={setReference}
-          />
-        </>
-      )}
 
-      <div className="flex items-baseline justify-between gap-[12px] text-[14.5px] tabular-nums">
-        <span>
-          {formatPeso(sale.subtotal - sale.discountTotal)} →{' '}
-          <b>{formatPeso(Math.max(0, goods) / 100)}</b>
-        </span>
-        <span className="text-[12.5px] text-neutral-700">before cash rounding</span>
-      </div>
+        {/* One way only is no choice: the total card already says it. */}
+        {paidBy === 'same' && difference !== 0 && methods.length > 1 && (
+          <div className="flex flex-col gap-[6px]">
+            <span aria-hidden className="text-[13px]">
+              {difference > 0 ? 'Collect by' : 'Give back by'}
+            </span>
+            <Segmented
+              label={difference > 0 ? 'Collect by' : 'Give back by'}
+              options={methods.map((method) => ({ value: method, label: METHOD_LABELS[method] }))}
+              value={how}
+              onChange={(method) => {
+                setDifferenceBy(method);
+                setAccountId(null);
+              }}
+            />
+          </div>
+        )}
+        {asksCustomer && (
+          <div className="flex flex-col gap-[6px]">
+            <Label htmlFor="correct-customer" className="text-[13px]">
+              Whose utang
+            </Label>
+            <CustomerSelect
+              id="correct-customer"
+              customers={customers.data}
+              value={customerId}
+              onChange={setCustomerId}
+            />
+            {customers.error && (
+              <p className="m-0 text-[13px] text-danger-fg">Customers need the internet.</p>
+            )}
+          </div>
+        )}
+        {asksReference && ewallet && (
+          <>
+            <AccountPicker
+              provider={ewallet}
+              accounts={accounts}
+              value={accountId}
+              onChange={setAccountId}
+            />
+            <ReferenceField
+              id="correct-reference"
+              provider={ewallet}
+              value={reference}
+              problem={null}
+              onChange={setReference}
+            />
+          </>
+        )}
+      </section>
+
       {problem && <Alert variant="danger">{problem}</Alert>}
       <Button
         size="lg"
@@ -520,7 +586,7 @@ function Editor({ sale }: { sale: SaleDetail }) {
                   void navigate(`/sales/${sale.id}`, {
                     replace: true,
                     state: {
-                      done: 'Request sent. The Owner will decide.',
+                      done: 'Request sent. The Admin will decide.',
                     },
                   });
                 }
@@ -555,6 +621,9 @@ function SendForm({
   const [reference, setReference] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setOwnBusy] = useState(false);
+  const refundBy = [
+    ...new Set(plan.ewallet.filter((e) => e.amount < 0).map((e) => METHOD_LABELS[e.method])),
+  ].join(' and ');
   const setBusy = (next: boolean) => {
     setOwnBusy(next);
     onBusy(next);
@@ -577,14 +646,20 @@ function SendForm({
       }}
     >
       <SheetTitle>{isOwner ? 'Correct this sale?' : 'Ask to correct this sale?'}</SheetTitle>
-      <CorrectionCompare before={{ ...sale, customer: sale.customer?.name ?? null }} after={plan} />
-      <CorrectionMoney moves={moneyMoves(plan, methodFixed)} />
-      {!isOwner && plan.cashChange !== 0 && !methodFixed && (
-        <p className="m-0 text-[13px] text-neutral-700">
-          Wait for the Owner’s answer before you {plan.cashChange > 0 ? 'take' : 'give back'} the
-          cash.
-        </p>
-      )}
+      <div className={MONEY_CARD}>
+        <CorrectionMoney moves={moneyMoves(plan, methodFixed)} />
+        {!isOwner && plan.cashChange !== 0 && !methodFixed && (
+          <p className="m-0 text-[13px]">
+            Wait for the Admin before you {plan.cashChange > 0 ? 'take' : 'give back'} the cash.
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px]">
+        <CorrectionCompare
+          before={{ ...sale, customer: sale.customer?.name ?? null }}
+          after={plan}
+        />
+      </div>
       <ReasonField
         id="correct-reason"
         label="What was wrong"
@@ -593,9 +668,9 @@ function SendForm({
         onChange={setReason}
       />
       {isOwner && plan.ewalletBack > 0 && (
-        <div className="flex flex-col gap-[6px]">
+        <div className="flex flex-col">
           <Label htmlFor="correct-refund" className="text-[13px]">
-            Reference of the {formatPeso(plan.ewalletBack)} GCash/Maya refund you sent
+            {refundBy} refund reference
           </Label>
           <Input
             id="correct-refund"
@@ -619,7 +694,7 @@ function SendForm({
           Cancel
         </Button>
         <Button type="submit" size="lg" className="w-full" needsInternet disabled={busy}>
-          {busy ? 'Sending…' : isOwner ? 'Correct the sale' : 'Send to the Owner'}
+          {busy ? 'Sending…' : isOwner ? 'Correct the sale' : 'Send to the Admin'}
         </Button>
       </SheetActions>
     </form>

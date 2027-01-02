@@ -17,11 +17,8 @@ import {
   WITH_YEAR,
 } from './data';
 import { PaidWords } from './PaidWords';
+import { card, listCard, page } from './look';
 import { payslipImage, shareOrDownload } from './payslipImage';
-
-/** The page's one raised card; lists sit flat on the page (SRS 7.2, Round 3). */
-const card =
-  'flex flex-col gap-[10px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
 
 function Off({ title, backTo }: { title: string; backTo: string }) {
   return (
@@ -29,7 +26,7 @@ function Off({ title, backTo }: { title: string; backTo: string }) {
       <PageTitle backTo={backTo} backLabel="Back">
         {title}
       </PageTitle>
-      <p className="text-neutral-700">Payroll is off.</p>
+      <PageNotice variant="info">Payroll is off</PageNotice>
     </div>
   );
 }
@@ -48,19 +45,16 @@ function MyPayslips({ uid }: { uid: string }) {
     .filter((slip) => slip.finalized)
     .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd));
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className={page}>
       <PageTitle>My payslips</PageTitle>
       {slips.loading ? (
         <p className="text-neutral-700">Loading…</p>
       ) : slips.error ? (
-        <PageNotice variant="danger">Could not load your payslips.</PageNotice>
+        <PageNotice variant="danger">Couldn’t load your payslips.</PageNotice>
       ) : sorted.length === 0 ? (
         <p className="text-neutral-700">No payslips yet.</p>
       ) : (
-        <ul
-          className="flex flex-col divide-y divide-divider border-y border-divider"
-          aria-label="Payslips"
-        >
+        <ul className={listCard} aria-label="Payslips">
           {sorted.map((slip) => (
             <li key={slip.id}>
               <Link
@@ -71,9 +65,7 @@ function MyPayslips({ uid }: { uid: string }) {
                   <span className="block font-semibold">
                     {periodText(slip.periodStart, slip.periodEnd)}
                   </span>
-                  <span className="block text-[13px] text-neutral-700">
-                    <PaidWords slip={slip} />
-                  </span>
+                  <PaidWords slip={slip} reference={false} />
                 </span>
                 <span className="font-heading text-[18px]">{netText(slip.net)}</span>
                 <RowArrow className="text-neutral-700" />
@@ -118,7 +110,7 @@ function PayslipView({ payslipId, owner }: { payslipId: string; owner: boolean }
           Payslip
         </PageTitle>
         <PageNotice variant="danger">
-          {doc.error ? 'Could not load the payslip.' : 'This payslip is not here.'}
+          {doc.error ? 'Couldn’t load the payslip.' : 'This payslip is not here.'}
         </PageNotice>
       </div>
     );
@@ -153,7 +145,7 @@ function PayslipDocument({
     } catch (caught) {
       // Closing the share sheet is not an error.
       if ((caught as { name?: string })?.name !== 'AbortError') {
-        setError('Could not share the image. Try again.');
+        setError('Couldn’t share the image. Try again.');
       }
     } finally {
       setBusy(false);
@@ -161,7 +153,7 @@ function PayslipDocument({
   };
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col gap-[14px] px-[16px] pt-[4px] pb-[24px]">
+    <div className={page}>
       <PageTitle
         backTo={backTo}
         backLabel={backLabel}
@@ -187,16 +179,14 @@ function PayslipDocument({
             {netText(slip.net)}
           </p>
         </div>
-        <p className="text-[13px] text-neutral-700">
-          <PaidWords slip={slip} today={WITH_YEAR} />
-        </p>
+        <PaidWords slip={slip} today={WITH_YEAR} />
       </section>
-      <div className="flex flex-col gap-[8px] print:hidden">
-        <Button size="lg" disabled={busy} onClick={() => void share()}>
-          {busy ? 'Making the image…' : 'Share as image'}
+      <div className="grid grid-cols-2 gap-[10px] print:hidden">
+        <Button variant="secondary" size="lg" className="px-3" onClick={() => window.print()}>
+          Print or PDF
         </Button>
-        <Button variant="secondary" size="lg" onClick={() => window.print()}>
-          Print or save as PDF
+        <Button size="lg" className="px-3" disabled={busy} onClick={() => void share()}>
+          {busy ? 'Making it…' : 'Share image'}
         </Button>
         {error && <Alert variant="danger">{error}</Alert>}
       </div>

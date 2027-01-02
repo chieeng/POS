@@ -1,18 +1,13 @@
 import { SheetActions } from '@/components/ui/sheet';
 import { DoneNotice } from '@/components/page-chrome';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import {
-  describeApprovalError,
-  useApprovalRequests,
-  withdrawRequest,
-} from '@/features/approvals/data';
+import { describeApprovalError, useApprovalRequests } from '@/features/approvals/data';
 import type { Product } from '@/features/catalog/data';
 import { ChoiceChips } from '@/components/ui/choice-chips';
 import {
@@ -34,6 +29,7 @@ import {
   type AdjustmentType,
   type Direction,
 } from './data';
+import { WaitingRequest } from './WaitingRequest';
 
 /**
  * INV-04 on a product's page: the Owner adjusts stock directly; Special Sales asks the Owner.
@@ -98,7 +94,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
         setNotice(`Stock adjusted: ${signedQty(signed)} ${product.unit}.`);
       } else {
         await requestStockAdjustment(product.id, type, signed, why);
-        setNotice('Request sent. The Owner will decide.');
+        setNotice('Request sent. The Admin will decide.');
       }
       setOpen(false);
       reset();
@@ -124,40 +120,15 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
     return (
       <>
         {doneLine}
-        <section
-          aria-label="Your adjustment request"
-          className="flex flex-col gap-[8px] rounded-[12px] bg-surface px-[16px] py-[14px] md:px-[22px]"
+        <WaitingRequest
+          label="Your adjustment request"
+          title="Adjustment asked"
+          requestId={pending.id}
         >
-          <p className="text-[15px]">
-            <b>Your adjustment request is waiting for the Owner:</b>{' '}
-            {ADJUSTMENT_LABELS[pending.after.type as AdjustmentType] ?? String(pending.after.type)}{' '}
-            {signedQty(signed)} {product.unit}.
-          </p>
-          {error && <Alert variant="danger">{error}</Alert>}
-          <div className="flex flex-wrap items-center gap-[12px]">
-            <Button
-              needsInternet
-              variant="secondary"
-              className="min-h-[44px] px-[18px]"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await withdrawRequest(pending.id);
-                } catch (caught) {
-                  setError(describeApprovalError(caught));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Withdraw
-            </Button>
-            <Link to="/requests" className="text-[14px]">
-              All my requests
-            </Link>
-          </div>
-        </section>
+          {ADJUSTMENT_LABELS[pending.after.type as AdjustmentType] ?? String(pending.after.type)}{' '}
+          {signed < 0 ? '−' : '+'}
+          {qtyWithUnit(Math.abs(signed), product.unit)}
+        </WaitingRequest>
       </>
     );
   }
@@ -194,16 +165,22 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
               noValidate
               className="flex flex-col gap-[14px]"
             >
-              <SheetTitle>{isOwner ? 'Adjust stock' : 'Ask to adjust stock'}</SheetTitle>
-              <p className="text-[13.5px] text-neutral-700">
-                Now {qtyWithUnit(product.stockQty, product.unit)} in stock.
-                {!isOwner && ' Nothing changes until the Owner approves.'}
-              </p>
+              <div className="flex flex-col gap-[4px]">
+                <SheetTitle>{isOwner ? 'Adjust stock' : 'Ask to adjust stock'}</SheetTitle>
+                <p className="text-[15px]">
+                  <b>{qtyWithUnit(product.stockQty, product.unit)}</b> in stock now
+                </p>
+                {!isOwner && (
+                  <p className="text-[13.5px] text-neutral-700">
+                    Nothing changes until the Admin approves.
+                  </p>
+                )}
+              </div>
               <Segmented
                 label="Direction"
                 options={[
-                  { value: 'out', label: 'Take out of stock' },
-                  { value: 'in', label: 'Add to stock' },
+                  { value: 'out', label: 'Take out' },
+                  { value: 'in', label: 'Add' },
                 ]}
                 value={direction}
                 onChange={(next) => {
@@ -241,7 +218,6 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
                   value={reason}
                   maxLength={200}
                   autoComplete="off"
-                  placeholder="For example: crushed in delivery"
                   onChange={(event) => setReason(event.target.value)}
                 />
               </div>
@@ -258,7 +234,7 @@ export function AdjustStockPanel({ product, isOwner }: { product: Product; isOwn
                   Cancel
                 </Button>
                 <Button needsInternet type="submit" size="lg" className="w-full" disabled={busy}>
-                  {busy ? 'Saving…' : isOwner ? 'Save adjustment' : 'Send request'}
+                  {busy ? 'Saving…' : isOwner ? 'Save' : 'Send request'}
                 </Button>
               </SheetActions>
             </form>

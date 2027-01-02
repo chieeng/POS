@@ -18,10 +18,12 @@ import { useOnline } from '@/hooks/useOnline';
 import { cn, ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { DayMore, DayTags } from './DayBadges';
-import { useMore, type DayParts } from './dayRow';
+import { dayParts, lateWords, useMore, type DayParts } from './dayRow';
 import { FixRequestForm } from './FixForms';
 import { OwnerAttendance } from './OwnerAttendance';
+import { OwnDays } from './OwnDays';
 import { RecentDays } from './RecentDays';
+import type { DayRow } from './report';
 import {
   clock,
   ClockError,
@@ -59,27 +61,50 @@ function useNow(): Date {
 
 /**
  * My attendance (SRS ATT-01..05, ATT-11, ATT-12, ATT-15): today's card (time in and time out,
- * one tap each, at the store), then the last days with "Fix ›" on a day that needs it and
- * "Fix another day ›" under the list (Round 3, the owner's notes of Nov 27, 2026). For the Owner
+ * one tap each, at the store), then the last days with "Fix" on a day that needs it and
+ * "Fix another day" at the top of the list; both open a pop-up. For the Owner
  * it is the board, their days, the Summary, CSV and fixing a day (ATT-14).
  */
 export function AttendancePage() {
   const user = useSession((s) => s.user);
   const isOwner = user?.role === 'owner';
+  // AUTH-07: this role reads its days through one function; the tables refuse it.
+  const clocksOnly = user?.role === 'attendance';
+  const [fixesSent, setFixesSent] = useState(0);
   const state = useClockState(user?.uid, isOwner);
-  // "Fix ›" on a day, or "Fix another day ›", opens the request form for that day.
+  // "Fix" on a day, or "Fix another day", opens the request form for that day.
   const [ask, setAsk] = useState<{
     day: string;
     n: number;
     anyDay: boolean;
     missing: 'in' | 'out';
   } | null>(null);
+  const [todayRow, setTodayRow] = useState<DayRow | null>(null);
+  // The list is live, the clock's answer is not: when the Admin changes today's times, ask the
+  // clock again (once for each new pair of times), so the card never keeps the old ones.
+  const askedAgain = useRef('');
+  const { record, canClock, reload } = state;
+  useEffect(() => {
+    if (!canClock || todayRow?.kind !== 'worked') return;
+    const times = (day: { inAt: Date | null; outAt: Date | null } | null) =>
+      `${day?.inAt?.getTime() ?? ''}-${day?.outAt?.getTime() ?? ''}`;
+    const now = times(todayRow);
+    if (now === times(record) || now === askedAgain.current) return;
+    askedAgain.current = now;
+    reload();
+  }, [todayRow, record, canClock, reload]);
   // The days they already asked to fix and the Owner hasn't answered (their own requests only:
   // Row Level Security). The menu keeps the same live feed open, so this adds no Realtime load.
-  const requests = useApprovalRequests(1);
+  const requests = useApprovalRequests(1, clocksOnly);
   const asked = requests.data
     .filter((request) => request.type === 'attendance_fix' && request.status === 'pending')
     .map((request) => String(request.after.workDate ?? ''));
+  // A tap that reached the server changes today's line.
+  const version = `${state.record?.inAt?.getTime() ?? ''}-${state.record?.outAt?.getTime() ?? ''}`;
+  const onAskFix = state.canClock
+    ? (day: string, anyDay = false, missing: 'in' | 'out' = 'in') =>
+        setAsk((before) => ({ day, anyDay, missing, n: (before?.n ?? 0) + 1 }))
+    : undefined;
   return (
     <div
       className={cn(
@@ -97,36 +122,35 @@ export function AttendancePage() {
         <>
           {state.canClock && (
             <div className="w-full max-w-[560px]">
-              <ClockPanel state={state} />
+              <ClockPanel state={state} day={todayRow} />
             </div>
           )}
-          {!isOwner && user && (
+          {clocksOnly && user && (
+            <OwnDays
+              uid={user.uid}
+              version={`${version}-${fixesSent}`}
+              person={state.person}
+              onAskFix={onAskFix}
+              onToday={setTodayRow}
+            />
+          )}
+          {!isOwner && !clocksOnly && user && (
             <RecentDays
               uid={user.uid}
-              // A tap that reached the server changes today's line.
-              version={`${state.record?.inAt?.getTime() ?? ''}-${state.record?.outAt?.getTime() ?? ''}`}
+              version={version}
               person={state.person}
-              onAskFix={
-                state.canClock
-                  ? (day, anyDay = false, missing = 'in') =>
-                      setAsk((before) => ({ day, anyDay, missing, n: (before?.n ?? 0) + 1 }))
-                  : undefined
-              }
-              asking={ask}
+              onAskFix={onAskFix}
               asked={asked}
-              // The form opens where it was asked for: under the row, or under the list.
-              fixForm={
-                ask && (
-                  <FixRequestForm
-                    key={ask.n}
-                    initialDay={ask.day}
-                    missing={ask.missing}
-                    initiallyOpen
-                    trigger={false}
-                    onCancel={() => setAsk(null)}
-                  />
-                )
-              }
+              onToday={state.canClock ? setTodayRow : undefined}
+            />
+          )}
+          {ask && (
+            <FixRequestForm
+              key={ask.n}
+              initialDay={ask.day}
+              anyDay={ask.anyDay}
+              missing={ask.missing}
+              onSent={() => setFixesSent((n) => n + 1)}
             />
           )}
           {isOwner && <OwnerAttendance />}
@@ -172,7 +196,16 @@ function RulesText({ rules }: { rules: NonNullable<ClockState['rules']> }) {
  * result, with "Done for today" behind (i). Also on Sell before the first sale of the day
  * (ATT-16, `compact`). Red warnings, the offline line and money never go behind (i).
  */
-export function ClockPanel({ state, compact = false }: { state: ClockState; compact?: boolean }) {
+export function ClockPanel({
+  state,
+  compact = false,
+  day = null,
+}: {
+  state: ClockState;
+  compact?: boolean;
+  /** Today's saved row: it adds a late deduction in pesos and the Admin's change to the card. */
+  day?: DayRow | null;
+}) {
   const user = useSession((s) => s.user);
   const online = useOnline();
   const now = useNow();
@@ -224,7 +257,19 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
 
   const inAt = record?.inAt ?? state.waitingIn;
   const outAt = record?.outAt ?? state.waitingOut;
-  const todayParts = todayTags(record, !!(inAt && !record?.inAt) || !!(outAt && !record?.outAt));
+  // Only the row that says the same times as the clock.
+  const saved =
+    day?.kind === 'worked' &&
+    day.workDate === record?.workDate &&
+    day.inAt?.getTime() === record.inAt?.getTime() &&
+    day.outAt?.getTime() === record.outAt?.getTime()
+      ? day
+      : null;
+  const todayParts = todayTags(
+    record,
+    saved,
+    !!(inAt && !record?.inAt) || !!(outAt && !record?.outAt),
+  );
   // The saved tap reached the server: say so instead of "saved on this phone".
   const sentNow =
     notice?.saved === 'clock_in'
@@ -238,7 +283,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
 
   const clockIn = !state.clockedIn;
   const sellClockIn = compact && clockIn && !inAt;
-  const heading = compact && clockIn ? 'Clock in to sell' : `Today · ${shortDay(now)}`;
+  const heading = compact && clockIn ? 'Clock in to sell' : shortDay(now);
   const tip = compact ? (
     clockIn ? (
       'Clocking in checks you’re at the store. You can sell once you’re in.'
@@ -252,14 +297,15 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   const showTip = compact ? !!tip : state.clockedOut || !!state.rules;
 
   // The day's words under the times: the kind of day, early out and overtime.
-  const words = record?.outAt
-    ? [
-        record.dayType ? DAY_TYPE_LABELS[record.dayType] : null,
-        record.overtimeMinutes > 0 ? `overtime ${minutesText(record.overtimeMinutes)}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
+  const words = [
+    record?.outAt && record.dayType ? DAY_TYPE_LABELS[record.dayType] : null,
+    saved && lateWords({ state: saved.outAt ? 'done' : 'in', row: saved }),
+    record?.outAt && record.overtimeMinutes > 0
+      ? `overtime ${minutesText(record.overtimeMinutes)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="flex flex-col gap-[12px]">
@@ -278,6 +324,12 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
               >
                 {tip}
               </InfoTip>
+            )}
+            {/* Before the time in: the time now, on the day's line. */}
+            {!inAt && (
+              <span className="ml-auto font-heading text-[34px] leading-none whitespace-nowrap tabular-nums">
+                {timeText(now)}
+              </span>
             )}
           </div>
         )}
@@ -319,25 +371,16 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
             {/* In and Out as aligned rows, the times at the right (the owner, Dec 6, 2026). */}
             <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-[12px] gap-y-[2px]">
               <BigTime label="In" at={inAt} />
-              <BigTime label="Out" at={outAt} />
+              {outAt && <BigTime label="Out" at={outAt} />}
             </dl>
-            {words && <span className="text-[13.5px] text-neutral-700">{words}</span>}
-            {/* One tag, then "+N" for the rest, like the day rows below (QA row 31). */}
-            <DayTags parts={todayParts} open={more.open} onToggle={more.toggle} label="today" />
+            {/* The day's words, one tag and "Details", like the day rows below (QA row 31). */}
+            <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[6px] empty:hidden">
+              {words && <span className="text-[13.5px] text-neutral-700">{words}</span>}
+              <DayTags parts={todayParts} open={more.open} onToggle={more.toggle} label="today" />
+            </div>
             {more.open && todayParts.more.length > 0 && <DayMore parts={todayParts} />}
           </div>
-        ) : (
-          <div className="flex items-baseline justify-between gap-[12px]">
-            {/* The page's heading already says the day. */}
-            <span className="text-[15px] whitespace-nowrap text-neutral-700">
-              {compact ? shortDay(now) : 'Now'}
-            </span>
-            {/* One line at 360 px, also from 10:00 to 12:59 (the polish pass, Nov 29). */}
-            <span className="font-heading text-[34px] leading-none whitespace-nowrap tabular-nums">
-              {timeText(now)}
-            </span>
-          </div>
-        )}
+        ) : null}
 
         {error && <Alert variant="danger">{error}</Alert>}
 
@@ -371,7 +414,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
                 />
                 <span>
                   {state.storeLocationSet
-                    ? 'Checks you’re at the store.'
+                    ? 'At the store only'
                     : 'Location not checked: the store’s location isn’t set yet.'}
                   {!online && (
                     <b className="text-text"> You’re offline: the time is saved on this phone.</b>
@@ -407,7 +450,7 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
       <Dialog open={confirmOut} onOpenChange={(next) => !busy && setConfirmOut(next)}>
         <DialogContent>
           <DialogTitle>Clock out now?</DialogTitle>
-          <DialogDescription>This ends your day. You can’t clock in again today.</DialogDescription>
+          <DialogDescription>You can’t clock in again today.</DialogDescription>
           <DialogActions>
             <DialogClose asChild>
               <Button variant="secondary" size="md" disabled={busy !== null}>
@@ -424,18 +467,13 @@ export function ClockPanel({ state, compact = false }: { state: ClockState; comp
   );
 }
 
-/** "In 8:21 AM": the label small, the time big; "—" while there is none. */
-function BigTime({ label, at }: { label: string; at: Date | null }) {
+/** "In 8:21 AM": the label small, the time big. */
+function BigTime({ label, at }: { label: string; at: Date }) {
   return (
     <>
       <dt className="text-[14px] text-neutral-700">{label}</dt>
-      <dd
-        className={cn(
-          'm-0 font-heading text-[26px] leading-tight whitespace-nowrap tabular-nums',
-          !at && 'text-neutral-700',
-        )}
-      >
-        {at ? timeText(at) : '—'}
+      <dd className="m-0 text-right font-heading text-[26px] leading-tight whitespace-nowrap tabular-nums">
+        {timeText(at)}
       </dd>
     </>
   );
@@ -445,7 +483,23 @@ function BigTime({ label, at }: { label: string; at: Date | null }) {
  * Today's tags as one tag and "+N" (QA row 31): "Waiting to send" always shows, as it says
  * the tap is not in yet; of the others, the first is the tag and the rest are behind "+N".
  */
-function todayTags(record: AttendanceRecord | null, waiting: boolean): DayParts {
+function todayTags(
+  record: AttendanceRecord | null,
+  saved: DayRow | null,
+  waiting: boolean,
+): DayParts {
+  const sending = waiting ? [{ text: 'Waiting to send', tone: 'pending' as StatusTone }] : [];
+  if (saved) {
+    // The same tags as in the lists: the late deduction in pesos is never hidden.
+    const parts = dayParts({ state: saved.outAt ? 'done' : 'in', row: saved });
+    const tags: DayParts['tags'] =
+      parts.tags.length > 0 ? parts.tags : [{ text: 'On time', tone: 'ok' }];
+    return {
+      tags: [...tags, ...sending],
+      // Overtime is in the card's words.
+      more: parts.more.filter((line) => !line.startsWith('Overtime ')),
+    };
+  }
   const all: { text: string; tone: StatusTone }[] = [];
   if (record?.inAt) {
     all.push(
@@ -459,9 +513,6 @@ function todayTags(record: AttendanceRecord | null, waiting: boolean): DayParts 
   }
   if (record)
     for (const flag of record.flags) all.push({ text: flagText(flag, record), tone: 'warn' });
-  const tags = [
-    ...all.slice(0, 1),
-    ...(waiting ? [{ text: 'Waiting to send', tone: 'pending' as StatusTone }] : []),
-  ];
+  const tags = [...all.slice(0, 1), ...sending];
   return { tags, more: all.slice(1).map((tag) => tag.text) };
 }

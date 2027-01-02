@@ -77,7 +77,7 @@ describe('navItems', () => {
     expect(sales?.also).toBeUndefined();
   });
 
-  it('names sales history by role: everyone’s for the Owner, their own for staff', () => {
+  it('names sales history by role: everyone’s for the Admin, their own for staff', () => {
     expect(navItems('owner', 0).find((i) => i.key === 'sales')).toMatchObject({
       to: '/sales',
       label: 'Sales history',

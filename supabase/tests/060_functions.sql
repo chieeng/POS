@@ -33,7 +33,7 @@ select is(
   '42501',
   caller || ' cannot log a sign-in'
 )
-from unnest(tests.no_access()) as caller;
+from unnest(tests.no_access()) as caller where caller <> 'viewer'; -- the viewer does (610)
 
 select is(
   (select count(*) from public.audit_logs where action = 'auth.signIn' and actor_id = tests.uid('owner')),

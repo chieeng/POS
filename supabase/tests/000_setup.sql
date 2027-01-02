@@ -8,7 +8,10 @@
 --   deactivated   a profile with active = false, holding a token that has not expired yet
 --   signed_out    an active account whose sessions were ended ("sign out everywhere")
 --   owner_aal1    the Owner, signed in without the authenticator-app step (SEC-05)
---   sales, special, owner (aal2)
+--   viewer        the view-only role people see as "Owner" (AUTH-06): refused like no access,
+--                 except its own three reads (610_viewer_role.sql)
+--   clerk, clerk2, clerk3   the Attendance role (AUTH-07), made by 620_attendance_role.sql
+--   sales, special, owner (aal2): "owner" is the role people see as "Admin"
 --   other_owner   a real Owner with the second step, but of a different branch
 --   service       the service role, as used by the Edge Function
 create extension if not exists pgtap with schema extensions;
@@ -33,7 +36,7 @@ create function tests.no_access()
 returns text[]
 language sql
 immutable
-as $$ select array['anon', 'no_profile', 'deactivated', 'signed_out', 'owner_aal1']; $$;
+as $$ select array['anon', 'no_profile', 'deactivated', 'signed_out', 'owner_aal1', 'viewer']; $$;
 
 create function tests.everyone()
 returns text[]
@@ -60,6 +63,7 @@ begin
         ('special', 'special_sales', 'tmain', 'SP', true, true),
         ('former', 'sales', 'tmain', 'FM', false, true),
         ('gone', 'sales', 'tmain', 'GN', true, false),
+        ('viewer', 'viewer', 'tmain', 'VW', true, true),
         ('nobody', null, null, null, null, true),
         ('owner9', 'owner', 'tother', 'OW', true, true),
         ('sales9', 'sales', 'tother', 'S9', true, true)
@@ -125,6 +129,8 @@ begin
     when 'sales' then v_user := 'sales';
     when 'special' then v_user := 'special';
     when 'sales9' then v_user := 'sales9';
+    when 'viewer' then v_user := 'viewer';
+    when 'clerk', 'clerk2', 'clerk3' then v_user := p_caller;
     else raise exception 'unknown test caller %', p_caller;
   end case;
 

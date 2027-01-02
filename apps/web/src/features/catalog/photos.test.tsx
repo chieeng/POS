@@ -117,17 +117,18 @@ describe('Photo on the product page (PROD-07)', () => {
     return userEvent.setup();
   };
 
-  test('the Owner adds a photo', async () => {
+  test('the Admin adds a photo', async () => {
     const user = panel(CHIPS, 'owner');
     await user.upload(screen.getByLabelText('Add photo'), file());
     expect(replaceProductPhoto).toHaveBeenCalledWith('p1', expect.any(File), null);
     expect(onNotice).toHaveBeenLastCalledWith('Photo added.');
   });
 
-  test('the Owner replaces and removes a photo', async () => {
+  test('the Admin replaces and removes a photo', async () => {
     const user = panel(WITH_PHOTO, 'owner');
     await user.upload(screen.getByLabelText('Replace photo'), file());
     expect(replaceProductPhoto).toHaveBeenCalledWith('p1', expect.any(File), KEY);
+    await user.click(screen.getByRole('button', { name: 'Edit photo' }));
     await user.click(screen.getByRole('button', { name: 'Remove photo' }));
     expect(removeProductPhoto).toHaveBeenCalledWith('p1', KEY);
   });
@@ -139,7 +140,7 @@ describe('Photo on the product page (PROD-07)', () => {
 
   test('Special Sales cannot replace or remove it directly', () => {
     panel(WITH_PHOTO, 'special_sales');
-    expect(screen.queryByRole('button', { name: 'Replace photo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit photo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
     expect(screen.getByRole('img', { name: 'Photo of Chips Classic' })).toBeInTheDocument();
   });
@@ -175,7 +176,7 @@ describe('Requests with a photo', () => {
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByRole('radio', { name: 'Replace' }));
     await user.upload(screen.getByLabelText('New photo'), file());
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'Better photo');
+    await user.type(screen.getByLabelText('Reason'), 'Better photo');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(uploadPhoto).toHaveBeenCalledWith('p1', expect.any(File));
     expect(requestProductChange).toHaveBeenCalledWith(
@@ -189,7 +190,7 @@ describe('Requests with a photo', () => {
     const user = panel();
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByRole('radio', { name: 'Replace' }));
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'Better photo');
+    await user.type(screen.getByLabelText('Reason'), 'Better photo');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(screen.getByText('Choose the new photo, or keep the current one.')).toBeInTheDocument();
     expect(uploadPhoto).not.toHaveBeenCalled();
@@ -200,7 +201,7 @@ describe('Requests with a photo', () => {
     const user = panel();
     await user.click(screen.getByRole('button', { name: 'Ask to change' }));
     await user.click(screen.getByRole('radio', { name: 'Remove' }));
-    await user.type(screen.getByLabelText('Reason for the Owner'), 'Wrong product');
+    await user.type(screen.getByLabelText('Reason'), 'Wrong product');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(uploadPhoto).not.toHaveBeenCalled();
     expect(requestProductChange).toHaveBeenCalledWith('p1', { photo_key: null }, 'Wrong product');
@@ -311,7 +312,7 @@ describe('CSV export (PROD-06)', () => {
     expect(exportFileName(new Date('2026-10-27T17:00:00Z'))).toBe('products-2026-10-28.csv');
   });
 
-  test('only the Owner sees Export CSV', () => {
+  test('only the Admin sees Export CSV', () => {
     const view = () =>
       render(
         <MemoryRouter>

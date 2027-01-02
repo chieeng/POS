@@ -26,7 +26,7 @@ export function lineProblem(line: Line): string | null {
   }
   const cost = line.cost.trim();
   if (!COST.test(cost) || Number(cost) < 0.01 || Number(cost) > 1_000_000) {
-    return `${line.name}: enter the unit cost in pesos, at least ₱0.01.`;
+    return `${line.name}: enter a cost of ₱0.01 or more.`;
   }
   return null;
 }

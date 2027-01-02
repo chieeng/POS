@@ -232,7 +232,7 @@ describe('the cart (POS-02)', () => {
     await user.type(amount, '1.2345');
     await user.click(within(dialog).getByRole('button', { name: 'Add to cart' }));
     expect(
-      within(dialog).getByText('Enter the amount in kg, up to 3 decimals, for example 1.25.'),
+      within(dialog).getByText('Type the kg, like 1.25 (3 decimals at most).'),
     ).toBeInTheDocument();
     await user.clear(amount);
     await user.type(amount, '1.25');
@@ -261,12 +261,12 @@ describe('the cart (POS-02)', () => {
     expect(lineWarning(CHIPS, 2)).toBeNull();
     expect(lineWarning(COLA, 1)).toEqual({
       kind: 'neg',
-      text: 'Stock shows 0 packs · will go to -1. Count it later.',
+      text: 'Stock shows 0 packs · will go to -1',
     });
     const user = renderSell();
     await user.click(screen.getByRole('button', { name: /Cola 1.5 L/ }));
     expect(
-      within(cartPanel()).getByText('Stock shows 0 packs · will go to -1. Count it later.'),
+      within(cartPanel()).getByText('Stock shows 0 packs · will go to -1'),
     ).toBeInTheDocument();
   });
 
@@ -336,7 +336,7 @@ describe('the drawer banner (POS-14)', () => {
     expect(screen.getByRole('list', { name: 'Products' })).toBeInTheDocument();
   });
 
-  test('an earlier drawer never counted: Owner and Special Sales are asked to count it first', () => {
+  test('an earlier drawer never counted: Admin and Special Sales are asked to count it first', () => {
     state.drawer = {
       ...OPEN,
       session: null,

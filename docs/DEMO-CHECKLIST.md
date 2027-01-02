@@ -8,7 +8,7 @@ right after "Round 3 done", and to bring back their answers. Use the test data a
 staging; don't reset it (the restore rehearsal comes later, on Tue Dec 8). No passwords or
 private links belong in this file (the repository is public).
 
-Bring: a phone signed in as the Owner (the app is now made for phones only; a laptop shows the
+Bring: a phone signed in as the Admin (the app is now made for phones only; a laptop shows the
 same phone layout), and a second phone signed in as a staff member (Test Special 5 or Test Two). Write each answer down as it is given; send them all to Claude in one message
 afterwards.
 
@@ -27,11 +27,11 @@ Show it as a normal day, in this order:
 4. **Offline:** turn on Airplane mode, make a sale, turn it off: the sale is sent by itself.
 5. **Cash in and cash out** with a reason (for example a supplier payment).
 6. **Return and void:** a staff member asks to return an item (back to stock or damaged); the
-   Owner sees the request in Approvals and approves it.
+   Admin sees the request in Approvals and approves it.
 7. **Stock-in** of a delivery, and the low-stock list.
 8. **Closing, staff phone (Special Sales):** the blind count by denomination; the expected cash
    shows only after the count, with over or short.
-9. **Owner phone:** Today (sales, drawer, who clocked in, who is late), the drawer report, the
+9. **Admin phone:** Today (sales, drawer, who clocked in, who is late), the drawer report, the
    attendance board and its Summary CSV, the audit log, Store settings.
 10. **Staff phone:** clock out (My attendance), and ask to fix a day.
 
@@ -56,14 +56,14 @@ Write the answer next to each one.
 5. **Work on a rest day (P8):** when someone works on their usual rest day, is it late (as the
    app counts it now, with the late deduction), or extra work? If extra, is it paid more
    (recommended: not late; ask the accountant about the rest-day rate)?
-6. **Who approves when the Owner is away:** voids, returns and stock changes wait for the
-   Owner. Is that OK, or should someone else be able to approve (for example a Special Sales
+6. **Who approves when the Admin is away:** voids, returns and stock changes wait for the
+   Admin. Is that OK, or should someone else be able to approve (for example a Special Sales
    staff member)?
 7. **Items sold in two units** (for example per piece and per pack): which ones? For now each is
    two products, each with its own price and stock. Is that OK?
 8. **Switch date:** the app starts Thu Dec 10 beside the current way; if the first week (Thu Dec
    10 - Wed Dec 16) matches every day, the old way stops Thu Dec 17. Is that OK?
-9. **Phone or laptop:** does the store owner use a phone or a laptop for the Owner work
+9. **Phone or laptop:** does the store owner use a phone or a laptop for the Admin work
    (products, settings, reports)? The app is now made for phones; on a laptop it shows the same
    phone layout, centred.
 

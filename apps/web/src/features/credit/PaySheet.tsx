@@ -12,6 +12,7 @@ import { AccountPicker, ReferenceField } from '@/features/sales/PaymentSheet';
 import { useCheckoutSettings } from '@/features/sales/useCheckoutSettings';
 import { formatPeso } from '@/lib/money';
 import { ICON_STROKE } from '@/lib/utils';
+import { MoneyCard } from './MoneyCard';
 import {
   balanceWords,
   describeCreditError,
@@ -64,7 +65,7 @@ export function PaySheet({
       return;
     }
     if (pesos > Math.max(full, customer.balance)) {
-      setError(`That is more than the customer owes (${formatPeso(customer.balance)}).`);
+      setError(describeCreditError({ message: 'payment_too_large' }));
       return;
     }
     if (method === 'cash' && !Number.isInteger(pesos)) {
@@ -72,12 +73,12 @@ export function PaySheet({
       return;
     }
     if (method !== 'cash' && tidy(reference) === '') {
-      setError('Enter the reference number from the customer’s screen.');
+      setError('Enter the reference number.');
       return;
     }
     const account = accountId ?? (accounts.length === 1 ? (accounts[0]?.id ?? null) : null);
     if (method !== 'cash' && accounts.length > 1 && !account) {
-      setError('Choose which account the customer paid.');
+      setError('Choose the account they paid.');
       return;
     }
     setError(null);
@@ -116,8 +117,8 @@ export function PaySheet({
               void save();
             }}
           >
-            <SheetTitle>Payment from {customer.name}</SheetTitle>
-            <p className="m-0 text-[13.5px] text-neutral-700">{balanceWords(customer.balance)}</p>
+            <SheetTitle>Payment</SheetTitle>
+            <MoneyCard label={`${customer.name} owes`} amount={formatPeso(customer.balance)} />
             <Segmented
               label="Payment method"
               options={METHODS}
@@ -132,32 +133,38 @@ export function PaySheet({
               <Label htmlFor="credit-amount" className="text-[13px]">
                 Amount
               </Label>
-              <PesoInput
-                id="credit-amount"
-                size="md"
-                placeholder="0.00"
-                autoFocus
-                value={amount}
-                onChange={(event) => {
-                  setAmount(event.target.value);
-                  setError(null);
-                }}
-              />
+              <div className="flex gap-[8px]">
+                <PesoInput
+                  id="credit-amount"
+                  size="md"
+                  placeholder="0.00"
+                  className="min-w-0 flex-1 px-[14px]"
+                  autoFocus
+                  value={amount}
+                  onChange={(event) => {
+                    setAmount(event.target.value);
+                    setError(null);
+                  }}
+                />
+                {full > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-[62px] flex-none flex-col gap-[2px] px-[14px]"
+                    onClick={() => {
+                      setAmount(full.toFixed(2));
+                      setError(null);
+                    }}
+                  >
+                    All of it
+                    <span className="tabular-nums">{formatPeso(full)}</span>
+                  </Button>
+                )}
+              </div>
+              <span className="text-[13px] text-neutral-700">
+                {method === 'cash' ? 'Goes into today’s drawer' : 'Not in the drawer'}
+              </span>
             </div>
-            {full > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                className="self-start"
-                onClick={() => {
-                  setAmount(full.toFixed(2));
-                  setError(null);
-                }}
-              >
-                All of it · {formatPeso(full)}
-              </Button>
-            )}
             {method !== 'cash' && (
               <>
                 <AccountPicker
@@ -175,9 +182,6 @@ export function PaySheet({
                 />
               </>
             )}
-            <p className="m-0 text-[13px] text-neutral-700">
-              {method === 'cash' ? 'Goes into today’s drawer.' : 'Not in the drawer.'}
-            </p>
             {error && <Alert variant="danger">{error}</Alert>}
             <SheetActions>
               <Button
@@ -207,36 +211,34 @@ function Acknowledgment({ payment, onClose }: { payment: CreditPayment; onClose:
         <CircleCheck size={22} strokeWidth={ICON_STROKE} aria-hidden />
         Payment received
       </SheetTitle>
-      <InfoList>
-        <InfoRow
-          label="Paid"
-          big
-          note={
-            payment.method === 'cash'
-              ? 'cash'
-              : `${payment.method === 'gcash' ? 'GCash' : 'Maya'}, ref ${payment.reference ?? ''}`
-          }
-        >
-          {formatPeso(payment.cash ?? payment.paid)}
-        </InfoRow>
-        <InfoRow label="Customer">{payment.customer}</InfoRow>
-        <InfoRow label="Before">{balanceWords(payment.before)}</InfoRow>
-        <InfoRow label="Now">
-          <b>{balanceWords(payment.after)}</b>
-        </InfoRow>
-        <InfoRow
-          label="Taken by"
-          note={payment.at.toLocaleString('en-PH', {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            timeZone: 'Asia/Manila',
-          })}
-        >
-          {payment.by}
-        </InfoRow>
-      </InfoList>
+      <MoneyCard
+        label={`${payment.customer} paid`}
+        amount={formatPeso(payment.cash ?? payment.paid)}
+        note={
+          payment.method === 'cash'
+            ? 'Cash'
+            : `${payment.method === 'gcash' ? 'GCash' : 'Maya'} · ref ${payment.reference ?? ''}`
+        }
+      >
+        <InfoList className="mt-[8px] border-t border-divider pt-[12px]">
+          <InfoRow label="Before">{balanceWords(payment.before)}</InfoRow>
+          <InfoRow label="Now">
+            <b>{balanceWords(payment.after)}</b>
+          </InfoRow>
+          <InfoRow
+            label="Taken by"
+            note={payment.at.toLocaleString('en-PH', {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+              timeZone: 'Asia/Manila',
+            })}
+          >
+            {payment.by}
+          </InfoRow>
+        </InfoList>
+      </MoneyCard>
       <p className="m-0 text-center text-[12px] font-bold tracking-[0.04em] text-neutral-700 uppercase">
         This is not an official receipt
       </p>

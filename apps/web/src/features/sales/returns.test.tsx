@@ -102,7 +102,7 @@ function signInAs(role: SessionUser['role']) {
     user: {
       uid: role === 'owner' ? 'u1' : 'u2',
       email: 'u@x.co',
-      displayName: role === 'owner' ? 'Owner' : 'Test Two',
+      displayName: role === 'owner' ? 'Admin' : 'Test Two',
       role,
       branchId: 'main',
       secondFactor: role === 'owner',
@@ -210,10 +210,10 @@ describe('returning items', () => {
     const sheet = within(screen.getByRole('dialog'));
     await user.type(sheet.getByRole('textbox', { name: /Demo Rice/ }), '1.25');
     expect(moneyBack(sheet, 'Cash back')).toHaveTextContent('₱69.00');
-    expect(sheet.getByText('Refund ₱68.75, rounded to the peso')).toBeInTheDocument();
+    expect(sheet.getByText('Rounded from ₱68.75')).toBeInTheDocument();
   });
 
-  it('Sales picks items and where they go, sees the refund, and asks the Owner', async () => {
+  it('Sales picks items and where they go, sees the refund, and asks the Admin', async () => {
     server.details = [
       detail(),
       detail({
@@ -228,13 +228,13 @@ describe('returning items', () => {
     ];
     const user = renderSale();
     const row = await screen.findByRole('button', { name: /Return items/ });
-    expect(row).toHaveTextContent('Some or all, up to 30 days after the sale');
+    expect(row).toHaveTextContent('Up to 30 days after the sale');
     await user.click(row);
     const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByText('Return items')).toBeInTheDocument();
-    expect(sheet.getByText('The Owner approves first.')).toBeInTheDocument();
+    expect(sheet.getByText('Ask to return items')).toBeInTheDocument();
+    expect(sheet.getByText('The Admin approves first.')).toBeInTheDocument();
 
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByText('Pick at least one item to return.')).toBeInTheDocument();
 
     // The stepper stops at what is left: 3 (the owner, Dec 6, 2026).
@@ -249,7 +249,7 @@ describe('returning items', () => {
     expect(moneyBack(sheet, 'Cash back')).toHaveTextContent('₱40.00');
     await user.click(sheet.getByRole('radio', { name: 'Damaged' }));
     await user.type(sheet.getByLabelText('Reason'), 'Wrong flavour');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
 
     expect(calls('request_sale_return')[0]?.args).toMatchObject({
       p_sale_id: 's1',
@@ -269,11 +269,11 @@ describe('returning items', () => {
     const sheet = within(screen.getByRole('dialog'));
     await more(user, sheet, 'Test Chips', 1);
     await user.click(sheet.getByRole('button', { name: 'Expired' }));
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByText('Mark it Damaged, or change the reason.')).toBeInTheDocument();
     expect(calls('request_sale_return')).toHaveLength(0);
     await user.click(sheet.getByRole('radio', { name: 'Damaged' }));
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(calls('request_sale_return')[0]?.args).toMatchObject({
       p_items: [{ lineNo: 1, qty: 1, condition: 'damaged' }],
       p_reason: 'Expired',
@@ -300,19 +300,19 @@ describe('returning items', () => {
     server.details = [detail({ returnWindow: { days: 30, late: true } })];
     const user = renderSale();
     const row = await screen.findByRole('button', { name: /Return items/ });
-    expect(row).toHaveTextContent('Past the 30-day return window: defective items only');
+    expect(row).toHaveTextContent('Past 30 days: defective items only');
     await user.click(row);
     const sheet = within(screen.getByRole('dialog'));
     await more(user, sheet, 'Test Chips', 1);
     await user.type(sheet.getByLabelText('Reason'), 'Seal broken');
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(sheet.getByText(/Only a defective item can be returned/)).toBeInTheDocument();
     await user.click(sheet.getByRole('checkbox', { name: /The item is defective/ }));
-    await user.click(sheet.getByRole('button', { name: 'Send to the Owner' }));
+    await user.click(sheet.getByRole('button', { name: 'Send to the Admin' }));
     expect(calls('request_sale_return')[0]?.args).toMatchObject({ p_defective: true });
   });
 
-  it('the Owner returns directly; a GCash refund needs its reference', async () => {
+  it('the Admin returns directly; a GCash refund needs its reference', async () => {
     signInAs('owner');
     server.details = [
       detail({
@@ -343,7 +343,7 @@ describe('returning items', () => {
     });
   });
 
-  it('while a return waits for the Owner, no void is offered either (review of Nov 21)', async () => {
+  it('while a return waits for the Admin, no void is offered either (review of Nov 21)', async () => {
     server.details = [
       detail({
         voidable: 'ok',
@@ -393,7 +393,7 @@ describe('returning items', () => {
         returns: [
           {
             at: `${today}T11:00:00+08:00`,
-            by: 'Owner',
+            by: 'Admin',
             reason: 'Wrong flavour',
             refund: 40,
             cashRefund: 40,
@@ -413,7 +413,7 @@ describe('returning items', () => {
     expect(await screen.findByText('Part returned')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Return items/ }));
     const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByText(/2 left · ₱80.00 left to refund of ₱120.00/)).toBeInTheDocument();
+    expect(sheet.getByText(/2 left · ₱80.00 of ₱120.00/)).toBeInTheDocument();
     expect(sheet.getByText(/1.25 kg left · ₱68.75 paid/)).toBeInTheDocument();
   });
 
@@ -425,7 +425,7 @@ describe('returning items', () => {
         returns: [
           {
             at: `${today}T11:00:00+08:00`,
-            by: 'Owner',
+            by: 'Admin',
             reason: 'Spoiled',
             refund: 148.75,
             cashRefund: 149,
@@ -446,16 +446,20 @@ describe('returning items', () => {
       }),
     ];
     renderSale();
-    expect(await screen.findByText(/Returned .* by Owner/)).toBeInTheDocument();
-    expect(screen.getByText(/Test Chips × 2 · damaged · ₱80.00/)).toBeInTheDocument();
-    expect(screen.getByText(/Demo Rice × 1.25 kg · back to stock/)).toBeInTheDocument();
-    expect(screen.getByText(/Refund ₱148.75 Cash \(₱149.00 from the drawer\)/)).toBeInTheDocument();
+    const made = within(await screen.findByRole('region', { name: 'Returns' }));
+    expect(made.getByText(/11:00\sAM · Admin · Spoiled/)).toBeInTheDocument();
+    expect(made.getByText(/Test Chips × 2 · damaged/).parentElement).toHaveTextContent('₱80.00');
+    expect(made.getByText(/Demo Rice × 1.25 kg · back to stock/).parentElement).toHaveTextContent(
+      '₱68.75',
+    );
+    expect(made.getByText('Cash back').parentElement).toHaveTextContent('₱148.75');
+    expect(made.getByText('₱149.00 from the drawer')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Return items/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Void the sale/ })).toBeNull();
-    expect(screen.queryByText('Something wrong with this sale?')).toBeNull();
+    expect(screen.queryByText(/Something wrong\?/)).toBeNull();
   });
 
-  it('the Owner’s note is hidden when nothing can be done (review of Nov 19)', async () => {
+  it('the Admin’s note is hidden when nothing can be done (review of Nov 19)', async () => {
     signInAs('owner');
     server.details = [
       detail({

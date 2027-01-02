@@ -7,7 +7,6 @@ import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { formatPeso } from '@/lib/money';
-import { useSession } from '@/stores/session';
 import {
   describeDrawerError,
   fetchExpectedCash,
@@ -27,17 +26,21 @@ const TYPES = [
 
 /**
  * Cash Drawer.dc.html 8b (SHIFT-02): cash in or out of today's drawer, with a reason and an
- * optional note (required for Other). Only the Owner sees "Expected cash after": staff never
- * see expected cash before the closing count (the Owner's decision, Oct 31, 2026).
+ * optional note (required for Other). Only the Owner sees "Cash after", and only
+ * while Show is on (Dec 30, 2026): staff never see expected cash before the closing count (the
+ * Owner's decision, Oct 31, 2026).
  */
 export function CashMoveSheet({
   open,
   initialType,
+  showExpected = false,
   onOpenChange,
   onRecorded,
 }: {
   open: boolean;
   initialType: EntryType;
+  /** The Owner's screen shows its cash now; while it hides it, the amount isn't even loaded. */
+  showExpected?: boolean;
   onOpenChange: (open: boolean) => void;
   onRecorded: (message: string) => void;
 }) {
@@ -47,6 +50,7 @@ export function CashMoveSheet({
         {open && (
           <CashMoveForm
             initialType={initialType}
+            showExpected={showExpected}
             onDone={(message) => {
               onOpenChange(false);
               onRecorded(message);
@@ -60,12 +64,13 @@ export function CashMoveSheet({
 
 function CashMoveForm({
   initialType,
+  showExpected,
   onDone,
 }: {
   initialType: EntryType;
+  showExpected: boolean;
   onDone: (message: string) => void;
 }) {
-  const isOwner = useSession((s) => s.user?.role === 'owner');
   const [type, setType] = useState<EntryType>(initialType);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState<EntryReason | null>(null);
@@ -75,7 +80,7 @@ function CashMoveForm({
   const [expected, setExpected] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (!showExpected) return;
     let current = true;
     fetchExpectedCash().then(
       (value) => {
@@ -86,7 +91,7 @@ function CashMoveForm({
     return () => {
       current = false;
     };
-  }, [isOwner]);
+  }, [showExpected]);
 
   const value = parsePeso(amount);
   const label = type === 'cash_in' ? 'Cash in' : 'Cash out';
@@ -157,20 +162,22 @@ function CashMoveForm({
       />
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="drawer-note" className="text-[13px]">
-          {reason === 'other' ? 'Note · required for Other' : 'Note (optional)'}
+          {reason === 'other' ? 'Note' : 'Note (optional)'}
         </Label>
         <Input
           id="drawer-note"
           value={note}
           maxLength={200}
           autoComplete="off"
-          placeholder="For example: Ice, 2 sacks (Mang Berto)"
+          placeholder="What was it for?"
           onChange={(event) => setNote(event.target.value)}
           className="min-h-[50px] text-[15px]"
         />
       </div>
-      {isOwner && after !== null && (
-        <p className="text-[13.5px] text-neutral-700">Expected cash after: {formatPeso(after)}</p>
+      {showExpected && after !== null && (
+        <p className="m-0 flex items-baseline justify-between gap-[12px] text-[14.5px]">
+          Cash after <b className="tabular-nums">{formatPeso(after)}</b>
+        </p>
       )}
       {error && <Alert variant="danger">{error}</Alert>}
       <Button needsInternet type="submit" size="lg" disabled={busy}>

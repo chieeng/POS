@@ -22,9 +22,12 @@ const ICONS = { rejected: X, withdrawn: Undo2 };
 export function StatusTag({
   status,
   outdated = false,
+  small = false,
 }: {
   status: RequestStatus;
   outdated?: boolean;
+  /** In a list: only the mark and the word, no fill. */
+  small?: boolean;
 }) {
   if (outdated) {
     return (
@@ -34,7 +37,11 @@ export function StatusTag({
     );
   }
   return (
-    <StatusBadge tone={TONES[status]} icon={ICONS[status as keyof typeof ICONS]}>
+    <StatusBadge
+      tone={TONES[status]}
+      icon={ICONS[status as keyof typeof ICONS]}
+      className={small ? 'bg-transparent p-0' : undefined}
+    >
       {LABELS[status]}
     </StatusBadge>
   );

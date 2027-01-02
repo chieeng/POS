@@ -56,7 +56,7 @@ const TYPES: RequestType[] = [
   'credit_refund',
 ];
 
-const toRequest = (row: Row): ApprovalRequest => ({
+export const toRequest = (row: Row): ApprovalRequest => ({
   id: String(row.id ?? ''),
   type: TYPES.includes(row.type as RequestType) ? (row.type as RequestType) : 'product_edit',
   targetId: String(row.target_id ?? ''),
@@ -75,12 +75,15 @@ const toRequest = (row: Row): ApprovalRequest => ({
 /**
  * The requests this user may see, newest first: every request of the branch for the Owner,
  * their own for anyone else (Row Level Security decides). Pending ones are always loaded.
+ * `off`: nothing is asked or watched, for the view-only Owner, who has none.
  */
-export function useApprovalRequests(count = 100) {
+export function useApprovalRequests(count = 100, off = false) {
   return useLiveRows({
     table: 'approval_requests',
-    queryKey: String(count),
+    queryKey: `${count}|${off}`,
+    live: !off,
     load: async () => {
+      if (off) return { data: [], error: null };
       const columns =
         'id, type, target_type, target_id, before, after, reason, requested_by, status, decided_by, decided_at, owner_note, created_at';
       const pending = await supabase
@@ -237,7 +240,10 @@ export function requestAmount(request: ApprovalRequest): number | null {
       return Math.round((back.cash + back.ewallet + back.credit) * 100) / 100;
     }
     case 'sale_return':
-      return returnRefund(request).refund;
+      // Cash is given in whole pesos: the amount that leaves the drawer.
+      return returnRefund(request).method === 'cash'
+        ? (returnRefund(request).cashRefund ?? returnRefund(request).refund)
+        : returnRefund(request).refund;
     case 'credit_over_limit':
       return overLimitRequest(request).amount;
     case 'credit_refund':
@@ -316,3 +322,16 @@ export const formatWhen = (when: Date) =>
     hour: 'numeric',
     minute: '2-digit',
   });
+
+/** "Dec 22", for a row that only needs the day. */
+export const formatDay = (when: Date) =>
+  when.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+
+/** One line at the top for the requests that can no longer be approved; each card is marked. */
+export function outdatedNotice(outdated: ApprovalRequest[], act: 'Reject' | 'Withdraw') {
+  if (outdated.length === 0) return null;
+  if (outdated.length > 1) return `${outdated.length} requests are outdated. ${act} them.`;
+  return outdated[0]!.type === 'stock_in_correction'
+    ? `The stock-in changed since. ${act} it.`
+    : `The product changed since. ${act} it.`;
+}

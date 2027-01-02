@@ -184,7 +184,7 @@ export async function updateBranchSettings(changes: BranchChanges): Promise<void
 
 export function describeSaveError(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  if (code === '42501') return 'Only the Owner can change settings.';
+  if (code === '42501') return 'Only the Admin can change settings.';
   if (message === 'invalid_input') return 'Some details are not valid. Check them.';
   if (message === 'name_taken') {
     return 'This label is already used.';

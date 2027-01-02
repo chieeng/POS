@@ -1,15 +1,13 @@
 import { SheetActions } from '@/components/ui/sheet';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { CheckboxField } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Tag } from '@/components/ui/tag';
 import { useProducts, type Product } from '@/features/catalog/data';
 import { matchesSearch } from '@/features/catalog/helpers';
 import { isSoldByMeasure } from '@/lib/quantity';
@@ -24,14 +22,10 @@ import {
 } from './data';
 import { dealSummary, type DealKind, type DealRule } from './rules';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
-
-const sectionClass =
-  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const headingClass = 'font-body text-[15px] font-bold';
-const inputClass = 'min-h-[48px] text-[15px]';
+import { InUseRow, SetupHead, SetupRow } from '@/features/settings/SetupList';
 
 const KINDS = [
-  { value: 'quantity', label: 'N for ₱' },
+  { value: 'quantity', label: '3 for ₱100' },
   { value: 'bundle', label: 'Bundle' },
 ] as const;
 
@@ -49,8 +43,6 @@ export function DealsSection() {
   const products = useProducts();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const list = sortDeals(deals.data);
   const editing = editingId ? list.find((deal) => deal.id === editingId) : undefined;
   const [notice, setNotice] = useState<string | null>(null);
@@ -60,29 +52,23 @@ export function DealsSection() {
   };
   const nameOf = (id: string) => products.data.find((product) => product.id === id)?.name;
 
-  const setActive = async (deal: DealRule, active: boolean) => {
-    setError(null);
-    setBusyId(deal.id);
-    try {
-      await updateDeal(deal.id, { active });
-    } catch (caught) {
-      setError(describeDealError(caught));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   return (
-    <section className={sectionClass} aria-labelledby="deals-heading">
-      <h2 id="deals-heading" className={headingClass}>
-        Package deals{' '}
-        <InfoTip label="About package deals">
-          The cart offers a deal when it holds a full set; staff tap Apply. It repeats for every
-          full set, and leftover units keep the regular price. Whole units only: products sold by kg
-          or L can take a preset discount instead.
-        </InfoTip>
-      </h2>
-      {error && <Alert variant="danger">{error}</Alert>}
+    <section className="flex flex-col gap-[8px]" aria-label="Package deals">
+      <SetupHead
+        count={deals.error || deals.loading ? null : list.length}
+        one="deal"
+        about="About package deals"
+        help={
+          <>
+            The cart offers a deal when it holds a full set; staff tap Apply. Leftover units keep
+            the regular price. Not for products sold by kg or L.
+          </>
+        }
+        onAdd={() => {
+          setEditingId(null);
+          setAdding(true);
+        }}
+      />
 
       {deals.error ? (
         <ReloadNotice>Couldn&apos;t load the deals</ReloadNotice>
@@ -90,64 +76,29 @@ export function DealsSection() {
         <p className="text-neutral-700" role="status">
           Loading…
         </p>
-      ) : list.length === 0 ? (
-        <p className="text-[14px] text-neutral-700">No deals yet.</p>
       ) : (
-        <ul aria-label="Package deals" className="flex flex-col">
-          {list.map((deal) => (
-            <li
-              key={deal.id}
-              aria-label={deal.name}
-              className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
-            >
-              {
-                <div className="flex flex-wrap items-center gap-[10px]">
-                  <span
-                    className={
-                      deal.active
-                        ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
-                        : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
-                    }
-                  >
-                    <b className="block text-[15px]">{deal.name}</b>
-                    <span className="block text-[13.5px]">
-                      {dealSummary(deal, nameOf)}
-                      {deal.kind === 'quantity' &&
-                        ` · ${deal.productIds.length} ${deal.productIds.length === 1 ? 'product' : 'products'}`}
-                    </span>
-                  </span>
-                  {/* Off, Edit and Switch off stay together on one line (QA, Dec 21). */}
-                  <span className="ml-auto flex shrink-0 items-center gap-[8px]">
-                    {!deal.active && <Tag variant="muted">Off</Tag>}
-                    <Button
-                      needsInternet
-                      variant="secondary"
-                      className="min-h-[44px] px-[14px]"
-                      aria-label={`Edit ${deal.name}`}
-                      onClick={() => {
-                        setError(null);
-                        setAdding(false);
-                        setEditingId(deal.id);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      needsInternet
-                      variant="secondary"
-                      className="min-h-[44px] px-[14px]"
-                      aria-label={`${deal.active ? 'Switch off' : 'Switch on'} ${deal.name}`}
-                      disabled={busyId === deal.id}
-                      onClick={() => void setActive(deal, !deal.active)}
-                    >
-                      {deal.active ? 'Switch off' : 'Switch on'}
-                    </Button>
-                  </span>
-                </div>
-              }
-            </li>
-          ))}
-        </ul>
+        list.length > 0 && (
+          <ul aria-label="Package deals" className="flex flex-col">
+            {list.map((deal) => (
+              <SetupRow
+                key={deal.id}
+                label={deal.name}
+                name={deal.name}
+                sub={
+                  dealSummary(deal, nameOf) +
+                  (deal.kind === 'quantity'
+                    ? ` · ${deal.productIds.length} ${deal.productIds.length === 1 ? 'product' : 'products'}`
+                    : '')
+                }
+                active={deal.active}
+                onEdit={() => {
+                  setAdding(false);
+                  setEditingId(deal.id);
+                }}
+              />
+            ))}
+          </ul>
+        )
       )}
 
       {/* Add and Edit open as a sheet over the page (QA row 13, Dec 21): the page doesn't move. */}
@@ -173,21 +124,6 @@ export function DealsSection() {
         </SheetContent>
       </Sheet>
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-      {
-        <Button
-          needsInternet
-          variant="secondary"
-          className="min-h-[46px] self-start px-[18px]"
-          onClick={() => {
-            setError(null);
-            setEditingId(null);
-            setAdding(true);
-          }}
-        >
-          <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-          Add deal
-        </Button>
-      }
     </section>
   );
 }
@@ -222,6 +158,25 @@ function DealForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
+  // What the form holds, to see a change that is not saved yet.
+  const typed = JSON.stringify([name, price, setSize, productIds, items]);
+  const [opened] = useState(typed);
+
+  // In use or not: saved at once, on its own, as before. Not while a change waits to be saved.
+  const setActive = async (active: boolean) => {
+    if (!deal) return;
+    setError(null);
+    setSwitching(true);
+    try {
+      await updateDeal(deal.id, { active });
+      onDone(`“${deal.name}” is ${active ? 'on' : 'off'}.`);
+    } catch (caught) {
+      setError(describeDealError(caught));
+      setSwitching(false);
+    }
+  };
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -272,10 +227,20 @@ function DealForm({
     <form
       onSubmit={(event) => void onSubmit(event)}
       noValidate
-      aria-label={deal ? `Edit ${deal.name}` : 'Add a deal'}
+      aria-label={deal ? `Edit ${deal.name}` : 'Add deal'}
       className="flex flex-col gap-[12px]"
     >
-      <SheetTitle>{deal ? `Edit ${deal.name}` : 'Add a deal'}</SheetTitle>
+      <SheetTitle>{deal ? `Edit ${deal.name}` : 'Add deal'}</SheetTitle>
+      {deal && (
+        <InUseRow
+          active={deal.active}
+          words={['On', 'Off', 'Switch off', 'Switch on']}
+          name={deal.name}
+          busy={saving || switching}
+          unsaved={typed !== opened}
+          onChange={(active) => void setActive(active)}
+        />
+      )}
       <Field
         id={`${prefix}-name`}
         label="Name"
@@ -285,19 +250,14 @@ function DealForm({
             id={`${prefix}-name`}
             autoComplete="off"
             maxLength={40}
-            placeholder="For example: Chips 3 for ₱100"
-            className={inputClass}
+            placeholder="e.g. Chips 3 for ₱100"
             value={name}
             onChange={(event) => setName(event.target.value)}
             aria-invalid={!!errors.name || undefined}
           />
         }
       />
-      {deal ? (
-        <p className="text-[13.5px] text-neutral-700">
-          {deal.kind === 'quantity' ? 'An "N for ₱" deal.' : 'A bundle.'} The kind can’t be changed.
-        </p>
-      ) : (
+      {!deal && (
         <Segmented
           label="Kind"
           options={KINDS}
@@ -305,18 +265,17 @@ function DealForm({
           onChange={(next) => setKind(next as DealKind)}
         />
       )}
-      <div className="grid gap-[12px] sm:grid-cols-2">
+      <div className={kind === 'quantity' ? 'grid grid-cols-2 gap-[12px]' : undefined}>
         {kind === 'quantity' && (
           <Field
             id={`${prefix}-size`}
-            label="Units in a set"
+            label="How many"
             error={errors.setSize}
             input={
               <Input
                 id={`${prefix}-size`}
                 inputMode="numeric"
                 autoComplete="off"
-                className={inputClass}
                 value={setSize}
                 onChange={(event) => setSetSize(event.target.value)}
                 aria-invalid={!!errors.setSize || undefined}
@@ -326,15 +285,14 @@ function DealForm({
         )}
         <Field
           id={`${prefix}-price`}
-          label="Price of one set"
+          label={kind === 'quantity' ? 'Price for all' : 'Bundle price'}
           error={errors.price}
           input={
             <Input
               id={`${prefix}-price`}
               inputMode="decimal"
               autoComplete="off"
-              placeholder="100.00"
-              className={inputClass}
+              placeholder="e.g. 100"
               value={price}
               onChange={(event) => setPrice(event.target.value)}
               aria-invalid={!!errors.price || undefined}
@@ -345,7 +303,7 @@ function DealForm({
       {kind === 'quantity' ? (
         <ProductPicker
           products={products}
-          legend={`Products that count toward a set (${productIds.length} chosen)`}
+          legend={`Products (${productIds.length} chosen)`}
           chosen={productIds}
           onToggle={(id, on) =>
             setProductIds((list) =>
@@ -359,11 +317,17 @@ function DealForm({
       {errors.products && <p className="text-[13px] text-danger-fg">{errors.products}</p>}
       {error && <Alert variant="danger">{error}</Alert>}
       <SheetActions className="sticky bottom-[-22px] z-10 -mx-[16px] -mb-[22px] px-[16px] bg-bg pt-[10px] pb-[22px]">
-        <Button type="button" variant="secondary" size="lg" disabled={saving} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={saving || switching}
+          onClick={onCancel}
+        >
           Cancel
         </Button>
-        <Button needsInternet type="submit" size="lg" disabled={saving}>
-          {saving ? 'Saving…' : deal ? 'Save deal' : 'Add deal'}
+        <Button needsInternet type="submit" size="lg" disabled={saving || switching}>
+          {saving ? 'Saving…' : deal ? 'Save' : 'Add deal'}
         </Button>
       </SheetActions>
     </form>
@@ -428,7 +392,6 @@ function ProductPicker({
         aria-label="Search products"
         placeholder="Search name or SKU"
         autoComplete="off"
-        className={inputClass}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -465,7 +428,7 @@ function BundleItems({
               <Input
                 aria-label={`How many ${nameOf(item.productId)}`}
                 inputMode="numeric"
-                className="min-h-[48px] w-[72px] bg-surface text-center text-[15px]"
+                className="w-[72px] px-[8px] text-center"
                 value={item.qty}
                 onChange={(event) =>
                   onChange(
@@ -493,7 +456,7 @@ function BundleItems({
       )}
       <ProductPicker
         products={products}
-        legend={`Items in the bundle (${items.length} chosen)`}
+        legend={`Items (${items.length} chosen)`}
         chosen={items.map((item) => item.productId)}
         onToggle={(id, on) =>
           onChange(

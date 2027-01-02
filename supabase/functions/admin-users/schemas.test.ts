@@ -30,6 +30,28 @@ Deno.test('createUserSchema rejects unknown roles', () => {
   assertFalse(createUserSchema.safeParse({ ...valid, role: 'specialSales' }).success);
 });
 
+Deno.test('AUTH-06: a viewer is created, never made out of an existing account', () => {
+  assert(createUserSchema.safeParse({ ...valid, role: 'viewer' }).success);
+  assertFalse(setUserRoleSchema.safeParse({ uid: UID, role: 'viewer' }).success);
+});
+
+Deno.test('AUTH-07: an Attendance account has no user code and may name its store', () => {
+  const { userCode, ...noCode } = { ...valid, role: 'attendance' };
+  assert(createUserSchema.safeParse(noCode).success);
+  assertEquals(createUserSchema.parse({ ...noCode, placeId: UID }).placeId, UID);
+  assertFalse(createUserSchema.safeParse({ ...noCode, userCode }).success);
+  assertFalse(createUserSchema.safeParse({ ...noCode, placeId: 'second' }).success);
+  assertFalse(setUserRoleSchema.safeParse({ uid: UID, role: 'attendance' }).success);
+});
+
+Deno.test('AUTH-07: every other role needs its code and has no store to pick', () => {
+  for (const role of ['sales', 'special_sales', 'viewer', 'owner']) {
+    assert(createUserSchema.safeParse({ ...valid, role }).success);
+    assertFalse(createUserSchema.safeParse({ ...valid, role, userCode: undefined }).success);
+    assertFalse(createUserSchema.safeParse({ ...valid, role, placeId: UID }).success);
+  }
+});
+
 Deno.test('createUserSchema rejects extra fields such as a branch, uid or password', () => {
   for (const extra of [
     { branchId: 'other' },

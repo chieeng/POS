@@ -67,6 +67,41 @@ describe('the sentences that were raw codes (found Dec 12, 2026)', () => {
     ).toMatchObject({ what: 'turned Reports off', change: 'On → Off' });
   });
 
+  it('a second store added, and its settings changed (ATT-17)', () => {
+    const after = { name: 'Second store', radius_m: 100, store: 'Second store' };
+    expect(describeAudit({ ...entry, action: 'place.create', after }, 'x')).toMatchObject({
+      what: 'added the store Second store',
+    });
+    expect(
+      describeAudit(
+        {
+          ...entry,
+          action: 'place.update',
+          before: { grace_minutes: 15 },
+          after: { grace_minutes: 5, store: 'Second store' },
+        },
+        'x',
+      ),
+    ).toMatchObject({
+      what: 'changed the settings of Second store',
+      change: 'Grace (min): 15 → 5',
+    });
+  });
+
+  it('a person moved to the other store (ATT-17)', () => {
+    expect(
+      describeAudit(
+        {
+          ...entry,
+          action: 'user.setPlace',
+          before: { store: null },
+          after: { store: 'Second store' },
+        },
+        'Ana',
+      ),
+    ).toMatchObject({ what: 'changed the store of Ana', change: 'Main store → Second store' });
+  });
+
   it('an own latest time in, set and cleared', () => {
     const action = 'user.setOwnClockIn';
     expect(

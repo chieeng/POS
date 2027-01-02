@@ -1,17 +1,13 @@
 import { SheetActions } from '@/components/ui/sheet';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Tag } from '@/components/ui/tag';
-import { ICON_STROKE } from '@/lib/utils';
 import {
   createPaymentAccount,
   describeSaveError,
@@ -23,11 +19,7 @@ import {
 } from './data';
 import { paymentAccountSchema, type PaymentAccountValues } from './schemas';
 import { DoneNotice, ReloadNotice } from '@/components/page-chrome';
-
-const sectionClass =
-  'flex flex-col gap-[14px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]';
-const headingClass = 'font-body text-[15px] font-bold';
-const inputClass = 'min-h-[48px] text-[15px]';
+import { InUseRow, SetupHead, SetupRow } from '@/features/settings/SetupList';
 
 const PROVIDERS = [
   { value: 'gcash', label: 'GCash' },
@@ -42,8 +34,6 @@ export function PaymentAccountsSection() {
   const accounts = usePaymentAccounts();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const list = sortAccounts(accounts.data);
   const active = list.filter((account) => account.active).length;
@@ -54,35 +44,27 @@ export function PaymentAccountsSection() {
     setEditingId(null);
   };
 
-  const setActive = async (account: PaymentAccount, value: boolean) => {
-    setError(null);
-    setBusyId(account.id);
-    try {
-      await updatePaymentAccount(account.id, { active: value });
-    } catch (caught) {
-      setError(describeSaveError(caught));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   return (
-    <section className={sectionClass} aria-labelledby="accounts-heading">
-      <h2 id="accounts-heading" className={headingClass}>
-        GCash and Maya accounts{' '}
-        <InfoTip label="About GCash and Maya accounts">
-          An account is never deleted, so past sales keep pointing at it. Deactivate one the store
-          no longer uses.
-        </InfoTip>
-      </h2>
-      <p className="text-[13.5px] text-neutral-700">
-        {active === 0
-          ? 'No account yet. GCash and Maya still work.'
-          : active === 1
-            ? 'Checkout picks this account automatically.'
-            : 'Staff pick which account the customer paid.'}
-      </p>
-      {error && <Alert variant="danger">{error}</Alert>}
+    <section className="flex flex-col gap-[8px]" aria-label="GCash and Maya accounts">
+      <SetupHead
+        count={accounts.error || accounts.loading ? null : list.length}
+        one="account"
+        about="About GCash and Maya accounts"
+        help={
+          <>
+            {active === 0
+              ? 'GCash and Maya still work without an account.'
+              : active === 1
+                ? 'Checkout picks this account automatically.'
+                : 'Staff pick which account the customer paid.'}{' '}
+            An account is never deleted, so past sales keep it.
+          </>
+        }
+        onAdd={() => {
+          setEditingId(null);
+          setAdding(true);
+        }}
+      />
 
       {accounts.error ? (
         <ReloadNotice>Couldn&apos;t load the accounts</ReloadNotice>
@@ -94,53 +76,18 @@ export function PaymentAccountsSection() {
         list.length > 0 && (
           <ul aria-label="Payment accounts" className="flex flex-col">
             {list.map((account) => (
-              <li
+              <SetupRow
                 key={account.id}
-                aria-label={`${PROVIDER_LABELS[account.provider]} ${account.label}`}
-                className="flex flex-col gap-[10px] border-b border-divider py-[10px] last:border-b-0"
-              >
-                {
-                  <div className="flex flex-wrap items-center gap-[10px]">
-                    <Tag variant={account.provider === 'gcash' ? 'accent' : 'accent-2'}>
-                      {PROVIDER_LABELS[account.provider]}
-                    </Tag>
-                    <span
-                      className={
-                        account.active
-                          ? 'min-w-[190px] flex-1 [overflow-wrap:anywhere]'
-                          : 'min-w-[190px] flex-1 [overflow-wrap:anywhere] text-neutral-700'
-                      }
-                    >
-                      <b className="block text-[15px]">{account.label}</b>
-                      <span className="block text-[13.5px]">{account.number}</span>
-                    </span>
-                    {!account.active && <Tag variant="muted">Inactive</Tag>}
-                    <Button
-                      needsInternet
-                      variant="secondary"
-                      className="min-h-[44px] px-[14px]"
-                      aria-label={`Edit ${account.label}`}
-                      onClick={() => {
-                        setError(null);
-                        setAdding(false);
-                        setEditingId(account.id);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      needsInternet
-                      variant="secondary"
-                      className="min-h-[44px] px-[14px]"
-                      aria-label={`${account.active ? 'Deactivate' : 'Reactivate'} ${account.label}`}
-                      disabled={busyId === account.id}
-                      onClick={() => void setActive(account, !account.active)}
-                    >
-                      {account.active ? 'Deactivate' : 'Reactivate'}
-                    </Button>
-                  </div>
-                }
-              </li>
+                label={`${PROVIDER_LABELS[account.provider]} ${account.label}`}
+                name={account.label}
+                sub={`${PROVIDER_LABELS[account.provider]} · ${account.number}`}
+                active={account.active}
+                off="Inactive"
+                onEdit={() => {
+                  setAdding(false);
+                  setEditingId(account.id);
+                }}
+              />
             ))}
           </ul>
         )
@@ -168,21 +115,6 @@ export function PaymentAccountsSection() {
         </SheetContent>
       </Sheet>
       {notice && <DoneNotice onGone={() => setNotice(null)}>{notice}</DoneNotice>}
-      {
-        <Button
-          needsInternet
-          variant="secondary"
-          className="min-h-[46px] self-start px-[18px]"
-          onClick={() => {
-            setError(null);
-            setEditingId(null);
-            setAdding(true);
-          }}
-        >
-          <Plus size={17} strokeWidth={ICON_STROKE} aria-hidden />
-          Add account
-        </Button>
-      }
     </section>
   );
 }
@@ -198,12 +130,13 @@ function AccountForm({
   onCancel: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
   const prefix = account ? `account-${account.id}` : 'account-new';
   const {
     register,
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<PaymentAccountValues>({
     resolver: zodResolver(paymentAccountSchema),
     defaultValues: {
@@ -212,6 +145,20 @@ function AccountForm({
       number: account?.number ?? '',
     },
   });
+
+  // In use or not: saved at once, on its own, as before.
+  const setActive = async (active: boolean) => {
+    if (!account) return;
+    setError(null);
+    setSwitching(true);
+    try {
+      await updatePaymentAccount(account.id, { active });
+      onDone(`“${account.label}” is ${active ? 'active again' : 'deactivated'}.`);
+    } catch (caught) {
+      setError(describeSaveError(caught));
+      setSwitching(false);
+    }
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
@@ -234,15 +181,20 @@ function AccountForm({
     <form
       onSubmit={(event) => void onSubmit(event)}
       noValidate
-      aria-label={account ? `Edit ${account.label}` : 'Add a payment account'}
+      aria-label={account ? `Edit ${account.label}` : 'Add account'}
       className="flex flex-col gap-[12px]"
     >
-      <SheetTitle>{account ? `Edit ${account.label}` : 'Add a payment account'}</SheetTitle>
+      <SheetTitle>{account ? `Edit ${account.label}` : 'Add account'}</SheetTitle>
       {account ? (
-        <p className="text-[13.5px] text-neutral-700">
-          {PROVIDER_LABELS[account.provider]} account. To switch it to{' '}
-          {account.provider === 'gcash' ? 'Maya' : 'GCash'}, deactivate it and add a new one.
-        </p>
+        <InUseRow
+          what={PROVIDER_LABELS[account.provider]}
+          active={account.active}
+          words={['Active', 'Inactive', 'Deactivate', 'Reactivate']}
+          name={account.label}
+          busy={isSubmitting || switching}
+          unsaved={isDirty}
+          onChange={(active) => void setActive(active)}
+        />
       ) : (
         <Controller
           control={control}
@@ -257,17 +209,16 @@ function AccountForm({
           )}
         />
       )}
-      <div className="grid gap-[12px] sm:grid-cols-2">
+      <div className="flex flex-col gap-[12px]">
         <div>
           <Label htmlFor={`${prefix}-label`} className="text-[13px]">
-            Label
+            Name
           </Label>
           <Input
             id={`${prefix}-label`}
             autoComplete="off"
             maxLength={40}
-            placeholder="For example: Main GCash"
-            className={inputClass}
+            placeholder="e.g. Main GCash"
             aria-invalid={!!errors.label || undefined}
             aria-describedby={errors.label ? `${prefix}-label-error` : undefined}
             {...register('label')}
@@ -287,8 +238,7 @@ function AccountForm({
             type="tel"
             inputMode="tel"
             autoComplete="off"
-            placeholder="0917 123 4567"
-            className={inputClass}
+            placeholder="e.g. 0917 123 4567"
             aria-invalid={!!errors.number || undefined}
             aria-describedby={errors.number ? `${prefix}-number-error` : undefined}
             {...register('number')}
@@ -308,13 +258,13 @@ function AccountForm({
             type="button"
             variant="secondary"
             size="lg"
-            disabled={isSubmitting}
+            disabled={isSubmitting || switching}
             onClick={onCancel}
           >
             Cancel
           </Button>
-          <Button needsInternet type="submit" size="lg" disabled={isSubmitting}>
-            {isSubmitting ? 'Saving…' : account ? 'Save account' : 'Add account'}
+          <Button needsInternet type="submit" size="lg" disabled={isSubmitting || switching}>
+            {isSubmitting ? 'Saving…' : account ? 'Save' : 'Add account'}
           </Button>
         </SheetActions>
       </div>

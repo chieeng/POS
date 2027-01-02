@@ -1,11 +1,13 @@
 import { REASONS as USUAL } from '@/lib/reasons';
 import { ReasonField } from '@/components/ui/reason-field';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { selectClass } from '@/features/catalog/helpers';
 import { formatPeso } from '@/lib/money';
+import { ICON_STROKE } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { CustomerSheet } from './CustomerSheet';
 import {
@@ -84,7 +86,7 @@ export function UtangPart({
   const ask = async () => {
     if (!customer) return;
     if (!reason.trim()) {
-      setError('Say why the Owner should allow it.');
+      setError('Say why the Admin should allow it.');
       return;
     }
     setError(null);
@@ -104,7 +106,7 @@ export function UtangPart({
     <div className="flex flex-col gap-[10px]">
       <div className="flex flex-col gap-[6px]">
         <Label htmlFor="pay-customer" className="text-[13px]">
-          Whose utang
+          Customer
         </Label>
         <div className="flex gap-[8px]">
           <div className="min-w-0 flex-1">
@@ -125,6 +127,7 @@ export function UtangPart({
             aria-label="New customer"
             onClick={() => setAdding(true)}
           >
+            <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden />
             New
           </Button>
         </div>
@@ -154,24 +157,24 @@ export function UtangPart({
           variant="warn"
           action={<AlertAction onClick={() => void reload()}>Check again</AlertAction>}
         >
-          Waiting for the Owner
+          Waiting for the Admin
         </Alert>
       )}
       {over > 0 && !allowed && !customer?.pending && (
-        <div className="flex flex-col gap-[10px] rounded-[14px] bg-neutral-200 px-[14px] py-[12px]">
-          <p className="m-0 text-[14px] font-semibold">
-            {formatPeso(over)} over the limit. Only the Owner can allow it.
-          </p>
+        <div className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-sm)]">
+          <Alert variant="warn">{formatPeso(over)} over the limit</Alert>
           <ReasonField
             id="over-reason"
-            label="Why should they allow it?"
+            label="Why allow it?"
             options={USUAL.overLimit}
             value={reason}
-            onChange={setReason}
-            inputClassName="bg-surface"
+            onChange={(next) => {
+              setReason(next);
+              setError(null);
+            }}
           />
           <Button size="md" needsInternet disabled={busy} onClick={() => void ask()}>
-            {busy ? 'Sending…' : `Ask the Owner for ${formatPeso(amount)}`}
+            {busy ? 'Sending…' : 'Ask the Admin'}
           </Button>
         </div>
       )}

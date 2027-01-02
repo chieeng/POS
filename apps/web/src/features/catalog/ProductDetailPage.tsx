@@ -18,7 +18,7 @@ import { PageHeader } from '@/features/settings/PageHeader';
 import { isLowStock, useProductCost } from '@/features/stock/data';
 import { AdjustStockPanel } from '@/features/stock/AdjustStockPanel';
 import { formatPeso } from '@/lib/money';
-import { isSoldByMeasure, qtyWithUnit } from '@/lib/quantity';
+import { qtyWithUnit } from '@/lib/quantity';
 import { cn } from '@/lib/utils';
 import { useOnline } from '@/hooks/useOnline';
 import { useSession } from '@/stores/session';
@@ -47,9 +47,12 @@ export function ProductDetailPage() {
   const product = products.data.find((row) => row.id === productId);
 
   return (
-    <div className="flex max-w-[640px] flex-col gap-[14px]">
+    <div className="group/page flex max-w-[640px] flex-col gap-[16px]">
       {products.error ? (
-        <ReloadNotice>Couldn&apos;t load the product</ReloadNotice>
+        <>
+          <PageHeader title="Product" backTo="/products" backLabel="Back to products" alwaysBack />
+          <ReloadNotice>Couldn&apos;t load the product</ReloadNotice>
+        </>
       ) : products.loading ? (
         <p className="text-neutral-700" role="status">
           Loading…
@@ -65,6 +68,12 @@ export function ProductDetailPage() {
     </div>
   );
 }
+
+const PHOTO_FAILED = 'Added, but the photo didn’t upload.';
+
+/** A full-width row that opens something, in the white card under the buttons. */
+const ROW =
+  'flex min-h-[56px] w-full cursor-pointer items-center gap-[12px] border-b border-divider bg-transparent text-left text-[15px] font-semibold last:border-b-0 disabled:cursor-not-allowed disabled:opacity-45';
 
 /** One of the side-by-side actions; a cell with an open form takes the whole row. */
 const ACTION_CELL =
@@ -91,7 +100,7 @@ function ProductDetail({ product }: { product: Product }) {
   const [notice, setNotice] = useState<string | null>(
     (location.state as { added?: boolean; photoFailed?: boolean } | null)?.added
       ? (location.state as { photoFailed?: boolean }).photoFailed
-        ? 'Added, but the photo didn’t upload.'
+        ? PHOTO_FAILED
         : 'Product added.'
       : null,
   );
@@ -124,22 +133,23 @@ function ProductDetail({ product }: { product: Product }) {
     ...(averageCost === undefined
       ? []
       : ([['Average cost', `${formatPeso(averageCost)} / ${product.unit}`]] as [string, string][])),
-    [
-      'Low stock at',
-      product.reorderLevel === 0 ? 'Off' : qtyWithUnit(product.reorderLevel, product.unit),
-    ],
+    ...(product.reorderLevel === 0
+      ? []
+      : ([['Low stock at', qtyWithUnit(product.reorderLevel, product.unit)]] as [
+          string,
+          string,
+        ][])),
   ];
 
   return (
     <OfflineHintContext.Provider value={false}>
-      <PageHeader title={product.name} backTo={backTo} backLabel="Back to products" alwaysBack>
-        {!product.active && <Tag variant="muted">Inactive</Tag>}
-      </PageHeader>
+      <PageHeader title={product.name} backTo={backTo} backLabel="Back to products" alwaysBack />
       {/* One line for the page instead of "Needs internet" under each button (Dec 3). */}
       {!online && (role === 'owner' || role === 'special_sales') && (
         <PageNotice variant="offline">Offline · changes need internet</PageNotice>
       )}
-      {notice && (
+      {notice === PHOTO_FAILED && <PageNotice variant="warn">{notice}</PageNotice>}
+      {notice && notice !== PHOTO_FAILED && (
         <DoneNotice
           onGone={() => setNotice(null)}
           action={
@@ -195,20 +205,24 @@ function ProductDetail({ product }: { product: Product }) {
         // are details under them; low or out of stock says so on one line.
         <section
           aria-label="Price and stock"
-          className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)]"
+          // Asking for a change, the form stands alone, as Edit does.
+          className="flex flex-col gap-[12px] rounded-[16px] bg-surface p-[16px] shadow-[var(--shadow-md)] group-has-[[data-asking]]/page:hidden"
         >
-          {/* The photo small at the left, the price and the stock beside it (Dec 3). */}
-          <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-[14px]">
+          {/* The photo small at the left, the price and the stock beside it (Dec 3), on the same line
+              down as the details under them (the label column of InfoRow). */}
+          <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-[16px]">
             <PhotoPanel product={product} role={role} onNotice={setNotice} onError={setError} />
             <span className="flex min-w-0 flex-col gap-[8px]">
               <span className="flex min-w-0 flex-col">
-                <span className="text-[13px] text-neutral-700">Price</span>
-                <span className="font-heading text-[28px] leading-tight">
-                  {formatPeso(product.sellPrice)}
+                <span className="flex items-center justify-between gap-[8px]">
+                  <span className="text-[13px] text-neutral-700">Price</span>
+                  {!product.active && <Tag variant="muted">Inactive</Tag>}
                 </span>
-                <span className="text-[13px] text-neutral-700">
-                  per {product.unit}
-                  {isSoldByMeasure(product.unit) ? ' · sold by weight or volume' : ''}
+                <span className="flex flex-wrap items-baseline gap-x-[6px]">
+                  <span className="font-heading text-[28px] leading-tight">
+                    {formatPeso(product.sellPrice)}
+                  </span>
+                  <span className="text-[14px] text-neutral-700">per {product.unit}</span>
                 </span>
               </span>
               <span className="flex min-w-0 flex-col">
@@ -237,8 +251,6 @@ function ProductDetail({ product }: { product: Product }) {
               }
             >
               {outOfStock ? 'Out of stock' : 'Low stock'}
-              {product.reorderLevel > 0 &&
-                ` · reorder at ${qtyWithUnit(product.reorderLevel, product.unit)}`}
             </PageNotice>
           )}
           <InfoList className="border-t border-divider pt-[12px]">
@@ -253,7 +265,7 @@ function ProductDetail({ product }: { product: Product }) {
 
       {/* The two everyday actions side by side; an open form takes the whole row (Dec 3). */}
       {(isOwner || role === 'special_sales') && !editing && (
-        <div className="group/actions flex flex-wrap gap-[8px]">
+        <div className="group/actions flex flex-wrap gap-x-[8px] gap-y-[16px]">
           {isOwner && (
             <div className={ACTION_CELL}>
               <Button
@@ -290,42 +302,37 @@ function ProductDetail({ product }: { product: Product }) {
         </div>
       )}
 
-      {/* PROD-05, INV-06: price and stock history in one pop-up (Round 3, pop-up set 3). */}
+      {/* PROD-05, INV-06: price and stock history in one pop-up (Round 3, pop-up set 3). Rarely
+          used and hard to undo, Deactivate is the last row. */}
       {(isOwner || role === 'special_sales') && !editing && (
-        <>
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(true)}
-            className="flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] border-y border-divider bg-transparent text-left hover:bg-text/4"
-          >
-            <span className="flex flex-1 flex-col gap-[2px]">
-              <span className="text-[15px] font-bold">History</span>
-              <span className="text-[13px] text-neutral-700">Price and stock changes</span>
-            </span>
-            <RowArrow />
+        <div className="rounded-[12px] bg-surface px-[16px] group-has-[[data-asking]]/page:hidden">
+          <button type="button" onClick={() => setHistoryOpen(true)} className={ROW}>
+            <span className="flex-1">History</span>
+            <RowArrow className="text-neutral-700" />
           </button>
+          {isOwner && (
+            <button
+              type="button"
+              disabled={!online}
+              className={cn(ROW, product.active && 'text-danger-fg')}
+              onClick={() => {
+                setNotice(null);
+                setConfirming(true);
+              }}
+            >
+              <span className="flex-1">
+                {product.active ? 'Deactivate product' : 'Reactivate product'}
+              </span>
+              <RowArrow className="text-neutral-700" />
+            </button>
+          )}
           <HistorySheet
             product={product}
             open={historyOpen}
             onOpenChange={setHistoryOpen}
             showCost={isOwner}
           />
-        </>
-      )}
-
-      {/* Rarely used and hard to undo: a quiet link at the bottom (the owner's look, Dec 3). */}
-      {isOwner && !editing && (
-        <Button
-          needsInternet
-          variant="ghost"
-          className="min-h-[44px] self-start px-0 text-[14px] font-bold text-text underline underline-offset-[3px] hover:bg-transparent"
-          onClick={() => {
-            setNotice(null);
-            setConfirming(true);
-          }}
-        >
-          {product.active ? 'Deactivate this product' : 'Reactivate this product'}
-        </Button>
+        </div>
       )}
 
       <Dialog open={confirming} onOpenChange={(open) => !open && !busy && setConfirming(false)}>
@@ -334,22 +341,15 @@ function ProductDetail({ product }: { product: Product }) {
             {product.active ? 'Deactivate' : 'Reactivate'} “{product.name}”?
           </DialogTitle>
           <DialogDescription>
-            {product.active
-              ? 'It leaves Sell, but stays in history and reports. You can reactivate it.'
-              : 'It can be sold again.'}
+            {product.active ? 'It leaves Sell. Its history stays.' : 'It can be sold again.'}
           </DialogDescription>
           <DialogActions>
             <DialogClose asChild>
-              <Button variant="secondary" className="min-h-[46px] px-[18px]" disabled={busy}>
+              <Button variant="secondary" disabled={busy}>
                 Cancel
               </Button>
             </DialogClose>
-            <Button
-              needsInternet
-              className="min-h-[46px] px-[22px]"
-              disabled={busy}
-              onClick={() => void toggleActive()}
-            >
+            <Button needsInternet disabled={busy} onClick={() => void toggleActive()}>
               {busy ? 'Saving…' : product.active ? 'Deactivate' : 'Reactivate'}
             </Button>
           </DialogActions>

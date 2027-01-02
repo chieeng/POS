@@ -8,6 +8,8 @@ export interface HistoryRun {
   id: string;
   periodStart: string;
   periodEnd: string;
+  /** PAY-10: the second store it paid; empty is the main store. */
+  placeId?: string | null;
   slips: Payslip[];
 }
 
@@ -17,6 +19,7 @@ const toHistoryRun = (row: Row): HistoryRun => ({
   id: String(row.id ?? ''),
   periodStart: String(row.period_start ?? ''),
   periodEnd: String(row.period_end ?? ''),
+  placeId: typeof row.place_id === 'string' ? row.place_id : null,
   slips: (Array.isArray(row.payslips) ? (row.payslips as Row[]).map(toPayslip) : []).sort((a, b) =>
     a.userName.localeCompare(b.userName),
   ),
@@ -34,7 +37,7 @@ export function usePayHistory(branchId: string, year: number) {
     load: () =>
       supabase
         .from('payroll_runs')
-        .select(`id, period_start, period_end, payslips (${SLIP_COLUMNS})`)
+        .select(`id, place_id, period_start, period_end, payslips (${SLIP_COLUMNS})`)
         .eq('branch_id', branchId)
         .eq('status', 'finalized')
         .gte('period_end', `${year}-01-01`)

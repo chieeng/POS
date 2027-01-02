@@ -121,5 +121,11 @@ deno_version = 2
 enabled = true
 verify_jwt = true
 
+# SYS-05: called by the database's timer, which has no session and must hold no key. The function
+# itself accepts only a ticket that works once (private.sheet_claim).
+[functions.sheet-sync]
+enabled = true
+verify_jwt = false
+
 [analytics]
 enabled = false

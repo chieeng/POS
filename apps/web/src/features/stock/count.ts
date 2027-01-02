@@ -82,7 +82,7 @@ export function describeCountError(error: unknown): string {
   const { code, message, details } = (error ?? {}) as Record<string, unknown>;
   switch (message) {
     case 'feature_off':
-      return 'Physical count is off. Ask the Owner.';
+      return 'Physical count is off. Ask the Admin.';
     case 'count_pending': {
       let name = 'One of these products';
       try {
@@ -90,10 +90,10 @@ export function describeCountError(error: unknown): string {
       } catch {
         // The name is only a help.
       }
-      return `${name} is in an earlier count the Owner hasn’t decided yet. Take it off this count, or wait.`;
+      return `${name} is in an earlier count. Clear it here.`;
     }
     case 'count_too_old':
-      return `Some of these were counted more than ${COUNT_HOURS} hours ago. Count them again.`;
+      return `Counted over ${COUNT_HOURS} hours ago. Count again.`;
     case 'count_whole_units':
       return 'kg and L products can’t be counted here.';
     case 'product_inactive':

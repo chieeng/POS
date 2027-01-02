@@ -22,11 +22,11 @@ const MESSAGES: Record<AuthErrorKind, Omit<AuthErrorMessage, 'kind'>> = {
   },
   disabled: {
     title: 'Account turned off.',
-    detail: 'Ask the Owner.',
+    detail: 'Ask the Admin.',
   },
   'no-access': {
     title: 'No access to POS.',
-    detail: 'Ask the Owner.',
+    detail: 'Ask the Admin.',
   },
   'too-many-attempts': {
     title: 'Too many tries.',

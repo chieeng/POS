@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { currentLocation, OFFLINE_READING, ONLINE_READING, type Fix } from '@/features/store/geo';
 import { useOnline } from '@/hooks/useOnline';
 import { getDeviceTag } from '@/lib/device';
@@ -132,6 +132,12 @@ export function clockText(minutes: number): string {
   return `${hour}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** "8:00 AM" from "08:00", as the settings keep a time. */
+export function hourText(hhmm: string): string {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return clockText(h * 60 + m);
+}
+
 export const timeText = (at: Date) =>
   at.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 
@@ -147,7 +153,7 @@ export const FLAG_LABELS: Record<string, string> = {
   store_location_not_set: 'Store location not set',
   sent_late: 'Sent from this phone later',
   clock_ahead: 'Phone clock was ahead',
-  edited: 'Changed by the Owner',
+  edited: 'Changed by the Admin',
 };
 
 /**
@@ -206,7 +212,7 @@ export function refusalText(code: string): string {
     case 'outside_radius':
       return 'The phone was too far from the store.';
     case 'payroll_locked':
-      return 'The pay for that day was already finished. Tell the Owner.';
+      return 'The pay for that day was already finished. Tell the Admin.';
   }
   return code;
 }
@@ -339,6 +345,26 @@ function readCache(uid: string): AttendanceToday | null {
   }
 }
 
+const KEPT = 'pos-clock-kept';
+
+/** The store's lock time from the clock's last answer: Attendance can't read the settings (AUTH-07). */
+export function storeIdleMinutes(uid: string): number | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(cacheKey(uid)) ?? 'null') as Json | null;
+    return typeof kept?.idleLockMinutes === 'number' ? kept.idleLockMinutes : null;
+  } catch {
+    return null;
+  }
+}
+
+const watchKept = (onChange: () => void) => {
+  window.addEventListener(KEPT, onChange);
+  return () => window.removeEventListener(KEPT, onChange);
+};
+
+export const useStoreIdleMinutes = (uid: string | undefined) =>
+  useSyncExternalStore(watchKept, () => (uid ? storeIdleMinutes(uid) : null));
+
 export interface ClockState {
   /** The store day this state is for ("YYYY-MM-DD"); it turns over at midnight. */
   day: string;
@@ -396,6 +422,7 @@ export function useClockState(uid: string | undefined, isOwner: boolean): ClockS
         setServer(toToday(data));
         try {
           localStorage.setItem(cacheKey(uid), JSON.stringify(data));
+          window.dispatchEvent(new Event(KEPT));
         } catch {
           // A private window: the screen still works online.
         }

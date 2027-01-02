@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import * as React from 'react';
 import { cn, ICON_STROKE } from '@/lib/utils';
 
-/** A 24 px rounded square: accent fill when checked, neutral-500 outline when not. */
+/** A 24 px rounded square: accent fill when checked, neutral-600 outline when not. */
 const Checkbox = React.forwardRef<
   React.ElementRef<typeof CheckboxPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root>
@@ -11,7 +11,7 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      'grid size-6 flex-none cursor-pointer place-items-center rounded-sm border-[1.5px] border-neutral-500 text-bg',
+      'grid size-6 flex-none cursor-pointer place-items-center rounded-sm border-[1.5px] border-neutral-600 text-bg',
       'data-[state=checked]:border-accent data-[state=checked]:bg-accent',
       'disabled:cursor-not-allowed disabled:opacity-45',
       className,

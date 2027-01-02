@@ -61,24 +61,24 @@ Done: the demo to the store owner (Dec 5-6, [DEMO-CHECKLIST.md](DEMO-CHECKLIST.m
 3. [ ] Right away, the owner creates the tag on `main`: GitHub > Releases > Draft a new release > tag `v1.4.0`, target `main` > Publish.
 4. [ ] The owner approves the production deploy: GitHub > Actions > Deploy (the tag's run) >
        Review deployments > production > Approve. It applies the database migrations.
-5. [ ] Check https://pos-duz.pages.dev: sign in as the Owner, open Settings and Sell.
+5. [ ] Check https://pos-duz.pages.dev: sign in as the Admin, open Settings and Sell.
 
 Steps 3 and 4 follow step 2 straight away, so the new screens never run long against the old
 database (README, "Release order").
 
 ## Production setup (in this order)
 
-Done on the Owner's **phone** (the store owner does the Owner work on a phone, the demo of
+Done on the Admin's **phone** (the store owner does the Admin work on a phone, the demo of
 Dec 6, 2026), in the installed app (the app is made for phones only since the
 owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also works).
 
-1. [ ] The store owner's Owner account. **Found on Dec 22, 2026, after the release:
-       production had no users at all**, so no Owner (the Dec 6 note that it had one was wrong).
-       The owner's own first Owner is made once with the one-time script (SEC-03), taken back
+1. [ ] The store owner's Admin account. **Found on Dec 22, 2026, after the release:
+       production had no users at all**, so no Admin (the Dec 6 note that it had one was wrong).
+       The owner's own first Admin is made once with the one-time script (SEC-03), taken back
        from git history for that one run on the owner's PC and deleted again; it is never
        committed, and the service role key is typed only into that terminal (README, "The first
-       Owner"). Then he signs in as that Owner and adds the store owner in Settings > Users
-       with the role Owner (the owner's answer of Dec 6, 2026). He keeps his own Owner account
+       Admin"). Then he signs in as that Admin and adds the store owner in Settings > Users
+       with the role Admin (the owner's answer of Dec 6, 2026). He keeps his own Admin account
        through the first week and decides after the switch. On the store owner's phone, set up the
        authenticator on the same phone with "Copy key" (paste it into the authenticator app) or
        "Open authenticator app on this device"; no QR scan is needed. Sign out and sign in once
@@ -100,8 +100,8 @@ owner's decision of Nov 29, 2026; a laptop shows the same phone layout and also 
          **inside** check is the first real clock-in on the store start day (no "Location not verified"
          flag on Attendance > Today), never a test day before: absent days count from each
          person's own first clock-in (ATT-14). If that first clock-in is refused while inside,
-         the Owner sets the location again from inside (step 4) and the person retries; the
-         Owner can also fix the day's time in.
+         the Admin sets the location again from inside (step 4) and the person retries; the
+         Admin can also fix the day's time in.
 5. [ ] Staff accounts (each gets a one-time link to set a password), and their usual rest days.
 6. [ ] Products (with photos taken on the phone), then the opening stock as a stock-in with
        costs. Download the products CSV once and check it opens from the phone's Downloads.
@@ -127,5 +127,5 @@ Sale corrections, then the archive of old sales (by the end of January 2027), th
 12 to 15 (SRS 8).
 
 **Every week (the developer):** the Supabase Auth sign-in logs of production, for repeated failed
-sign-ins (SEC-14: they are not on the Owner's "Needs a look" card, the owner's decision of Nov 29,
+sign-ins (SEC-14: they are not on the Admin's "Needs a look" card, the owner's decision of Nov 29,
 2026), with the backup and heartbeat checks.
